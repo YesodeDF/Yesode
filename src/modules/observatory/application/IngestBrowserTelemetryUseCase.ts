@@ -3,8 +3,8 @@ import type {
   ServiceSlug,
   Severity,
 } from '../domain/entities/ObservatoryTypes.ts';
-import type { IObservatoryStoragePort } from '../domain/ports/IObservatoryStoragePort.ts';
-import type { ITelemetryBufferPort } from '../domain/ports/ITelemetryBufferPort.ts';
+import type { IObservatoryStoragePort } from '../domain/ObservatoryPorts.ts';
+import type { ITelemetryBufferPort } from '../domain/ObservatoryPorts.ts';
 import { BudgetGuardService } from '../domain/services/BudgetGuardService.ts';
 import { ErrorFingerprinter } from '../domain/services/ErrorFingerprinter.ts';
 import { PrivacySanitizer } from '../domain/services/PrivacySanitizer.ts';
@@ -137,7 +137,7 @@ export class IngestBrowserTelemetryUseCase {
 
     const errInput = params.payload.error || {};
     const errorName = PrivacySanitizer.cleanToken(errInput.name) || 'BrowserError';
-    const rawMessage = errInput.message || 'Erro não especificado no navegador';
+    const rawMessage = errInput.message || 'Unspecified browser error';
     const sanitizedMessage = PrivacySanitizer.sanitizeDiagnosticText(rawMessage, 800);
     const normalizedMessage = ErrorFingerprinter.normalizeMessageForFingerprint(rawMessage);
     const fingerprint = ErrorFingerprinter.computeFingerprint({

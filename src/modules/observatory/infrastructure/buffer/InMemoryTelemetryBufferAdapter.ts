@@ -2,7 +2,7 @@ import type {
   BufferedCollectEvent,
   ITelemetryBufferPort,
   MonthlyBufferCounters,
-} from '../../domain/ports/ITelemetryBufferPort.ts';
+} from '../../domain/ObservatoryPorts.ts';
 
 /**
  * In-memory buffer adapter for unit/integration tests and local development without Upstash Redis.

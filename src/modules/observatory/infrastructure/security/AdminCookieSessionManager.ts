@@ -1,8 +1,8 @@
 import crypto from 'crypto';
 import type { IncomingMessage } from 'http';
 import type { AdminUserRecord } from '../../domain/entities/ObservatoryTypes.ts';
-import type { IObservatoryStoragePort } from '../../domain/ports/IObservatoryStoragePort.ts';
-import type { ITelemetryBufferPort } from '../../domain/ports/ITelemetryBufferPort.ts';
+import type { IObservatoryStoragePort } from '../../domain/ObservatoryPorts.ts';
+import type { ITelemetryBufferPort } from '../../domain/ObservatoryPorts.ts';
 import { PasswordHasher } from './PasswordHasher.ts';
 
 const COOKIE_NAME = 'yesode_admin_session';
@@ -80,7 +80,7 @@ export class AdminCookieSessionManager {
     const secret = await AdminCookieSessionManager.resolveSessionSecret(storage);
     if (!secret) {
       throw new Error(
-        'Segredo de assinatura de sessão indisponível (Neon DB ou OBSERVATORY_SESSION_SECRET).'
+        'Session signing secret unavailable (Neon DB or OBSERVATORY_SESSION_SECRET).'
       );
     }
 

@@ -1792,7 +1792,7 @@ var ResendEmailNotificationAdapter = class {
       return {
         ok: false,
         providerMessageId: null,
-        error: "RESEND_API_KEY n\xE3o configurada no servidor."
+        error: "RESEND_API_KEY is not configured on the server."
       };
     }
     try {
@@ -1806,7 +1806,7 @@ var ResendEmailNotificationAdapter = class {
         return {
           ok: false,
           providerMessageId: null,
-          error: response.error.message || "Erro retornado pela API do Resend."
+          error: response.error.message || "Resend API returned an error."
         };
       }
       return {
@@ -1818,7 +1818,7 @@ var ResendEmailNotificationAdapter = class {
       return {
         ok: false,
         providerMessageId: null,
-        error: err instanceof Error ? err.message : "Exce\xE7\xE3o de rede ao chamar Resend."
+        error: err instanceof Error ? err.message : "Network exception while calling Resend."
       };
     }
   }
@@ -2005,8 +2005,8 @@ var IncidentPolicy = class _IncidentPolicy {
           serviceSlug: check.serviceSlug,
           incidentKind: "service_unavailable",
           severity: "critical",
-          title: `[INDISPON\xCDVEL] ${check.serviceSlug} fora do ar`,
-          identifiedCause: check.failureReason || `HTTP status ${check.httpStatus ?? "timeout"} confirmado em ${effectiveFailures} verifica\xE7\xF5es consecutivas.`
+          title: `[UNAVAILABLE] ${check.serviceSlug} is down`,
+          identifiedCause: check.failureReason || `HTTP status ${check.httpStatus ?? "timeout"} confirmed across ${effectiveFailures} consecutive checks.`
         });
       }
     } else {
@@ -2020,8 +2020,8 @@ var IncidentPolicy = class _IncidentPolicy {
             serviceSlug: check.serviceSlug,
             incidentKind: "database_failure",
             severity: "critical",
-            title: `[FALHA DE BANCO] Comunica\xE7\xE3o com Postgres/Supabase falhou em ${check.serviceSlug}`,
-            identifiedCause: check.failureReason || `Probe de banco retornou status '${check.dbStatus}' (HTTP ${check.httpStatus ?? "N/A"}).`
+            title: `[DATABASE FAILURE] Postgres/Supabase communication failed on ${check.serviceSlug}`,
+            identifiedCause: check.failureReason || `Database probe returned status '${check.dbStatus}' (HTTP ${check.httpStatus ?? "N/A"}).`
           });
         }
       } else {
@@ -2036,8 +2036,8 @@ var IncidentPolicy = class _IncidentPolicy {
             serviceSlug: check.serviceSlug,
             incidentKind: "storage_failure",
             severity: "critical",
-            title: `[FALHA DE STORAGE] Erro no armazenamento em ${check.serviceSlug}`,
-            identifiedCause: check.failureReason || "Falha reportada na verifica\xE7\xE3o de storage externo."
+            title: `[STORAGE FAILURE] Storage error on ${check.serviceSlug}`,
+            identifiedCause: check.failureReason || "Failure reported on external storage check."
           });
         }
       } else {
@@ -2052,8 +2052,8 @@ var IncidentPolicy = class _IncidentPolicy {
         serviceSlug: check.serviceSlug,
         incidentKind: "high_latency",
         severity: "warning",
-        title: `[LAT\xCANCIA CR\xCDTICA] Degrada\xE7\xE3o de resposta em ${check.serviceSlug}`,
-        identifiedCause: `HTTP: ${check.httpLatencyMs ?? "N/A"}ms (crit ${settings.httpLatencyCritMs}ms) | Banco: ${check.dbLatencyMs ?? "N/A"}ms (crit ${settings.dbLatencyCritMs}ms).`
+        title: `[CRITICAL LATENCY] Response degradation on ${check.serviceSlug}`,
+        identifiedCause: `HTTP: ${check.httpLatencyMs ?? "N/A"}ms (crit ${settings.httpLatencyCritMs}ms) | DB: ${check.dbLatencyMs ?? "N/A"}ms (crit ${settings.dbLatencyCritMs}ms).`
       });
     } else if (!isUnavailable && !isDbError) {
       kindsToResolve.push("high_latency");
@@ -2061,18 +2061,18 @@ var IncidentPolicy = class _IncidentPolicy {
     return { shouldOpenOrConfirm, kindsToResolve };
   }
   static buildIncidentEmailHtml(params) {
-    const timestamp = (/* @__PURE__ */ new Date()).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
+    const timestamp = (/* @__PURE__ */ new Date()).toLocaleString("en-US", { timeZone: "America/Sao_Paulo" });
     const safeUrl = HtmlSanitizer.escape(params.dashboardUrl);
     if (params.mode === "manual_test") {
       return {
-        subject: "[YESODE OBSERVATORY] Teste de Entrega de Alertas (@yesode.com)",
+        subject: "[YESODE OBSERVATORY] Alert Delivery Test (@yesode.com)",
         html: _IncidentPolicy.wrapDarkGoldLayout({
-          badge: "TESTE DE ENTREGA",
+          badge: "DELIVERY TEST",
           badgeColor: "#C4A962",
-          title: "Canal de Alertas Operacional",
+          title: "Alert Channel Operational",
           bodyHtml: `
-            <p style="color:#D1D5DB;line-height:1.6;">Este e-mail confirma que a identidade <strong>alerts@yesode.com</strong> via Resend est\xE1 comunicando corretamente com os destinat\xE1rios configurados no Yesode Observatory.</p>
-            <p style="color:#9CA3AF;font-size:13px;">Data/Hora (BRT): <strong>${timestamp}</strong></p>
+            <p style="color:#D1D5DB;line-height:1.6;">This email confirms that <strong>alerts@yesode.com</strong> via Resend is communicating properly with the configured recipients in Yesode Observatory.</p>
+            <p style="color:#9CA3AF;font-size:13px;">Timestamp (BRT): <strong>${timestamp}</strong></p>
           `,
           dashboardUrl: safeUrl
         })
@@ -2085,17 +2085,17 @@ var IncidentPolicy = class _IncidentPolicy {
     if (params.mode === "recovered") {
       const durationMin = inc.durationSeconds !== null ? Math.max(1, Math.round(inc.durationSeconds / 60)) : 0;
       return {
-        subject: `[NORMALIZADO] ${inc.serviceSlug} recuperado (${inc.incidentKind})`,
+        subject: `[RECOVERED] ${inc.serviceSlug} restored (${inc.incidentKind})`,
         html: _IncidentPolicy.wrapDarkGoldLayout({
-          badge: "NORMALIZADO",
+          badge: "RECOVERED",
           badgeColor: "#34D399",
-          title: `Servi\xE7o Recuperado: ${safeService}`,
+          title: `Service Recovered: ${safeService}`,
           bodyHtml: `
-            <p style="color:#D1D5DB;line-height:1.6;">O incidente <strong>${safeTitle}</strong> foi encerrado automaticamente ap\xF3s confirma\xE7\xE3o de sa\xFAde operacional.</p>
+            <p style="color:#D1D5DB;line-height:1.6;">Incident <strong>${safeTitle}</strong> was automatically closed after operational health was confirmed.</p>
             <div style="background:#0B0D12;border:1px solid rgba(52,211,153,0.25);border-radius:10px;padding:16px;margin:16px 0;font-size:13px;color:#E5E7EB;">
-              <div><strong>Servi\xE7o:</strong> ${safeService}</div>
-              <div><strong>Dura\xE7\xE3o Total:</strong> ${durationMin} min (${inc.durationSeconds ?? 0}s)</div>
-              <div><strong>Normalizado em (BRT):</strong> ${timestamp}</div>
+              <div><strong>Service:</strong> ${safeService}</div>
+              <div><strong>Total Duration:</strong> ${durationMin} min (${inc.durationSeconds ?? 0}s)</div>
+              <div><strong>Recovered at (BRT):</strong> ${timestamp}</div>
             </div>
           `,
           dashboardUrl: safeUrl
@@ -2104,21 +2104,21 @@ var IncidentPolicy = class _IncidentPolicy {
     }
     const isCritical = inc.severity === "critical";
     return {
-      subject: `${isCritical ? "[CR\xCDTICO]" : "[ALERTA]"} ${inc.title}`,
+      subject: `${isCritical ? "[CRITICAL]" : "[ALERT]"} ${inc.title}`,
       html: _IncidentPolicy.wrapDarkGoldLayout({
         badge: inc.severity.toUpperCase(),
         badgeColor: isCritical ? "#F87171" : "#FBBF24",
         title: safeTitle,
         bodyHtml: `
-          <p style="color:#D1D5DB;line-height:1.6;">O Yesode Observatory detectou uma falha que requer aten\xE7\xE3o:</p>
+          <p style="color:#D1D5DB;line-height:1.6;">Yesode Observatory detected a failure that requires attention:</p>
           <div style="background:#0B0D12;border:1px solid rgba(248,113,113,0.28);border-radius:10px;padding:16px;margin:16px 0;font-size:13px;color:#E5E7EB;">
-            <div><strong>Aplica\xE7\xE3o:</strong> ${safeService}</div>
-            <div><strong>Tipo:</strong> ${HtmlSanitizer.escape(inc.incidentKind)}</div>
-            <div><strong>Causa Identificada:</strong> ${safeCause}</div>
-            <div><strong>Detectado em (BRT):</strong> ${timestamp}</div>
-            ${params.extraDetails ? `<div><strong>Detalhes:</strong> ${HtmlSanitizer.escape(params.extraDetails)}</div>` : ""}
+            <div><strong>Application:</strong> ${safeService}</div>
+            <div><strong>Type:</strong> ${HtmlSanitizer.escape(inc.incidentKind)}</div>
+            <div><strong>Identified Cause:</strong> ${safeCause}</div>
+            <div><strong>Detected at (BRT):</strong> ${timestamp}</div>
+            ${params.extraDetails ? `<div><strong>Details:</strong> ${HtmlSanitizer.escape(params.extraDetails)}</div>` : ""}
           </div>
-          <p style="color:#9CA3AF;font-size:12px;">Prote\xE7\xE3o anti-spam ativa: novas notifica\xE7\xF5es id\xEAnticas ficam suprimidas durante a janela de cooldown at\xE9 a normaliza\xE7\xE3o.</p>
+          <p style="color:#9CA3AF;font-size:12px;">Anti-spam protection active: identical notifications are suppressed during the cooldown window until recovery.</p>
         `,
         dashboardUrl: safeUrl
       })
@@ -2135,12 +2135,12 @@ var IncidentPolicy = class _IncidentPolicy {
           ${params.bodyHtml}
           <div style="margin-top:22px;">
             <a href="${params.dashboardUrl}" style="display:inline-block;padding:11px 18px;border-radius:10px;background:#C4A962;color:#0A0F1C;font-weight:700;font-size:13px;text-decoration:none;">
-              Abrir Yesode Observatory
+              Open Yesode Observatory
             </a>
           </div>
           <hr style="border:none;border-top:1px solid rgba(255,255,255,0.08);margin:24px 0 14px 0;" />
           <div style="font-size:11px;color:#6B7280;">
-            Yesode Monitor \u2022 alerts@yesode.com \u2022 Infraestrutura Zero-Budget Observability
+            Yesode Monitor \u2022 alerts@yesode.com \u2022 Zero-Budget Observability Infrastructure
           </div>
         </div>
       </div>
@@ -2197,7 +2197,7 @@ var AlertDispatcherService = class {
         reason: params.reason,
         deliveryStatus: "suppressed_daily_budget",
         providerMessageId: null,
-        providerError: `Or\xE7amento di\xE1rio (${settings.dailyEmailBudget} e-mails/dia) atingido para proteger leads comerciais.`
+        providerError: `Daily budget (${settings.dailyEmailBudget} emails/day) reached to protect commercial leads.`
       });
     }
     const sendResult = await this.notifier.sendEmail({
@@ -2244,7 +2244,7 @@ var AlertDispatcherService = class {
         senderEmail: sender,
         recipientEmail: recipients.join(", "),
         subject: emailContent.subject,
-        reason: "Recupera\xE7\xE3o detectada, por\xE9m cota di\xE1ria do Observatory atingida.",
+        reason: "Recovery detected, but Observatory daily email quota was reached.",
         deliveryStatus: "suppressed_daily_budget",
         providerMessageId: null,
         providerError: null
@@ -2262,7 +2262,7 @@ var AlertDispatcherService = class {
       senderEmail: sender,
       recipientEmail: recipients.join(", "),
       subject: emailContent.subject,
-      reason: `Normaliza\xE7\xE3o confirmada ap\xF3s ${incident.durationSeconds ?? 0}s.`,
+      reason: `Recovery confirmed after ${incident.durationSeconds ?? 0}s.`,
       deliveryStatus: sendResult.ok ? "sent" : "failed_provider",
       providerMessageId: sendResult.providerMessageId,
       providerError: sendResult.error
@@ -2322,20 +2322,20 @@ var BudgetGuardService = class {
     if (maxPercentUsed >= 90) {
       level = "survival_90";
       activeProtections.push(
-        "Pageviews e diagn\xF3sticos info/warning suspensos no /collect (mant\xE9m erros e health checks)",
-        "Sincroniza\xE7\xE3o hist\xF3rica legada do Moven pausada",
-        "Cache administrativo estendido para 120s"
+        "Pageviews and info/warning diagnostics suspended on /collect (errors and health checks remain active)",
+        "Legacy Moven historical sync paused",
+        "Admin cache extended to 120s"
       );
     } else if (maxPercentUsed >= 75) {
       level = "economic_75";
       activeProtections.push(
-        "Amostragem de 50% para pageviews no /collect",
-        "Eventos browser de severidade info descartados",
-        "Cache administrativo ativado (120s)"
+        "50% sampling applied to pageviews on /collect",
+        "Browser events with info severity discarded",
+        "Admin cache enabled (120s)"
       );
     } else if (maxPercentUsed >= 50) {
       level = "warning_50";
-      activeProtections.push("Alerta preventivo exibido no painel administrativo");
+      activeProtections.push("Preventive alert displayed in the admin dashboard");
     }
     return {
       level,
@@ -2603,7 +2603,7 @@ var IngestBrowserTelemetryUseCase = class {
     }
     const errInput = params.payload.error || {};
     const errorName = PrivacySanitizer.cleanToken(errInput.name) || "BrowserError";
-    const rawMessage = errInput.message || "Erro n\xE3o especificado no navegador";
+    const rawMessage = errInput.message || "Unspecified browser error";
     const sanitizedMessage = PrivacySanitizer.sanitizeDiagnosticText(rawMessage, 800);
     const normalizedMessage = ErrorFingerprinter.normalizeMessageForFingerprint(rawMessage);
     const fingerprint = ErrorFingerprinter.computeFingerprint({
@@ -2733,16 +2733,16 @@ var IngestServerEventUseCase = class {
         serviceSlug: input.service,
         incidentKind: "critical_server_error",
         severity: "critical",
-        title: `[ERRO CR\xCDTICO] ${errorName} em ${input.service}`,
-        identifiedCause: `${sanitizedMessage} (Rota: ${cleanRoute || "N/A"})`,
+        title: `[CRITICAL ERROR] ${errorName} on ${input.service}`,
+        identifiedCause: `${sanitizedMessage} (Route: ${cleanRoute || "N/A"})`,
         relatedErrorGroupId: group.id
       });
       incidentOpened = isNewlyOpened;
       await this.alerts.notifyIncidentOpenedOrConfirmed({
         incident,
         isNewlyOpened,
-        reason: `Exce\xE7\xE3o cr\xEDtica reportada via canal HMAC: ${sanitizedMessage}`,
-        extraDetails: `Ocorr\xEAncias acumuladas: ${group.occurrencesCount}`
+        reason: `Critical exception reported via HMAC channel: ${sanitizedMessage}`,
+        extraDetails: `Accumulated occurrences: ${group.occurrencesCount}`
       });
     }
     return {
@@ -2800,19 +2800,19 @@ var RunDailyRollupAndRetentionUseCase = class {
     const staleThresholdMs = settings.schedulerStaleMinutes * 6e4;
     const schedulerStale = !lastRun || Date.now() - Date.parse(lastRun.startedAt) > staleThresholdMs;
     if (schedulerStale) {
-      const lastLabel = lastRun ? lastRun.startedAt : "nenhuma execu\xE7\xE3o registrada";
+      const lastLabel = lastRun ? lastRun.startedAt : "no execution recorded";
       const { incident, isNewlyOpened } = await this.storage.openOrConfirmIncident({
         dedupKey: "yesode:scheduler_inactive",
         serviceSlug: "yesode",
         incidentKind: "scheduler_inactive",
         severity: "critical",
-        title: "[AGENDADOR INATIVO] Verifica\xE7\xF5es autom\xE1ticas n\xE3o executadas no prazo",
-        identifiedCause: `Nenhuma execu\xE7\xE3o do agendador nos \xFAltimos ${settings.schedulerStaleMinutes} min (\xFAltima: ${lastLabel}).`
+        title: "[SCHEDULER INACTIVE] Automated checks did not run on time",
+        identifiedCause: `No scheduler execution in the last ${settings.schedulerStaleMinutes} min (last: ${lastLabel}).`
       });
       await this.alerts.notifyIncidentOpenedOrConfirmed({
         incident,
         isNewlyOpened,
-        reason: "Detec\xE7\xE3o de agendador inativo pelo Guardi\xE3o Di\xE1rio."
+        reason: "Inactive scheduler detected by the Daily Guardian."
       });
     } else {
       const resolved = await this.storage.resolveOpenIncidentsByKind("yesode", ["scheduler_inactive"]);
@@ -3009,13 +3009,13 @@ var RunScheduledChecksUseCase = class {
             serviceSlug: "yesode",
             incidentKind: "high_latency",
             severity: "warning",
-            title: `[OR\xC7AMENTO 90%] Modo Prote\xE7\xE3o Ativado (${budget.maxPercentUsed}%)`,
-            identifiedCause: `Uso estimado pr\xF3ximo do teto gratuito (Neon ${budget.neonEstimatedCuhMonth}/${budget.neonCuhLimit} CU-h, Upstash ${budget.upstashCommandsMonth}/${budget.upstashCommandsLimit} cmds). Pageviews suspensos temporariamente; health checks preservados.`
+            title: `[BUDGET 90%] Protection Mode Enabled (${budget.maxPercentUsed}%)`,
+            identifiedCause: `Estimated usage near free-tier ceiling (Neon ${budget.neonEstimatedCuhMonth}/${budget.neonCuhLimit} CU-h, Upstash ${budget.upstashCommandsMonth}/${budget.upstashCommandsLimit} cmds). Pageviews temporarily suspended; health checks preserved.`
           });
           await this.alerts.notifyIncidentOpenedOrConfirmed({
             incident,
             isNewlyOpened,
-            reason: "Prote\xE7\xE3o autom\xE1tica de or\xE7amento gratuito (90%)."
+            reason: "Automatic free-tier budget protection (90%)."
           });
           await this.buffer.markBudgetAlertSent(monthKey);
         }
@@ -3028,7 +3028,7 @@ var RunScheduledChecksUseCase = class {
         servicesChecked: enabledServices.length,
         failuresDetected,
         durationMs,
-        errorSummary: failuresDetected > 0 ? `${failuresDetected} servi\xE7o(s) apresentaram falha.` : null
+        errorSummary: failuresDetected > 0 ? `${failuresDetected} service(s) failed.` : null
       });
       return {
         runId: run.id,
@@ -3154,7 +3154,7 @@ var RunScheduledChecksUseCase = class {
         operatingMode: null,
         releaseVersion: null,
         failureReason: PrivacySanitizer.sanitizeDiagnosticText(
-          isTimeout ? "Timeout ap\xF3s 8000ms" : errMsg,
+          isTimeout ? "Timeout after 8000ms" : errMsg,
           400
         )
       };
@@ -3167,7 +3167,33 @@ var cachedRuntime = null;
 var cachedDbUrl = null;
 var cachedBuffer = null;
 function resolveNeonDatabaseUrl() {
-  return (process.env.OBSERVATORY_DATABASE_URL || process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.POSTGRES_PRISMA_URL || process.env.NEON_DATABASE_URL || "").trim();
+  const directCandidates = [
+    process.env.OBSERVATORY_DATABASE_URL,
+    process.env.DATABASE_URL,
+    process.env.POSTGRES_URL,
+    process.env.POSTGRES_PRISMA_URL,
+    process.env.NEON_DATABASE_URL,
+    process.env.STORAGE_DATABASE_URL,
+    process.env.STORAGE_POSTGRES_URL,
+    process.env.DATABASE_URL_UNPOOLED,
+    process.env.POSTGRES_URL_NON_POOLING
+  ];
+  for (const candidate of directCandidates) {
+    const trimmed = (candidate || "").trim();
+    if (trimmed.startsWith("postgres://") || trimmed.startsWith("postgresql://")) {
+      return trimmed;
+    }
+  }
+  for (const [key, val] of Object.entries(process.env)) {
+    if (!val) continue;
+    if (/(DATABASE_URL|POSTGRES_URL|NEON.*URL)$/i.test(key)) {
+      const trimmed = val.trim();
+      if (trimmed.startsWith("postgres://") || trimmed.startsWith("postgresql://")) {
+        return trimmed;
+      }
+    }
+  }
+  return "";
 }
 function getTelemetryBuffer() {
   const upstashUrl = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "").trim();
@@ -3187,7 +3213,7 @@ function getObservatoryRuntime() {
   const dbUrl = resolveNeonDatabaseUrl();
   if (!dbUrl) {
     throw new Error(
-      "Conex\xE3o Neon n\xE3o encontrada (defina DATABASE_URL ou OBSERVATORY_DATABASE_URL)."
+      "Neon database connection not found (set DATABASE_URL or OBSERVATORY_DATABASE_URL)."
     );
   }
   const buffer = getTelemetryBuffer();
@@ -3227,7 +3253,7 @@ function tryGetObservatoryStorage() {
   }
 }
 
-// src/api-handlers/health.ts
+// src/modules/observatory/infrastructure/http/healthHandler.ts
 async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
   res.setHeader("X-Content-Type-Options", "nosniff");

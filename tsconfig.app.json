@@ -24,15 +24,12 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
 
-    /* Paths alias */
+    /* Path aliases */
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
-      "@shared/*": ["./src/shared/*"],
       "@modules/*": ["./src/modules/*"],
-      "@page/*": ["./src/page/*"],
-      "@invite/*": ["./src/invite/*"],
-      "@admin/*": ["./src/admin/*"]
+      "@shared/*": ["./src/shared/*"]
     }
   },
   "include": ["src"]

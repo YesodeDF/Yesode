@@ -1,5 +1,5 @@
-import type { ILegacyAnalyticsSyncPort } from '../domain/ports/ILegacyAnalyticsSyncPort.ts';
-import type { IObservatoryStoragePort } from '../domain/ports/IObservatoryStoragePort.ts';
+import type { ILegacyAnalyticsSyncPort } from '../domain/ObservatoryPorts.ts';
+import type { IObservatoryStoragePort } from '../domain/ObservatoryPorts.ts';
 import type { AlertDispatcherService } from './AlertDispatcherService.ts';
 
 export class RunDailyRollupAndRetentionUseCase {
@@ -72,19 +72,19 @@ export class RunDailyRollupAndRetentionUseCase {
       !lastRun || Date.now() - Date.parse(lastRun.startedAt) > staleThresholdMs;
 
     if (schedulerStale) {
-      const lastLabel = lastRun ? lastRun.startedAt : 'nenhuma execução registrada';
+      const lastLabel = lastRun ? lastRun.startedAt : 'no execution recorded';
       const { incident, isNewlyOpened } = await this.storage.openOrConfirmIncident({
         dedupKey: 'yesode:scheduler_inactive',
         serviceSlug: 'yesode',
         incidentKind: 'scheduler_inactive',
         severity: 'critical',
-        title: '[AGENDADOR INATIVO] Verificações automáticas não executadas no prazo',
-        identifiedCause: `Nenhuma execução do agendador nos últimos ${settings.schedulerStaleMinutes} min (última: ${lastLabel}).`,
+        title: '[SCHEDULER INACTIVE] Automated checks did not run on time',
+        identifiedCause: `No scheduler execution in the last ${settings.schedulerStaleMinutes} min (last: ${lastLabel}).`,
       });
       await this.alerts.notifyIncidentOpenedOrConfirmed({
         incident,
         isNewlyOpened,
-        reason: 'Detecção de agendador inativo pelo Guardião Diário.',
+        reason: 'Inactive scheduler detected by the Daily Guardian.',
       });
     } else {
       const resolved = await this.storage.resolveOpenIncidentsByKind('yesode', ['scheduler_inactive']);

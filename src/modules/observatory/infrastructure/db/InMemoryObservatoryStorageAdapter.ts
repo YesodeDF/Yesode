@@ -27,7 +27,7 @@ import type {
   IObservatoryStoragePort,
   OpenOrConfirmIncidentInput,
   UpsertIncidentResult,
-} from '../../domain/ports/IObservatoryStoragePort.ts';
+} from '../../domain/ObservatoryPorts.ts';
 
 /**
  * In-memory test adapter implementing IObservatoryStoragePort for deterministic

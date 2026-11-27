@@ -15,20 +15,14 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
-      "@shared": path.resolve(__dirname, "./src/shared"),
-      "@modules": path.resolve(__dirname, "./src/modules"),
-      "@page": path.resolve(__dirname, "./src/page"),
-      "@invite": path.resolve(__dirname, "./src/invite"),
-      "@admin": path.resolve(__dirname, "./src/admin"),
+      '@': path.resolve(__dirname, './src'),
+      '@modules': path.resolve(__dirname, './src/modules'),
+      '@shared': path.resolve(__dirname, './src/shared'),
     },
   },
   server: {
     proxy: {
       '/api': 'http://localhost:3001',
     },
-  },
-  build: {
-    sourcemap: 'hidden',
   },
 })

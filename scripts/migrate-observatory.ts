@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import dotenv from 'dotenv';
 import { neon } from '@neondatabase/serverless';
+import { resolveNeonDatabaseUrl } from '../src/modules/observatory/application/ObservatoryContainer.ts';
 
 dotenv.config();
 
@@ -42,13 +43,7 @@ function splitSqlStatements(sqlContent: string): string[] {
 }
 
 async function main(): Promise<void> {
-  const databaseUrl = (
-    process.env.OBSERVATORY_DATABASE_URL ||
-    process.env.DATABASE_URL ||
-    process.env.POSTGRES_URL ||
-    process.env.NEON_DATABASE_URL ||
-    ''
-  ).trim();
+  const databaseUrl = resolveNeonDatabaseUrl();
   if (!databaseUrl) {
     throw new Error('DATABASE_URL or OBSERVATORY_DATABASE_URL is not configured in environment.');
   }

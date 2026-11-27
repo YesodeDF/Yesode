@@ -17,7 +17,7 @@ import {
   type StrategicPage,
   type SupportedLang,
   type ToolTab,
-} from '../src/modules/landing/domain/ToolRoutes.ts';
+} from '../src/modules/marketing/domain/SiteRoutes.ts';
 
 const PORT = 4173;
 const ORIGIN = `http://127.0.0.1:${PORT}`;

@@ -39,7 +39,7 @@ import type {
   IObservatoryStoragePort,
   OpenOrConfirmIncidentInput,
   UpsertIncidentResult,
-} from '../../domain/ports/IObservatoryStoragePort.ts';
+} from '../../domain/ObservatoryPorts.ts';
 
 type Row = Record<string, unknown>;
 

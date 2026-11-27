@@ -8,12 +8,14 @@ interface ApiEntry {
 }
 
 const ENTRIES: ApiEntry[] = [
-  { input: 'src/api-handlers/health.ts', output: 'api/health.js' },
-  { input: 'src/api-handlers/leads.ts', output: 'api/leads.js' },
-  { input: 'src/api-handlers/send-invite.ts', output: 'api/send-invite.js' },
-  { input: 'src/api-handlers/observatory/collect.ts', output: 'api/observatory/collect.js' },
-  { input: 'src/api-handlers/observatory/events.ts', output: 'api/observatory/events.js' },
-  { input: 'src/api-handlers/observatory/ops.ts', output: 'api/observatory/ops.js' },
+  { input: 'src/modules/observatory/infrastructure/http/healthHandler.ts', output: 'api/health.js' },
+  { input: 'src/modules/leads/infrastructure/http/leadsHandler.ts', output: 'api/leads.js' },
+  { input: 'src/modules/meetings/infrastructure/http/sendInviteHandler.ts', output: 'api/send-invite.js' },
+  { input: 'src/modules/free-tools/media-downloader/infrastructure/http/mediaInfoHandler.ts', output: 'api/media-info.js' },
+  { input: 'src/modules/free-tools/media-downloader/infrastructure/http/mediaDownloadHandler.ts', output: 'api/media-download.js' },
+  { input: 'src/modules/observatory/infrastructure/http/collectHandler.ts', output: 'api/observatory/collect.js' },
+  { input: 'src/modules/observatory/infrastructure/http/eventsHandler.ts', output: 'api/observatory/events.js' },
+  { input: 'src/modules/observatory/infrastructure/http/opsHandler.ts', output: 'api/observatory/ops.js' },
 ];
 
 async function main(): Promise<void> {

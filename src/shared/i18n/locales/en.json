@@ -516,28 +516,44 @@
         "title": "Enterprise Software Architecture Consulting",
         "problem": "Solves: slow delivery velocity, tight coupling, and production outages under peak load.",
         "desc": "Deep topology diagnosis, rich domain modeling (DDD), SLO/SLA error budgets, and actionable Architecture Decision Records (ADRs).",
-        "deliverables": ["Architectural Diagnosis", "DDD Domain Map", "ADRs & SLO Budget"]
+        "deliverables": [
+          "Architectural Diagnosis",
+          "DDD Domain Map",
+          "ADRs & SLO Budget"
+        ]
       },
       {
         "tag": "Modernization",
         "title": "Legacy System Modernization",
         "problem": "Solves: fragile core monoliths, high operational risk, and expensive maintenance cycles.",
         "desc": "Safe, progressive migration using the Strangler Fig pattern and event-driven meshes while keeping operations 100% online without risky big-bang rewrites.",
-        "deliverables": ["Incremental Extraction", "Contract Testing", "Zero-Downtime Migration"]
+        "deliverables": [
+          "Incremental Extraction",
+          "Contract Testing",
+          "Zero-Downtime Migration"
+        ]
       },
       {
         "tag": "Integration",
         "title": "Enterprise System Integration & Data Orchestration",
         "problem": "Solves: data silos across ERP, CRM, core banking, logistics, and omnichannel platforms.",
         "desc": "Event-driven backbones (Kafka, RabbitMQ) and idempotent APIs with real-time reconciliation and fault tolerance.",
-        "deliverables": ["Event-Driven Mesh", "Idempotent APIs", "OpenTelemetry Tracing"]
+        "deliverables": [
+          "Event-Driven Mesh",
+          "Idempotent APIs",
+          "OpenTelemetry Tracing"
+        ]
       },
       {
         "tag": "Platform & DevSecOps",
         "title": "Cloud Platform Engineering & DORA Metrics",
         "problem": "Solves: slow manual deployments, inflated cloud bills, and lack of executive visibility.",
         "desc": "Infrastructure as Code (Terraform, Kubernetes), deterministic Blue/Green CI/CD pipelines, and audited FinOps cost optimization.",
-        "deliverables": ["Blue/Green Pipelines", "DORA & FinOps Dashboards", "Zero-Trust Security"]
+        "deliverables": [
+          "Blue/Green Pipelines",
+          "DORA & FinOps Dashboards",
+          "Zero-Trust Security"
+        ]
       }
     ],
     "faq_title": "Frequently Asked Questions from CTOs & Engineering Leaders",
@@ -590,28 +606,44 @@
         "title": "Business Process Automation",
         "problem": "Solves: teams spending hours on manual data entry, spreadsheet reconciliation, and repetitive tasks.",
         "desc": "We map and automate financial workflows, billing, procurement, client onboarding, and executive reporting end-to-end.",
-        "deliverables": ["Automated Workflows", "Zero Manual Rework", "Real-Time Alerts"]
+        "deliverables": [
+          "Automated Workflows",
+          "Zero Manual Rework",
+          "Real-Time Alerts"
+        ]
       },
       {
         "tag": "Applied AI",
         "title": "Applied Artificial Intelligence with Measurable ROI",
         "problem": "Solves: slow lead triage, manual document review, and missed commercial opportunities.",
         "desc": "We deploy secure AI agents connected to your database, CRM, and WhatsApp for lead qualification, contract/invoice parsing, and assisted support.",
-        "deliverables": ["Secure AI Agents", "Internal Document RAG", "WhatsApp & CRM Sync"]
+        "deliverables": [
+          "Secure AI Agents",
+          "Internal Document RAG",
+          "WhatsApp & CRM Sync"
+        ]
       },
       {
         "tag": "System Integration",
         "title": "ERP, CRM & E-commerce Integration",
         "problem": "Solves: lost sales from mismatched inventory, duplicate data entry, and disconnected tools.",
         "desc": "We connect your ERP (SAP B1, NetSuite, TOTVS, Omie), CRM (HubSpot, Pipedrive, Salesforce), and payment gateways with automated two-way sync.",
-        "deliverables": ["Bi-Directional Sync", "Automated Reconciliation", "Health Monitoring"]
+        "deliverables": [
+          "Bi-Directional Sync",
+          "Automated Reconciliation",
+          "Health Monitoring"
+        ]
       },
       {
         "tag": "Custom Systems",
         "title": "Custom Business Management Systems & B2B Portals",
         "problem": "Solves: rigid off-the-shelf SaaS tools that don't fit your operations or charge per-user fees.",
         "desc": "We build custom internal platforms, client/supplier portals, and executive dashboards — 100% owned by your company.",
-        "deliverables": ["Web & Mobile Portals", "Zero Per-Seat Fees", "100% Your IP"]
+        "deliverables": [
+          "Web & Mobile Portals",
+          "Zero Per-Seat Fees",
+          "100% Your IP"
+        ]
       }
     ],
     "faq_title": "Frequently Asked Questions on Business Automation, AI & Custom Systems",
@@ -675,7 +707,13 @@
         "baseline": "Tightly coupled monolith sharing a single database across 14 modules, slow manual regression testing, 1 deploy per week, and a 14-day average lead time from commit to production.",
         "solution": "Applied the Strangler Fig pattern to extract Settlement, Reconciliation, and Risk into independent Go and TypeScript services with asynchronous Kafka contracts and automated Blue/Green CI/CD pipelines.",
         "measurement": "Measured continuously over 90 days post-migration via DORA telemetry in GitHub Actions and ArgoCD: deployment frequency rose to 32×/day and change lead time dropped 62% overall (reaching 3 hours for core services).",
-        "stack": ["Go", "TypeScript", "Apache Kafka", "PostgreSQL", "Kubernetes"]
+        "stack": [
+          "Go",
+          "TypeScript",
+          "Apache Kafka",
+          "PostgreSQL",
+          "Kubernetes"
+        ]
       },
       {
         "id": "healthtech-br",
@@ -688,7 +726,13 @@
         "baseline": "Direct N+1 queries hitting the primary relational database without distributed caching, no circuit breakers, and zero distributed tracing to isolate latency spikes.",
         "solution": "Re-engineered the read layer using CQRS, event-invalidated Redis caching, cursor-based pagination, composite PostgreSQL indexing, and full OpenTelemetry observability.",
         "measurement": "Verified via Prometheus and Grafana across 100% of production traffic over 6 consecutive months: p95 latency dropped from 1,200ms to 180ms (6.6× improvement) with zero SEV-1/SEV-2 incidents.",
-        "stack": ["TypeScript", "PostgreSQL", "Redis", "OpenTelemetry", "AWS ECS"]
+        "stack": [
+          "TypeScript",
+          "PostgreSQL",
+          "Redis",
+          "OpenTelemetry",
+          "AWS ECS"
+        ]
       },
       {
         "id": "retail-omnichannel",
@@ -701,7 +745,13 @@
         "baseline": "Point-to-point cronjob integrations and synchronous XML/REST calls without retry queues, dropping inventory updates during high-traffic promotional peaks.",
         "solution": "Built a real-time inventory reservation and reconciliation engine using Change Data Capture (CDC) and idempotent message queues, ensuring sub-second stock accuracy across all 140+ stores and warehouses.",
         "measurement": "Audited through financial billing vs. refund reports over 2 quarters: order cancellations due to inventory mismatch fell from 3.0% to 0.2% (-93%), directly recovering P&L margin.",
-        "stack": ["Node.js", "TypeScript", "RabbitMQ", "Redis", "REST & Webhooks"]
+        "stack": [
+          "Node.js",
+          "TypeScript",
+          "RabbitMQ",
+          "Redis",
+          "REST & Webhooks"
+        ]
       }
     ],
     "insights_eyebrow": "Technical Articles & Reference Guides",
@@ -1092,6 +1142,89 @@
       "file_size_exceeded": "Generated animated sticker must stay under 500 KB for WhatsApp.",
       "invalid_trim_interval": "Invalid trim time interval.",
       "sticker_domain_error": "Sticker validation error."
+    }
+  },
+  "meetings": {
+    "subtitle": "Generate and send branded meeting invitations to corporate clients.",
+    "form_title": "Invitation Details",
+    "client_name": "Client Name",
+    "client_name_placeholder": "e.g. Jane Doe",
+    "client_email": "Client Email",
+    "cc_email": "CC Email (optional)",
+    "subject": "Meeting Subject",
+    "default_subject": "Architecture & Technical Discovery Alignment",
+    "date": "Date",
+    "time": "Time",
+    "modality": "Modality",
+    "in_person": "In-Person",
+    "location": "Meeting Link or Address",
+    "agenda": "Agenda / Topics",
+    "default_agenda": "• Review operational context and architecture goals\n• Define technical scope and delivery milestones\n• Next steps",
+    "generate_btn": "Generate Invitation Preview",
+    "preview_title": "Invitation Preview",
+    "preview_subject": "Subject",
+    "empty_preview": "Fill out the form and click \"Generate Invitation Preview\" to inspect the email.",
+    "send_btn": "Send Official Email",
+    "sending": "Sending...",
+    "sent": "Invitation sent successfully!",
+    "send_error": "Failed to send invitation. Check server logs.",
+    "or_copy": "or copy formatted HTML",
+    "copy_btn": "Copy Rich HTML",
+    "copied": "Copied!",
+    "email": {
+      "subject_prefix": "[Yesode] Invitation:",
+      "headline": "Executive Meeting Invitation",
+      "greeting_prefix": "Hello",
+      "greeting_middle": "we confirm our",
+      "greeting_suffix": "session with Yesode Engineering.",
+      "date_label": "Date",
+      "time_label": "Time",
+      "location_label": "Location / Link",
+      "cta_label": "Confirm / Join Meeting",
+      "agenda_label": "Proposed Agenda",
+      "footer_text": "Yesode Software Engineering • Architecture & Critical Systems",
+      "tagline": "We build architecture, not templates."
+    }
+  },
+  "admin": {
+    "portalSubtitle": "Internal Operations Portal",
+    "nav": {
+      "overview": "Overview",
+      "observatory": "Observatory",
+      "meetings": "Meeting Invites",
+      "publicSite": "Public Site",
+      "logout": "Sign Out"
+    },
+    "dashboard": {
+      "title": "Yesode Operations Hub",
+      "welcome": "Signed in as {{email}}",
+      "observatoryTitle": "Observatory & Telemetry",
+      "observatoryDesc": "Real-time service health, browser errors, incidents, and Neon/Upstash budget.",
+      "meetingsTitle": "Meeting Invitations",
+      "meetingsDesc": "Generate and send branded executive meeting invites via Resend.",
+      "publicSiteTitle": "Public Website",
+      "publicSiteDesc": "Open the public Yesode landing page and free tools.",
+      "openModule": "Open module"
+    },
+    "auth": {
+      "setupTitle": "Configure Initial Access",
+      "loginTitle": "Internal Portal Sign In",
+      "restrictedTitle": "Restricted Access",
+      "setupSubtitle": "First access: set initial passwords in Neon Postgres.",
+      "loginSubtitle": "Email and password validated against Neon Postgres.",
+      "emailLabel": "Operator Email",
+      "passwordLabel": "Password",
+      "emailPlaceholder": "Yesode email",
+      "passwordPlaceholder": "Access password",
+      "initialPasswordPlaceholder": "Initial password (min. 10 chars)",
+      "required": "required",
+      "optional": "optional",
+      "setupAction": "Save to Neon & Sign In",
+      "loginAction": "Sign In",
+      "verifying": "Verifying...",
+      "setupFailed": "Failed to save initial access in Neon.",
+      "invalidCredentials": "Invalid email or password.",
+      "closeModal": "Close modal"
     }
   }
 }

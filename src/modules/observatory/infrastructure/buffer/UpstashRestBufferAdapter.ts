@@ -3,7 +3,7 @@ import type {
   BufferedCollectEvent,
   ITelemetryBufferPort,
   MonthlyBufferCounters,
-} from '../../domain/ports/ITelemetryBufferPort.ts';
+} from '../../domain/ObservatoryPorts.ts';
 
 /**
  * Upstash Redis REST adapter powered by @upstash/redis (zero TCP connections, 0 Neon CU-h).

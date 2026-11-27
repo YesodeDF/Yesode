@@ -22,19 +22,19 @@ export class PasswordHasher {
     if (trimmed.length < 10) {
       return {
         ok: false,
-        error: 'A senha precisa ter no mínimo 10 caracteres.',
+        error: 'Password must be at least 10 characters long.',
       };
     }
     if (trimmed.length > 128) {
       return {
         ok: false,
-        error: 'A senha excede o limite de 128 caracteres.',
+        error: 'Password exceeds the 128-character limit.',
       };
     }
     if (DISALLOWED_WEAK_PASSWORDS.has(trimmed.toLowerCase())) {
       return {
         ok: false,
-        error: 'Essa senha é fraca ou padrão conhecido. Escolha uma senha forte.',
+        error: 'This password is weak or commonly known. Please choose a stronger password.',
       };
     }
     const hasLetter = /[a-zA-Z]/.test(trimmed);
@@ -42,7 +42,7 @@ export class PasswordHasher {
     if (!hasLetter || !hasDigitOrSymbol) {
       return {
         ok: false,
-        error: 'Use letras combinadas com números ou símbolos.',
+        error: 'Combine letters with at least one number or symbol.',
       };
     }
     return { ok: true };

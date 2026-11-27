@@ -14,7 +14,7 @@ import {
   type AlternateLink,
   type StrategicPage,
   type ToolTab,
-} from '../src/modules/landing/domain/ToolRoutes.ts';
+} from '../src/modules/marketing/domain/SiteRoutes.ts';
 
 interface SitemapEntry {
   loc: string;

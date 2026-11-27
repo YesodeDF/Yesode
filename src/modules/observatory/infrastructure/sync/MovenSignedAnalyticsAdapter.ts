@@ -1,7 +1,7 @@
 import type {
   ILegacyAnalyticsSyncPort,
   LegacyDailyMetric,
-} from '../../domain/ports/ILegacyAnalyticsSyncPort.ts';
+} from '../../domain/ObservatoryPorts.ts';
 import { HmacRequestVerifier } from '../security/HmacRequestVerifier.ts';
 
 export class MovenSignedAnalyticsAdapter implements ILegacyAnalyticsSyncPort {

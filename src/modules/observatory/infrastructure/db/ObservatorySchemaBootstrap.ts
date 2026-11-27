@@ -1,5 +1,5 @@
 import { neon } from '@neondatabase/serverless';
-import type { ITelemetryBufferPort } from '../../domain/ports/ITelemetryBufferPort.ts';
+import type { ITelemetryBufferPort } from '../../domain/ObservatoryPorts.ts';
 
 let schemaVerifiedInMemory = false;
 

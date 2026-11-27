@@ -3,7 +3,7 @@ import type {
   IAlertNotificationPort,
   SendAlertEmailInput,
   SendAlertEmailResult,
-} from '../../domain/ports/IAlertNotificationPort.ts';
+} from '../../domain/ObservatoryPorts.ts';
 
 export class ResendEmailNotificationAdapter implements IAlertNotificationPort {
   private readonly apiKey: string;
@@ -19,7 +19,7 @@ export class ResendEmailNotificationAdapter implements IAlertNotificationPort {
       return {
         ok: false,
         providerMessageId: null,
-        error: 'RESEND_API_KEY não configurada no servidor.',
+        error: 'RESEND_API_KEY is not configured on the server.',
       };
     }
 
@@ -35,7 +35,7 @@ export class ResendEmailNotificationAdapter implements IAlertNotificationPort {
         return {
           ok: false,
           providerMessageId: null,
-          error: response.error.message || 'Erro retornado pela API do Resend.',
+          error: response.error.message || 'Resend API returned an error.',
         };
       }
 
@@ -48,7 +48,7 @@ export class ResendEmailNotificationAdapter implements IAlertNotificationPort {
       return {
         ok: false,
         providerMessageId: null,
-        error: err instanceof Error ? err.message : 'Exceção de rede ao chamar Resend.',
+        error: err instanceof Error ? err.message : 'Network exception while calling Resend.',
       };
     }
   }

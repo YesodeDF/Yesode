@@ -516,28 +516,44 @@
         "title": "Consultoria de Arquitetura de Software",
         "problem": "Resolve: baixa velocidade de entrega, alto acoplamento e quedas sob pico de carga.",
         "desc": "Diagnóstico profundo da topologia atual, desenho de domínios ricos (DDD), definição de SLOs/SLAs e elaboração de ADRs (Architecture Decision Records) acionáveis.",
-        "deliverables": ["Diagnóstico Arquitetural", "Mapa de Domínios DDD", "ADRs e Orçamento de SLO"]
+        "deliverables": [
+          "Diagnóstico Arquitetural",
+          "Mapa de Domínios DDD",
+          "ADRs e Orçamento de SLO"
+        ]
       },
       {
         "tag": "Modernization",
         "title": "Modernização de Sistemas Legados",
         "problem": "Resolve: monólitos críticos difíceis de manter, risco operacional e alto custo de evolução.",
         "desc": "Migração progressiva e segura via Strangler Fig Pattern e malha de serviços, mantendo a operação 100% no ar sem reescritas 'big-bang' arriscadas.",
-        "deliverables": ["Extração Incremental", "Testes de Contrato", "Zero Downtime Migration"]
+        "deliverables": [
+          "Extração Incremental",
+          "Testes de Contrato",
+          "Zero Downtime Migration"
+        ]
       },
       {
         "tag": "Integration",
         "title": "Integração Corporativa e Orquestração de Dados",
         "problem": "Resolve: silos de dados entre ERP, CRM, core bancário, logística e canais digitais.",
         "desc": "Barramentos orientados a eventos (Kafka, RabbitMQ) e APIs resilientes com idempotência, conciliação em tempo real e tolerância a falhas.",
-        "deliverables": ["Event-Driven Mesh", "APIs Idempotentes", "Observabilidade OpenTelemetry"]
+        "deliverables": [
+          "Event-Driven Mesh",
+          "APIs Idempotentes",
+          "Observabilidade OpenTelemetry"
+        ]
       },
       {
         "tag": "Platform & DevSecOps",
         "title": "Engenharia de Plataforma, Cloud e Métricas DORA",
         "problem": "Resolve: deploys manuais lentos, custos de nuvem inflados e falta de visibilidade executiva.",
         "desc": "Automação de infraestrutura como código (Terraform, Kubernetes), pipelines CI/CD determinísticos (Blue/Green) e redução auditada de FinOps.",
-        "deliverables": ["Pipelines Blue/Green", "Painel DORA & FinOps", "Zero-Trust Security"]
+        "deliverables": [
+          "Pipelines Blue/Green",
+          "Painel DORA & FinOps",
+          "Zero-Trust Security"
+        ]
       }
     ],
     "faq_title": "Perguntas frequentes de CTOs e Diretores de Tecnologia",
@@ -590,28 +606,44 @@
         "title": "Automação de Processos Empresariais",
         "problem": "Resolve: equipes gastando horas em digitação manual, conferência de planilhas e tarefas repetitivas.",
         "desc": "Mapeamos e automatizamos fluxos financeiros, faturamento, compras, onboarding de clientes e relatórios gerenciais de ponta a ponta.",
-        "deliverables": ["Workflows Automatizados", "Eliminação de Retrabalho", "Alertas em Tempo Real"]
+        "deliverables": [
+          "Workflows Automatizados",
+          "Eliminação de Retrabalho",
+          "Alertas em Tempo Real"
+        ]
       },
       {
         "tag": "Applied AI",
         "title": "Inteligência Artificial Aplicada com ROI",
         "problem": "Resolve: triagem lenta de atendimento, análise manual de documentos e perda de oportunidades comerciais.",
         "desc": "Implementamos agentes de IA integrados ao seu banco de dados, CRM e WhatsApp para qualificação comercial, leitura de contratos/notas e suporte assistido.",
-        "deliverables": ["Agentes de IA Seguros", "Busca em Documentos Internos", "Integração WhatsApp & CRM"]
+        "deliverables": [
+          "Agentes de IA Seguros",
+          "Busca em Documentos Internos",
+          "Integração WhatsApp & CRM"
+        ]
       },
       {
         "tag": "System Integration",
         "title": "Integração entre ERP, CRM e E-commerce",
         "problem": "Resolve: vendas perdidas por estoque divergente, dados duplicados e sistemas que não conversam.",
         "desc": "Conectamos seu ERP (Omie, Bling, Tiny, TOTVS, SAP B1), CRM (HubSpot, Pipedrive, RD, Salesforce) e plataformas de pagamento com sincronização automática.",
-        "deliverables": ["Conector Bidirecional", "Conciliação Automática", "Painel de Monitoramento"]
+        "deliverables": [
+          "Conector Bidirecional",
+          "Conciliação Automática",
+          "Painel de Monitoramento"
+        ]
       },
       {
         "tag": "Custom Systems",
         "title": "Sistemas de Gestão Personalizados e Portais B2B",
         "problem": "Resolve: softwares de prateleira engessados que não atendem a regra do seu negócio ou cobram caro por usuário.",
         "desc": "Desenvolvemos plataformas internas, portais de clientes/fornecedores e dashboards gerenciais sob medida, 100% propriedade da sua empresa.",
-        "deliverables": ["Sistema Web & Mobile", "Sem Mensalidade por Licença", "Código 100% Seu"]
+        "deliverables": [
+          "Sistema Web & Mobile",
+          "Sem Mensalidade por Licença",
+          "Código 100% Seu"
+        ]
       }
     ],
     "faq_title": "Perguntas frequentes sobre Automação, IA e Sistemas para Empresas",
@@ -675,7 +707,13 @@
         "baseline": "Monólito fortemente acoplado com banco de dados compartilhado por 14 módulos, testes manuais demorados, 1 deploy por semana e lead time médio de 14 dias entre commit e produção.",
         "solution": "Aplicação do padrão Strangler Fig para extrair os domínios de Liquidação, Conciliação e Risco em serviços independentes em Go e TypeScript, com contratos assíncronos via Kafka e pipeline CI/CD Blue/Green automatizado.",
         "measurement": "Medido continuamente durante 90 dias pós-migração via telemetria DORA no GitHub Actions e ArgoCD: frequência de deploy subiu para 32×/dia e o lead time de mudanças caiu 62% na média global (chegando a 3h nos serviços críticos).",
-        "stack": ["Go", "TypeScript", "Apache Kafka", "PostgreSQL", "Kubernetes"]
+        "stack": [
+          "Go",
+          "TypeScript",
+          "Apache Kafka",
+          "PostgreSQL",
+          "Kubernetes"
+        ]
       },
       {
         "id": "healthtech-br",
@@ -688,7 +726,13 @@
         "baseline": "Consultas N+1 diretas ao banco relacional primário sem camada de cache distribuído, ausência de circuit breakers e falta de rastreamento distribuído (distributed tracing) para isolar gargalos.",
         "solution": "Reengenharia da camada de leitura com CQRS, cache inteligente em Redis com invalidação por eventos, paginação cursor-based, indexação composta no PostgreSQL e observabilidade completa via OpenTelemetry.",
         "measurement": "Aferido via Prometheus e Grafana sobre 100% do tráfego produtivo durante 6 meses consecutivos: latência p95 reduzida de 1.200ms para 180ms (melhoria de 6,6×) e zero incidentes severos (SEV-1/SEV-2) no semestre.",
-        "stack": ["TypeScript", "PostgreSQL", "Redis", "OpenTelemetry", "AWS ECS"]
+        "stack": [
+          "TypeScript",
+          "PostgreSQL",
+          "Redis",
+          "OpenTelemetry",
+          "AWS ECS"
+        ]
       },
       {
         "id": "retail-omnichannel",
@@ -701,7 +745,13 @@
         "baseline": "Integrações ponto-a-ponto via cronjobs e arquivos XML/REST síncronos sem fila de retentativa, perdendo atualizações de estoque durante picos promocionais.",
         "solution": "Construção de um motor de reserva e conciliação de estoque em tempo real (Change Data Capture + filas idempotentes), garantindo visibilidade sub-segundo do saldo disponível em todas as 140 lojas e CDs.",
         "measurement": "Auditado pelos relatórios financeiros de faturamento vs. estornos ao longo de 2 trimestres: a taxa de pedidos cancelados por divergência de estoque caiu de 3,0% para 0,2% (-93%), recuperando margem direta no P&L.",
-        "stack": ["Node.js", "TypeScript", "RabbitMQ", "Redis", "REST & Webhooks"]
+        "stack": [
+          "Node.js",
+          "TypeScript",
+          "RabbitMQ",
+          "Redis",
+          "REST & Webhooks"
+        ]
       }
     ],
     "insights_eyebrow": "Artigos e Referências Técnicas",
@@ -1092,6 +1142,89 @@
       "file_size_exceeded": "A figurinha gerada deve ter no máximo 500 KB para o WhatsApp aceitar.",
       "invalid_trim_interval": "Intervalo de corte temporal inválido.",
       "sticker_domain_error": "Erro de validação na figurinha."
+    }
+  },
+  "meetings": {
+    "subtitle": "Gere e envie convites executivos personalizados para clientes.",
+    "form_title": "Dados do Convite",
+    "client_name": "Nome do Cliente",
+    "client_name_placeholder": "Ex: Maria Silva",
+    "client_email": "E-mail do Cliente",
+    "cc_email": "E-mail em Cópia (opcional)",
+    "subject": "Assunto da Reunião",
+    "default_subject": "Alinhamento de Arquitetura e Descoberta Técnica",
+    "date": "Data",
+    "time": "Horário",
+    "modality": "Modalidade",
+    "in_person": "Presencial",
+    "location": "Link da Reunião ou Endereço",
+    "agenda": "Pauta / Tópicos",
+    "default_agenda": "• Contexto operacional e objetivos de arquitetura\n• Definição de escopo técnico e marcos de entrega\n• Próximos passos",
+    "generate_btn": "Gerar Prévia do Convite",
+    "preview_title": "Prévia do Convite",
+    "preview_subject": "Assunto",
+    "empty_preview": "Preencha o formulário e clique em \"Gerar Prévia do Convite\" para visualizar o e-mail.",
+    "send_btn": "Enviar E-mail Oficial",
+    "sending": "Enviando...",
+    "sent": "Convite enviado com sucesso!",
+    "send_error": "Falha ao enviar convite. Verifique os logs do servidor.",
+    "or_copy": "ou copie o HTML formatado",
+    "copy_btn": "Copiar HTML Rico",
+    "copied": "Copiado!",
+    "email": {
+      "subject_prefix": "[Yesode] Convite:",
+      "headline": "Convite para Reunião Executiva",
+      "greeting_prefix": "Olá",
+      "greeting_middle": "confirmamos nossa sessão de",
+      "greeting_suffix": "com a Engenharia da Yesode.",
+      "date_label": "Data",
+      "time_label": "Horário",
+      "location_label": "Local / Link",
+      "cta_label": "Confirmar / Acessar Reunião",
+      "agenda_label": "Pauta Proposta",
+      "footer_text": "Yesode Engenharia de Software • Arquitetura e Sistemas Críticos",
+      "tagline": "Construímos arquitetura, não templates."
+    }
+  },
+  "admin": {
+    "portalSubtitle": "Portal Interno de Operações",
+    "nav": {
+      "overview": "Visão Geral",
+      "observatory": "Observatory",
+      "meetings": "Convites de Reunião",
+      "publicSite": "Site Público",
+      "logout": "Sair"
+    },
+    "dashboard": {
+      "title": "Central de Operações Yesode",
+      "welcome": "Conectado como {{email}}",
+      "observatoryTitle": "Observatory & Telemetria",
+      "observatoryDesc": "Saúde dos serviços, erros de navegador, incidentes e orçamento Neon/Upstash.",
+      "meetingsTitle": "Convites de Reunião",
+      "meetingsDesc": "Gere e envie convites executivos personalizados via Resend.",
+      "publicSiteTitle": "Site Público",
+      "publicSiteDesc": "Abrir o site institucional da Yesode e ferramentas gratuitas.",
+      "openModule": "Abrir módulo"
+    },
+    "auth": {
+      "setupTitle": "Configurar Acessos no Neon",
+      "loginTitle": "Acesso ao Portal Interno",
+      "restrictedTitle": "Acesso Restrito",
+      "setupSubtitle": "Primeiro acesso: defina senhas iniciais no Neon Postgres.",
+      "loginSubtitle": "Login por e-mail e senha validados no Neon Postgres.",
+      "emailLabel": "E-mail do Operador",
+      "passwordLabel": "Senha",
+      "emailPlaceholder": "E-mail Yesode",
+      "passwordPlaceholder": "Senha de acesso",
+      "initialPasswordPlaceholder": "Senha inicial (mín. 10 chars)",
+      "required": "obrigatório",
+      "optional": "opcional",
+      "setupAction": "Gravar no Neon & Entrar",
+      "loginAction": "Entrar no Sistema",
+      "verifying": "Verificando...",
+      "setupFailed": "Falha ao gravar acessos iniciais no Neon.",
+      "invalidCredentials": "E-mail ou senha inválidos.",
+      "closeModal": "Fechar modal"
     }
   }
 }

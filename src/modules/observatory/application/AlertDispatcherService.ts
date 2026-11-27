@@ -2,8 +2,8 @@ import type {
   IncidentRecord,
   NotificationLogRecord,
 } from '../domain/entities/ObservatoryTypes.ts';
-import type { IAlertNotificationPort } from '../domain/ports/IAlertNotificationPort.ts';
-import type { IObservatoryStoragePort } from '../domain/ports/IObservatoryStoragePort.ts';
+import type { IAlertNotificationPort } from '../domain/ObservatoryPorts.ts';
+import type { IObservatoryStoragePort } from '../domain/ObservatoryPorts.ts';
 import { IncidentPolicy } from '../domain/services/IncidentPolicy.ts';
 
 export class AlertDispatcherService {
@@ -75,7 +75,7 @@ export class AlertDispatcherService {
         reason: params.reason,
         deliveryStatus: 'suppressed_daily_budget',
         providerMessageId: null,
-        providerError: `Orçamento diário (${settings.dailyEmailBudget} e-mails/dia) atingido para proteger leads comerciais.`,
+        providerError: `Daily budget (${settings.dailyEmailBudget} emails/day) reached to protect commercial leads.`,
       });
     }
 
@@ -132,7 +132,7 @@ export class AlertDispatcherService {
         senderEmail: sender,
         recipientEmail: recipients.join(', '),
         subject: emailContent.subject,
-        reason: 'Recuperação detectada, porém cota diária do Observatory atingida.',
+        reason: 'Recovery detected, but Observatory daily email quota was reached.',
         deliveryStatus: 'suppressed_daily_budget',
         providerMessageId: null,
         providerError: null,
@@ -152,7 +152,7 @@ export class AlertDispatcherService {
       senderEmail: sender,
       recipientEmail: recipients.join(', '),
       subject: emailContent.subject,
-      reason: `Normalização confirmada após ${incident.durationSeconds ?? 0}s.`,
+      reason: `Recovery confirmed after ${incident.durationSeconds ?? 0}s.`,
       deliveryStatus: sendResult.ok ? 'sent' : 'failed_provider',
       providerMessageId: sendResult.providerMessageId,
       providerError: sendResult.error,

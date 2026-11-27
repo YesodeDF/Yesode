@@ -1,4 +1,4 @@
-import { RateLimitExceededError } from '../domain/exceptions/SecurityErrors.ts';
+import { RateLimitExceededError } from '../domain/SecurityErrors.ts';
 
 interface RateLimitRecord {
   timestamps: number[];

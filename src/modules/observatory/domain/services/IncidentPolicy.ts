@@ -63,10 +63,10 @@ export class IncidentPolicy {
           serviceSlug: check.serviceSlug,
           incidentKind: 'service_unavailable',
           severity: 'critical',
-          title: `[INDISPONÍVEL] ${check.serviceSlug} fora do ar`,
+          title: `[UNAVAILABLE] ${check.serviceSlug} is down`,
           identifiedCause:
             check.failureReason ||
-            `HTTP status ${check.httpStatus ?? 'timeout'} confirmado em ${effectiveFailures} verificações consecutivas.`,
+            `HTTP status ${check.httpStatus ?? 'timeout'} confirmed across ${effectiveFailures} consecutive checks.`,
         });
       }
     } else {
@@ -81,10 +81,10 @@ export class IncidentPolicy {
             serviceSlug: check.serviceSlug,
             incidentKind: 'database_failure',
             severity: 'critical',
-            title: `[FALHA DE BANCO] Comunicação com Postgres/Supabase falhou em ${check.serviceSlug}`,
+            title: `[DATABASE FAILURE] Postgres/Supabase communication failed on ${check.serviceSlug}`,
             identifiedCause:
               check.failureReason ||
-              `Probe de banco retornou status '${check.dbStatus}' (HTTP ${check.httpStatus ?? 'N/A'}).`,
+              `Database probe returned status '${check.dbStatus}' (HTTP ${check.httpStatus ?? 'N/A'}).`,
           });
         }
       } else {
@@ -100,8 +100,8 @@ export class IncidentPolicy {
             serviceSlug: check.serviceSlug,
             incidentKind: 'storage_failure',
             severity: 'critical',
-            title: `[FALHA DE STORAGE] Erro no armazenamento em ${check.serviceSlug}`,
-            identifiedCause: check.failureReason || 'Falha reportada na verificação de storage externo.',
+            title: `[STORAGE FAILURE] Storage error on ${check.serviceSlug}`,
+            identifiedCause: check.failureReason || 'Failure reported on external storage check.',
           });
         }
       } else {
@@ -120,8 +120,8 @@ export class IncidentPolicy {
         serviceSlug: check.serviceSlug,
         incidentKind: 'high_latency',
         severity: 'warning',
-        title: `[LATÊNCIA CRÍTICA] Degradação de resposta em ${check.serviceSlug}`,
-        identifiedCause: `HTTP: ${check.httpLatencyMs ?? 'N/A'}ms (crit ${settings.httpLatencyCritMs}ms) | Banco: ${check.dbLatencyMs ?? 'N/A'}ms (crit ${settings.dbLatencyCritMs}ms).`,
+        title: `[CRITICAL LATENCY] Response degradation on ${check.serviceSlug}`,
+        identifiedCause: `HTTP: ${check.httpLatencyMs ?? 'N/A'}ms (crit ${settings.httpLatencyCritMs}ms) | DB: ${check.dbLatencyMs ?? 'N/A'}ms (crit ${settings.dbLatencyCritMs}ms).`,
       });
     } else if (!isUnavailable && !isDbError) {
       kindsToResolve.push('high_latency');
@@ -136,19 +136,19 @@ export class IncidentPolicy {
     dashboardUrl: string;
     extraDetails?: string;
   }): { subject: string; html: string } {
-    const timestamp = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+    const timestamp = new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' });
     const safeUrl = HtmlSanitizer.escape(params.dashboardUrl);
 
     if (params.mode === 'manual_test') {
       return {
-        subject: '[YESODE OBSERVATORY] Teste de Entrega de Alertas (@yesode.com)',
+        subject: '[YESODE OBSERVATORY] Alert Delivery Test (@yesode.com)',
         html: IncidentPolicy.wrapDarkGoldLayout({
-          badge: 'TESTE DE ENTREGA',
+          badge: 'DELIVERY TEST',
           badgeColor: '#C4A962',
-          title: 'Canal de Alertas Operacional',
+          title: 'Alert Channel Operational',
           bodyHtml: `
-            <p style="color:#D1D5DB;line-height:1.6;">Este e-mail confirma que a identidade <strong>alerts@yesode.com</strong> via Resend está comunicando corretamente com os destinatários configurados no Yesode Observatory.</p>
-            <p style="color:#9CA3AF;font-size:13px;">Data/Hora (BRT): <strong>${timestamp}</strong></p>
+            <p style="color:#D1D5DB;line-height:1.6;">This email confirms that <strong>alerts@yesode.com</strong> via Resend is communicating properly with the configured recipients in Yesode Observatory.</p>
+            <p style="color:#9CA3AF;font-size:13px;">Timestamp (BRT): <strong>${timestamp}</strong></p>
           `,
           dashboardUrl: safeUrl,
         }),
@@ -163,17 +163,17 @@ export class IncidentPolicy {
     if (params.mode === 'recovered') {
       const durationMin = inc.durationSeconds !== null ? Math.max(1, Math.round(inc.durationSeconds / 60)) : 0;
       return {
-        subject: `[NORMALIZADO] ${inc.serviceSlug} recuperado (${inc.incidentKind})`,
+        subject: `[RECOVERED] ${inc.serviceSlug} restored (${inc.incidentKind})`,
         html: IncidentPolicy.wrapDarkGoldLayout({
-          badge: 'NORMALIZADO',
+          badge: 'RECOVERED',
           badgeColor: '#34D399',
-          title: `Serviço Recuperado: ${safeService}`,
+          title: `Service Recovered: ${safeService}`,
           bodyHtml: `
-            <p style="color:#D1D5DB;line-height:1.6;">O incidente <strong>${safeTitle}</strong> foi encerrado automaticamente após confirmação de saúde operacional.</p>
+            <p style="color:#D1D5DB;line-height:1.6;">Incident <strong>${safeTitle}</strong> was automatically closed after operational health was confirmed.</p>
             <div style="background:#0B0D12;border:1px solid rgba(52,211,153,0.25);border-radius:10px;padding:16px;margin:16px 0;font-size:13px;color:#E5E7EB;">
-              <div><strong>Serviço:</strong> ${safeService}</div>
-              <div><strong>Duração Total:</strong> ${durationMin} min (${inc.durationSeconds ?? 0}s)</div>
-              <div><strong>Normalizado em (BRT):</strong> ${timestamp}</div>
+              <div><strong>Service:</strong> ${safeService}</div>
+              <div><strong>Total Duration:</strong> ${durationMin} min (${inc.durationSeconds ?? 0}s)</div>
+              <div><strong>Recovered at (BRT):</strong> ${timestamp}</div>
             </div>
           `,
           dashboardUrl: safeUrl,
@@ -183,21 +183,21 @@ export class IncidentPolicy {
 
     const isCritical = inc.severity === 'critical';
     return {
-      subject: `${isCritical ? '[CRÍTICO]' : '[ALERTA]'} ${inc.title}`,
+      subject: `${isCritical ? '[CRITICAL]' : '[ALERT]'} ${inc.title}`,
       html: IncidentPolicy.wrapDarkGoldLayout({
         badge: inc.severity.toUpperCase(),
         badgeColor: isCritical ? '#F87171' : '#FBBF24',
         title: safeTitle,
         bodyHtml: `
-          <p style="color:#D1D5DB;line-height:1.6;">O Yesode Observatory detectou uma falha que requer atenção:</p>
+          <p style="color:#D1D5DB;line-height:1.6;">Yesode Observatory detected a failure that requires attention:</p>
           <div style="background:#0B0D12;border:1px solid rgba(248,113,113,0.28);border-radius:10px;padding:16px;margin:16px 0;font-size:13px;color:#E5E7EB;">
-            <div><strong>Aplicação:</strong> ${safeService}</div>
-            <div><strong>Tipo:</strong> ${HtmlSanitizer.escape(inc.incidentKind)}</div>
-            <div><strong>Causa Identificada:</strong> ${safeCause}</div>
-            <div><strong>Detectado em (BRT):</strong> ${timestamp}</div>
-            ${params.extraDetails ? `<div><strong>Detalhes:</strong> ${HtmlSanitizer.escape(params.extraDetails)}</div>` : ''}
+            <div><strong>Application:</strong> ${safeService}</div>
+            <div><strong>Type:</strong> ${HtmlSanitizer.escape(inc.incidentKind)}</div>
+            <div><strong>Identified Cause:</strong> ${safeCause}</div>
+            <div><strong>Detected at (BRT):</strong> ${timestamp}</div>
+            ${params.extraDetails ? `<div><strong>Details:</strong> ${HtmlSanitizer.escape(params.extraDetails)}</div>` : ''}
           </div>
-          <p style="color:#9CA3AF;font-size:12px;">Proteção anti-spam ativa: novas notificações idênticas ficam suprimidas durante a janela de cooldown até a normalização.</p>
+          <p style="color:#9CA3AF;font-size:12px;">Anti-spam protection active: identical notifications are suppressed during the cooldown window until recovery.</p>
         `,
         dashboardUrl: safeUrl,
       }),
@@ -221,12 +221,12 @@ export class IncidentPolicy {
           ${params.bodyHtml}
           <div style="margin-top:22px;">
             <a href="${params.dashboardUrl}" style="display:inline-block;padding:11px 18px;border-radius:10px;background:#C4A962;color:#0A0F1C;font-weight:700;font-size:13px;text-decoration:none;">
-              Abrir Yesode Observatory
+              Open Yesode Observatory
             </a>
           </div>
           <hr style="border:none;border-top:1px solid rgba(255,255,255,0.08);margin:24px 0 14px 0;" />
           <div style="font-size:11px;color:#6B7280;">
-            Yesode Monitor • alerts@yesode.com • Infraestrutura Zero-Budget Observability
+            Yesode Monitor • alerts@yesode.com • Zero-Budget Observability Infrastructure
           </div>
         </div>
       </div>

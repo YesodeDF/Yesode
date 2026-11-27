@@ -3,7 +3,7 @@ import type {
   ServiceSlug,
   Severity,
 } from '../domain/entities/ObservatoryTypes.ts';
-import type { IObservatoryStoragePort } from '../domain/ports/IObservatoryStoragePort.ts';
+import type { IObservatoryStoragePort } from '../domain/ObservatoryPorts.ts';
 import { ErrorFingerprinter } from '../domain/services/ErrorFingerprinter.ts';
 import { PrivacySanitizer } from '../domain/services/PrivacySanitizer.ts';
 import type { AlertDispatcherService } from './AlertDispatcherService.ts';
@@ -84,8 +84,8 @@ export class IngestServerEventUseCase {
         serviceSlug: input.service,
         incidentKind: 'critical_server_error',
         severity: 'critical',
-        title: `[ERRO CRÍTICO] ${errorName} em ${input.service}`,
-        identifiedCause: `${sanitizedMessage} (Rota: ${cleanRoute || 'N/A'})`,
+        title: `[CRITICAL ERROR] ${errorName} on ${input.service}`,
+        identifiedCause: `${sanitizedMessage} (Route: ${cleanRoute || 'N/A'})`,
         relatedErrorGroupId: group.id,
       });
 
@@ -93,8 +93,8 @@ export class IngestServerEventUseCase {
       await this.alerts.notifyIncidentOpenedOrConfirmed({
         incident,
         isNewlyOpened,
-        reason: `Exceção crítica reportada via canal HMAC: ${sanitizedMessage}`,
-        extraDetails: `Ocorrências acumuladas: ${group.occurrencesCount}`,
+        reason: `Critical exception reported via HMAC channel: ${sanitizedMessage}`,
+        extraDetails: `Accumulated occurrences: ${group.occurrencesCount}`,
       });
     }
 

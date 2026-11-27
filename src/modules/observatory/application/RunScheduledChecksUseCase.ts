@@ -9,9 +9,9 @@ import type {
   TriggerType,
   VisitRecordInsert,
 } from '../domain/entities/ObservatoryTypes.ts';
-import type { ILegacyAnalyticsSyncPort } from '../domain/ports/ILegacyAnalyticsSyncPort.ts';
-import type { IObservatoryStoragePort } from '../domain/ports/IObservatoryStoragePort.ts';
-import type { ITelemetryBufferPort } from '../domain/ports/ITelemetryBufferPort.ts';
+import type { ILegacyAnalyticsSyncPort } from '../domain/ObservatoryPorts.ts';
+import type { IObservatoryStoragePort } from '../domain/ObservatoryPorts.ts';
+import type { ITelemetryBufferPort } from '../domain/ObservatoryPorts.ts';
 import { BudgetGuardService } from '../domain/services/BudgetGuardService.ts';
 import { ErrorFingerprinter } from '../domain/services/ErrorFingerprinter.ts';
 import { IncidentPolicy } from '../domain/services/IncidentPolicy.ts';
@@ -256,13 +256,13 @@ export class RunScheduledChecksUseCase {
             serviceSlug: 'yesode',
             incidentKind: 'high_latency',
             severity: 'warning',
-            title: `[ORÇAMENTO 90%] Modo Proteção Ativado (${budget.maxPercentUsed}%)`,
-            identifiedCause: `Uso estimado próximo do teto gratuito (Neon ${budget.neonEstimatedCuhMonth}/${budget.neonCuhLimit} CU-h, Upstash ${budget.upstashCommandsMonth}/${budget.upstashCommandsLimit} cmds). Pageviews suspensos temporariamente; health checks preservados.`,
+            title: `[BUDGET 90%] Protection Mode Enabled (${budget.maxPercentUsed}%)`,
+            identifiedCause: `Estimated usage near free-tier ceiling (Neon ${budget.neonEstimatedCuhMonth}/${budget.neonCuhLimit} CU-h, Upstash ${budget.upstashCommandsMonth}/${budget.upstashCommandsLimit} cmds). Pageviews temporarily suspended; health checks preserved.`,
           });
           await this.alerts.notifyIncidentOpenedOrConfirmed({
             incident,
             isNewlyOpened,
-            reason: 'Proteção automática de orçamento gratuito (90%).',
+            reason: 'Automatic free-tier budget protection (90%).',
           });
           await this.buffer.markBudgetAlertSent(monthKey);
         }
@@ -277,7 +277,7 @@ export class RunScheduledChecksUseCase {
         servicesChecked: enabledServices.length,
         failuresDetected,
         durationMs,
-        errorSummary: failuresDetected > 0 ? `${failuresDetected} serviço(s) apresentaram falha.` : null,
+        errorSummary: failuresDetected > 0 ? `${failuresDetected} service(s) failed.` : null,
       });
 
       return {
@@ -464,7 +464,7 @@ export class RunScheduledChecksUseCase {
         operatingMode: null,
         releaseVersion: null,
         failureReason: PrivacySanitizer.sanitizeDiagnosticText(
-          isTimeout ? 'Timeout após 8000ms' : errMsg,
+          isTimeout ? 'Timeout after 8000ms' : errMsg,
           400
         ),
       };

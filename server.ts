@@ -5,28 +5,28 @@ import nodemailer from 'nodemailer';
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { Lead } from './src/modules/leads/domain/entities/Lead.ts';
-import { DomainError } from './src/modules/leads/domain/exceptions/LeadErrors.ts';
+import { Lead } from './src/modules/leads/domain/Lead.ts';
+import { DomainError } from './src/modules/leads/domain/LeadErrors.ts';
 import { InMemoryRateLimiter } from './src/modules/security/infrastructure/InMemoryRateLimiter.ts';
-import { BotTrapValidator } from './src/modules/security/domain/services/BotTrapValidator.ts';
+import { BotTrapValidator } from './src/modules/security/domain/BotTrapValidator.ts';
 import { HtmlSanitizer } from './src/modules/security/infrastructure/HtmlSanitizer.ts';
 import { AdminAuthGuard } from './src/modules/security/infrastructure/AdminAuthGuard.ts';
 import { getObservatoryRuntime } from './src/modules/observatory/application/ObservatoryContainer.ts';
-import { SecurityError, RateLimitExceededError, UnauthorizedError } from './src/modules/security/domain/exceptions/SecurityErrors.ts';
+import { SecurityError, RateLimitExceededError, UnauthorizedError } from './src/modules/security/domain/SecurityErrors.ts';
 import {
   MediaCompatibilityProfile,
   type DownloadFormat,
   type DownloadProfile,
-} from './src/modules/media-downloader/domain/value-objects/MediaCompatibilityProfile.ts';
-import { MediaSourceUrl } from './src/modules/media-downloader/domain/value-objects/MediaSourceUrl.ts';
-import { YtDlpExtractorService } from './src/modules/media-downloader/infrastructure/YtDlpExtractorService.ts';
-import { ServerlessMediaExtractor } from './src/modules/media-downloader/infrastructure/ServerlessMediaExtractor.ts';
+} from './src/modules/free-tools/media-downloader/domain/value-objects/MediaCompatibilityProfile.ts';
+import { MediaSourceUrl } from './src/modules/free-tools/media-downloader/domain/value-objects/MediaSourceUrl.ts';
+import { YtDlpExtractorService } from './src/modules/free-tools/media-downloader/infrastructure/YtDlpExtractorService.ts';
+import { ServerlessMediaExtractor } from './src/modules/free-tools/media-downloader/infrastructure/ServerlessMediaExtractor.ts';
 import fs from 'fs';
 import { Readable } from 'stream';
-import healthHandler from './src/api-handlers/health.ts';
-import observatoryCollectHandler from './src/api-handlers/observatory/collect.ts';
-import observatoryEventsHandler from './src/api-handlers/observatory/events.ts';
-import observatoryOpsHandler from './src/api-handlers/observatory/ops.ts';
+import healthHandler from './src/modules/observatory/infrastructure/http/healthHandler.ts';
+import observatoryCollectHandler from './src/modules/observatory/infrastructure/http/collectHandler.ts';
+import observatoryEventsHandler from './src/modules/observatory/infrastructure/http/eventsHandler.ts';
+import observatoryOpsHandler from './src/modules/observatory/infrastructure/http/opsHandler.ts';
 
 dotenv.config();
 
@@ -66,16 +66,16 @@ app.post('/api/leads', async (req, res) => {
       if (err instanceof DomainError) {
         return res.status(400).json({ success: false, message: err.message });
       }
-      return res.status(400).json({ success: false, message: 'Dados de lead inválidos.' });
+      return res.status(400).json({ success: false, message: 'Invalid lead payload.' });
     }
 
     const safeName = HtmlSanitizer.escape(lead.name);
     const safeCompany = HtmlSanitizer.escape(lead.company);
     const safeEmail = HtmlSanitizer.escape(lead.email.value);
-    const timestamp = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+    const timestamp = new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' });
     const resendApiKey = (process.env.RESEND_API_KEY || '').trim();
     if (!resendApiKey) {
-      return res.status(503).json({ success: false, message: 'RESEND_API_KEY não configurada no servidor.' });
+      return res.status(503).json({ success: false, message: 'RESEND_API_KEY is not configured on the server.' });
     }
     const resend = new Resend(resendApiKey);
 
@@ -114,11 +114,11 @@ app.post('/api/leads', async (req, res) => {
       return res.status(403).json({ success: false, message: error.message });
     }
     console.error('API /leads Gateway Exception:', error.message);
-    return res.status(500).json({ success: false, message: 'Serviço temporariamente indisponível.' });
+    return res.status(500).json({ success: false, message: 'Service temporarily unavailable.' });
   }
 });
 
-// Endpoint /api/send-invite com autenticação administrativa e rate limiting
+// /api/send-invite endpoint with admin authentication and rate limiting
 app.post('/api/send-invite', async (req, res) => {
   const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.socket.remoteAddress || '127.0.0.1';
 
@@ -131,7 +131,7 @@ app.post('/api/send-invite', async (req, res) => {
     const { to, cc, subject, html } = req.body;
 
     if (!to || !subject || !html) {
-      return res.status(400).json({ error: 'Campos obrigatórios ausentes: to, subject, html.' });
+      return res.status(400).json({ error: 'Missing required fields: to, subject, html.' });
     }
 
     const transporter = nodemailer.createTransport({
@@ -153,7 +153,7 @@ app.post('/api/send-invite', async (req, res) => {
     };
 
     await transporter.sendMail(mailOptions);
-    return res.status(200).json({ success: true, message: 'Email enviado com sucesso.' });
+    return res.status(200).json({ success: true, message: 'Email sent successfully.' });
   } catch (error: any) {
     if (error instanceof UnauthorizedError) {
       return res.status(401).json({ error: error.message });
@@ -166,15 +166,15 @@ app.post('/api/send-invite', async (req, res) => {
       return res.status(403).json({ error: error.message });
     }
     console.error('Error sending email:', error);
-    return res.status(500).json({ error: 'Falha no envio de e-mail.' });
+    return res.status(500).json({ error: 'Failed to send email.' });
   }
 });
 
-// Endpoint /api/tools/media-info para metadados instantâneos
+// /api/tools/media-info endpoint for instant metadata
 app.get('/api/tools/media-info', async (req, res) => {
   const targetUrl = req.query.url as string;
   if (!targetUrl) {
-    return res.status(400).json({ error: 'Parâmetro url é obrigatório.' });
+    return res.status(400).json({ error: 'Query parameter url is required.' });
   }
 
   try {
@@ -187,17 +187,17 @@ app.get('/api/tools/media-info', async (req, res) => {
         const info = await YtDlpExtractorService.getInfo(mediaSource.url);
         return res.status(200).json(info);
       } catch {
-        // Fallback para extrator Node.js nativo
+        // Fallback to native Node.js extractor
       }
     }
     const fallbackInfo = await ServerlessMediaExtractor.getInfo(mediaSource.url);
     return res.status(200).json(fallbackInfo);
   } catch (error: any) {
-    return res.status(400).json({ error: error.message || 'Falha ao buscar dados da mídia.' });
+    return res.status(400).json({ error: error.message || 'Failed to fetch media info.' });
   }
 });
 
-// Endpoint /api/tools/media-download para download real com binário MP4/MP3/GIF
+// /api/tools/media-download endpoint for MP4/MP3/GIF download
 app.get('/api/tools/media-download', async (req, res) => {
   const targetUrl = req.query.url as string;
   const rawFormat = (req.query.format as string) || 'video_muxed';
@@ -205,7 +205,7 @@ app.get('/api/tools/media-download', async (req, res) => {
   const profile = ((req.query.profile as string) || 'compatibility') as DownloadProfile;
 
   if (!targetUrl) {
-    return res.status(400).json({ error: 'Parâmetro url é obrigatório.' });
+    return res.status(400).json({ error: 'Query parameter url is required.' });
   }
 
   try {
@@ -281,7 +281,7 @@ app.get('/api/tools/media-download', async (req, res) => {
     const upstreamCt = (upstream.headers.get('content-type') || '').toLowerCase();
     if (upstreamCt.includes('text/html')) {
       await upstream.body.cancel().catch(() => {});
-      throw new Error('O provedor retornou HTML em vez de fluxo de vídeo.');
+      throw new Error('The provider returned HTML instead of a video stream.');
     }
 
     res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(finalFilename)}"; filename*=UTF-8''${encodeURIComponent(finalFilename)}`);
@@ -295,8 +295,8 @@ app.get('/api/tools/media-download', async (req, res) => {
     Readable.fromWeb(upstream.body as any).pipe(res);
     return;
   } catch (error: any) {
-    console.error('Erro no download de mídia:', error);
-    return res.status(500).json({ error: error.message || 'Falha ao processar download do vídeo.' });
+    console.error('Media download error:', error);
+    return res.status(500).json({ error: error.message || 'Failed to process video download.' });
   }
 });
 

@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import type { ServiceSlug } from '../../domain/entities/ObservatoryTypes.ts';
-import type { IObservatoryStoragePort } from '../../domain/ports/IObservatoryStoragePort.ts';
+import type { IObservatoryStoragePort } from '../../domain/ObservatoryPorts.ts';
 
 export class HmacRequestVerifier {
   private static readonly MAX_SKEW_SECONDS = 300;

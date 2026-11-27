@@ -25,7 +25,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
           letterSpacing: '0.06em',
         }}
       >
-        Verificando sessão segura Yesode...
+        Verifying secure Yesode session...
       </div>
     );
   }

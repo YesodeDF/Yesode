@@ -3,7 +3,7 @@ import type {
   BudgetStatusSummary,
   ObservatorySettingsRecord,
 } from '../entities/ObservatoryTypes.ts';
-import type { MonthlyBufferCounters } from '../ports/ITelemetryBufferPort.ts';
+import type { MonthlyBufferCounters } from '../ObservatoryPorts.ts';
 
 export const FREE_TIER_LIMITS = {
   NEON_CU_HOURS_MONTH: 100,
@@ -47,20 +47,20 @@ export class BudgetGuardService {
     if (maxPercentUsed >= 90) {
       level = 'survival_90';
       activeProtections.push(
-        'Pageviews e diagnósticos info/warning suspensos no /collect (mantém erros e health checks)',
-        'Sincronização histórica legada do Moven pausada',
-        'Cache administrativo estendido para 120s'
+        'Pageviews and info/warning diagnostics suspended on /collect (errors and health checks remain active)',
+        'Legacy Moven historical sync paused',
+        'Admin cache extended to 120s'
       );
     } else if (maxPercentUsed >= 75) {
       level = 'economic_75';
       activeProtections.push(
-        'Amostragem de 50% para pageviews no /collect',
-        'Eventos browser de severidade info descartados',
-        'Cache administrativo ativado (120s)'
+        '50% sampling applied to pageviews on /collect',
+        'Browser events with info severity discarded',
+        'Admin cache enabled (120s)'
       );
     } else if (maxPercentUsed >= 50) {
       level = 'warning_50';
-      activeProtections.push('Alerta preventivo exibido no painel administrativo');
+      activeProtections.push('Preventive alert displayed in the admin dashboard');
     }
 
     return {

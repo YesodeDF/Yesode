@@ -1,5 +1,5 @@
-import type { IObservatoryStoragePort } from '../domain/ports/IObservatoryStoragePort.ts';
-import type { ITelemetryBufferPort } from '../domain/ports/ITelemetryBufferPort.ts';
+import type { IObservatoryStoragePort } from '../domain/ObservatoryPorts.ts';
+import type { ITelemetryBufferPort } from '../domain/ObservatoryPorts.ts';
 import { InMemoryTelemetryBufferAdapter } from '../infrastructure/buffer/InMemoryTelemetryBufferAdapter.ts';
 import { UpstashRestBufferAdapter } from '../infrastructure/buffer/UpstashRestBufferAdapter.ts';
 import { NeonHttpPostgresAdapter } from '../infrastructure/db/NeonHttpPostgresAdapter.ts';
@@ -29,14 +29,36 @@ let cachedDbUrl: string | null = null;
 let cachedBuffer: ITelemetryBufferPort | null = null;
 
 export function resolveNeonDatabaseUrl(): string {
-  return (
-    process.env.OBSERVATORY_DATABASE_URL ||
-    process.env.DATABASE_URL ||
-    process.env.POSTGRES_URL ||
-    process.env.POSTGRES_PRISMA_URL ||
-    process.env.NEON_DATABASE_URL ||
-    ''
-  ).trim();
+  const directCandidates = [
+    process.env.OBSERVATORY_DATABASE_URL,
+    process.env.DATABASE_URL,
+    process.env.POSTGRES_URL,
+    process.env.POSTGRES_PRISMA_URL,
+    process.env.NEON_DATABASE_URL,
+    process.env.STORAGE_DATABASE_URL,
+    process.env.STORAGE_POSTGRES_URL,
+    process.env.DATABASE_URL_UNPOOLED,
+    process.env.POSTGRES_URL_NON_POOLING,
+  ];
+
+  for (const candidate of directCandidates) {
+    const trimmed = (candidate || '').trim();
+    if (trimmed.startsWith('postgres://') || trimmed.startsWith('postgresql://')) {
+      return trimmed;
+    }
+  }
+
+  for (const [key, val] of Object.entries(process.env)) {
+    if (!val) continue;
+    if (/(DATABASE_URL|POSTGRES_URL|NEON.*URL)$/i.test(key)) {
+      const trimmed = val.trim();
+      if (trimmed.startsWith('postgres://') || trimmed.startsWith('postgresql://')) {
+        return trimmed;
+      }
+    }
+  }
+
+  return '';
 }
 
 export function getTelemetryBuffer(): ITelemetryBufferPort {
@@ -68,7 +90,7 @@ export function getObservatoryRuntime(): ObservatoryRuntime {
   const dbUrl = resolveNeonDatabaseUrl();
   if (!dbUrl) {
     throw new Error(
-      'Conexão Neon não encontrada (defina DATABASE_URL ou OBSERVATORY_DATABASE_URL).'
+      'Neon database connection not found (set DATABASE_URL or OBSERVATORY_DATABASE_URL).'
     );
   }
 

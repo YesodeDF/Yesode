@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { InMemoryObservatoryStorageAdapter } from '../../src/modules/observatory/infrastructure/db/InMemoryObservatoryStorageAdapter.ts';
 import { InMemoryTelemetryBufferAdapter } from '../../src/modules/observatory/infrastructure/buffer/InMemoryTelemetryBufferAdapter.ts';
-import type { IAlertNotificationPort, SendAlertEmailInput, SendAlertEmailResult } from '../../src/modules/observatory/domain/ports/IAlertNotificationPort.ts';
+import type { IAlertNotificationPort, SendAlertEmailInput, SendAlertEmailResult } from '../../src/modules/observatory/domain/ObservatoryPorts.ts';
 import { AlertDispatcherService } from '../../src/modules/observatory/application/AlertDispatcherService.ts';
 import { IngestBrowserTelemetryUseCase } from '../../src/modules/observatory/application/IngestBrowserTelemetryUseCase.ts';
 import { IngestServerEventUseCase } from '../../src/modules/observatory/application/IngestServerEventUseCase.ts';
@@ -108,7 +108,7 @@ test('Incident lifecycle: 2 consecutive failures open 1 alert, cooldown suppress
     await alerts.notifyIncidentRecovered(inc);
   }
   assert.equal(emailer.sent.length, 4);
-  assert.ok(emailer.sent[2].subject.startsWith('[NORMALIZADO]'));
+  assert.ok(emailer.sent[2].subject.startsWith('[RECOVERED]'));
 });
 
 test('Resend provider failure logs failed_provider without throwing or looping', async () => {

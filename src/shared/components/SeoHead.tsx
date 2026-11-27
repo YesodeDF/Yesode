@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { BASE_URL, type AlternateLink, type SupportedLang } from '@/modules/landing/domain/ToolRoutes.ts';
+import { BASE_URL, type AlternateLink, type SupportedLang } from '@modules/marketing/domain/SiteRoutes.ts';
 
 export interface SeoConfig {
   title: string;

@@ -12,6 +12,7 @@
     "build": "tsx scripts/bundle-api.ts && tsx scripts/check-i18n.ts && tsx scripts/generate-sitemap.ts && tsc -b && vite build && tsx scripts/archive-sourcemaps.ts && tsx scripts/prerender.ts",
     "bundle:api": "tsx scripts/bundle-api.ts",
     "migrate:observatory": "tsx scripts/migrate-observatory.ts",
+    "db:check": "tsx scripts/check-database.ts",
     "admin:password": "tsx scripts/set-admin-password.ts",
     "lint": "eslint .",
     "preview": "vite preview"

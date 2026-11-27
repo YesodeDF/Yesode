@@ -439,3 +439,73 @@ test('Neon DB admin auth: enforces strong scrypt hashes, multi-user login, and p
   const filipeNewSession = await AdminCookieSessionManager.createSessionToken(filipeUpdated, storage, buffer);
   assert.equal((await AdminCookieSessionManager.verifySessionToken(filipeNewSession.token, storage, buffer)).valid, true);
 });
+
+test('Security hardening: Basic Auth is rejected, unknown users take scrypt timing, and per-email rate limit blocks brute force', async () => {
+  const storage = new InMemoryObservatoryStorageAdapter();
+  const buffer = new InMemoryTelemetryBufferAdapter();
+
+  await storage.createInitialAdmins([
+    {
+      username: 'filipe.nogueira@yesode.com',
+      email: 'filipe.nogueira@yesode.com',
+      passwordHash: PasswordHasher.hashPassword('F1l1p3!Yesode#2026'),
+    },
+  ]);
+
+  // 1. Basic Auth fallback must be rejected even with valid credentials
+  const basicCreds = Buffer.from('filipe.nogueira@yesode.com:F1l1p3!Yesode#2026').toString('base64');
+  const fakeReq = {
+    headers: { authorization: `Basic ${basicCreds}` },
+  } as unknown as import('http').IncomingMessage;
+  const authResult = await AdminCookieSessionManager.isAuthenticatedRequest(fakeReq, storage, buffer);
+  assert.equal(authResult.authenticated, false);
+
+  // 2. Nonexistent user still runs scrypt dummy verification cleanly
+  const unknownResult = await AdminCookieSessionManager.verifyAdminCredentials(
+    storage,
+    'nonexistent@yesode.com',
+    'WrongPass!123'
+  );
+  assert.equal(unknownResult.ok, false);
+  assert.equal(unknownResult.setupRequired, false);
+
+  // 3. Per-identifier login rate limit blocks after 8 attempts
+  for (let i = 0; i < 8; i++) {
+    const attempt = await AdminCookieSessionManager.checkIdentifierLoginRateLimit(
+      storage,
+      buffer,
+      'filipe.nogueira@yesode.com'
+    );
+    assert.equal(attempt.allowed, true);
+  }
+  const blocked = await AdminCookieSessionManager.checkIdentifierLoginRateLimit(
+    storage,
+    buffer,
+    'filipe.nogueira@yesode.com'
+  );
+  assert.equal(blocked.allowed, false);
+});
+
+test('Security hardening: setup-initial-admin rejects missing or invalid X-Setup-Token with 403', async () => {
+  const { default: opsHandler } = await import('../../src/modules/observatory/infrastructure/http/opsHandler.ts');
+  process.env.OBSERVATORY_SETUP_TOKEN = 'test-setup-secret-123456';
+
+  let statusCode = 0;
+  let jsonBody: Record<string, unknown> = {};
+  const mockReq = {
+    method: 'POST',
+    query: { route: 'admin', action: 'setup-initial-admin' },
+    headers: { host: 'localhost:3001' },
+    body: { users: [{ email: 'attacker@evil.com', password: 'StrongPassword!123' }] },
+  } as unknown as import('@vercel/node').VercelRequest;
+
+  const mockRes = {
+    setHeader() { return this; },
+    status(code: number) { statusCode = code; return this; },
+    json(payload: Record<string, unknown>) { jsonBody = payload; return this; },
+  } as unknown as import('@vercel/node').VercelResponse;
+
+  await opsHandler(mockReq, mockRes);
+  assert.equal(statusCode, 403);
+  assert.equal(jsonBody.ok, false);
+});

@@ -1224,7 +1224,9 @@
       "verifying": "Verificando...",
       "setupFailed": "Error al guardar el acceso inicial en Neon.",
       "invalidCredentials": "Correo o contraseña inválidos.",
-      "closeModal": "Cerrar modal"
+      "closeModal": "Cerrar modal",
+      "setupTokenLabel": "Token de Configuración",
+      "setupTokenPlaceholder": "Token de configuración inicial (OBSERVATORY_SETUP_TOKEN)"
     }
   }
 }

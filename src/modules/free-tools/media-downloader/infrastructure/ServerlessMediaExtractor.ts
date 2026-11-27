@@ -3,6 +3,7 @@ import type {
   DownloadProfile,
 } from '../domain/value-objects/MediaCompatibilityProfile.ts';
 import { MediaSourceUrl } from '../domain/value-objects/MediaSourceUrl.ts';
+import { MediaSecurityError } from '../domain/exceptions/MediaErrors.ts';
 
 export interface ServerlessMediaInfo {
   title: string;
@@ -63,6 +64,38 @@ function resolveAbsoluteUrl(candidate: string, baseUrl: string): string {
   } catch {
     return candidate;
   }
+}
+
+function assertSafeExternalUrl(rawUrl: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new MediaSecurityError('Extracted media URL is invalid.');
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new MediaSecurityError('Only HTTPS media streams are allowed.');
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (
+    !host ||
+    host === 'localhost' ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host === '::1' ||
+    host.startsWith('fe80:') ||
+    host.startsWith('fc') ||
+    host.startsWith('fd') ||
+    /^127\./.test(host) ||
+    /^10\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^169\.254\./.test(host) ||
+    /^0\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+  ) {
+    throw new MediaSecurityError('Blocked private or internal media host.');
+  }
+  return parsed.toString();
 }
 
 /**
@@ -363,7 +396,7 @@ export class ServerlessMediaExtractor {
     if (contentType.startsWith('video/') || contentType.includes('application/octet-stream')) {
       const rawLen = res.headers.get('content-length');
       const parsedLen = rawLen ? Number(rawLen) : NaN;
-      const finalUrl = res.url || mirrorUrl;
+      const finalUrl = assertSafeExternalUrl(res.url || mirrorUrl);
       await res.body?.cancel().catch(() => {});
       return {
         title: fallbackTitle,
@@ -381,13 +414,10 @@ export class ServerlessMediaExtractor {
       extractMetaTag(html, 'twitter:player:stream');
 
     if (!rawVideoUrl) {
-      throw new Error(`Stream og:video ausente em ${mirrorUrl}`);
+      throw new Error(`Missing og:video stream in ${mirrorUrl}`);
     }
 
-    const videoUrl = resolveAbsoluteUrl(rawVideoUrl, res.url || mirrorUrl);
-    if (!/^https?:\/\//i.test(videoUrl)) {
-      throw new Error('Extracted video URL is invalid.');
-    }
+    const videoUrl = assertSafeExternalUrl(resolveAbsoluteUrl(rawVideoUrl, res.url || mirrorUrl));
 
     const ogTitle =
       extractMetaTag(html, 'og:title') ||
@@ -642,11 +672,15 @@ export class ServerlessMediaExtractor {
     const connectTimer = setTimeout(() => connectController.abort(), 15000);
     let streamRes: Response;
     try {
+      assertSafeExternalUrl(resolved.streamUrl);
       streamRes = await fetch(resolved.streamUrl, {
         headers: resolved.requestHeaders,
         redirect: 'follow',
         signal: connectController.signal,
       });
+      if (streamRes.url) {
+        assertSafeExternalUrl(streamRes.url);
+      }
     } finally {
       clearTimeout(connectTimer);
     }

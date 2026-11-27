@@ -42,11 +42,23 @@ function verifyCronSecret(req: VercelRequest): boolean {
   return crypto.timingSafeEqual(h1, h2);
 }
 
+function verifySetupToken(req: VercelRequest): boolean {
+  const expected = (process.env.OBSERVATORY_SETUP_TOKEN || '').trim();
+  if (!expected) return false;
+
+  const provided = String(req.headers['x-setup-token'] || '').trim();
+  if (!provided) return false;
+
+  const h1 = crypto.createHash('sha256').update(provided).digest();
+  const h2 = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(h1, h2);
+}
+
 function getClientIpHash(req: VercelRequest): string {
-  const ip =
-    (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-    req.socket?.remoteAddress ||
-    '127.0.0.1';
+  const realIp = (req.headers['x-real-ip'] as string)?.trim();
+  const vercelIp = (req.headers['x-vercel-forwarded-for'] as string)?.split(',')[0]?.trim();
+  const fwdIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim();
+  const ip = realIp || vercelIp || fwdIp || req.socket?.remoteAddress || '127.0.0.1';
   return crypto.createHash('sha256').update(ip).digest('hex').slice(0, 24);
 }
 
@@ -90,16 +102,17 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse) {
   const body = parseJsonBody(req);
 
   if (!AdminCookieSessionManager.verifyOriginForMutation(req)) {
-    return res.status(403).json({ error: 'Origem inválida (proteção CSRF).' });
+    return res.status(403).json({ error: 'Invalid request origin (CSRF protection).' });
   }
 
   if (action === 'session' && req.method === 'GET') {
     const runtime = tryGetObservatoryStorage() ? getObservatoryRuntime() : null;
     if (!runtime) {
+      console.error('[ops] Neon database URL is not configured on the server.');
       return res.status(503).json({
         authenticated: false,
         setupRequired: false,
-        error: 'Banco Neon não configurado no servidor (DATABASE_URL / OBSERVATORY_DATABASE_URL).',
+        error: 'Database service is unavailable on the server.',
       });
     }
 
@@ -131,6 +144,13 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse) {
   }
 
   if (action === 'setup-initial-admin' && req.method === 'POST') {
+    if (!verifySetupToken(req)) {
+      return res.status(403).json({
+        ok: false,
+        error: 'Invalid or missing setup token.',
+      });
+    }
+
     const runtime = getObservatoryRuntime();
     await runtime.ensureSchemaReady();
     const { storage, buffer } = runtime;
@@ -141,7 +161,7 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse) {
       res.setHeader('Retry-After', String(rate.retryAfterSeconds));
       return res.status(429).json({
         ok: false,
-        error: `Muitas tentativas. Aguarde ${rate.retryAfterSeconds}s.`,
+        error: `Too many attempts. Wait ${rate.retryAfterSeconds}s.`,
       });
     }
 
@@ -149,7 +169,7 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse) {
       ? body.users
       : [
           {
-            email: String(body?.email || 'filipe.nogueira@yesode.com'),
+            email: String(body?.email || ''),
             password: String(body?.password || ''),
           },
         ];
@@ -166,8 +186,8 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse) {
         .trim()
         .toLowerCase();
       const password = String((u as Record<string, unknown>)?.password || '');
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNorm)) {
-        return res.status(400).json({ ok: false, error: `Invalid email: ${emailNorm || '(empty)'}` });
+      if (!/^[^\s@]+@yesode\.com$/.test(emailNorm)) {
+        return res.status(400).json({ ok: false, error: `Invalid @yesode.com email: ${emailNorm || '(empty)'}` });
       }
       if (seenEmails.has(emailNorm)) {
         return res.status(400).json({ ok: false, error: `Duplicate email: ${emailNorm}` });
@@ -225,6 +245,19 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse) {
     const providedPassword = String(body?.password || '');
     if (!identifier) {
       return res.status(400).json({ ok: false, error: 'Provide the user email.' });
+    }
+
+    const idRate = await AdminCookieSessionManager.checkIdentifierLoginRateLimit(
+      storage,
+      buffer,
+      identifier
+    );
+    if (!idRate.allowed) {
+      res.setHeader('Retry-After', String(idRate.retryAfterSeconds));
+      return res.status(429).json({
+        ok: false,
+        error: `Too many attempts for this account. Wait ${idRate.retryAfterSeconds}s.`,
+      });
     }
 
     const verification = await AdminCookieSessionManager.verifyAdminCredentials(

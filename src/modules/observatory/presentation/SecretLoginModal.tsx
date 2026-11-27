@@ -1,17 +1,15 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, KeyRound, Lock, Mail, X } from 'lucide-react';
+import { ArrowRight, KeyRound, Lock, Mail, ShieldCheck, X } from 'lucide-react';
 import { useAuth } from '@shared/context/AuthContext';
-
-const YESODE_OPERATORS = ['filipe.nogueira@yesode.com', 'davi.ribeiro@yesode.com'];
 
 export const SecretLoginModal: React.FC = () => {
   const { t } = useTranslation();
   const { isLoginModalOpen, closeLoginModal, login, setupRequired, sessionError, setupInitialAdmins } = useAuth();
-  const [email, setEmail] = useState(YESODE_OPERATORS[0]);
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [secondaryPassword, setSecondaryPassword] = useState('');
+  const [setupToken, setSetupToken] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const navigate = useNavigate();
@@ -24,16 +22,15 @@ export const SecretLoginModal: React.FC = () => {
     setErrorMsg(null);
 
     if (setupRequired) {
-      const users = [{ email: YESODE_OPERATORS[0], password: password.trim() }];
-      if (secondaryPassword.trim()) {
-        users.push({ email: YESODE_OPERATORS[1], password: secondaryPassword.trim() });
-      }
       setIsSubmitting(true);
-      const res = await setupInitialAdmins(users);
+      const res = await setupInitialAdmins(
+        [{ email: email.trim().toLowerCase(), password }],
+        setupToken
+      );
       setIsSubmitting(false);
       if (res.ok) {
         setPassword('');
-        setSecondaryPassword('');
+        setSetupToken('');
         closeLoginModal();
         navigate('/admin');
       } else {
@@ -120,90 +117,46 @@ export const SecretLoginModal: React.FC = () => {
         </div>
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
-          {setupRequired ? (
-            <>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                <span style={{ fontSize: '0.76rem', color: '#C4A962', fontWeight: 600 }}>
-                  {`${YESODE_OPERATORS[0]} (${t('admin.auth.required')})`}
-                </span>
-                <div style={{ position: 'relative' }}>
-                  <KeyRound size={18} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#6B7280' }} />
-                  <input
-                    type="password"
-                    placeholder={t('admin.auth.initialPasswordPlaceholder')}
-                    value={password}
-                    onChange={(e) => { setPassword(e.target.value); setErrorMsg(null); }}
-                    autoFocus
-                    style={modalInputStyle(Boolean(activeError))}
-                  />
-                </div>
-              </div>
+          <div style={{ position: 'relative' }}>
+            <Mail size={18} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#6B7280' }} />
+            <input
+              type="email"
+              autoComplete="email"
+              placeholder={t('admin.auth.emailPlaceholder')}
+              value={email}
+              onChange={(e) => { setEmail(e.target.value); setErrorMsg(null); }}
+              required
+              autoFocus
+              style={modalInputStyle(Boolean(activeError))}
+            />
+          </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                <span style={{ fontSize: '0.76rem', color: '#C4A962', fontWeight: 600 }}>
-                  {`${YESODE_OPERATORS[1]} (${t('admin.auth.optional')})`}
-                </span>
-                <div style={{ position: 'relative' }}>
-                  <KeyRound size={18} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#6B7280' }} />
-                  <input
-                    type="password"
-                    placeholder={t('admin.auth.initialPasswordPlaceholder')}
-                    value={secondaryPassword}
-                    onChange={(e) => { setSecondaryPassword(e.target.value); setErrorMsg(null); }}
-                    style={modalInputStyle(Boolean(activeError))}
-                  />
-                </div>
-              </div>
-            </>
-          ) : (
-            <>
-              <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                {YESODE_OPERATORS.map((op) => (
-                  <button
-                    key={op}
-                    type="button"
-                    onClick={() => { setEmail(op); setErrorMsg(null); }}
-                    style={{
-                      padding: '0.28rem 0.6rem',
-                      borderRadius: '8px',
-                      fontSize: '0.74rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      border: email.toLowerCase() === op ? '1px solid rgba(196, 169, 98, 0.5)' : '1px solid rgba(255,255,255,0.12)',
-                      backgroundColor: email.toLowerCase() === op ? 'rgba(196, 169, 98, 0.16)' : '#08090C',
-                      color: email.toLowerCase() === op ? '#C4A962' : '#9CA3AF',
-                    }}
-                  >
-                    {op.split('@')[0]}
-                  </button>
-                ))}
-              </div>
+          <div style={{ position: 'relative' }}>
+            <KeyRound size={18} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#6B7280' }} />
+            <input
+              type="password"
+              autoComplete={setupRequired ? 'new-password' : 'current-password'}
+              placeholder={setupRequired ? t('admin.auth.initialPasswordPlaceholder') : t('admin.auth.passwordPlaceholder')}
+              value={password}
+              onChange={(e) => { setPassword(e.target.value); setErrorMsg(null); }}
+              required
+              style={modalInputStyle(Boolean(activeError))}
+            />
+          </div>
 
-              <div style={{ position: 'relative' }}>
-                <Mail size={18} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#6B7280' }} />
-                <input
-                  type="email"
-                  autoComplete="email"
-                  placeholder={t('admin.auth.emailPlaceholder')}
-                  value={email}
-                  onChange={(e) => { setEmail(e.target.value); setErrorMsg(null); }}
-                  style={modalInputStyle(Boolean(activeError))}
-                />
-              </div>
-
-              <div style={{ position: 'relative' }}>
-                <KeyRound size={18} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#6B7280' }} />
-                <input
-                  type="password"
-                  autoComplete="current-password"
-                  placeholder={t('admin.auth.passwordPlaceholder')}
-                  value={password}
-                  onChange={(e) => { setPassword(e.target.value); setErrorMsg(null); }}
-                  autoFocus
-                  style={modalInputStyle(Boolean(activeError))}
-                />
-              </div>
-            </>
+          {setupRequired && (
+            <div style={{ position: 'relative' }}>
+              <ShieldCheck size={18} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#6B7280' }} />
+              <input
+                type="password"
+                autoComplete="off"
+                placeholder={t('admin.auth.setupTokenPlaceholder')}
+                value={setupToken}
+                onChange={(e) => { setSetupToken(e.target.value); setErrorMsg(null); }}
+                required
+                style={modalInputStyle(Boolean(activeError))}
+              />
+            </div>
           )}
 
           {activeError && (

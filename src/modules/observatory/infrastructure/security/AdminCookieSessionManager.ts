@@ -5,9 +5,24 @@ import type { IObservatoryStoragePort } from '../../domain/ObservatoryPorts.ts';
 import type { ITelemetryBufferPort } from '../../domain/ObservatoryPorts.ts';
 import { PasswordHasher } from './PasswordHasher.ts';
 
-const COOKIE_NAME = 'yesode_admin_session';
+const LEGACY_COOKIE_NAME = 'yesode_admin_session';
+const HOST_COOKIE_NAME = '__Host-yesode_admin_session';
 const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 const SESSION_DURATION_SEC = 7 * 24 * 60 * 60;
+// Precomputed 64-byte dummy scrypt hash used to equalize timing when a user does not exist.
+const DUMMY_SCRYPT_HASH = `scrypt$00000000000000000000000000000000$${'00'.repeat(64)}`;
+
+function isSecureCookieContext(): boolean {
+  return Boolean(
+    process.env.VERCEL ||
+      process.env.VERCEL_ENV ||
+      process.env.NODE_ENV === 'production'
+  );
+}
+
+function getActiveCookieName(): string {
+  return isSecureCookieContext() ? HOST_COOKIE_NAME : LEGACY_COOKIE_NAME;
+}
 
 interface CachedAdminSessionMeta {
   id: number;
@@ -57,6 +72,7 @@ export class AdminCookieSessionManager {
 
     const admin = await storage.getActiveAdminByIdentifier(identifier);
     if (!admin) {
+      PasswordHasher.verifyPassword(providedPassword || 'dummy', DUMMY_SCRYPT_HASH);
       return { ok: false, admin: null, setupRequired: false };
     }
 
@@ -268,7 +284,7 @@ export class AdminCookieSessionManager {
     if (!storage) return { authenticated: false };
 
     const cookies = AdminCookieSessionManager.parseCookies(req.headers.cookie);
-    const cookieToken = cookies[COOKIE_NAME];
+    const cookieToken = cookies[HOST_COOKIE_NAME] || cookies[LEGACY_COOKIE_NAME];
     if (cookieToken) {
       const verified = await AdminCookieSessionManager.verifySessionToken(
         cookieToken,
@@ -285,60 +301,35 @@ export class AdminCookieSessionManager {
       }
     }
 
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith('Basic ')) {
-      try {
-        const decoded = Buffer.from(authHeader.slice(6).trim(), 'base64').toString('utf8');
-        const sep = decoded.indexOf(':');
-        if (sep > 0) {
-          const emailOrUser = decoded.slice(0, sep).trim();
-          const pass = decoded.slice(sep + 1).trim();
-          const verifiedPass = await AdminCookieSessionManager.verifyAdminCredentials(
-            storage,
-            emailOrUser,
-            pass
-          );
-          if (verifiedPass.ok && verifiedPass.admin) {
-            return {
-              authenticated: true,
-              adminId: verifiedPass.admin.id,
-              username: verifiedPass.admin.username,
-              email: verifiedPass.admin.email,
-            };
-          }
-        }
-      } catch {
-        // invalid basic header
-      }
-    }
-
     return { authenticated: false };
   }
 
   public static buildSetCookieHeader(token: string): string {
+    const secure = isSecureCookieContext();
     const parts = [
-      `${COOKIE_NAME}=${encodeURIComponent(token)}`,
+      `${getActiveCookieName()}=${encodeURIComponent(token)}`,
       'Path=/',
       'HttpOnly',
       'SameSite=Strict',
       `Max-Age=${SESSION_DURATION_SEC}`,
     ];
-    if (process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'production') {
+    if (secure) {
       parts.push('Secure');
     }
     return parts.join('; ');
   }
 
   public static buildClearCookieHeader(): string {
+    const secure = isSecureCookieContext();
     const parts = [
-      `${COOKIE_NAME}=`,
+      `${getActiveCookieName()}=`,
       'Path=/',
       'HttpOnly',
       'SameSite=Strict',
       'Max-Age=0',
       'Expires=Thu, 01 Jan 1970 00:00:00 GMT',
     ];
-    if (process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'production') {
+    if (secure) {
       parts.push('Secure');
     }
     return parts.join('; ');
@@ -350,6 +341,24 @@ export class AdminCookieSessionManager {
     ipHash: string
   ): Promise<{ allowed: boolean; retryAfterSeconds: number }> {
     const key = `admin_login:${ipHash}`;
+    if (buffer && buffer.backendKind === 'upstash_redis') {
+      return buffer.checkAndIncrementRateLimit(key, 8, 600);
+    }
+    if (!storage) return { allowed: true, retryAfterSeconds: 0 };
+    return storage.checkAndIncrementRateLimit(key, 8, 600);
+  }
+
+  public static async checkIdentifierLoginRateLimit(
+    storage: IObservatoryStoragePort | null,
+    buffer: ITelemetryBufferPort | undefined,
+    identifier: string
+  ): Promise<{ allowed: boolean; retryAfterSeconds: number }> {
+    const idHash = crypto
+      .createHash('sha256')
+      .update((identifier || '').trim().toLowerCase())
+      .digest('hex')
+      .slice(0, 24);
+    const key = `admin_login_id:${idHash}`;
     if (buffer && buffer.backendKind === 'upstash_redis') {
       return buffer.checkAndIncrementRateLimit(key, 8, 600);
     }

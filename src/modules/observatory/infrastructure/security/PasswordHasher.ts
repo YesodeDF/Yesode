@@ -18,27 +18,27 @@ const DISALLOWED_WEAK_PASSWORDS = new Set([
 
 export class PasswordHasher {
   public static validatePasswordStrength(password: string): { ok: boolean; error?: string } {
-    const trimmed = (password || '').trim();
-    if (trimmed.length < 10) {
+    const raw = password || '';
+    if (raw.length < 10) {
       return {
         ok: false,
         error: 'Password must be at least 10 characters long.',
       };
     }
-    if (trimmed.length > 128) {
+    if (raw.length > 128) {
       return {
         ok: false,
         error: 'Password exceeds the 128-character limit.',
       };
     }
-    if (DISALLOWED_WEAK_PASSWORDS.has(trimmed.toLowerCase())) {
+    if (DISALLOWED_WEAK_PASSWORDS.has(raw.trim().toLowerCase())) {
       return {
         ok: false,
         error: 'This password is weak or commonly known. Please choose a stronger password.',
       };
     }
-    const hasLetter = /[a-zA-Z]/.test(trimmed);
-    const hasDigitOrSymbol = /[0-9!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~`]/.test(trimmed);
+    const hasLetter = /[a-zA-Z]/.test(raw);
+    const hasDigitOrSymbol = /[0-9!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~`]/.test(raw);
     if (!hasLetter || !hasDigitOrSymbol) {
       return {
         ok: false,
@@ -49,9 +49,8 @@ export class PasswordHasher {
   }
 
   public static hashPassword(plainPassword: string): string {
-    const normalized = plainPassword.trim();
     const saltHex = crypto.randomBytes(SALT_BYTES).toString('hex');
-    const derived = crypto.scryptSync(normalized, saltHex, KEY_LENGTH, {
+    const derived = crypto.scryptSync(plainPassword, saltHex, KEY_LENGTH, {
       N: SCRYPT_N,
       r: SCRYPT_R,
       p: SCRYPT_P,
@@ -69,7 +68,7 @@ export class PasswordHasher {
 
     try {
       const expectedBuf = Buffer.from(hashHex, 'hex');
-      const actualBuf = crypto.scryptSync(plainPassword.trim(), saltHex, expectedBuf.length, {
+      const actualBuf = crypto.scryptSync(plainPassword, saltHex, expectedBuf.length, {
         N: SCRYPT_N,
         r: SCRYPT_R,
         p: SCRYPT_P,

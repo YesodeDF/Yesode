@@ -3287,27 +3287,27 @@ var DISALLOWED_WEAK_PASSWORDS = /* @__PURE__ */ new Set([
 ]);
 var PasswordHasher = class {
   static validatePasswordStrength(password) {
-    const trimmed = (password || "").trim();
-    if (trimmed.length < 10) {
+    const raw = password || "";
+    if (raw.length < 10) {
       return {
         ok: false,
         error: "Password must be at least 10 characters long."
       };
     }
-    if (trimmed.length > 128) {
+    if (raw.length > 128) {
       return {
         ok: false,
         error: "Password exceeds the 128-character limit."
       };
     }
-    if (DISALLOWED_WEAK_PASSWORDS.has(trimmed.toLowerCase())) {
+    if (DISALLOWED_WEAK_PASSWORDS.has(raw.trim().toLowerCase())) {
       return {
         ok: false,
         error: "This password is weak or commonly known. Please choose a stronger password."
       };
     }
-    const hasLetter = /[a-zA-Z]/.test(trimmed);
-    const hasDigitOrSymbol = /[0-9!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~`]/.test(trimmed);
+    const hasLetter = /[a-zA-Z]/.test(raw);
+    const hasDigitOrSymbol = /[0-9!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~`]/.test(raw);
     if (!hasLetter || !hasDigitOrSymbol) {
       return {
         ok: false,
@@ -3317,9 +3317,8 @@ var PasswordHasher = class {
     return { ok: true };
   }
   static hashPassword(plainPassword) {
-    const normalized = plainPassword.trim();
     const saltHex = crypto4.randomBytes(SALT_BYTES).toString("hex");
-    const derived = crypto4.scryptSync(normalized, saltHex, KEY_LENGTH, {
+    const derived = crypto4.scryptSync(plainPassword, saltHex, KEY_LENGTH, {
       N: SCRYPT_N,
       r: SCRYPT_R,
       p: SCRYPT_P
@@ -3334,7 +3333,7 @@ var PasswordHasher = class {
     if (!saltHex || !/^[a-f0-9]{64,}$/i.test(hashHex)) return false;
     try {
       const expectedBuf = Buffer.from(hashHex, "hex");
-      const actualBuf = crypto4.scryptSync(plainPassword.trim(), saltHex, expectedBuf.length, {
+      const actualBuf = crypto4.scryptSync(plainPassword, saltHex, expectedBuf.length, {
         N: SCRYPT_N,
         r: SCRYPT_R,
         p: SCRYPT_P
@@ -3348,9 +3347,19 @@ var PasswordHasher = class {
 };
 
 // src/modules/observatory/infrastructure/security/AdminCookieSessionManager.ts
-var COOKIE_NAME = "yesode_admin_session";
+var LEGACY_COOKIE_NAME = "yesode_admin_session";
+var HOST_COOKIE_NAME = "__Host-yesode_admin_session";
 var SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1e3;
 var SESSION_DURATION_SEC = 7 * 24 * 60 * 60;
+var DUMMY_SCRYPT_HASH = `scrypt$00000000000000000000000000000000$${"00".repeat(64)}`;
+function isSecureCookieContext() {
+  return Boolean(
+    process.env.VERCEL || process.env.VERCEL_ENV || process.env.NODE_ENV === "production"
+  );
+}
+function getActiveCookieName() {
+  return isSecureCookieContext() ? HOST_COOKIE_NAME : LEGACY_COOKIE_NAME;
+}
 var cachedSigningSecret = null;
 function svCacheKey(adminId) {
   return `admin_active_sv_v2:${adminId}`;
@@ -3381,6 +3390,7 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
     }
     const admin = await storage.getActiveAdminByIdentifier(identifier);
     if (!admin) {
+      PasswordHasher.verifyPassword(providedPassword || "dummy", DUMMY_SCRYPT_HASH);
       return { ok: false, admin: null, setupRequired: false };
     }
     const ok = PasswordHasher.verifyPassword(providedPassword, admin.passwordHash);
@@ -3540,7 +3550,7 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
   static async isAuthenticatedRequest(req, storage, buffer) {
     if (!storage) return { authenticated: false };
     const cookies = _AdminCookieSessionManager.parseCookies(req.headers.cookie);
-    const cookieToken = cookies[COOKIE_NAME];
+    const cookieToken = cookies[HOST_COOKIE_NAME] || cookies[LEGACY_COOKIE_NAME];
     if (cookieToken) {
       const verified = await _AdminCookieSessionManager.verifySessionToken(
         cookieToken,
@@ -3556,62 +3566,48 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
         };
       }
     }
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith("Basic ")) {
-      try {
-        const decoded = Buffer.from(authHeader.slice(6).trim(), "base64").toString("utf8");
-        const sep = decoded.indexOf(":");
-        if (sep > 0) {
-          const emailOrUser = decoded.slice(0, sep).trim();
-          const pass = decoded.slice(sep + 1).trim();
-          const verifiedPass = await _AdminCookieSessionManager.verifyAdminCredentials(
-            storage,
-            emailOrUser,
-            pass
-          );
-          if (verifiedPass.ok && verifiedPass.admin) {
-            return {
-              authenticated: true,
-              adminId: verifiedPass.admin.id,
-              username: verifiedPass.admin.username,
-              email: verifiedPass.admin.email
-            };
-          }
-        }
-      } catch {
-      }
-    }
     return { authenticated: false };
   }
   static buildSetCookieHeader(token) {
+    const secure = isSecureCookieContext();
     const parts = [
-      `${COOKIE_NAME}=${encodeURIComponent(token)}`,
+      `${getActiveCookieName()}=${encodeURIComponent(token)}`,
       "Path=/",
       "HttpOnly",
       "SameSite=Strict",
       `Max-Age=${SESSION_DURATION_SEC}`
     ];
-    if (process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production") {
+    if (secure) {
       parts.push("Secure");
     }
     return parts.join("; ");
   }
   static buildClearCookieHeader() {
+    const secure = isSecureCookieContext();
     const parts = [
-      `${COOKIE_NAME}=`,
+      `${getActiveCookieName()}=`,
       "Path=/",
       "HttpOnly",
       "SameSite=Strict",
       "Max-Age=0",
       "Expires=Thu, 01 Jan 1970 00:00:00 GMT"
     ];
-    if (process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production") {
+    if (secure) {
       parts.push("Secure");
     }
     return parts.join("; ");
   }
   static async checkLoginRateLimit(storage, buffer, ipHash) {
     const key = `admin_login:${ipHash}`;
+    if (buffer && buffer.backendKind === "upstash_redis") {
+      return buffer.checkAndIncrementRateLimit(key, 8, 600);
+    }
+    if (!storage) return { allowed: true, retryAfterSeconds: 0 };
+    return storage.checkAndIncrementRateLimit(key, 8, 600);
+  }
+  static async checkIdentifierLoginRateLimit(storage, buffer, identifier) {
+    const idHash = crypto5.createHash("sha256").update((identifier || "").trim().toLowerCase()).digest("hex").slice(0, 24);
+    const key = `admin_login_id:${idHash}`;
     if (buffer && buffer.backendKind === "upstash_redis") {
       return buffer.checkAndIncrementRateLimit(key, 8, 600);
     }
@@ -3643,8 +3639,20 @@ function verifyCronSecret(req) {
   const h2 = crypto6.createHash("sha256").update(expected).digest();
   return crypto6.timingSafeEqual(h1, h2);
 }
+function verifySetupToken(req) {
+  const expected = (process.env.OBSERVATORY_SETUP_TOKEN || "").trim();
+  if (!expected) return false;
+  const provided = String(req.headers["x-setup-token"] || "").trim();
+  if (!provided) return false;
+  const h1 = crypto6.createHash("sha256").update(provided).digest();
+  const h2 = crypto6.createHash("sha256").update(expected).digest();
+  return crypto6.timingSafeEqual(h1, h2);
+}
 function getClientIpHash(req) {
-  const ip = req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.socket?.remoteAddress || "127.0.0.1";
+  const realIp = req.headers["x-real-ip"]?.trim();
+  const vercelIp = req.headers["x-vercel-forwarded-for"]?.split(",")[0]?.trim();
+  const fwdIp = req.headers["x-forwarded-for"]?.split(",")[0]?.trim();
+  const ip = realIp || vercelIp || fwdIp || req.socket?.remoteAddress || "127.0.0.1";
   return crypto6.createHash("sha256").update(ip).digest("hex").slice(0, 24);
 }
 function parseJsonBody(req) {
@@ -3680,15 +3688,16 @@ async function handleAdmin(req, res) {
   const action = String(req.query.action || "overview");
   const body = parseJsonBody(req);
   if (!AdminCookieSessionManager.verifyOriginForMutation(req)) {
-    return res.status(403).json({ error: "Origem inv\xE1lida (prote\xE7\xE3o CSRF)." });
+    return res.status(403).json({ error: "Invalid request origin (CSRF protection)." });
   }
   if (action === "session" && req.method === "GET") {
     const runtime2 = tryGetObservatoryStorage() ? getObservatoryRuntime() : null;
     if (!runtime2) {
+      console.error("[ops] Neon database URL is not configured on the server.");
       return res.status(503).json({
         authenticated: false,
         setupRequired: false,
-        error: "Banco Neon n\xE3o configurado no servidor (DATABASE_URL / OBSERVATORY_DATABASE_URL)."
+        error: "Database service is unavailable on the server."
       });
     }
     await runtime2.ensureSchemaReady();
@@ -3716,6 +3725,12 @@ async function handleAdmin(req, res) {
     return res.status(200).json({ ok: true, authenticated: false });
   }
   if (action === "setup-initial-admin" && req.method === "POST") {
+    if (!verifySetupToken(req)) {
+      return res.status(403).json({
+        ok: false,
+        error: "Invalid or missing setup token."
+      });
+    }
     const runtime2 = getObservatoryRuntime();
     await runtime2.ensureSchemaReady();
     const { storage: storage2, buffer: buffer2 } = runtime2;
@@ -3725,12 +3740,12 @@ async function handleAdmin(req, res) {
       res.setHeader("Retry-After", String(rate.retryAfterSeconds));
       return res.status(429).json({
         ok: false,
-        error: `Muitas tentativas. Aguarde ${rate.retryAfterSeconds}s.`
+        error: `Too many attempts. Wait ${rate.retryAfterSeconds}s.`
       });
     }
     const rawUsers = Array.isArray(body?.users) ? body.users : [
       {
-        email: String(body?.email || "filipe.nogueira@yesode.com"),
+        email: String(body?.email || ""),
         password: String(body?.password || "")
       }
     ];
@@ -3742,8 +3757,8 @@ async function handleAdmin(req, res) {
     for (const u of rawUsers) {
       const emailNorm = String(u?.email || "").trim().toLowerCase();
       const password = String(u?.password || "");
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNorm)) {
-        return res.status(400).json({ ok: false, error: `Invalid email: ${emailNorm || "(empty)"}` });
+      if (!/^[^\s@]+@yesode\.com$/.test(emailNorm)) {
+        return res.status(400).json({ ok: false, error: `Invalid @yesode.com email: ${emailNorm || "(empty)"}` });
       }
       if (seenEmails.has(emailNorm)) {
         return res.status(400).json({ ok: false, error: `Duplicate email: ${emailNorm}` });
@@ -3795,6 +3810,18 @@ async function handleAdmin(req, res) {
     const providedPassword = String(body?.password || "");
     if (!identifier) {
       return res.status(400).json({ ok: false, error: "Provide the user email." });
+    }
+    const idRate = await AdminCookieSessionManager.checkIdentifierLoginRateLimit(
+      storage2,
+      buffer2,
+      identifier
+    );
+    if (!idRate.allowed) {
+      res.setHeader("Retry-After", String(idRate.retryAfterSeconds));
+      return res.status(429).json({
+        ok: false,
+        error: `Too many attempts for this account. Wait ${idRate.retryAfterSeconds}s.`
+      });
     }
     const verification = await AdminCookieSessionManager.verifyAdminCredentials(
       storage2,

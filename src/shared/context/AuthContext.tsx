@@ -20,7 +20,8 @@ interface AuthContextType {
   currentUser: AdminSessionUser | null;
   login: (email: string, pass: string) => Promise<AuthActionResult>;
   setupInitialAdmins: (
-    users: Array<{ email: string; password: string }>
+    users: Array<{ email: string; password: string }>,
+    setupToken?: string
   ) => Promise<AuthActionResult>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<AuthActionResult>;
   refreshSession: () => Promise<void>;
@@ -53,7 +54,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setIsAuthenticated(false);
         setSetupRequired(false);
         setCurrentUser(null);
-        setSessionError(data?.error || `Falha ao verificar sessão (HTTP ${res.status}).`);
+        const fallbackMsg =
+          res.status === 503
+            ? 'Database service unavailable on the server.'
+            : `Failed to verify session (HTTP ${res.status}).`;
+        setSessionError(data?.error || fallbackMsg);
         return;
       }
       const authed = Boolean(data?.authenticated);
@@ -68,7 +73,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setIsAuthenticated(false);
       setSetupRequired(false);
       setCurrentUser(null);
-      setSessionError('Servidor indisponível ao verificar autenticação.');
+      setSessionError('Authentication server unreachable. Ensure the API server is running.');
     } finally {
       setIsCheckingAuth(false);
     }
@@ -80,9 +85,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = useCallback(async (email: string, pass: string): Promise<AuthActionResult> => {
     const trimmedEmail = (email || '').trim().toLowerCase();
-    const trimmedPass = (pass || '').trim();
-    if (!trimmedEmail || !trimmedPass) {
-      return { ok: false, error: 'Informe e-mail e senha de acesso.' };
+    const rawPass = pass || '';
+    if (!trimmedEmail || !rawPass) {
+      return { ok: false, error: 'Please provide both email and password.' };
     }
 
     try {
@@ -90,7 +95,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: trimmedEmail, password: trimmedPass }),
+        body: JSON.stringify({ email: trimmedEmail, password: rawPass }),
       });
       const data = await res.json().catch(() => ({}));
 
@@ -112,20 +117,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return {
         ok: false,
         setupRequired: Boolean(data?.setupRequired),
-        error: data?.error || 'E-mail ou senha inválidos.',
+        error:
+          data?.error ||
+          (res.status === 503
+            ? 'Database service unavailable on the server.'
+            : 'Invalid email or password.'),
       };
     } catch {
-      return { ok: false, error: 'Erro de rede ao autenticar.' };
+      return { ok: false, error: 'Network error while authenticating. Check API availability.' };
     }
   }, []);
 
   const setupInitialAdmins = useCallback(
-    async (users: Array<{ email: string; password: string }>): Promise<AuthActionResult> => {
+    async (
+      users: Array<{ email: string; password: string }>,
+      setupToken?: string
+    ): Promise<AuthActionResult> => {
       try {
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (setupToken) {
+          headers['X-Setup-Token'] = setupToken.trim();
+        }
         const res = await fetch('/api/observatory/admin?action=setup-initial-admin', {
           method: 'POST',
           credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({ users }),
         });
         const data = await res.json().catch(() => ({}));
@@ -145,10 +161,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         return {
           ok: false,
-          error: data?.error || 'Não foi possível cadastrar os acessos iniciais no Neon.',
+          error: data?.error || 'Unable to register initial admin access.',
         };
       } catch {
-        return { ok: false, error: 'Erro de rede ao configurar acessos no Neon.' };
+        return { ok: false, error: 'Network error while configuring initial access.' };
       }
     },
     []
@@ -162,23 +178,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            currentPassword: currentPassword.trim(),
-            newPassword: newPassword.trim(),
+            currentPassword,
+            newPassword,
           }),
         });
         const data = await res.json().catch(() => ({}));
         if (res.ok) {
           return {
             ok: true,
-            message: data?.message || 'Senha atualizada no Neon com sucesso.',
+            message: data?.message || 'Password updated successfully.',
           };
         }
         return {
           ok: false,
-          error: data?.error || 'Falha ao atualizar a senha no Neon.',
+          error: data?.error || 'Failed to update password.',
         };
       } catch {
-        return { ok: false, error: 'Erro de rede ao atualizar senha.' };
+        return { ok: false, error: 'Network error while updating password.' };
       }
     },
     []

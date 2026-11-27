@@ -1,17 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, KeyRound, Lock, Mail } from 'lucide-react';
+import { ArrowRight, KeyRound, Lock, Mail, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@shared/context/AuthContext';
-
-const YESODE_OPERATORS = ['filipe.nogueira@yesode.com', 'davi.ribeiro@yesode.com'];
 
 export const AdminLoginPage: React.FC = () => {
   const { t } = useTranslation();
   const { isAuthenticated, isCheckingAuth, login, setupRequired, sessionError, setupInitialAdmins } = useAuth();
-  const [email, setEmail] = useState(YESODE_OPERATORS[0]);
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [secondaryPassword, setSecondaryPassword] = useState('');
+  const [setupToken, setSetupToken] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const navigate = useNavigate();
@@ -28,12 +26,11 @@ export const AdminLoginPage: React.FC = () => {
     setErrorMsg(null);
 
     if (setupRequired) {
-      const users = [{ email: YESODE_OPERATORS[0], password: password.trim() }];
-      if (secondaryPassword.trim()) {
-        users.push({ email: YESODE_OPERATORS[1], password: secondaryPassword.trim() });
-      }
       setIsSubmitting(true);
-      const res = await setupInitialAdmins(users);
+      const res = await setupInitialAdmins(
+        [{ email: email.trim().toLowerCase(), password }],
+        setupToken
+      );
       setIsSubmitting(false);
       if (res.ok) {
         navigate('/admin', { replace: true });
@@ -104,36 +101,16 @@ export const AdminLoginPage: React.FC = () => {
         </div>
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {!setupRequired && (
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.85rem' }}>
-              <span style={{ color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <Mail size={14} /> {t('admin.auth.emailLabel')}
-              </span>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                style={{
-                  padding: '0.7rem 0.85rem',
-                  borderRadius: '8px',
-                  border: '1px solid #334155',
-                  background: '#0b1120',
-                  color: '#f8fafc',
-                  fontSize: '0.92rem',
-                }}
-              />
-            </label>
-          )}
-
           <label style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.85rem' }}>
-            <span style={{ color: '#cbd5e1' }}>
-              {setupRequired ? `${t('admin.auth.passwordLabel')} (${YESODE_OPERATORS[0]})` : t('admin.auth.passwordLabel')}
+            <span style={{ color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <Mail size={14} /> {t('admin.auth.emailLabel')}
             </span>
             <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              type="email"
+              autoComplete="email"
+              placeholder={t('admin.auth.emailPlaceholder')}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               required
               autoFocus
               style={{
@@ -147,15 +124,38 @@ export const AdminLoginPage: React.FC = () => {
             />
           </label>
 
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.85rem' }}>
+            <span style={{ color: '#cbd5e1' }}>{t('admin.auth.passwordLabel')}</span>
+            <input
+              type="password"
+              autoComplete={setupRequired ? 'new-password' : 'current-password'}
+              placeholder={setupRequired ? t('admin.auth.initialPasswordPlaceholder') : t('admin.auth.passwordPlaceholder')}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              style={{
+                padding: '0.7rem 0.85rem',
+                borderRadius: '8px',
+                border: '1px solid #334155',
+                background: '#0b1120',
+                color: '#f8fafc',
+                fontSize: '0.92rem',
+              }}
+            />
+          </label>
+
           {setupRequired && (
             <label style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.85rem' }}>
-              <span style={{ color: '#cbd5e1' }}>
-                {`${t('admin.auth.passwordLabel')} (${YESODE_OPERATORS[1]} - ${t('admin.auth.optional')})`}
+              <span style={{ color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <ShieldCheck size={14} /> {t('admin.auth.setupTokenLabel')}
               </span>
               <input
                 type="password"
-                value={secondaryPassword}
-                onChange={(e) => setSecondaryPassword(e.target.value)}
+                autoComplete="off"
+                placeholder={t('admin.auth.setupTokenPlaceholder')}
+                value={setupToken}
+                onChange={(e) => setSetupToken(e.target.value)}
+                required
                 style={{
                   padding: '0.7rem 0.85rem',
                   borderRadius: '8px',

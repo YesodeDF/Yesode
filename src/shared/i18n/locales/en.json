@@ -1224,7 +1224,9 @@
       "verifying": "Verifying...",
       "setupFailed": "Failed to save initial access in Neon.",
       "invalidCredentials": "Invalid email or password.",
-      "closeModal": "Close modal"
+      "closeModal": "Close modal",
+      "setupTokenLabel": "Setup Token",
+      "setupTokenPlaceholder": "Initial setup token (OBSERVATORY_SETUP_TOKEN)"
     }
   }
 }

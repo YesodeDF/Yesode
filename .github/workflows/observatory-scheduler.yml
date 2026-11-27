@@ -1,0 +1,58 @@
+name: Yesode Observatory Scheduler
+
+on:
+  schedule:
+    # Evita congestionamentos de :00 e :30; 48 runs/dia = ~1.488 min/mês em repo privado
+    # Executa deep checks, drena fila do Upstash Redis em lote e roda agregação/retenção idempotente às 06:07 UTC
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+jobs:
+  run-health-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Trigger Yesode Observatory Checks, Batch Drain & Watchdog
+        env:
+          CRON_SECRET: ${{ secrets.OBSERVATORY_CRON_SECRET }}
+          BASE_URL: ${{ vars.YESODE_BASE_URL || 'https://yesode.com' }}
+          HC_PING_URL: ${{ secrets.HEALTHCHECKS_PING_URL }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::Secret OBSERVATORY_CRON_SECRET não configurado no GitHub."
+            exit 1
+          fi
+
+          START_EPOCH=$(date -u +%s)
+          MIN=$(date -u +%M)
+          HOUR_BASE=$(date -u +"%Y-%m-%dT%H")
+          if [ "$((10#$MIN))" -lt 37 ]; then
+            EXPECTED_AT="${HOUR_BASE}:07:00Z"
+          else
+            EXPECTED_AT="${HOUR_BASE}:37:00Z"
+          fi
+
+          HTTP_CODE=$(curl -sS -o /tmp/obs_resp.json -w "%{http_code}" \
+            -X POST "${BASE_URL%/}/api/observatory/cron" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Content-Type: application/json" \
+            -d "{\"expectedAt\":\"${EXPECTED_AT}\"}" \
+            --max-time 25)
+
+          cat /tmp/obs_resp.json
+          echo ""
+
+          END_EPOCH=$(date -u +%s)
+          ELAPSED_SEC=$((END_EPOCH - START_EPOCH))
+          BILLABLE_MIN=$(( (ELAPSED_SEC + 59) / 60 ))
+          echo "Expected: $EXPECTED_AT | Actual: $(date -u -d @$START_EPOCH +%Y-%m-%dT%H:%M:%SZ) | Elapsed: ${ELAPSED_SEC}s | Est. Billable Min: ${BILLABLE_MIN}"
+
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            echo "::error::Observatory cron falhou com HTTP $HTTP_CODE"
+            exit 1
+          fi
+
+          if [ -n "$HC_PING_URL" ]; then
+            curl -fsS -m 10 --retry 2 "$HC_PING_URL" >/dev/null
+            echo "Healthchecks.io Dead-Man's Switch ping OK."
+          fi

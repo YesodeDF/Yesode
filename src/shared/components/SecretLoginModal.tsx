@@ -7,13 +7,18 @@ export const SecretLoginModal: React.FC = () => {
   const { isLoginModalOpen, closeLoginModal, login } = useAuth();
   const [password, setPassword] = useState('');
   const [error, setError] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const navigate = useNavigate();
 
   if (!isLoginModalOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (login(password)) {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    const ok = await login(password);
+    setIsSubmitting(false);
+    if (ok) {
       setError(false);
       setPassword('');
       closeLoginModal();

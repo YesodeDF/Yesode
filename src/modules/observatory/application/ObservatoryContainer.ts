@@ -1,0 +1,114 @@
+import type { IObservatoryStoragePort } from '../domain/ports/IObservatoryStoragePort.ts';
+import type { ITelemetryBufferPort } from '../domain/ports/ITelemetryBufferPort.ts';
+import { InMemoryTelemetryBufferAdapter } from '../infrastructure/buffer/InMemoryTelemetryBufferAdapter.ts';
+import { UpstashRestBufferAdapter } from '../infrastructure/buffer/UpstashRestBufferAdapter.ts';
+import { NeonHttpPostgresAdapter } from '../infrastructure/db/NeonHttpPostgresAdapter.ts';
+import { ensureObservatorySchema } from '../infrastructure/db/ObservatorySchemaBootstrap.ts';
+import { ResendEmailNotificationAdapter } from '../infrastructure/notifications/ResendEmailNotificationAdapter.ts';
+import { MovenSignedAnalyticsAdapter } from '../infrastructure/sync/MovenSignedAnalyticsAdapter.ts';
+import { AlertDispatcherService } from './AlertDispatcherService.ts';
+import { IngestBrowserTelemetryUseCase } from './IngestBrowserTelemetryUseCase.ts';
+import { IngestServerEventUseCase } from './IngestServerEventUseCase.ts';
+import { RunDailyRollupAndRetentionUseCase } from './RunDailyRollupAndRetentionUseCase.ts';
+import { RunScheduledChecksUseCase } from './RunScheduledChecksUseCase.ts';
+
+export interface ObservatoryRuntime {
+  databaseUrl: string;
+  storage: IObservatoryStoragePort;
+  buffer: ITelemetryBufferPort;
+  alerts: AlertDispatcherService;
+  runScheduledChecks: RunScheduledChecksUseCase;
+  ingestBrowser: IngestBrowserTelemetryUseCase;
+  ingestServer: IngestServerEventUseCase;
+  runDailyMaintenance: RunDailyRollupAndRetentionUseCase;
+  ensureSchemaReady: () => Promise<void>;
+}
+
+let cachedRuntime: ObservatoryRuntime | null = null;
+let cachedDbUrl: string | null = null;
+let cachedBuffer: ITelemetryBufferPort | null = null;
+
+export function resolveNeonDatabaseUrl(): string {
+  return (
+    process.env.OBSERVATORY_DATABASE_URL ||
+    process.env.DATABASE_URL ||
+    process.env.POSTGRES_URL ||
+    process.env.POSTGRES_PRISMA_URL ||
+    process.env.NEON_DATABASE_URL ||
+    ''
+  ).trim();
+}
+
+export function getTelemetryBuffer(): ITelemetryBufferPort {
+  const upstashUrl = (
+    process.env.UPSTASH_REDIS_REST_URL ||
+    process.env.KV_REST_API_URL ||
+    ''
+  ).trim();
+  const upstashToken = (
+    process.env.UPSTASH_REDIS_REST_TOKEN ||
+    process.env.KV_REST_API_TOKEN ||
+    ''
+  ).trim();
+
+  if (upstashUrl && upstashToken) {
+    if (!(cachedBuffer instanceof UpstashRestBufferAdapter)) {
+      cachedBuffer = new UpstashRestBufferAdapter(upstashUrl, upstashToken);
+    }
+    return cachedBuffer;
+  }
+
+  if (!cachedBuffer) {
+    cachedBuffer = new InMemoryTelemetryBufferAdapter();
+  }
+  return cachedBuffer;
+}
+
+export function getObservatoryRuntime(): ObservatoryRuntime {
+  const dbUrl = resolveNeonDatabaseUrl();
+  if (!dbUrl) {
+    throw new Error(
+      'Conexão Neon não encontrada (defina DATABASE_URL ou OBSERVATORY_DATABASE_URL).'
+    );
+  }
+
+  const buffer = getTelemetryBuffer();
+  if (cachedRuntime && cachedDbUrl === dbUrl) {
+    return cachedRuntime;
+  }
+
+  const storage = new NeonHttpPostgresAdapter(dbUrl);
+  const notifier = new ResendEmailNotificationAdapter();
+  const movenSync = new MovenSignedAnalyticsAdapter();
+  const alerts = new AlertDispatcherService(storage, notifier);
+  const runDailyMaintenance = new RunDailyRollupAndRetentionUseCase(storage, alerts, movenSync);
+
+  cachedDbUrl = dbUrl;
+  cachedRuntime = {
+    databaseUrl: dbUrl,
+    storage,
+    buffer,
+    alerts,
+    runScheduledChecks: new RunScheduledChecksUseCase(
+      storage,
+      alerts,
+      buffer,
+      movenSync,
+      runDailyMaintenance
+    ),
+    ingestBrowser: new IngestBrowserTelemetryUseCase(buffer, storage),
+    ingestServer: new IngestServerEventUseCase(storage, alerts),
+    runDailyMaintenance,
+    ensureSchemaReady: () => ensureObservatorySchema(dbUrl, buffer),
+  };
+
+  return cachedRuntime;
+}
+
+export function tryGetObservatoryStorage(): IObservatoryStoragePort | null {
+  try {
+    return getObservatoryRuntime().storage;
+  } catch {
+    return null;
+  }
+}

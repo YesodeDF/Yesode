@@ -59,6 +59,14 @@
   ],
   "rewrites": [
     {
+      "source": "/api/observatory/cron",
+      "destination": "/api/observatory/ops?route=cron"
+    },
+    {
+      "source": "/api/observatory/admin",
+      "destination": "/api/observatory/ops?route=admin"
+    },
+    {
       "source": "/api/tools/media-download",
       "destination": "/api/media-download"
     },

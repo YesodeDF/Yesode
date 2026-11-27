@@ -22,6 +22,10 @@ import { YtDlpExtractorService } from './src/modules/media-downloader/infrastruc
 import { ServerlessMediaExtractor } from './src/modules/media-downloader/infrastructure/ServerlessMediaExtractor.ts';
 import fs from 'fs';
 import { Readable } from 'stream';
+import healthHandler from './api/health.ts';
+import observatoryCollectHandler from './api/observatory/collect.ts';
+import observatoryEventsHandler from './api/observatory/events.ts';
+import observatoryOpsHandler from './api/observatory/ops.ts';
 
 dotenv.config();
 
@@ -37,6 +41,7 @@ app.use(cors({
   credentials: true
 }));
 app.use(express.json());
+app.use(express.text({ type: 'text/plain', limit: '16kb' }));
 
 // Resend instance
 const resend = new Resend(process.env.RESEND_API_KEY || 're_mock_key');
@@ -115,7 +120,7 @@ app.post('/api/send-invite', async (req, res) => {
   const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.socket.remoteAddress || '127.0.0.1';
 
   try {
-    AdminAuthGuard.verifyAdminToken(req.headers.authorization);
+    AdminAuthGuard.verifyAdminToken(req.headers.authorization, req);
     rateLimiter.check(clientIp, 'invite_send_burst', 5, 60);
 
     const { to, cc, subject, html } = req.body;
@@ -288,6 +293,18 @@ app.get('/api/tools/media-download', async (req, res) => {
     console.error('Erro no download de mídia:', error);
     return res.status(500).json({ error: error.message || 'Falha ao processar download do vídeo.' });
   }
+});
+
+app.all('/api/health', (req, res) => healthHandler(req as any, res as any));
+app.all('/api/observatory/collect', (req, res) => observatoryCollectHandler(req as any, res as any));
+app.all('/api/observatory/events', (req, res) => observatoryEventsHandler(req as any, res as any));
+app.all('/api/observatory/cron', (req, res) => {
+  (req.query as any).route = 'cron';
+  return observatoryOpsHandler(req as any, res as any);
+});
+app.all('/api/observatory/admin', (req, res) => {
+  (req.query as any).route = 'admin';
+  return observatoryOpsHandler(req as any, res as any);
 });
 
 app.use(express.static(path.join(__dirname, 'dist')));

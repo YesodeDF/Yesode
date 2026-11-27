@@ -7,14 +7,19 @@ export const LoginPage: React.FC = () => {
   const { login } = useAuth();
   const [password, setPassword] = useState('');
   const [error, setError] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
 
   const from = (location.state as any)?.from?.pathname || '/admin';
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (login(password)) {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    const ok = await login(password);
+    setIsSubmitting(false);
+    if (ok) {
       setError(false);
       navigate(from, { replace: true });
     } else {

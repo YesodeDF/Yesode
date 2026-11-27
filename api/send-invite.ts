@@ -38,8 +38,8 @@ export default async function handler(
   const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.socket.remoteAddress || '127.0.0.1';
 
   try {
-    // 1. Blindagem de Autenticação Administrativa (Impede que bots usem como Open Relay de SPAM)
-    AdminAuthGuard.verifyAdminToken(req.headers.authorization);
+    // 1. Blindagem de Autenticação Administrativa (Cookie HttpOnly ou Bearer Token)
+    AdminAuthGuard.verifyAdminToken(req.headers.authorization, req);
 
     // 2. Rate Limiting por IP (Máximo 5 envios de convites por minuto)
     rateLimiter.check(clientIp, 'invite_send_burst', 5, 60);

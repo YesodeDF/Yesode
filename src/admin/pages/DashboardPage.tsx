@@ -1,9 +1,19 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Mail, FileText, Globe, ArrowRight, Sparkles, Zap, GraduationCap, FileDown } from 'lucide-react';
+import { Activity, Mail, FileText, Globe, ArrowRight, Sparkles, Zap, GraduationCap, FileDown } from 'lucide-react';
 
 export const DashboardPage: React.FC = () => {
   const modules = [
+    {
+      id: 'observatory',
+      title: 'Yesode Observatory — Monitoramento',
+      description: 'Central unificada de saúde, bancos, visitas, bugs, incidentes e alertas por e-mail para Yesode, Moven, See You e Wedding.',
+      icon: <Activity size={32} style={{ color: '#34D399' }} />,
+      tag: 'Observabilidade 24/7',
+      link: '/admin/monitoring',
+      buttonText: 'Abrir Central Observatory',
+      accentColor: '#34D399'
+    },
     {
       id: 'invite',
       title: 'Yesod Meetings — Criador de Convites',

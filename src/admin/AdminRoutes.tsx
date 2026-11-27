@@ -1,6 +1,7 @@
 import React from 'react';
 import { Routes, Route, useParams } from 'react-router-dom';
 import { DashboardPage } from './pages/DashboardPage';
+import { MonitoringPage } from './pages/monitoring/MonitoringPage';
 import MiAbuelaProposal from './pages/proposals/MiAbuelaProposal';
 import GlobalDeveloperProposal from './pages/proposals/GlobalDeveloperProposal';
 import { ProposalPdfPage } from './pages/ProposalPdfPage';
@@ -23,6 +24,7 @@ export const AdminRoutes: React.FC = () => {
     <AdminLayout>
       <Routes>
         <Route path="/" element={<DashboardPage />} />
+        <Route path="/monitoring" element={<MonitoringPage />} />
         <Route path="/invite/*" element={<InviteRoutes />} />
         <Route path="/proposals/:slug" element={<DynamicProposal />} />
         <Route path="/proposals/mi-abuela" element={<MiAbuelaProposal />} />

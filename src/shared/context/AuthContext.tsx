@@ -1,9 +1,10 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 
 interface AuthContextType {
   isAuthenticated: boolean;
-  login: (pass: string) => boolean;
-  logout: () => void;
+  isCheckingAuth: boolean;
+  login: (pass: string) => Promise<boolean>;
+  logout: () => Promise<void>;
   isLoginModalOpen: boolean;
   openLoginModal: () => void;
   closeLoginModal: () => void;
@@ -11,52 +12,90 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const HARDCODED_PASS = import.meta.env.VITE_ADMIN_PASS || 'yesode2026';
-
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    return sessionStorage.getItem('yesod-auth') === 'true';
-  });
-
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(true);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
 
   useEffect(() => {
-    if (isAuthenticated) {
-      sessionStorage.setItem('yesod-auth', 'true');
-    } else {
-      sessionStorage.removeItem('yesod-auth');
-    }
-  }, [isAuthenticated]);
+    let active = true;
+    fetch('/api/observatory/admin?action=session', {
+      method: 'GET',
+      credentials: 'include',
+    })
+      .then((res) => (res.ok ? res.json() : { authenticated: false }))
+      .then((data) => {
+        if (active) {
+          setIsAuthenticated(Boolean(data?.authenticated));
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setIsAuthenticated(false);
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setIsCheckingAuth(false);
+        }
+      });
 
-  const login = (pass: string): boolean => {
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const login = useCallback(async (pass: string): Promise<boolean> => {
     const trimmed = (pass || '').trim();
-    if (trimmed === HARDCODED_PASS || (import.meta.env.DEV && (trimmed === 'admin' || trimmed === 'yesode'))) {
-      setIsAuthenticated(true);
-      setIsLoginModalOpen(false);
-      sessionStorage.setItem('yesod-admin-token', trimmed);
-      return true;
-    }
-    return false;
-  };
+    if (!trimmed) return false;
 
-  const logout = () => {
-    setIsAuthenticated(false);
-    sessionStorage.removeItem('yesod-auth');
-    sessionStorage.removeItem('yesod-admin-token');
-  };
+    try {
+      const res = await fetch('/api/observatory/admin?action=login', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: trimmed }),
+      });
+
+      if (res.ok) {
+        setIsAuthenticated(true);
+        setIsLoginModalOpen(false);
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const logout = useCallback(async (): Promise<void> => {
+    try {
+      await fetch('/api/observatory/admin?action=logout', {
+        method: 'POST',
+        credentials: 'include',
+      });
+    } catch {
+      // ignore network error on logout
+    } finally {
+      setIsAuthenticated(false);
+    }
+  }, []);
 
   const openLoginModal = () => setIsLoginModalOpen(true);
   const closeLoginModal = () => setIsLoginModalOpen(false);
 
   return (
-    <AuthContext.Provider value={{
-      isAuthenticated,
-      login,
-      logout,
-      isLoginModalOpen,
-      openLoginModal,
-      closeLoginModal
-    }}>
+    <AuthContext.Provider
+      value={{
+        isAuthenticated,
+        isCheckingAuth,
+        login,
+        logout,
+        isLoginModalOpen,
+        openLoginModal,
+        closeLoginModal,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

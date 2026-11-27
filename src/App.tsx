@@ -8,13 +8,19 @@ import GlobalDeveloperProposal from '@admin/pages/proposals/GlobalDeveloperPropo
 import MiAbuelaProposal from '@admin/pages/proposals/MiAbuelaProposal';
 import { ProtectedRoute } from '@shared/components/ProtectedRoute';
 import { checkAndTrackAiReferral } from '@shared/utils/analytics';
+import { initYesodeObservatoryClient, trackObservatoryPageview } from '@shared/utils/observatoryClient';
 
 export const App: React.FC = () => {
   const location = useLocation();
 
   React.useEffect(() => {
     checkAndTrackAiReferral();
+    initYesodeObservatoryClient();
   }, []);
+
+  React.useEffect(() => {
+    trackObservatoryPageview(location.pathname);
+  }, [location.pathname]);
 
   React.useEffect(() => {
     if (location.hash) {

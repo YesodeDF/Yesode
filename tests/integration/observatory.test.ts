@@ -1,0 +1,368 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { InMemoryObservatoryStorageAdapter } from '../../src/modules/observatory/infrastructure/db/InMemoryObservatoryStorageAdapter.ts';
+import { InMemoryTelemetryBufferAdapter } from '../../src/modules/observatory/infrastructure/buffer/InMemoryTelemetryBufferAdapter.ts';
+import type { IAlertNotificationPort, SendAlertEmailInput, SendAlertEmailResult } from '../../src/modules/observatory/domain/ports/IAlertNotificationPort.ts';
+import { AlertDispatcherService } from '../../src/modules/observatory/application/AlertDispatcherService.ts';
+import { IngestBrowserTelemetryUseCase } from '../../src/modules/observatory/application/IngestBrowserTelemetryUseCase.ts';
+import { IngestServerEventUseCase } from '../../src/modules/observatory/application/IngestServerEventUseCase.ts';
+import { RunDailyRollupAndRetentionUseCase } from '../../src/modules/observatory/application/RunDailyRollupAndRetentionUseCase.ts';
+import { RunScheduledChecksUseCase } from '../../src/modules/observatory/application/RunScheduledChecksUseCase.ts';
+import { BudgetGuardService } from '../../src/modules/observatory/domain/services/BudgetGuardService.ts';
+import { IncidentPolicy } from '../../src/modules/observatory/domain/services/IncidentPolicy.ts';
+import { PrivacySanitizer } from '../../src/modules/observatory/domain/services/PrivacySanitizer.ts';
+import { HmacRequestVerifier } from '../../src/modules/observatory/infrastructure/security/HmacRequestVerifier.ts';
+
+class MockEmailAdapter implements IAlertNotificationPort {
+  public sent: SendAlertEmailInput[] = [];
+  public failNext = false;
+
+  public async sendEmail(input: SendAlertEmailInput): Promise<SendAlertEmailResult> {
+    if (this.failNext) {
+      return { ok: false, providerMessageId: null, error: 'Resend 429 rate limit' };
+    }
+    this.sent.push(input);
+    return { ok: true, providerMessageId: `msg_${this.sent.length}`, error: null };
+  }
+}
+
+test('Incident lifecycle: 2 consecutive failures open 1 alert, cooldown suppresses spam, recovery notifies once', async () => {
+  const storage = new InMemoryObservatoryStorageAdapter();
+  const emailer = new MockEmailAdapter();
+  const alerts = new AlertDispatcherService(storage, emailer);
+
+  const eval1 = IncidentPolicy.evaluateHealthCheck({
+    check: {
+      serviceSlug: 'moven',
+      triggerType: 'scheduled',
+      overallStatus: 'offline',
+      httpStatus: 503,
+      httpLatencyMs: 800,
+      dbStatus: 'error',
+      dbLatencyMs: null,
+      storageStatus: 'not_applicable',
+      operatingMode: null,
+      releaseVersion: null,
+      failureReason: 'Supabase unreachable',
+    },
+    previousConsecutiveFailures: 0,
+    hasRemoteDb: true,
+    hasCloudStorage: false,
+    settings: storage.settings,
+  });
+  assert.equal(eval1.shouldOpenOrConfirm.length, 0);
+
+  const eval2 = IncidentPolicy.evaluateHealthCheck({
+    check: {
+      serviceSlug: 'moven',
+      triggerType: 'scheduled',
+      overallStatus: 'offline',
+      httpStatus: 503,
+      httpLatencyMs: 850,
+      dbStatus: 'error',
+      dbLatencyMs: null,
+      storageStatus: 'not_applicable',
+      operatingMode: null,
+      releaseVersion: null,
+      failureReason: 'Supabase unreachable',
+    },
+    previousConsecutiveFailures: 1,
+    hasRemoteDb: true,
+    hasCloudStorage: false,
+    settings: storage.settings,
+  });
+  assert.equal(eval2.shouldOpenOrConfirm.length, 2);
+
+  for (const cand of eval2.shouldOpenOrConfirm) {
+    const { incident, isNewlyOpened } = await storage.openOrConfirmIncident(cand);
+    await alerts.notifyIncidentOpenedOrConfirmed({
+      incident,
+      isNewlyOpened,
+      reason: cand.identifiedCause,
+    });
+  }
+  assert.equal(emailer.sent.length, 2);
+  assert.ok(emailer.sent[0].from.includes('alerts@yesode.com'));
+  assert.deepEqual(emailer.sent[0].to, ['filipe.nogueira@yesode.com']);
+
+  for (const cand of eval2.shouldOpenOrConfirm) {
+    const { incident, isNewlyOpened } = await storage.openOrConfirmIncident(cand);
+    assert.equal(isNewlyOpened, false);
+    const log = await alerts.notifyIncidentOpenedOrConfirmed({
+      incident,
+      isNewlyOpened,
+      reason: cand.identifiedCause,
+    });
+    assert.equal(log?.deliveryStatus, 'suppressed_cooldown');
+  }
+  assert.equal(emailer.sent.length, 2);
+
+  const resolved = await storage.resolveOpenIncidentsByKind('moven', [
+    'service_unavailable',
+    'database_failure',
+  ]);
+  assert.equal(resolved.length, 2);
+  for (const inc of resolved) {
+    await alerts.notifyIncidentRecovered(inc);
+  }
+  assert.equal(emailer.sent.length, 4);
+  assert.ok(emailer.sent[2].subject.startsWith('[NORMALIZADO]'));
+});
+
+test('Resend provider failure logs failed_provider without throwing or looping', async () => {
+  const storage = new InMemoryObservatoryStorageAdapter();
+  const emailer = new MockEmailAdapter();
+  emailer.failNext = true;
+  const alerts = new AlertDispatcherService(storage, emailer);
+
+  const log = await alerts.sendManualTestEmail(['filipe.nogueira@yesode.com']);
+  assert.equal(log.deliveryStatus, 'failed_provider');
+  assert.equal(log.providerError, 'Resend 429 rate limit');
+});
+
+test('Daily email budget protects shared Resend quota', async () => {
+  const storage = new InMemoryObservatoryStorageAdapter();
+  storage.settings.dailyEmailBudget = 1;
+  const emailer = new MockEmailAdapter();
+  const alerts = new AlertDispatcherService(storage, emailer);
+
+  await alerts.sendManualTestEmail();
+  const { incident, isNewlyOpened } = await storage.openOrConfirmIncident({
+    dedupKey: 'see-you:database_failure',
+    serviceSlug: 'see-you',
+    incidentKind: 'database_failure',
+    severity: 'critical',
+    title: 'DB error',
+    identifiedCause: 'Timeout',
+  });
+  const secondLog = await alerts.notifyIncidentOpenedOrConfirmed({
+    incident,
+    isNewlyOpened,
+    reason: 'Timeout',
+  });
+
+  assert.equal(secondLog?.deliveryStatus, 'suppressed_daily_budget');
+  assert.equal(emailer.sent.length, 1);
+});
+
+test('Buffered browser ingestion writes to buffer (0 Neon wakeups), strips PII, filters bots, and drains in batch', async () => {
+  const storage = new InMemoryObservatoryStorageAdapter();
+  const buffer = new InMemoryTelemetryBufferAdapter();
+  const emailer = new MockEmailAdapter();
+  const alerts = new AlertDispatcherService(storage, emailer);
+  const ingest = new IngestBrowserTelemetryUseCase(buffer, null);
+
+  // Bot filtered
+  const botRes = await ingest.execute({
+    payload: { service: 'wedding-web', kind: 'pageview', route: '/' },
+    clientIp: '1.2.3.4',
+    userAgent: 'curl/8.5.0',
+  });
+  assert.equal(botRes.accepted, false);
+  assert.equal(botRes.reason, 'bot_filtered');
+
+  // Sensitive params stripped, buffered in Redis queue (0 DB writes yet!)
+  const visitRes = await ingest.execute({
+    payload: {
+      service: 'moven',
+      kind: 'pageview',
+      route: '/pt/enrollment?cpf=12345678900&token=secret99&utm_source=instagram&qr=flyer_01',
+      referrer: 'https://l.instagram.com/some/private/path?fbclid=123',
+    },
+    clientIp: '187.10.20.30',
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile',
+  });
+  assert.equal(visitRes.accepted, true);
+  assert.equal(visitRes.buffered, true);
+  assert.equal(storage.visits.length, 0); // Zero Neon touches during /collect!
+  assert.equal(buffer.queue.length, 1);
+
+  // Browser trying to spoof 'critical' -> downgraded to 'error', zero incidents opened
+  await ingest.execute({
+    payload: {
+      service: 'wedding-web',
+      kind: 'browser_error',
+      route: '/painel',
+      error: {
+        name: 'FakeCrash',
+        message: 'Forçando crítico com CPF 123.456.789-00 e email teste@exemplo.com',
+        severity: 'critical',
+      },
+    },
+    clientIp: '187.10.20.30',
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0',
+  });
+
+  // Wedding camera denied -> info
+  await ingest.execute({
+    payload: {
+      service: 'wedding-photos',
+      kind: 'ux_diagnostic',
+      route: '/photos/camera',
+      error: {
+        name: 'NotAllowedError',
+        message: 'Permission denied',
+        diagnosticCode: 'CAMERA_PERMISSION_DENIED',
+      },
+    },
+    clientIp: '187.10.20.31',
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile',
+  });
+
+  // Disable remote services for isolated local drain check
+  storage.services.forEach((s) => {
+    if (s.slug !== 'yesode') s.isEnabled = false;
+  });
+
+  const cron = new RunScheduledChecksUseCase(storage, alerts, buffer, null, null);
+  const drainResult = await cron.execute({
+    schedulerSource: 'github_actions',
+    triggerType: 'scheduled',
+  });
+
+  assert.equal(drainResult.drainedVisits, 1);
+  assert.equal(drainResult.drainedErrors, 2);
+  assert.equal(buffer.queue.length, 0);
+  assert.ok(buffer.watchdogHeartbeatEpoch !== null);
+
+  assert.equal(storage.visits[0].routePath, '/pt/enrollment');
+  assert.equal(storage.visits[0].utmSource, 'instagram');
+  assert.equal(storage.visits[0].qrCodeRef, 'flyer_01');
+  assert.equal(storage.visits[0].referrerDomain, 'l.instagram.com');
+  assert.equal(JSON.stringify(storage.visits[0]).includes('187.10.20.30'), false);
+
+  const webError = storage.errorGroups.find((g) => g.serviceSlug === 'wedding-web');
+  assert.equal(webError?.severity, 'error');
+  assert.equal(storage.incidents.length, 0);
+  const occ = storage.errorOccurrences.find((o) => o.serviceSlug === 'wedding-web');
+  assert.ok(occ?.sanitizedMessage.includes('[REDACTED_CPF]'));
+  assert.ok(occ?.sanitizedMessage.includes('[REDACTED_EMAIL]'));
+
+  const camGroup = storage.errorGroups.find((g) => g.serviceSlug === 'wedding-photos');
+  assert.equal(camGroup?.severity, 'info');
+});
+
+test('BudgetGuard triggers 50%, 75%, and 90% degraded modes and suspends pageviews at 90%', async () => {
+  const storage = new InMemoryObservatoryStorageAdapter();
+  const buffer = new InMemoryTelemetryBufferAdapter();
+  buffer.counters.cronRuns = 4500; // 4500 * 0.0211 = ~94.95 CU-h (> 90%)
+
+  const summary = BudgetGuardService.evaluateBudget({
+    counters: buffer.counters,
+    storageEstimateMb: 50,
+    resendEmailsToday: 2,
+    settings: storage.settings,
+    bufferBackend: 'upstash_redis',
+  });
+  assert.equal(summary.level, 'survival_90');
+  assert.ok(summary.activeProtections.length > 0);
+
+  const ingest = new IngestBrowserTelemetryUseCase(buffer, null);
+  const dropped = await ingest.execute({
+    payload: { service: 'moven', kind: 'pageview', route: '/' },
+    clientIp: '187.10.20.40',
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0',
+  });
+  assert.equal(dropped.accepted, false);
+  assert.equal(dropped.reason, 'budget_survival_90_dropped');
+});
+
+test('HMAC server-to-server verifies signature and blocks replay attacks', async () => {
+  const storage = new InMemoryObservatoryStorageAdapter();
+  process.env.OBSERVATORY_HMAC_MOVEN = 'super_secret_moven_key_123456';
+  const rawBody = JSON.stringify({ service: 'moven', errorName: 'DbError', message: 'fail' });
+  const headers = HmacRequestVerifier.signOutgoingHeaders('moven', 'super_secret_moven_key_123456', rawBody);
+
+  const first = await HmacRequestVerifier.verifyAndConsumeNonce({
+    storage,
+    serviceSlug: 'moven',
+    timestampHeader: headers['X-Observatory-Timestamp'],
+    nonceHeader: headers['X-Observatory-Nonce'],
+    signatureHeader: headers['X-Observatory-Signature'],
+    rawBody,
+  });
+  assert.equal(first.ok, true);
+
+  const replay = await HmacRequestVerifier.verifyAndConsumeNonce({
+    storage,
+    serviceSlug: 'moven',
+    timestampHeader: headers['X-Observatory-Timestamp'],
+    nonceHeader: headers['X-Observatory-Nonce'],
+    signatureHeader: headers['X-Observatory-Signature'],
+    rawBody,
+  });
+  assert.equal(replay.ok, false);
+  assert.equal(replay.reason, 'replay_detected');
+});
+
+test('Moven legacy NULL pageviews are preserved accurately and rollups survive 30d purge', async () => {
+  const storage = new InMemoryObservatoryStorageAdapter();
+  const emailer = new MockEmailAdapter();
+  const alerts = new AlertDispatcherService(storage, emailer);
+  const serverIngest = new IngestServerEventUseCase(storage, alerts);
+
+  const res = await serverIngest.execute({
+    service: 'moven',
+    errorName: 'WebhookError',
+    message: 'Falha ao confirmar pagamento postgres://user:pass@host/db',
+    route: '/api/webhooks/infinitepay',
+    severity: 'critical',
+  });
+  assert.equal(res.incidentOpened, true);
+  assert.equal(emailer.sent.length, 1);
+  assert.ok(!emailer.sent[0].html.includes('user:pass@host'));
+
+  const recentDay = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
+  await storage.upsertDailyRollup({
+    serviceSlug: 'moven',
+    rollupDate: recentDay,
+    uniqueVisitors: 42,
+    pageviews: null,
+    engagedInterestCount: 9,
+    mobilePageviews: null,
+    tabletPageviews: null,
+    desktopPageviews: null,
+    topRoutes: [],
+    topSources: [{ label: 'home', count: 42 }],
+    topCampaigns: [],
+    healthChecksTotal: 0,
+    healthChecksOk: 0,
+    avgHttpLatencyMs: null,
+    avgDbLatencyMs: null,
+  });
+
+  const movenLegacySummary = await storage.getAnalyticsSummary(7, 'moven');
+  assert.equal(movenLegacySummary.totalUniqueVisitors, 42);
+  assert.equal(movenLegacySummary.totalEngagedInterests, 9);
+  assert.equal(movenLegacySummary.totalPageviews, null);
+  assert.equal(movenLegacySummary.hasLegacyUnavailablePageviews, true);
+
+  // Old visit > 30 days rolled up then purged
+  const oldDate = new Date(Date.now() - 45 * 86_400_000).toISOString();
+  const oldDay = oldDate.slice(0, 10);
+  await storage.recordVisit({
+    serviceSlug: 'wedding-web',
+    visitorDayHmac: PrivacySanitizer.computeDailyVisitorHmac('sec', 'wedding-web', '1.1.1.1', 'Chrome / Windows', oldDay),
+    routePath: '/',
+    referrerDomain: null,
+    utmSource: null,
+    utmMedium: null,
+    utmCampaign: null,
+    qrCodeRef: null,
+    deviceCategory: 'desktop',
+    countryCode: 'BR',
+    visitedAt: oldDate,
+  });
+
+  await storage.aggregateVisitsAndHealthForDate(oldDay);
+  const maintenance = new RunDailyRollupAndRetentionUseCase(storage, alerts, null);
+  const maintResult = await maintenance.execute();
+
+  assert.equal(maintResult.purged.deletedVisits, 1);
+  assert.equal(maintResult.schedulerStale, true);
+  assert.ok(storage.incidents.some((i) => i.incidentKind === 'scheduler_inactive'));
+
+  const analytics90d = await storage.getAnalyticsSummary(90, 'wedding-web');
+  assert.equal(analytics90d.totalPageviews, 1);
+  assert.equal(analytics90d.totalUniqueVisitors, 1);
+});

@@ -9,7 +9,8 @@
     "check:i18n": "tsx scripts/check-i18n.ts",
     "generate:sitemap": "tsx scripts/generate-sitemap.ts",
     "prerender": "tsx scripts/prerender.ts",
-    "build": "tsx scripts/check-i18n.ts && tsx scripts/generate-sitemap.ts && tsc -b && vite build && tsx scripts/prerender.ts",
+    "build": "tsx scripts/check-i18n.ts && tsx scripts/generate-sitemap.ts && tsc -b && vite build && tsx scripts/archive-sourcemaps.ts && tsx scripts/prerender.ts",
+    "migrate:observatory": "tsx scripts/migrate-observatory.ts",
     "lint": "eslint .",
     "preview": "vite preview",
     "test-email": "tsx test-email.ts"
@@ -17,7 +18,9 @@
   "dependencies": {
     "@ant-design/icons": "^6.1.0",
     "@gsap/react": "^2.1.2",
+    "@neondatabase/serverless": "^1.2.2",
     "@react-pdf/renderer": "^4.5.1",
+    "@upstash/redis": "^1.41.1",
     "@vercel/analytics": "^1.6.1",
     "@vercel/speed-insights": "^1.3.1",
     "cors": "^2.8.6",

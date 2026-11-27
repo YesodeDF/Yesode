@@ -1,0 +1,121 @@
+import type {
+  AnalyticsSummaryResponse,
+  DailyRollupRecord,
+  ErrorEventInput,
+  ErrorGroupRecord,
+  ErrorInvestigationStatus,
+  ErrorOccurrenceRecord,
+  HealthCheckInsert,
+  HealthCheckRecord,
+  IncidentKind,
+  IncidentRecord,
+  IncidentSeverity,
+  NotificationLogInsert,
+  NotificationLogRecord,
+  ObservatoryServiceRecord,
+  ObservatorySettingsRecord,
+  SchedulerRunRecord,
+  SchedulerRunStatus,
+  SchedulerSource,
+  ServiceSlug,
+  ServiceStatus,
+  ServiceUptimeSummary,
+  VisitRecordInsert,
+} from '../entities/ObservatoryTypes.ts';
+
+export interface OpenOrConfirmIncidentInput {
+  dedupKey: string;
+  serviceSlug: ServiceSlug;
+  incidentKind: IncidentKind;
+  severity: IncidentSeverity;
+  title: string;
+  identifiedCause: string;
+  relatedErrorGroupId?: number | null;
+}
+
+export interface UpsertIncidentResult {
+  incident: IncidentRecord;
+  isNewlyOpened: boolean;
+}
+
+export interface IObservatoryStoragePort {
+  ping(): Promise<{ ok: boolean; latencyMs: number; error?: string }>;
+  listServices(): Promise<ObservatoryServiceRecord[]>;
+  updateServiceSnapshot(params: {
+    slug: ServiceSlug;
+    status: ServiceStatus;
+    consecutiveFailures: number;
+    httpLatencyMs: number | null;
+    dbLatencyMs: number | null;
+    releaseVersion: string | null;
+    operatingMode: string | null;
+    checkedAt: string;
+  }): Promise<void>;
+
+  recordHealthCheck(input: HealthCheckInsert): Promise<HealthCheckRecord>;
+  listRecentHealthChecks(limitPerService?: number): Promise<HealthCheckRecord[]>;
+  getUptimeSummaries30d(): Promise<ServiceUptimeSummary[]>;
+
+  createSchedulerRun(source: SchedulerSource, expectedAt: string): Promise<SchedulerRunRecord>;
+  finishSchedulerRun(params: {
+    id: number;
+    status: SchedulerRunStatus;
+    servicesChecked: number;
+    failuresDetected: number;
+    durationMs: number;
+    errorSummary: string | null;
+  }): Promise<void>;
+  getLastSchedulerRun(): Promise<SchedulerRunRecord | null>;
+  listSchedulerRuns(limit?: number): Promise<SchedulerRunRecord[]>;
+
+  recordVisit(input: VisitRecordInsert): Promise<void>;
+  recordVisitsBatch(inputs: VisitRecordInsert[]): Promise<number>;
+  upsertDailyRollup(rollup: Omit<DailyRollupRecord, 'updatedAt'>): Promise<void>;
+  aggregateVisitsAndHealthForDate(dateIso: string): Promise<void>;
+  getAnalyticsSummary(periodDays: number, serviceSlug?: ServiceSlug): Promise<AnalyticsSummaryResponse>;
+  purgeExpiredRawRecords(retentionDays: number): Promise<{
+    deletedVisits: number;
+    deletedHealthChecks: number;
+    deletedErrorOccurrences: number;
+    deletedSchedulerRuns: number;
+    deletedGuards: number;
+  }>;
+
+  recordErrorEvent(input: ErrorEventInput): Promise<{
+    group: ErrorGroupRecord;
+    isNewGroup: boolean;
+  }>;
+  listErrorGroups(filters?: {
+    serviceSlug?: ServiceSlug;
+    status?: ErrorInvestigationStatus;
+    severity?: string;
+    limit?: number;
+  }): Promise<ErrorGroupRecord[]>;
+  getErrorGroupDetail(groupId: number): Promise<{
+    group: ErrorGroupRecord | null;
+    occurrences: ErrorOccurrenceRecord[];
+  }>;
+  updateErrorGroupStatus(groupId: number, status: ErrorInvestigationStatus): Promise<ErrorGroupRecord | null>;
+  countOpenErrorGroups(): Promise<number>;
+
+  openOrConfirmIncident(input: OpenOrConfirmIncidentInput): Promise<UpsertIncidentResult>;
+  resolveOpenIncidentsByKind(serviceSlug: ServiceSlug, kinds: IncidentKind[]): Promise<IncidentRecord[]>;
+  acknowledgeIncident(incidentId: number): Promise<IncidentRecord | null>;
+  updateIncidentNotificationMeta(incidentId: number, cooldownUntil: string): Promise<void>;
+  listIncidents(limit?: number): Promise<IncidentRecord[]>;
+
+  logNotification(input: NotificationLogInsert): Promise<NotificationLogRecord>;
+  listNotificationLogs(limit?: number): Promise<NotificationLogRecord[]>;
+  countSentNotificationsTodayUtc(): Promise<number>;
+
+  getSettings(): Promise<ObservatorySettingsRecord>;
+  updateSettings(patch: Partial<Omit<ObservatorySettingsRecord, 'id' | 'updatedAt'>>): Promise<ObservatorySettingsRecord>;
+
+  checkAndIncrementRateLimit(key: string, maxCount: number, windowSeconds: number): Promise<{
+    allowed: boolean;
+    remaining: number;
+    retryAfterSeconds: number;
+  }>;
+  consumeReplayNonce(nonceKey: string, ttlSeconds: number): Promise<boolean>;
+  estimateDatabaseSizeMb(): Promise<number | null>;
+}

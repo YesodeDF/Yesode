@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@shared/context/AuthContext';
 import { 
   LayoutDashboard, 
+  Activity,
   Mail, 
   FileText, 
   LogOut, 
@@ -16,13 +17,14 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
   const navigate = useNavigate();
   const location = useLocation();
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/');
   };
 
   const navItems = [
     { label: 'Dashboard', path: '/admin', icon: <LayoutDashboard size={18} /> },
+    { label: 'Observatory', path: '/admin/monitoring', icon: <Activity size={18} /> },
     { label: 'Gerador de Convites', path: '/admin/invite', icon: <Mail size={18} /> },
     { label: 'Global Developer', path: '/admin/proposals/global-developer', icon: <GraduationCap size={18} /> },
     { label: 'Proposta Mi Abuela', path: '/admin/proposals/mi-abuela', icon: <FileText size={18} /> },

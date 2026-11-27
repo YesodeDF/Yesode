@@ -1,12 +1,12 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { z } from 'zod';
-import { SERVICE_SLUGS } from '../../src/modules/observatory/domain/entities/ObservatoryTypes.ts';
-import { IngestBrowserTelemetryUseCase } from '../../src/modules/observatory/application/IngestBrowserTelemetryUseCase.ts';
+import { SERVICE_SLUGS } from '../../modules/observatory/domain/entities/ObservatoryTypes.ts';
+import { IngestBrowserTelemetryUseCase } from '../../modules/observatory/application/IngestBrowserTelemetryUseCase.ts';
 import {
   getTelemetryBuffer,
   tryGetObservatoryStorage,
-} from '../../src/modules/observatory/application/ObservatoryContainer.ts';
-import { InMemoryRateLimiter } from '../../src/modules/security/infrastructure/InMemoryRateLimiter.ts';
+} from '../../modules/observatory/application/ObservatoryContainer.ts';
+import { InMemoryRateLimiter } from '../../modules/security/infrastructure/InMemoryRateLimiter.ts';
 
 const MAX_BODY_BYTES = 8192;
 

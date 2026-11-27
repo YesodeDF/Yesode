@@ -4,7 +4,7 @@
 1. O Observatory reutiliza automaticamente o mesmo banco Neon já conectado ao projeto `Yesod` na Vercel (`DATABASE_URL` / `POSTGRES_URL` / `NEON_DATABASE_URL`, ou `OBSERVATORY_DATABASE_URL` caso queira sobrescrever no futuro). Não é necessário criar outro projeto Neon.
 2. Em **Settings → Compute**, manter tamanho mínimo e máximo em **`0.25 CU`** (impede autoscaling acima de `0.25 CU`).
 3. As **13 tabelas** (`observatory_*`, incluindo `observatory_admin_users` e `observatory_security_config`) são criadas de forma automática e idempotente (`ensureObservatorySchema`) no boot ou via `pnpm migrate:observatory` (executado uma única vez localmente, se desejar).
-4. **Senha Administrativa no Neon (Zero Mock):** nenhuma senha fixa é usada em código ou `.env`. Ao acessar `https://yesode.com/admin` pela primeira vez (ou via `pnpm admin:password`), a senha mestra é gravada no Neon com hash `scrypt` + controle de `session_version`.
+4. **Usuários e Senhas no Neon (Zero Mock):** nenhuma senha fixa é usada em código ou `.env`. Ao acessar `https://yesode.com/admin` pela primeira vez (ou via `pnpm admin:password --email=filipe.nogueira@yesode.com` e `--email=davi.ribeiro@yesode.com`), as contas são salvas no Neon com hash `scrypt` + controle de `session_version` por usuário.
 
 ## 2. Buffer de Borda — Upstash Redis Free (Já Configurado)
 1. Banco Upstash Redis já provisionado (`tight-oyster-224128.upstash.io`, plano Free até `500.000` comandos/mês).

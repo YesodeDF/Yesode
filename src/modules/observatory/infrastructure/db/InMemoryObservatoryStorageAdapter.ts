@@ -1,4 +1,5 @@
 import type {
+  AdminUserPublicSummary,
   AdminUserRecord,
   AnalyticsSummaryResponse,
   DailyRollupRecord,
@@ -673,10 +674,36 @@ export class InMemoryObservatoryStorageAdapter implements IObservatoryStoragePor
   }
 
   public async getActiveAdminUser(username = 'admin'): Promise<AdminUserRecord | null> {
-    const exact = this.adminUsers.find((u) => u.username === username && u.isActive);
+    const exact = this.adminUsers.find(
+      (u) =>
+        (u.username.toLowerCase() === username.toLowerCase() ||
+          u.email.toLowerCase() === username.toLowerCase()) &&
+        u.isActive
+    );
     if (exact) return { ...exact };
     const first = this.adminUsers.find((u) => u.isActive);
     return first ? { ...first } : null;
+  }
+
+  public async getActiveAdminByIdentifier(identifier: string): Promise<AdminUserRecord | null> {
+    const norm = identifier.trim().toLowerCase();
+    if (!norm) return null;
+    const found = this.adminUsers.find(
+      (u) => u.isActive && (u.email.toLowerCase() === norm || u.username.toLowerCase() === norm)
+    );
+    return found ? { ...found } : null;
+  }
+
+  public async getActiveAdminById(id: number): Promise<AdminUserRecord | null> {
+    const found = this.adminUsers.find((u) => u.id === id && u.isActive);
+    return found ? { ...found } : null;
+  }
+
+  public async listAdminUsers(): Promise<AdminUserPublicSummary[]> {
+    return this.adminUsers.map(({ passwordHash: _ignored, ...rest }) => {
+      void _ignored;
+      return { ...rest };
+    });
   }
 
   public async createInitialAdminUser(input: {
@@ -690,8 +717,8 @@ export class InMemoryObservatoryStorageAdapter implements IObservatoryStoragePor
     const now = new Date().toISOString();
     const record: AdminUserRecord = {
       id: this.nextId(),
-      username: input.username,
-      email: input.email,
+      username: input.username.trim().toLowerCase(),
+      email: input.email.trim().toLowerCase(),
       passwordHash: input.passwordHash,
       sessionVersion: 1,
       isActive: true,
@@ -701,6 +728,50 @@ export class InMemoryObservatoryStorageAdapter implements IObservatoryStoragePor
     };
     this.adminUsers.push(record);
     return { ...record };
+  }
+
+  public async createInitialAdmins(
+    users: Array<{ username: string; email: string; passwordHash: string }>
+  ): Promise<AdminUserRecord[]> {
+    if (users.length === 0 || this.adminUsers.some((u) => u.isActive)) {
+      return [];
+    }
+    const first = await this.createInitialAdminUser(users[0]);
+    if (!first) return [];
+    const created: AdminUserRecord[] = [first];
+    for (let i = 1; i < users.length; i++) {
+      created.push(await this.createAdminUser(users[i]));
+    }
+    return created;
+  }
+
+  public async createAdminUser(input: {
+    username: string;
+    email: string;
+    passwordHash: string;
+  }): Promise<AdminUserRecord> {
+    const now = new Date().toISOString();
+    const record: AdminUserRecord = {
+      id: this.nextId(),
+      username: input.username.trim().toLowerCase(),
+      email: input.email.trim().toLowerCase(),
+      passwordHash: input.passwordHash,
+      sessionVersion: 1,
+      isActive: true,
+      lastLoginAt: null,
+      passwordUpdatedAt: now,
+      createdAt: now,
+    };
+    this.adminUsers.push(record);
+    return { ...record };
+  }
+
+  public async setAdminActiveStatus(id: number, isActive: boolean): Promise<AdminUserRecord | null> {
+    const user = this.adminUsers.find((u) => u.id === id);
+    if (!user) return null;
+    user.isActive = isActive;
+    user.sessionVersion += 1;
+    return { ...user };
   }
 
   public async updateAdminPasswordHash(

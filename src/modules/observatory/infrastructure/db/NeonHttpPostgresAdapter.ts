@@ -1,5 +1,6 @@
 import { neon, type NeonQueryFunction } from '@neondatabase/serverless';
 import type {
+  AdminUserPublicSummary,
   AdminUserRecord,
   AnalyticsSummaryResponse,
   DailyRollupRecord,
@@ -1369,7 +1370,7 @@ export class NeonHttpPostgresAdapter implements IObservatoryStoragePort {
   public async getActiveAdminUser(username = 'admin'): Promise<AdminUserRecord | null> {
     const rows = await this.sql.query(
       `SELECT * FROM observatory_admin_users
-       WHERE username = $1 AND is_active = TRUE
+       WHERE (LOWER(username) = LOWER($1) OR LOWER(email) = LOWER($1)) AND is_active = TRUE
        LIMIT 1`,
       [username]
     );
@@ -1384,17 +1385,105 @@ export class NeonHttpPostgresAdapter implements IObservatoryStoragePort {
     return fallbackRows[0] ? this.mapAdminUser(fallbackRows[0]) : null;
   }
 
+  public async getActiveAdminByIdentifier(identifier: string): Promise<AdminUserRecord | null> {
+    const normalized = identifier.trim().toLowerCase();
+    if (!normalized) return null;
+    const rows = await this.sql.query(
+      `SELECT * FROM observatory_admin_users
+       WHERE is_active = TRUE
+         AND (LOWER(email) = $1 OR LOWER(username) = $1)
+       LIMIT 1`,
+      [normalized]
+    );
+    return rows[0] ? this.mapAdminUser(rows[0]) : null;
+  }
+
+  public async getActiveAdminById(id: number): Promise<AdminUserRecord | null> {
+    const rows = await this.sql.query(
+      `SELECT * FROM observatory_admin_users
+       WHERE id = $1 AND is_active = TRUE
+       LIMIT 1`,
+      [id]
+    );
+    return rows[0] ? this.mapAdminUser(rows[0]) : null;
+  }
+
+  public async listAdminUsers(): Promise<AdminUserPublicSummary[]> {
+    const rows = await this.sql.query(
+      `SELECT id, username, email, session_version, is_active, last_login_at, password_updated_at, created_at
+       FROM observatory_admin_users
+       ORDER BY id ASC`
+    );
+    return rows.map((row) => ({
+      id: Number(row.id),
+      username: String(row.username),
+      email: String(row.email),
+      sessionVersion: Number(row.session_version || 1),
+      isActive: Boolean(row.is_active),
+      lastLoginAt: toNullableIso(row.last_login_at),
+      passwordUpdatedAt: toIso(row.password_updated_at),
+      createdAt: toIso(row.created_at),
+    }));
+  }
+
   public async createInitialAdminUser(input: {
     username: string;
     email: string;
     passwordHash: string;
   }): Promise<AdminUserRecord | null> {
+    const emailNorm = input.email.trim().toLowerCase();
+    const userNorm = input.username.trim().toLowerCase();
     const rows = await this.sql.query(
       `INSERT INTO observatory_admin_users (username, email, password_hash)
        SELECT $1, $2, $3
        WHERE NOT EXISTS (SELECT 1 FROM observatory_admin_users WHERE is_active = TRUE)
        RETURNING *`,
-      [input.username, input.email, input.passwordHash]
+      [userNorm, emailNorm, input.passwordHash]
+    );
+    return rows[0] ? this.mapAdminUser(rows[0]) : null;
+  }
+
+  public async createInitialAdmins(
+    users: Array<{ username: string; email: string; passwordHash: string }>
+  ): Promise<AdminUserRecord[]> {
+    if (users.length === 0) return [];
+    const created: AdminUserRecord[] = [];
+    const first = await this.createInitialAdminUser(users[0]);
+    if (!first) {
+      return [];
+    }
+    created.push(first);
+    for (let i = 1; i < users.length; i++) {
+      const next = await this.createAdminUser(users[i]);
+      created.push(next);
+    }
+    return created;
+  }
+
+  public async createAdminUser(input: {
+    username: string;
+    email: string;
+    passwordHash: string;
+  }): Promise<AdminUserRecord> {
+    const emailNorm = input.email.trim().toLowerCase();
+    const userNorm = input.username.trim().toLowerCase();
+    const rows = await this.sql.query(
+      `INSERT INTO observatory_admin_users (username, email, password_hash, session_version, is_active, password_updated_at)
+       VALUES ($1, $2, $3, 1, TRUE, NOW())
+       RETURNING *`,
+      [userNorm, emailNorm, input.passwordHash]
+    );
+    return this.mapAdminUser(rows[0]);
+  }
+
+  public async setAdminActiveStatus(id: number, isActive: boolean): Promise<AdminUserRecord | null> {
+    const rows = await this.sql.query(
+      `UPDATE observatory_admin_users
+       SET is_active = $2,
+           session_version = session_version + 1
+       WHERE id = $1
+       RETURNING *`,
+      [id, isActive]
     );
     return rows[0] ? this.mapAdminUser(rows[0]) : null;
   }

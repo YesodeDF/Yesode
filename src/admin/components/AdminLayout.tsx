@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 
 export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { logout } = useAuth();
+  const { logout, currentUser } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -101,7 +101,21 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
           </div>
 
           {/* Right Actions */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            {currentUser?.email && (
+              <span
+                style={{
+                  fontSize: '0.78rem',
+                  color: '#D1D5DB',
+                  padding: '0.35rem 0.65rem',
+                  borderRadius: '6px',
+                  backgroundColor: 'rgba(196, 169, 98, 0.1)',
+                  border: '1px solid rgba(196, 169, 98, 0.25)',
+                }}
+              >
+                {currentUser.email}
+              </span>
+            )}
             <Link
               to="/en"
               style={{

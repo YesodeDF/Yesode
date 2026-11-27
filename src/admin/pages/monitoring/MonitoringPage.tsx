@@ -10,6 +10,7 @@ import {
   Settings,
 } from 'lucide-react';
 import type {
+  AdminUserPublicSummary,
   AnalyticsSummaryResponse,
   ErrorGroupRecord,
   ErrorInvestigationStatus,
@@ -28,7 +29,7 @@ import { IncidentsTab } from './tabs/IncidentsTab';
 import { SettingsTab } from './tabs/SettingsTab';
 
 export const MonitoringPage: React.FC = () => {
-  const { changePassword } = useAuth();
+  const { changePassword, currentUser } = useAuth();
   const [activeTab, setActiveTab] = useState<MonitoringTabId>('overview');
   const [overview, setOverview] = useState<ObservatoryOverviewPayload | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -50,6 +51,7 @@ export const MonitoringPage: React.FC = () => {
   const [bugService, setBugService] = useState<ServiceSlug | 'all'>('all');
   const [bugStatus, setBugStatus] = useState<ErrorInvestigationStatus | 'all'>('all');
   const [bugSeverity, setBugSeverity] = useState<string>('all');
+  const [adminUsers, setAdminUsers] = useState<AdminUserPublicSummary[]>([]);
 
   const fetchOverview = useCallback(async () => {
     setIsLoading(true);
@@ -103,6 +105,16 @@ export const MonitoringPage: React.FC = () => {
     []
   );
 
+  const fetchAdminUsers = useCallback(async () => {
+    const res = await fetch('/api/observatory/admin?action=admin-users', {
+      credentials: 'include',
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setAdminUsers(Array.isArray(data?.users) ? data.users : []);
+    }
+  }, []);
+
   useEffect(() => {
     fetchOverview();
   }, [fetchOverview]);
@@ -112,8 +124,10 @@ export const MonitoringPage: React.FC = () => {
       fetchAnalytics(periodDays, analyticsService);
     } else if (activeTab === 'bugs') {
       fetchErrors(bugService, bugStatus, bugSeverity);
+    } else if (activeTab === 'settings') {
+      fetchAdminUsers();
     }
-  }, [activeTab, periodDays, analyticsService, bugService, bugStatus, bugSeverity, fetchAnalytics, fetchErrors]);
+  }, [activeTab, periodDays, analyticsService, bugService, bugStatus, bugSeverity, fetchAnalytics, fetchErrors, fetchAdminUsers]);
 
   const handleRunManualCheck = async () => {
     setIsCheckingNow(true);
@@ -192,6 +206,51 @@ export const MonitoringPage: React.FC = () => {
       ok: false,
       message: data?.log?.providerError || data?.error || 'Falha no envio via Resend.',
     };
+  };
+
+  const handleCreateAdminUser = async (email: string, password: string) => {
+    const res = await fetch('/api/observatory/admin?action=create-admin', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      await fetchAdminUsers();
+      return { ok: true, message: `Usuário ${email} criado no Neon.` };
+    }
+    return { ok: false, error: data?.error || 'Falha ao criar usuário.' };
+  };
+
+  const handleResetAdminPassword = async (adminId: number, newPassword: string) => {
+    const res = await fetch('/api/observatory/admin?action=reset-admin-password', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ adminId, newPassword }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      await fetchAdminUsers();
+      return { ok: true, message: data?.message || 'Senha redefinida no Neon.' };
+    }
+    return { ok: false, error: data?.error || 'Falha ao redefinir senha.' };
+  };
+
+  const handleToggleAdminActive = async (adminId: number, isActive: boolean) => {
+    const res = await fetch('/api/observatory/admin?action=toggle-admin', {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ adminId, isActive }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      await fetchAdminUsers();
+      return { ok: true };
+    }
+    return { ok: false, error: data?.error || 'Falha ao atualizar status do usuário.' };
   };
 
   const tabs: Array<{ id: MonitoringTabId; label: string; icon: React.ReactNode }> = [
@@ -349,9 +408,14 @@ export const MonitoringPage: React.FC = () => {
           {activeTab === 'settings' && (
             <SettingsTab
               settings={overview.settings}
+              adminUsers={adminUsers}
+              currentUserEmail={currentUser?.email || ''}
               onSaveSettings={handleSaveSettings}
               onSendTestEmail={handleSendTestEmail}
               onChangePassword={changePassword}
+              onCreateAdminUser={handleCreateAdminUser}
+              onResetAdminPassword={handleResetAdminPassword}
+              onToggleAdminActive={handleToggleAdminActive}
             />
           )}
         </>

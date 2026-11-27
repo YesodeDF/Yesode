@@ -1,10 +1,10 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import nodemailer from 'nodemailer';
 import dotenv from 'dotenv';
-import { InMemoryRateLimiter } from '../src/modules/security/infrastructure/InMemoryRateLimiter.ts';
-import { AdminAuthGuard } from '../src/modules/security/infrastructure/AdminAuthGuard.ts';
-import { getObservatoryRuntime } from '../src/modules/observatory/application/ObservatoryContainer.ts';
-import { SecurityError, RateLimitExceededError, UnauthorizedError } from '../src/modules/security/domain/exceptions/SecurityErrors.ts';
+import { InMemoryRateLimiter } from '../modules/security/infrastructure/InMemoryRateLimiter.ts';
+import { AdminAuthGuard } from '../modules/security/infrastructure/AdminAuthGuard.ts';
+import { getObservatoryRuntime } from '../modules/observatory/application/ObservatoryContainer.ts';
+import { SecurityError, RateLimitExceededError, UnauthorizedError } from '../modules/security/domain/exceptions/SecurityErrors.ts';
 
 dotenv.config();
 
@@ -73,7 +73,7 @@ export default async function handler(
 
     await transporter.sendMail(mailOptions);
     return res.status(200).json({ success: true, message: 'Convite enviado com sucesso.' });
-  } catch (error: any) {
+  } catch (error: unknown) {
     if (error instanceof UnauthorizedError) {
       return res.status(401).json({ success: false, error: error.message });
     }
@@ -84,7 +84,10 @@ export default async function handler(
     if (error instanceof SecurityError) {
       return res.status(403).json({ success: false, error: error.message });
     }
-    console.error('Vercel Serverless Error sending email:', error.message || error);
+    console.error(
+      'Vercel Serverless Error sending email:',
+      error instanceof Error ? error.message : error
+    );
     return res.status(500).json({ error: 'Falha no serviço de envio de convite.' });
   }
 }

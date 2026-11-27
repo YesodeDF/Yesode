@@ -318,3 +318,5 @@ export interface AdminUserRecord {
   passwordUpdatedAt: string;
   createdAt: string;
 }
+
+export type AdminUserPublicSummary = Omit<AdminUserRecord, 'passwordHash'>;

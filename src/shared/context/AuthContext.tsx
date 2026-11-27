@@ -7,13 +7,21 @@ export interface AuthActionResult {
   setupRequired?: boolean;
 }
 
+export interface AdminSessionUser {
+  username?: string;
+  email: string;
+}
+
 interface AuthContextType {
   isAuthenticated: boolean;
   isCheckingAuth: boolean;
   setupRequired: boolean;
   sessionError: string | null;
-  login: (pass: string) => Promise<AuthActionResult>;
-  setupInitialAdmin: (password: string, email?: string) => Promise<AuthActionResult>;
+  currentUser: AdminSessionUser | null;
+  login: (email: string, pass: string) => Promise<AuthActionResult>;
+  setupInitialAdmins: (
+    users: Array<{ email: string; password: string }>
+  ) => Promise<AuthActionResult>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<AuthActionResult>;
   refreshSession: () => Promise<void>;
   logout: () => Promise<void>;
@@ -29,6 +37,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(true);
   const [setupRequired, setSetupRequired] = useState<boolean>(false);
   const [sessionError, setSessionError] = useState<string | null>(null);
+  const [currentUser, setCurrentUser] = useState<AdminSessionUser | null>(null);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
 
   const refreshSession = useCallback(async () => {
@@ -43,14 +52,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!res.ok) {
         setIsAuthenticated(false);
         setSetupRequired(false);
+        setCurrentUser(null);
         setSessionError(data?.error || `Falha ao verificar sessão (HTTP ${res.status}).`);
         return;
       }
-      setIsAuthenticated(Boolean(data?.authenticated));
+      const authed = Boolean(data?.authenticated);
+      setIsAuthenticated(authed);
       setSetupRequired(Boolean(data?.setupRequired));
+      setCurrentUser(
+        authed && data?.email
+          ? { email: String(data.email), username: data?.username ? String(data.username) : undefined }
+          : null
+      );
     } catch {
       setIsAuthenticated(false);
       setSetupRequired(false);
+      setCurrentUser(null);
       setSessionError('Servidor indisponível ao verificar autenticação.');
     } finally {
       setIsCheckingAuth(false);
@@ -61,10 +78,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     refreshSession();
   }, [refreshSession]);
 
-  const login = useCallback(async (pass: string): Promise<AuthActionResult> => {
-    const trimmed = (pass || '').trim();
-    if (!trimmed) {
-      return { ok: false, error: 'Informe a senha de acesso.' };
+  const login = useCallback(async (email: string, pass: string): Promise<AuthActionResult> => {
+    const trimmedEmail = (email || '').trim().toLowerCase();
+    const trimmedPass = (pass || '').trim();
+    if (!trimmedEmail || !trimmedPass) {
+      return { ok: false, error: 'Informe e-mail e senha de acesso.' };
     }
 
     try {
@@ -72,7 +90,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: trimmed }),
+        body: JSON.stringify({ email: trimmedEmail, password: trimmedPass }),
       });
       const data = await res.json().catch(() => ({}));
 
@@ -80,6 +98,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setIsAuthenticated(true);
         setSetupRequired(false);
         setSessionError(null);
+        setCurrentUser({
+          email: String(data?.email || trimmedEmail),
+          username: data?.username ? String(data.username) : trimmedEmail,
+        });
         setIsLoginModalOpen(false);
         return { ok: true };
       }
@@ -90,27 +112,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return {
         ok: false,
         setupRequired: Boolean(data?.setupRequired),
-        error: data?.error || 'Credenciais inválidas.',
+        error: data?.error || 'E-mail ou senha inválidos.',
       };
     } catch {
       return { ok: false, error: 'Erro de rede ao autenticar.' };
     }
   }, []);
 
-  const setupInitialAdmin = useCallback(
-    async (password: string, email?: string): Promise<AuthActionResult> => {
+  const setupInitialAdmins = useCallback(
+    async (users: Array<{ email: string; password: string }>): Promise<AuthActionResult> => {
       try {
         const res = await fetch('/api/observatory/admin?action=setup-initial-admin', {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ password: password.trim(), email: email?.trim() }),
+          body: JSON.stringify({ users }),
         });
         const data = await res.json().catch(() => ({}));
         if (res.ok) {
           setIsAuthenticated(true);
           setSetupRequired(false);
           setSessionError(null);
+          setCurrentUser({
+            email: String(data?.email || users[0]?.email || ''),
+            username: data?.username ? String(data.username) : undefined,
+          });
           setIsLoginModalOpen(false);
           return { ok: true };
         }
@@ -119,10 +145,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         return {
           ok: false,
-          error: data?.error || 'Não foi possível cadastrar a senha inicial no Neon.',
+          error: data?.error || 'Não foi possível cadastrar os acessos iniciais no Neon.',
         };
       } catch {
-        return { ok: false, error: 'Erro de rede ao configurar senha no Neon.' };
+        return { ok: false, error: 'Erro de rede ao configurar acessos no Neon.' };
       }
     },
     []
@@ -168,6 +194,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // ignore network error on logout
     } finally {
       setIsAuthenticated(false);
+      setCurrentUser(null);
     }
   }, []);
 
@@ -184,8 +211,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isCheckingAuth,
         setupRequired,
         sessionError,
+        currentUser,
         login,
-        setupInitialAdmin,
+        setupInitialAdmins,
         changePassword,
         refreshSession,
         logout,

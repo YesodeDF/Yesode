@@ -8,14 +8,18 @@ import { PasswordHasher } from './PasswordHasher.ts';
 const COOKIE_NAME = 'yesode_admin_session';
 const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 const SESSION_DURATION_SEC = 7 * 24 * 60 * 60;
-const ADMIN_SV_CACHE_KEY = 'admin_active_session_sv_v1';
 
 interface CachedAdminSessionMeta {
   id: number;
   sessionVersion: number;
+  email: string;
 }
 
 let cachedSigningSecret: string | null = null;
+
+function svCacheKey(adminId: number): string {
+  return `admin_active_sv_v2:${adminId}`;
+}
 
 export class AdminCookieSessionManager {
   private static async resolveSessionSecret(
@@ -41,34 +45,50 @@ export class AdminCookieSessionManager {
     return dbSecret;
   }
 
-  public static async verifyAdminPassword(
+  public static async verifyAdminCredentials(
     storage: IObservatoryStoragePort,
-    providedPassword: string,
-    username = 'admin'
+    identifier: string,
+    providedPassword: string
   ): Promise<{ ok: boolean; admin: AdminUserRecord | null; setupRequired: boolean }> {
-    const admin = await storage.getActiveAdminUser(username);
-    if (!admin) {
+    const hasAny = await storage.hasActiveAdminUser();
+    if (!hasAny) {
       return { ok: false, admin: null, setupRequired: true };
     }
+
+    const admin = await storage.getActiveAdminByIdentifier(identifier);
+    if (!admin) {
+      return { ok: false, admin: null, setupRequired: false };
+    }
+
     const ok = PasswordHasher.verifyPassword(providedPassword, admin.passwordHash);
     return { ok, admin: ok ? admin : null, setupRequired: false };
   }
 
+  public static async verifyAdminPassword(
+    storage: IObservatoryStoragePort,
+    providedPassword: string,
+    identifier = 'admin'
+  ): Promise<{ ok: boolean; admin: AdminUserRecord | null; setupRequired: boolean }> {
+    return AdminCookieSessionManager.verifyAdminCredentials(storage, identifier, providedPassword);
+  }
+
   public static async createSessionToken(
-    admin: Pick<AdminUserRecord, 'id' | 'username' | 'sessionVersion'>,
+    admin: Pick<AdminUserRecord, 'id' | 'username' | 'email' | 'sessionVersion'>,
     storage: IObservatoryStoragePort | null,
     buffer?: ITelemetryBufferPort
   ): Promise<{ token: string; expiresAt: number }> {
     const secret = await AdminCookieSessionManager.resolveSessionSecret(storage);
     if (!secret) {
-      throw new Error('Segredo de assinatura de sessão indisponível (Neon DB ou OBSERVATORY_SESSION_SECRET).');
+      throw new Error(
+        'Segredo de assinatura de sessão indisponível (Neon DB ou OBSERVATORY_SESSION_SECRET).'
+      );
     }
 
     if (buffer && buffer.backendKind === 'upstash_redis') {
       await buffer
         .setCachedJson<CachedAdminSessionMeta>(
-          ADMIN_SV_CACHE_KEY,
-          { id: admin.id, sessionVersion: admin.sessionVersion },
+          svCacheKey(admin.id),
+          { id: admin.id, sessionVersion: admin.sessionVersion, email: admin.email },
           60
         )
         .catch(() => {});
@@ -78,6 +98,7 @@ export class AdminCookieSessionManager {
     const payload = {
       sub: admin.id,
       username: admin.username,
+      email: admin.email,
       role: 'admin',
       sv: admin.sessionVersion,
       iat: now,
@@ -93,10 +114,17 @@ export class AdminCookieSessionManager {
     };
   }
 
-  public static async invalidateSessionCache(buffer?: ITelemetryBufferPort): Promise<void> {
+  public static async invalidateSessionCache(
+    buffer: ITelemetryBufferPort | undefined,
+    adminId: number
+  ): Promise<void> {
     if (buffer && buffer.backendKind === 'upstash_redis') {
       await buffer
-        .setCachedJson<CachedAdminSessionMeta>(ADMIN_SV_CACHE_KEY, { id: 0, sessionVersion: -1 }, 5)
+        .setCachedJson<CachedAdminSessionMeta>(
+          svCacheKey(adminId),
+          { id: adminId, sessionVersion: -1, email: '' },
+          5
+        )
         .catch(() => {});
     }
   }
@@ -105,7 +133,7 @@ export class AdminCookieSessionManager {
     token: string | undefined,
     storage: IObservatoryStoragePort | null,
     buffer?: ITelemetryBufferPort
-  ): Promise<{ valid: boolean; adminId?: number; username?: string }> {
+  ): Promise<{ valid: boolean; adminId?: number; username?: string; email?: string }> {
     if (!token || !token.includes('.') || !storage) {
       return { valid: false };
     }
@@ -144,14 +172,19 @@ export class AdminCookieSessionManager {
 
       if (buffer && buffer.backendKind === 'upstash_redis') {
         const cached = await buffer
-          .getCachedJson<CachedAdminSessionMeta>(ADMIN_SV_CACHE_KEY)
+          .getCachedJson<CachedAdminSessionMeta>(svCacheKey(tokenSub))
           .catch(() => null);
         if (cached && cached.id === tokenSub && cached.sessionVersion === tokenSv) {
-          return { valid: true, adminId: tokenSub, username: String(payload.username || 'admin') };
+          return {
+            valid: true,
+            adminId: tokenSub,
+            username: String(payload.username || cached.email),
+            email: cached.email || String(payload.email || ''),
+          };
         }
       }
 
-      const activeAdmin = await storage.getActiveAdminUser(String(payload.username || 'admin'));
+      const activeAdmin = await storage.getActiveAdminById(tokenSub);
       if (!activeAdmin || !activeAdmin.isActive) {
         return { valid: false };
       }
@@ -162,14 +195,23 @@ export class AdminCookieSessionManager {
       if (buffer && buffer.backendKind === 'upstash_redis') {
         await buffer
           .setCachedJson<CachedAdminSessionMeta>(
-            ADMIN_SV_CACHE_KEY,
-            { id: activeAdmin.id, sessionVersion: activeAdmin.sessionVersion },
+            svCacheKey(activeAdmin.id),
+            {
+              id: activeAdmin.id,
+              sessionVersion: activeAdmin.sessionVersion,
+              email: activeAdmin.email,
+            },
             60
           )
           .catch(() => {});
       }
 
-      return { valid: true, adminId: activeAdmin.id, username: activeAdmin.username };
+      return {
+        valid: true,
+        adminId: activeAdmin.id,
+        username: activeAdmin.username,
+        email: activeAdmin.email,
+      };
     } catch {
       return { valid: false };
     }
@@ -222,7 +264,7 @@ export class AdminCookieSessionManager {
     req: IncomingMessage,
     storage: IObservatoryStoragePort | null,
     buffer?: ITelemetryBufferPort
-  ): Promise<{ authenticated: boolean; adminId?: number; username?: string }> {
+  ): Promise<{ authenticated: boolean; adminId?: number; username?: string; email?: string }> {
     if (!storage) return { authenticated: false };
 
     const cookies = AdminCookieSessionManager.parseCookies(req.headers.cookie);
@@ -234,22 +276,39 @@ export class AdminCookieSessionManager {
         buffer
       );
       if (verified.valid) {
-        return { authenticated: true, adminId: verified.adminId, username: verified.username };
+        return {
+          authenticated: true,
+          adminId: verified.adminId,
+          username: verified.username,
+          email: verified.email,
+        };
       }
     }
 
     const authHeader = req.headers.authorization;
-    if (authHeader) {
-      const raw = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : authHeader.trim();
-      if (raw) {
-        const verifiedPass = await AdminCookieSessionManager.verifyAdminPassword(storage, raw);
-        if (verifiedPass.ok && verifiedPass.admin) {
-          return {
-            authenticated: true,
-            adminId: verifiedPass.admin.id,
-            username: verifiedPass.admin.username,
-          };
+    if (authHeader && authHeader.startsWith('Basic ')) {
+      try {
+        const decoded = Buffer.from(authHeader.slice(6).trim(), 'base64').toString('utf8');
+        const sep = decoded.indexOf(':');
+        if (sep > 0) {
+          const emailOrUser = decoded.slice(0, sep).trim();
+          const pass = decoded.slice(sep + 1).trim();
+          const verifiedPass = await AdminCookieSessionManager.verifyAdminCredentials(
+            storage,
+            emailOrUser,
+            pass
+          );
+          if (verifiedPass.ok && verifiedPass.admin) {
+            return {
+              authenticated: true,
+              adminId: verifiedPass.admin.id,
+              username: verifiedPass.admin.username,
+              email: verifiedPass.admin.email,
+            };
+          }
         }
+      } catch {
+        // invalid basic header
       }
     }
 

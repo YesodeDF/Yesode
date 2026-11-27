@@ -3,11 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Lock, X, ArrowRight, KeyRound, Mail } from 'lucide-react';
 
+const YESODE_OPERATORS = ['filipe.nogueira@yesode.com', 'davi.ribeiro@yesode.com'];
+
 export const SecretLoginModal: React.FC = () => {
-  const { isLoginModalOpen, closeLoginModal, login, setupRequired, sessionError, setupInitialAdmin } = useAuth();
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const { isLoginModalOpen, closeLoginModal, login, setupRequired, sessionError, setupInitialAdmins } = useAuth();
   const [email, setEmail] = useState('filipe.nogueira@yesode.com');
+  const [password, setPassword] = useState('');
+  const [daviPassword, setDaviPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const navigate = useNavigate();
@@ -20,33 +22,33 @@ export const SecretLoginModal: React.FC = () => {
     setErrorMsg(null);
 
     if (setupRequired) {
-      if (password.trim() !== confirmPassword.trim()) {
-        setErrorMsg('As senhas digitadas não coincidem.');
-        return;
+      const users = [{ email: 'filipe.nogueira@yesode.com', password: password.trim() }];
+      if (daviPassword.trim()) {
+        users.push({ email: 'davi.ribeiro@yesode.com', password: daviPassword.trim() });
       }
       setIsSubmitting(true);
-      const res = await setupInitialAdmin(password, email);
+      const res = await setupInitialAdmins(users);
       setIsSubmitting(false);
       if (res.ok) {
         setPassword('');
-        setConfirmPassword('');
+        setDaviPassword('');
         closeLoginModal();
         navigate('/admin');
       } else {
-        setErrorMsg(res.error || 'Falha ao configurar senha inicial no Neon.');
+        setErrorMsg(res.error || 'Falha ao gravar acessos iniciais no Neon.');
       }
       return;
     }
 
     setIsSubmitting(true);
-    const res = await login(password);
+    const res = await login(email, password);
     setIsSubmitting(false);
     if (res.ok) {
       setPassword('');
       closeLoginModal();
       navigate('/admin');
     } else {
-      setErrorMsg(res.error || 'Chave incorreta. Tente novamente.');
+      setErrorMsg(res.error || 'E-mail ou senha inválidos.');
     }
   };
 
@@ -67,7 +69,7 @@ export const SecretLoginModal: React.FC = () => {
       <div style={{
         position: 'relative',
         width: '100%',
-        maxWidth: '420px',
+        maxWidth: '440px',
         backgroundColor: '#12141A',
         border: '1px solid rgba(196, 169, 98, 0.25)',
         borderRadius: '16px',
@@ -91,7 +93,7 @@ export const SecretLoginModal: React.FC = () => {
           <X size={20} />
         </button>
 
-        <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
+        <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
           <div style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -106,81 +108,101 @@ export const SecretLoginModal: React.FC = () => {
           }}>
             <Lock size={26} />
           </div>
-          <h3 style={{ fontSize: '1.35rem', fontWeight: 700, margin: '0 0 0.5rem 0', color: '#FFFFFF' }}>
-            {setupRequired ? 'Configurar Senha no Neon' : 'Acesso Restrito'}
+          <h3 style={{ fontSize: '1.35rem', fontWeight: 700, margin: '0 0 0.45rem 0', color: '#FFFFFF' }}>
+            {setupRequired ? 'Configurar Acessos no Neon' : 'Acesso Restrito'}
           </h3>
-          <p style={{ fontSize: '0.875rem', color: '#9CA3AF', margin: 0 }}>
+          <p style={{ fontSize: '0.86rem', color: '#9CA3AF', margin: 0 }}>
             {setupRequired
-              ? 'Primeiro acesso: defina uma senha forte (mín. 10 caracteres).'
-              : 'Digite a senha de acesso validada no banco Neon.'}
+              ? 'Primeiro acesso: defina senhas iniciais para Filipe e Davi.'
+              : 'Login por e-mail e senha validados no Neon Postgres.'}
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {setupRequired && (
-            <div style={{ position: 'relative' }}>
-              <Mail size={18} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#6B7280' }} />
-              <input
-                type="email"
-                placeholder="E-mail administrativo"
-                value={email}
-                onChange={(e) => { setEmail(e.target.value); setErrorMsg(null); }}
-                style={{
-                  width: '100%',
-                  padding: '0.875rem 1rem 0.875rem 2.75rem',
-                  backgroundColor: '#08090C',
-                  border: '1px solid rgba(255, 255, 255, 0.12)',
-                  borderRadius: '10px',
-                  color: '#FFFFFF',
-                  fontSize: '0.95rem',
-                  outline: 'none'
-                }}
-              />
-            </div>
-          )}
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
+          {setupRequired ? (
+            <>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                <span style={{ fontSize: '0.76rem', color: '#C4A962', fontWeight: 600 }}>
+                  filipe.nogueira@yesode.com (obrigatório)
+                </span>
+                <div style={{ position: 'relative' }}>
+                  <KeyRound size={18} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#6B7280' }} />
+                  <input
+                    type="password"
+                    placeholder="Senha inicial de Filipe (mín. 10 chars)"
+                    value={password}
+                    onChange={(e) => { setPassword(e.target.value); setErrorMsg(null); }}
+                    autoFocus
+                    style={modalInputStyle(Boolean(activeError))}
+                  />
+                </div>
+              </div>
 
-          <div style={{ position: 'relative' }}>
-            <KeyRound size={18} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#6B7280' }} />
-            <input
-              type="password"
-              placeholder={setupRequired ? 'Nova senha mestra (mín. 10 caracteres)' : 'Senha de acesso'}
-              value={password}
-              onChange={(e) => { setPassword(e.target.value); setErrorMsg(null); }}
-              autoFocus
-              style={{
-                width: '100%',
-                padding: '0.875rem 1rem 0.875rem 2.75rem',
-                backgroundColor: '#08090C',
-                border: activeError ? '1px solid #EF4444' : '1px solid rgba(255, 255, 255, 0.12)',
-                borderRadius: '10px',
-                color: '#FFFFFF',
-                fontSize: '0.95rem',
-                outline: 'none',
-                transition: 'border-color 0.2s'
-              }}
-            />
-          </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                <span style={{ fontSize: '0.76rem', color: '#C4A962', fontWeight: 600 }}>
+                  davi.ribeiro@yesode.com (opcional agora)
+                </span>
+                <div style={{ position: 'relative' }}>
+                  <KeyRound size={18} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#6B7280' }} />
+                  <input
+                    type="password"
+                    placeholder="Senha inicial de Davi (mín. 10 chars)"
+                    value={daviPassword}
+                    onChange={(e) => { setDaviPassword(e.target.value); setErrorMsg(null); }}
+                    style={modalInputStyle(Boolean(activeError))}
+                  />
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                {YESODE_OPERATORS.map((op) => (
+                  <button
+                    key={op}
+                    type="button"
+                    onClick={() => { setEmail(op); setErrorMsg(null); }}
+                    style={{
+                      padding: '0.28rem 0.6rem',
+                      borderRadius: '8px',
+                      fontSize: '0.74rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      border: email.toLowerCase() === op ? '1px solid rgba(196, 169, 98, 0.5)' : '1px solid rgba(255,255,255,0.12)',
+                      backgroundColor: email.toLowerCase() === op ? 'rgba(196, 169, 98, 0.16)' : '#08090C',
+                      color: email.toLowerCase() === op ? '#C4A962' : '#9CA3AF',
+                    }}
+                  >
+                    {op.split('@')[0]}
+                  </button>
+                ))}
+              </div>
 
-          {setupRequired && (
-            <div style={{ position: 'relative' }}>
-              <KeyRound size={18} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#6B7280' }} />
-              <input
-                type="password"
-                placeholder="Confirmar nova senha"
-                value={confirmPassword}
-                onChange={(e) => { setConfirmPassword(e.target.value); setErrorMsg(null); }}
-                style={{
-                  width: '100%',
-                  padding: '0.875rem 1rem 0.875rem 2.75rem',
-                  backgroundColor: '#08090C',
-                  border: activeError ? '1px solid #EF4444' : '1px solid rgba(255, 255, 255, 0.12)',
-                  borderRadius: '10px',
-                  color: '#FFFFFF',
-                  fontSize: '0.95rem',
-                  outline: 'none'
-                }}
-              />
-            </div>
+              <div style={{ position: 'relative' }}>
+                <Mail size={18} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#6B7280' }} />
+                <input
+                  type="email"
+                  autoComplete="email"
+                  placeholder="E-mail Yesode"
+                  value={email}
+                  onChange={(e) => { setEmail(e.target.value); setErrorMsg(null); }}
+                  style={modalInputStyle(Boolean(activeError))}
+                />
+              </div>
+
+              <div style={{ position: 'relative' }}>
+                <KeyRound size={18} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#6B7280' }} />
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  placeholder="Senha de acesso"
+                  value={password}
+                  onChange={(e) => { setPassword(e.target.value); setErrorMsg(null); }}
+                  autoFocus
+                  style={modalInputStyle(Boolean(activeError))}
+                />
+              </div>
+            </>
           )}
 
           {activeError && (
@@ -212,7 +234,7 @@ export const SecretLoginModal: React.FC = () => {
             {isSubmitting
               ? 'Verificando...'
               : setupRequired
-              ? 'Gravar Senha & Entrar'
+              ? 'Gravar no Neon & Entrar'
               : 'Entrar no Sistema'}
             <ArrowRight size={18} />
           </button>
@@ -221,3 +243,17 @@ export const SecretLoginModal: React.FC = () => {
     </div>
   );
 };
+
+function modalInputStyle(hasError: boolean): React.CSSProperties {
+  return {
+    width: '100%',
+    padding: '0.85rem 1rem 0.85rem 2.75rem',
+    backgroundColor: '#08090C',
+    border: hasError ? '1px solid #EF4444' : '1px solid rgba(255, 255, 255, 0.12)',
+    borderRadius: '10px',
+    color: '#FFFFFF',
+    fontSize: '0.94rem',
+    outline: 'none',
+    transition: 'border-color 0.2s',
+  };
+}

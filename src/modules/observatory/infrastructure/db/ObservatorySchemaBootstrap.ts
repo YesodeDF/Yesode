@@ -211,6 +211,7 @@ const OBSERVATORY_DDL_STATEMENTS: string[] = [
     secret_value TEXT NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS uidx_observatory_admin_email ON observatory_admin_users (LOWER(email))`,
 ];
 
 export async function ensureObservatorySchema(
@@ -220,7 +221,7 @@ export async function ensureObservatorySchema(
   if (schemaVerifiedInMemory) return;
 
   if (buffer && buffer.backendKind === 'upstash_redis') {
-    const cachedReady = await buffer.getCachedJson<boolean>('schema_v2_ready').catch(() => null);
+    const cachedReady = await buffer.getCachedJson<boolean>('schema_v3_ready').catch(() => null);
     if (cachedReady === true) {
       schemaVerifiedInMemory = true;
       return;
@@ -232,13 +233,20 @@ export async function ensureObservatorySchema(
     `SELECT to_regclass('public.observatory_services') IS NOT NULL AS ready,
             to_regclass('public.observatory_security_guards') IS NOT NULL AS guards_ready,
             to_regclass('public.observatory_admin_users') IS NOT NULL AS admin_ready,
-            to_regclass('public.observatory_security_config') IS NOT NULL AS sec_ready`
+            to_regclass('public.observatory_security_config') IS NOT NULL AS sec_ready,
+            to_regclass('public.uidx_observatory_admin_email') IS NOT NULL AS admin_email_idx_ready`
   );
 
-  if (check[0]?.ready && check[0]?.guards_ready && check[0]?.admin_ready && check[0]?.sec_ready) {
+  if (
+    check[0]?.ready &&
+    check[0]?.guards_ready &&
+    check[0]?.admin_ready &&
+    check[0]?.sec_ready &&
+    check[0]?.admin_email_idx_ready
+  ) {
     schemaVerifiedInMemory = true;
     if (buffer && buffer.backendKind === 'upstash_redis') {
-      await buffer.setCachedJson('schema_v2_ready', true, 60 * 60 * 24 * 30).catch(() => {});
+      await buffer.setCachedJson('schema_v3_ready', true, 60 * 60 * 24 * 30).catch(() => {});
     }
     return;
   }
@@ -249,6 +257,6 @@ export async function ensureObservatorySchema(
 
   schemaVerifiedInMemory = true;
   if (buffer && buffer.backendKind === 'upstash_redis') {
-    await buffer.setCachedJson('schema_v2_ready', true, 60 * 60 * 24 * 30).catch(() => {});
+    await buffer.setCachedJson('schema_v3_ready', true, 60 * 60 * 24 * 30).catch(() => {});
   }
 }

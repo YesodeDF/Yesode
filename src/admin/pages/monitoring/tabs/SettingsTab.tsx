@@ -1,19 +1,29 @@
 import React, { useState } from 'react';
-import { KeyRound, Mail, Save, Send } from 'lucide-react';
-import type { ObservatorySettingsRecord } from '../MonitoringTypes';
+import { KeyRound, Mail, Save, Send, UserPlus, Users } from 'lucide-react';
+import { formatDateTimeBr, type AdminUserPublicSummary, type ObservatorySettingsRecord } from '../MonitoringTypes';
 
 interface SettingsTabProps {
   settings: ObservatorySettingsRecord;
+  adminUsers: AdminUserPublicSummary[];
+  currentUserEmail: string;
   onSaveSettings: (patch: Partial<Omit<ObservatorySettingsRecord, 'id' | 'updatedAt'>>) => Promise<void>;
   onSendTestEmail: (recipients: string[]) => Promise<{ ok: boolean; message: string }>;
   onChangePassword: (currentPassword: string, newPassword: string) => Promise<{ ok: boolean; message?: string; error?: string }>;
+  onCreateAdminUser: (email: string, password: string) => Promise<{ ok: boolean; message?: string; error?: string }>;
+  onResetAdminPassword: (adminId: number, newPassword: string) => Promise<{ ok: boolean; message?: string; error?: string }>;
+  onToggleAdminActive: (adminId: number, isActive: boolean) => Promise<{ ok: boolean; error?: string }>;
 }
 
 export const SettingsTab: React.FC<SettingsTabProps> = ({
   settings,
+  adminUsers,
+  currentUserEmail,
   onSaveSettings,
   onSendTestEmail,
   onChangePassword,
+  onCreateAdminUser,
+  onResetAdminPassword,
+  onToggleAdminActive,
 }) => {
   const [recipientsText, setRecipientsText] = useState(settings.alertRecipients.join(', '));
   const [cooldownMinutes, setCooldownMinutes] = useState(settings.cooldownMinutes);
@@ -35,6 +45,13 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [passwordFeedback, setPasswordFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const [newAdminEmail, setNewAdminEmail] = useState('davi.ribeiro@yesode.com');
+  const [newAdminPass, setNewAdminPass] = useState('');
+  const [isCreatingAdmin, setIsCreatingAdmin] = useState(false);
+  const [resetTargetId, setResetTargetId] = useState<number | null>(null);
+  const [resetTargetPassword, setResetTargetPassword] = useState('');
+  const [usersFeedback, setUsersFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   const parseRecipients = () =>
     recipientsText
@@ -118,6 +135,43 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
       }
     } finally {
       setIsChangingPassword(false);
+    }
+  };
+
+  const handleCreateAdmin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setUsersFeedback(null);
+    if (!newAdminEmail.trim() || !newAdminPass.trim()) {
+      setUsersFeedback({ ok: false, text: 'Informe o e-mail e a senha do novo operador.' });
+      return;
+    }
+    setIsCreatingAdmin(true);
+    try {
+      const res = await onCreateAdminUser(newAdminEmail, newAdminPass);
+      if (res.ok) {
+        setNewAdminPass('');
+        setUsersFeedback({ ok: true, text: res.message || 'Operador criado no Neon.' });
+      } else {
+        setUsersFeedback({ ok: false, text: res.error || 'Falha ao criar operador.' });
+      }
+    } finally {
+      setIsCreatingAdmin(false);
+    }
+  };
+
+  const handleConfirmReset = async (adminId: number) => {
+    setUsersFeedback(null);
+    if (!resetTargetPassword.trim()) {
+      setUsersFeedback({ ok: false, text: 'Digite a nova senha para redefinir.' });
+      return;
+    }
+    const res = await onResetAdminPassword(adminId, resetTargetPassword);
+    if (res.ok) {
+      setResetTargetId(null);
+      setResetTargetPassword('');
+      setUsersFeedback({ ok: true, text: res.message || 'Senha redefinida no Neon.' });
+    } else {
+      setUsersFeedback({ ok: false, text: res.error || 'Falha ao redefinir senha.' });
     }
   };
 
@@ -317,6 +371,172 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         </button>
       </div>
     </form>
+
+    <div
+      style={{
+        backgroundColor: '#12141A',
+        border: '1px solid rgba(255,255,255,0.08)',
+        borderRadius: '16px',
+        padding: '1.4rem',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '1.1rem',
+      }}
+    >
+      <div>
+        <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: '#FFFFFF', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <Users size={18} color="#C4A962" /> Operadores no Neon DB
+        </h2>
+        <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.82rem', color: '#9CA3AF' }}>
+          Gerencie contas administrativas autorizadas (ex.: <strong style={{ color: '#E5E7EB' }}>filipe.nogueira@yesode.com</strong> e <strong style={{ color: '#E5E7EB' }}>davi.ribeiro@yesode.com</strong>).
+        </p>
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+        {adminUsers.map((u) => {
+          const isSelf = currentUserEmail.toLowerCase() === u.email.toLowerCase();
+          return (
+            <div
+              key={u.id}
+              style={{
+                padding: '0.85rem 1rem',
+                borderRadius: '12px',
+                backgroundColor: '#08090C',
+                border: '1px solid rgba(255,255,255,0.08)',
+                display: 'flex',
+                flexWrap: 'wrap',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '0.75rem',
+              }}
+            >
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600, color: '#FFFFFF', fontSize: '0.9rem' }}>
+                  <span>{u.email}</span>
+                  {isSelf && (
+                    <span style={{ fontSize: '0.7rem', padding: '0.12rem 0.45rem', borderRadius: '999px', backgroundColor: 'rgba(196, 169, 98, 0.16)', color: '#C4A962' }}>
+                      você
+                    </span>
+                  )}
+                  <span style={{ fontSize: '0.7rem', padding: '0.12rem 0.45rem', borderRadius: '999px', backgroundColor: u.isActive ? 'rgba(52, 211, 153, 0.14)' : 'rgba(248, 113, 113, 0.14)', color: u.isActive ? '#34D399' : '#FCA5A5' }}>
+                    {u.isActive ? 'Ativo' : 'Inativo'}
+                  </span>
+                </div>
+                <div style={{ fontSize: '0.76rem', color: '#9CA3AF', marginTop: '0.2rem' }}>
+                  Último login: {formatDateTimeBr(u.lastLoginAt)} · Senha atualizada: {formatDateTimeBr(u.passwordUpdatedAt)}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                {resetTargetId === u.id ? (
+                  <>
+                    <input
+                      type="password"
+                      value={resetTargetPassword}
+                      onChange={(e) => setResetTargetPassword(e.target.value)}
+                      placeholder="Nova senha (mín. 10)"
+                      style={{ ...inputStyle, padding: '0.4rem 0.65rem', fontSize: '0.8rem' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleConfirmReset(u.id)}
+                      style={{ padding: '0.42rem 0.7rem', borderRadius: '8px', border: 'none', backgroundColor: '#C4A962', color: '#0A0F1C', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}
+                    >
+                      Salvar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setResetTargetId(null); setResetTargetPassword(''); }}
+                      style={{ padding: '0.42rem 0.65rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.14)', backgroundColor: 'transparent', color: '#9CA3AF', fontSize: '0.78rem', cursor: 'pointer' }}
+                    >
+                      Cancelar
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => { setResetTargetId(u.id); setResetTargetPassword(''); }}
+                      style={{ padding: '0.42rem 0.75rem', borderRadius: '8px', border: '1px solid rgba(196, 169, 98, 0.35)', backgroundColor: 'rgba(196, 169, 98, 0.1)', color: '#C4A962', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer' }}
+                    >
+                      Redefinir Senha
+                    </button>
+                    {!isSelf && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleAdminActive(u.id, !u.isActive)}
+                        style={{ padding: '0.42rem 0.75rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.14)', backgroundColor: 'transparent', color: u.isActive ? '#FCA5A5' : '#34D399', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer' }}
+                      >
+                        {u.isActive ? 'Desativar' : 'Ativar'}
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <form onSubmit={handleCreateAdmin} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.85rem', alignItems: 'end', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '1rem' }}>
+        <label style={labelStyle}>
+          Novo Operador (E-mail)
+          <input
+            type="email"
+            value={newAdminEmail}
+            onChange={(e) => setNewAdminEmail(e.target.value)}
+            style={inputStyle}
+            placeholder="davi.ribeiro@yesode.com"
+          />
+        </label>
+        <label style={labelStyle}>
+          Senha Inicial (mín. 10 chars)
+          <input
+            type="password"
+            value={newAdminPass}
+            onChange={(e) => setNewAdminPass(e.target.value)}
+            style={inputStyle}
+            placeholder="Letras + números/símbolos"
+          />
+        </label>
+        <div>
+          <button
+            type="submit"
+            disabled={isCreatingAdmin}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.45rem',
+              padding: '0.62rem 1.05rem',
+              borderRadius: '10px',
+              border: '1px solid rgba(196, 169, 98, 0.45)',
+              backgroundColor: 'rgba(196, 169, 98, 0.14)',
+              color: '#C4A962',
+              fontWeight: 700,
+              fontSize: '0.84rem',
+              cursor: isCreatingAdmin ? 'not-allowed' : 'pointer',
+            }}
+          >
+            <UserPlus size={15} /> {isCreatingAdmin ? 'Criando...' : 'Adicionar Operador'}
+          </button>
+        </div>
+      </form>
+
+      {usersFeedback && (
+        <div
+          style={{
+            padding: '0.75rem 1rem',
+            borderRadius: '10px',
+            backgroundColor: usersFeedback.ok ? 'rgba(52, 211, 153, 0.12)' : 'rgba(248, 113, 113, 0.12)',
+            border: `1px solid ${usersFeedback.ok ? 'rgba(52, 211, 153, 0.35)' : 'rgba(248, 113, 113, 0.35)'}`,
+            color: usersFeedback.ok ? '#34D399' : '#FCA5A5',
+            fontSize: '0.84rem',
+          }}
+        >
+          {usersFeedback.text}
+        </div>
+      )}
+    </div>
     </div>
   );
 };

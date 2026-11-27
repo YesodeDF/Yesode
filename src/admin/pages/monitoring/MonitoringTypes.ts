@@ -1,4 +1,5 @@
 import type {
+  AdminUserPublicSummary,
   AnalyticsSummaryResponse,
   ErrorGroupRecord,
   ErrorInvestigationStatus,
@@ -17,6 +18,7 @@ export type MonitoringTabId =
   | 'settings';
 
 export type {
+  AdminUserPublicSummary,
   AnalyticsSummaryResponse,
   ErrorGroupRecord,
   ErrorInvestigationStatus,

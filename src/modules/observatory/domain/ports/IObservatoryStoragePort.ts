@@ -1,4 +1,5 @@
 import type {
+  AdminUserPublicSummary,
   AdminUserRecord,
   AnalyticsSummaryResponse,
   DailyRollupRecord,
@@ -122,11 +123,23 @@ export interface IObservatoryStoragePort {
 
   hasActiveAdminUser(): Promise<boolean>;
   getActiveAdminUser(username?: string): Promise<AdminUserRecord | null>;
+  getActiveAdminByIdentifier(identifier: string): Promise<AdminUserRecord | null>;
+  getActiveAdminById(id: number): Promise<AdminUserRecord | null>;
+  listAdminUsers(): Promise<AdminUserPublicSummary[]>;
   createInitialAdminUser(input: {
     username: string;
     email: string;
     passwordHash: string;
   }): Promise<AdminUserRecord | null>;
+  createInitialAdmins(
+    users: Array<{ username: string; email: string; passwordHash: string }>
+  ): Promise<AdminUserRecord[]>;
+  createAdminUser(input: {
+    username: string;
+    email: string;
+    passwordHash: string;
+  }): Promise<AdminUserRecord>;
+  setAdminActiveStatus(id: number, isActive: boolean): Promise<AdminUserRecord | null>;
   updateAdminPasswordHash(id: number, passwordHash: string): Promise<AdminUserRecord | null>;
   upsertAdminPassword(input: {
     username: string;

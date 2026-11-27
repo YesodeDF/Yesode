@@ -2,8 +2,8 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import {
   getTelemetryBuffer,
   tryGetObservatoryStorage,
-} from '../src/modules/observatory/application/ObservatoryContainer.ts';
-import { HmacRequestVerifier } from '../src/modules/observatory/infrastructure/security/HmacRequestVerifier.ts';
+} from '../modules/observatory/application/ObservatoryContainer.ts';
+import { HmacRequestVerifier } from '../modules/observatory/infrastructure/security/HmacRequestVerifier.ts';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');

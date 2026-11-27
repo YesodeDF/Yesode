@@ -1,8 +1,8 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { z } from 'zod';
-import { SERVICE_SLUGS } from '../../src/modules/observatory/domain/entities/ObservatoryTypes.ts';
-import { getObservatoryRuntime } from '../../src/modules/observatory/application/ObservatoryContainer.ts';
-import { HmacRequestVerifier } from '../../src/modules/observatory/infrastructure/security/HmacRequestVerifier.ts';
+import { SERVICE_SLUGS } from '../../modules/observatory/domain/entities/ObservatoryTypes.ts';
+import { getObservatoryRuntime } from '../../modules/observatory/application/ObservatoryContainer.ts';
+import { HmacRequestVerifier } from '../../modules/observatory/infrastructure/security/HmacRequestVerifier.ts';
 
 const serverEventSchema = z.object({
   service: z.enum(SERVICE_SLUGS),
@@ -72,8 +72,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const result = await runtime.ingestServer.execute(parsed.data);
     await runtime.buffer.incrementMonthlyCounter('neonWakeupsEstimate', 1).catch(() => {});
     return res.status(202).json({ accepted: true, ...result });
-  } catch (err: any) {
-    console.error('[Observatory Events Error]:', err?.message || err);
+  } catch (err: unknown) {
+    console.error('[Observatory Events Error]:', err instanceof Error ? err.message : err);
     return res.status(500).json({ error: 'Falha ao processar evento de servidor.' });
   }
 }

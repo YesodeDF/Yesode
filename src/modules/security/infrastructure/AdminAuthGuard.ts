@@ -9,14 +9,15 @@ export class AdminAuthGuard {
     req: IncomingMessage,
     storage: IObservatoryStoragePort | null,
     buffer?: ITelemetryBufferPort
-  ): Promise<{ adminId: number; username: string }> {
+  ): Promise<{ adminId: number; username: string; email: string }> {
     const auth = await AdminCookieSessionManager.isAuthenticatedRequest(req, storage, buffer);
     if (!auth.authenticated || !auth.adminId) {
       throw new UnauthorizedError('Autenticação administrativa ausente ou inválida.');
     }
     return {
       adminId: auth.adminId,
-      username: auth.username || 'admin',
+      username: auth.username || auth.email || 'admin',
+      email: auth.email || '',
     };
   }
 }

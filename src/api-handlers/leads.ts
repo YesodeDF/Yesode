@@ -1,12 +1,12 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { Resend } from 'resend';
 import dotenv from 'dotenv';
-import { Lead } from '../src/modules/leads/domain/entities/Lead.ts';
-import { DomainError } from '../src/modules/leads/domain/exceptions/LeadErrors.ts';
-import { InMemoryRateLimiter } from '../src/modules/security/infrastructure/InMemoryRateLimiter.ts';
-import { BotTrapValidator } from '../src/modules/security/domain/services/BotTrapValidator.ts';
-import { HtmlSanitizer } from '../src/modules/security/infrastructure/HtmlSanitizer.ts';
-import { SecurityError, RateLimitExceededError } from '../src/modules/security/domain/exceptions/SecurityErrors.ts';
+import { Lead } from '../modules/leads/domain/entities/Lead.ts';
+import { DomainError } from '../modules/leads/domain/exceptions/LeadErrors.ts';
+import { InMemoryRateLimiter } from '../modules/security/infrastructure/InMemoryRateLimiter.ts';
+import { BotTrapValidator } from '../modules/security/domain/services/BotTrapValidator.ts';
+import { HtmlSanitizer } from '../modules/security/infrastructure/HtmlSanitizer.ts';
+import { SecurityError, RateLimitExceededError } from '../modules/security/domain/exceptions/SecurityErrors.ts';
 
 dotenv.config();
 
@@ -55,7 +55,7 @@ export default async function handler(
     let lead: Lead;
     try {
       lead = Lead.create(req.body);
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err instanceof DomainError) {
         return res.status(400).json({ success: false, message: err.message });
       }
@@ -102,7 +102,7 @@ export default async function handler(
     ]);
 
     return res.status(200).json({ success: true, message: 'Lead routing completed.' });
-  } catch (error: any) {
+  } catch (error: unknown) {
     if (error instanceof RateLimitExceededError) {
       res.setHeader('Retry-After', error.retryAfterSeconds);
       return res.status(429).json({ success: false, message: error.message, retryAfter: error.retryAfterSeconds });
@@ -111,7 +111,7 @@ export default async function handler(
       // Bloqueio silencioso de bots
       return res.status(403).json({ success: false, message: error.message });
     }
-    console.error('API /leads Gateway Exception:', error.message);
+    console.error('API /leads Gateway Exception:', error instanceof Error ? error.message : error);
     return res.status(500).json({ success: false, message: 'Serviço temporariamente indisponível.' });
   }
 }

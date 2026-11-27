@@ -6,11 +6,11 @@ import {
   type ErrorInvestigationStatus,
   type ObservatoryOverviewPayload,
   type ServiceSlug,
-} from '../../src/modules/observatory/domain/entities/ObservatoryTypes.ts';
-import { BudgetGuardService } from '../../src/modules/observatory/domain/services/BudgetGuardService.ts';
-import { getObservatoryRuntime, tryGetObservatoryStorage } from '../../src/modules/observatory/application/ObservatoryContainer.ts';
-import { AdminCookieSessionManager } from '../../src/modules/observatory/infrastructure/security/AdminCookieSessionManager.ts';
-import { PasswordHasher } from '../../src/modules/observatory/infrastructure/security/PasswordHasher.ts';
+} from '../../modules/observatory/domain/entities/ObservatoryTypes.ts';
+import { BudgetGuardService } from '../../modules/observatory/domain/services/BudgetGuardService.ts';
+import { getObservatoryRuntime, tryGetObservatoryStorage } from '../../modules/observatory/application/ObservatoryContainer.ts';
+import { AdminCookieSessionManager } from '../../modules/observatory/infrastructure/security/AdminCookieSessionManager.ts';
+import { PasswordHasher } from '../../modules/observatory/infrastructure/security/PasswordHasher.ts';
 
 const settingsUpdateSchema = z.object({
   alertRecipients: z.array(z.string().email()).min(1).max(10).optional(),
@@ -121,6 +121,7 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse) {
       authenticated: auth.authenticated,
       setupRequired: false,
       username: auth.username,
+      email: auth.email,
     });
   }
 
@@ -144,36 +145,64 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    const password = String(body?.password || '');
-    const emailRaw = String(body?.email || process.env.OBSERVATORY_ALERT_TO || 'filipe.nogueira@yesode.com').trim();
-    const strength = PasswordHasher.validatePasswordStrength(password);
-    if (!strength.ok) {
-      return res.status(400).json({ ok: false, error: strength.error });
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw)) {
-      return res.status(400).json({ ok: false, error: 'Informe um e-mail administrativo válido.' });
+    const rawUsers = Array.isArray(body?.users)
+      ? body.users
+      : [
+          {
+            email: String(body?.email || 'filipe.nogueira@yesode.com'),
+            password: String(body?.password || ''),
+          },
+        ];
+
+    if (rawUsers.length === 0 || rawUsers.length > 5) {
+      return res.status(400).json({ ok: false, error: 'Informe entre 1 e 5 usuários iniciais.' });
     }
 
-    const created = await storage.createInitialAdminUser({
-      username: 'admin',
-      email: emailRaw,
-      passwordHash: PasswordHasher.hashPassword(password),
-    });
+    const seenEmails = new Set<string>();
+    const preparedUsers: Array<{ username: string; email: string; passwordHash: string }> = [];
 
-    if (!created) {
-      return res.status(409).json({
-        ok: false,
-        error: 'Senha mestra já cadastrada no Neon. Faça login normalmente.',
+    for (const u of rawUsers) {
+      const emailNorm = String((u as Record<string, unknown>)?.email || '')
+        .trim()
+        .toLowerCase();
+      const password = String((u as Record<string, unknown>)?.password || '');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNorm)) {
+        return res.status(400).json({ ok: false, error: `E-mail inválido: ${emailNorm || '(vazio)'}` });
+      }
+      if (seenEmails.has(emailNorm)) {
+        return res.status(400).json({ ok: false, error: `E-mail duplicado: ${emailNorm}` });
+      }
+      seenEmails.add(emailNorm);
+
+      const strength = PasswordHasher.validatePasswordStrength(password);
+      if (!strength.ok) {
+        return res.status(400).json({ ok: false, error: `${emailNorm}: ${strength.error}` });
+      }
+      preparedUsers.push({
+        username: emailNorm,
+        email: emailNorm,
+        passwordHash: PasswordHasher.hashPassword(password),
       });
     }
 
-    const session = await AdminCookieSessionManager.createSessionToken(created, storage, buffer);
+    const createdList = await storage.createInitialAdmins(preparedUsers);
+    if (createdList.length === 0) {
+      return res.status(409).json({
+        ok: false,
+        error: 'Usuários administradores já cadastrados no Neon. Faça login normalmente.',
+      });
+    }
+
+    const primaryAdmin = createdList[0];
+    const session = await AdminCookieSessionManager.createSessionToken(primaryAdmin, storage, buffer);
     res.setHeader('Set-Cookie', AdminCookieSessionManager.buildSetCookieHeader(session.token));
     return res.status(201).json({
       ok: true,
       authenticated: true,
       expiresAt: session.expiresAt,
-      username: created.username,
+      username: primaryAdmin.username,
+      email: primaryAdmin.email,
+      createdCount: createdList.length,
     });
   }
 
@@ -192,23 +221,28 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse) {
       });
     }
 
+    const identifier = String(body?.email || body?.username || '').trim().toLowerCase();
     const providedPassword = String(body?.password || '');
-    const verification = await AdminCookieSessionManager.verifyAdminPassword(
+    if (!identifier) {
+      return res.status(400).json({ ok: false, error: 'Informe o e-mail do usuário.' });
+    }
+
+    const verification = await AdminCookieSessionManager.verifyAdminCredentials(
       storage,
-      providedPassword,
-      'admin'
+      identifier,
+      providedPassword
     );
 
     if (verification.setupRequired) {
       return res.status(409).json({
         ok: false,
         setupRequired: true,
-        error: 'Nenhuma senha configurada no banco Neon ainda. Defina a senha inicial.',
+        error: 'Nenhum usuário cadastrado no banco Neon ainda. Crie o acesso inicial.',
       });
     }
 
     if (!verification.ok || !verification.admin) {
-      return res.status(401).json({ ok: false, error: 'Credenciais inválidas.' });
+      return res.status(401).json({ ok: false, error: 'E-mail ou senha inválidos.' });
     }
 
     await storage.recordAdminLoginSuccess(verification.admin.id);
@@ -223,6 +257,7 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse) {
       authenticated: true,
       expiresAt: session.expiresAt,
       username: verification.admin.username,
+      email: verification.admin.email,
     });
   }
 
@@ -235,16 +270,105 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse) {
     return res.status(401).json({ error: 'Não autorizado. Faça login no painel interno.' });
   }
 
+  if (action === 'admin-users' && req.method === 'GET') {
+    const users = await storage.listAdminUsers();
+    return res.status(200).json({ users });
+  }
+
+  if (action === 'create-admin' && req.method === 'POST') {
+    const emailNorm = String(body?.email || '').trim().toLowerCase();
+    const password = String(body?.password || '');
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNorm)) {
+      return res.status(400).json({ ok: false, error: 'Informe um e-mail válido.' });
+    }
+
+    const existing = await storage.getActiveAdminByIdentifier(emailNorm);
+    if (existing) {
+      return res.status(409).json({ ok: false, error: 'Usuário já cadastrado no Neon.' });
+    }
+
+    const strength = PasswordHasher.validatePasswordStrength(password);
+    if (!strength.ok) {
+      return res.status(400).json({ ok: false, error: strength.error });
+    }
+
+    const created = await storage.upsertAdminPassword({
+      username: emailNorm,
+      email: emailNorm,
+      passwordHash: PasswordHasher.hashPassword(password),
+    });
+
+    return res.status(201).json({
+      ok: true,
+      user: {
+        id: created.id,
+        username: created.username,
+        email: created.email,
+        sessionVersion: created.sessionVersion,
+        isActive: created.isActive,
+        lastLoginAt: created.lastLoginAt,
+        passwordUpdatedAt: created.passwordUpdatedAt,
+        createdAt: created.createdAt,
+      },
+    });
+  }
+
+  if (action === 'reset-admin-password' && (req.method === 'POST' || req.method === 'PATCH')) {
+    const targetAdminId = Number(body?.adminId || 0);
+    const newPassword = String(body?.newPassword || '');
+    if (!Number.isFinite(targetAdminId) || targetAdminId <= 0) {
+      return res.status(400).json({ ok: false, error: 'adminId inválido.' });
+    }
+
+    const strength = PasswordHasher.validatePasswordStrength(newPassword);
+    if (!strength.ok) {
+      return res.status(400).json({ ok: false, error: strength.error });
+    }
+
+    const updated = await storage.updateAdminPasswordHash(
+      targetAdminId,
+      PasswordHasher.hashPassword(newPassword)
+    );
+    if (!updated) {
+      return res.status(404).json({ ok: false, error: 'Usuário não encontrado.' });
+    }
+
+    await AdminCookieSessionManager.invalidateSessionCache(buffer, updated.id);
+    if (updated.id === authCheck.adminId) {
+      const nextSession = await AdminCookieSessionManager.createSessionToken(updated, storage, buffer);
+      res.setHeader('Set-Cookie', AdminCookieSessionManager.buildSetCookieHeader(nextSession.token));
+    }
+    return res.status(200).json({
+      ok: true,
+      message: `Senha de ${updated.email} redefinida no Neon e sessões anteriores revogadas.`,
+    });
+  }
+
+  if (action === 'toggle-admin' && (req.method === 'PATCH' || req.method === 'POST')) {
+    const targetAdminId = Number(body?.adminId || 0);
+    const isActive = Boolean(body?.isActive);
+    if (!Number.isFinite(targetAdminId) || targetAdminId <= 0) {
+      return res.status(400).json({ ok: false, error: 'adminId inválido.' });
+    }
+    if (targetAdminId === authCheck.adminId && !isActive) {
+      return res.status(400).json({ ok: false, error: 'Você não pode desativar seu próprio usuário.' });
+    }
+
+    const updated = await storage.setAdminActiveStatus(targetAdminId, isActive);
+    if (!updated) {
+      return res.status(404).json({ ok: false, error: 'Usuário não encontrado.' });
+    }
+    await AdminCookieSessionManager.invalidateSessionCache(buffer, updated.id);
+    return res.status(200).json({ ok: true, isActive: updated.isActive });
+  }
+
   if (action === 'change-password' && (req.method === 'POST' || req.method === 'PATCH')) {
     const currentPassword = String(body?.currentPassword || '');
     const newPassword = String(body?.newPassword || '');
 
-    const verification = await AdminCookieSessionManager.verifyAdminPassword(
-      storage,
-      currentPassword,
-      authCheck.username || 'admin'
-    );
-    if (!verification.ok || !verification.admin) {
+    const activeUser = await storage.getActiveAdminById(authCheck.adminId);
+    if (!activeUser || !PasswordHasher.verifyPassword(currentPassword, activeUser.passwordHash)) {
       return res.status(401).json({ ok: false, error: 'Senha atual incorreta.' });
     }
 
@@ -254,19 +378,19 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse) {
     }
 
     const updated = await storage.updateAdminPasswordHash(
-      verification.admin.id,
+      activeUser.id,
       PasswordHasher.hashPassword(newPassword)
     );
     if (!updated) {
       return res.status(500).json({ ok: false, error: 'Falha ao atualizar senha no Neon.' });
     }
 
-    await AdminCookieSessionManager.invalidateSessionCache(buffer);
+    await AdminCookieSessionManager.invalidateSessionCache(buffer, updated.id);
     const nextSession = await AdminCookieSessionManager.createSessionToken(updated, storage, buffer);
     res.setHeader('Set-Cookie', AdminCookieSessionManager.buildSetCookieHeader(nextSession.token));
     return res.status(200).json({
       ok: true,
-      message: 'Senha atualizada no Neon e sessões anteriores invalidadas.',
+      message: 'Sua senha foi atualizada no Neon e sessões anteriores invalidadas.',
     });
   }
 

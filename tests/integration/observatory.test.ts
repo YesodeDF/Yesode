@@ -369,7 +369,7 @@ test('Moven legacy NULL pageviews are preserved accurately and rollups survive 3
   assert.equal(analytics90d.totalUniqueVisitors, 1);
 });
 
-test('Neon DB admin auth: enforces strong scrypt hashes, one-time initial setup, and session_version revocation', async () => {
+test('Neon DB admin auth: enforces strong scrypt hashes, multi-user login, and per-user session_version revocation', async () => {
   const storage = new InMemoryObservatoryStorageAdapter();
   const buffer = new InMemoryTelemetryBufferAdapter();
 
@@ -379,63 +379,63 @@ test('Neon DB admin auth: enforces strong scrypt hashes, one-time initial setup,
 
   assert.equal(await storage.hasActiveAdminUser(), false);
 
-  const hash1 = PasswordHasher.hashPassword('Y3sode!Observatory#99');
-  assert.ok(hash1.startsWith('scrypt$'));
-  assert.equal(PasswordHasher.verifyPassword('Y3sode!Observatory#99', hash1), true);
-  assert.equal(PasswordHasher.verifyPassword('WrongPass!123', hash1), false);
+  const filipeHash = PasswordHasher.hashPassword('F1l1p3!Yesode#2026');
+  const daviHash = PasswordHasher.hashPassword('D4v1!Yesode#2026');
+  assert.ok(filipeHash.startsWith('scrypt$'));
+  assert.equal(PasswordHasher.verifyPassword('F1l1p3!Yesode#2026', filipeHash), true);
+  assert.equal(PasswordHasher.verifyPassword('WrongPass!123', filipeHash), false);
 
-  const created = await storage.createInitialAdminUser({
-    username: 'admin',
-    email: 'filipe.nogueira@yesode.com',
-    passwordHash: hash1,
-  });
-  assert.ok(created);
+  const created = await storage.createInitialAdmins([
+    { username: 'filipe.nogueira@yesode.com', email: 'filipe.nogueira@yesode.com', passwordHash: filipeHash },
+    { username: 'davi.ribeiro@yesode.com', email: 'davi.ribeiro@yesode.com', passwordHash: daviHash },
+  ]);
+  assert.equal(created.length, 2);
 
   // Second initial setup attempt must be blocked atomically
-  const duplicate = await storage.createInitialAdminUser({
-    username: 'admin',
-    email: 'attacker@example.com',
-    passwordHash: PasswordHasher.hashPassword('AttackerPass!999'),
-  });
-  assert.equal(duplicate, null);
+  const duplicate = await storage.createInitialAdmins([
+    { username: 'attacker@example.com', email: 'attacker@example.com', passwordHash: PasswordHasher.hashPassword('AttackerPass!999') },
+  ]);
+  assert.equal(duplicate.length, 0);
 
-  const loginPass = await AdminCookieSessionManager.verifyAdminPassword(
+  const filipeLogin = await AdminCookieSessionManager.verifyAdminCredentials(
     storage,
-    'Y3sode!Observatory#99'
+    'filipe.nogueira@yesode.com',
+    'F1l1p3!Yesode#2026'
   );
-  assert.equal(loginPass.ok, true);
-  assert.ok(loginPass.admin);
-
-  const session1 = await AdminCookieSessionManager.createSessionToken(
-    loginPass.admin,
+  const daviLogin = await AdminCookieSessionManager.verifyAdminCredentials(
     storage,
-    buffer
+    'davi.ribeiro@yesode.com',
+    'D4v1!Yesode#2026'
   );
-  const valid1 = await AdminCookieSessionManager.verifySessionToken(
-    session1.token,
-    storage,
-    buffer
-  );
-  assert.equal(valid1.valid, true);
+  assert.equal(filipeLogin.ok, true);
+  assert.equal(daviLogin.ok, true);
+  assert.ok(filipeLogin.admin);
+  assert.ok(daviLogin.admin);
 
-  // Rotating password bumps session_version and invalidates previous cookie
-  const hash2 = PasswordHasher.hashPassword('N3wY3sode!Strong#2027');
-  const updated = await storage.updateAdminPasswordHash(created.id, hash2);
-  assert.ok(updated);
-  assert.equal(updated.sessionVersion, 2);
-
-  const oldStillValid = await AdminCookieSessionManager.verifySessionToken(
-    session1.token,
+  const filipeSession = await AdminCookieSessionManager.createSessionToken(
+    filipeLogin.admin,
     storage,
     buffer
   );
-  assert.equal(oldStillValid.valid, false);
-
-  const session2 = await AdminCookieSessionManager.createSessionToken(updated, storage, buffer);
-  const newValid = await AdminCookieSessionManager.verifySessionToken(
-    session2.token,
+  const daviSession = await AdminCookieSessionManager.createSessionToken(
+    daviLogin.admin,
     storage,
     buffer
   );
-  assert.equal(newValid.valid, true);
+  assert.equal((await AdminCookieSessionManager.verifySessionToken(filipeSession.token, storage, buffer)).valid, true);
+  assert.equal((await AdminCookieSessionManager.verifySessionToken(daviSession.token, storage, buffer)).valid, true);
+
+  // Rotating Filipe's password invalidates only Filipe's old cookie; Davi stays logged in
+  const filipeUpdated = await storage.updateAdminPasswordHash(
+    filipeLogin.admin.id,
+    PasswordHasher.hashPassword('N3wF1l1p3!Strong#2027')
+  );
+  assert.ok(filipeUpdated);
+  assert.equal(filipeUpdated.sessionVersion, 2);
+
+  assert.equal((await AdminCookieSessionManager.verifySessionToken(filipeSession.token, storage, buffer)).valid, false);
+  assert.equal((await AdminCookieSessionManager.verifySessionToken(daviSession.token, storage, buffer)).valid, true);
+
+  const filipeNewSession = await AdminCookieSessionManager.createSessionToken(filipeUpdated, storage, buffer);
+  assert.equal((await AdminCookieSessionManager.verifySessionToken(filipeNewSession.token, storage, buffer)).valid, true);
 });

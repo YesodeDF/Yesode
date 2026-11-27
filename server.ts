@@ -23,10 +23,10 @@ import { YtDlpExtractorService } from './src/modules/media-downloader/infrastruc
 import { ServerlessMediaExtractor } from './src/modules/media-downloader/infrastructure/ServerlessMediaExtractor.ts';
 import fs from 'fs';
 import { Readable } from 'stream';
-import healthHandler from './api/health.ts';
-import observatoryCollectHandler from './api/observatory/collect.ts';
-import observatoryEventsHandler from './api/observatory/events.ts';
-import observatoryOpsHandler from './api/observatory/ops.ts';
+import healthHandler from './src/api-handlers/health.ts';
+import observatoryCollectHandler from './src/api-handlers/observatory/collect.ts';
+import observatoryEventsHandler from './src/api-handlers/observatory/events.ts';
+import observatoryOpsHandler from './src/api-handlers/observatory/ops.ts';
 
 dotenv.config();
 

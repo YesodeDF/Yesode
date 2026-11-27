@@ -10,6 +10,7 @@ import {
 import { BudgetGuardService } from '../../src/modules/observatory/domain/services/BudgetGuardService.ts';
 import { getObservatoryRuntime, tryGetObservatoryStorage } from '../../src/modules/observatory/application/ObservatoryContainer.ts';
 import { AdminCookieSessionManager } from '../../src/modules/observatory/infrastructure/security/AdminCookieSessionManager.ts';
+import { PasswordHasher } from '../../src/modules/observatory/infrastructure/security/PasswordHasher.ts';
 
 const settingsUpdateSchema = z.object({
   alertRecipients: z.array(z.string().email()).min(1).max(10).optional(),
@@ -93,8 +94,33 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse) {
   }
 
   if (action === 'session' && req.method === 'GET') {
+    const runtime = tryGetObservatoryStorage() ? getObservatoryRuntime() : null;
+    if (!runtime) {
+      return res.status(503).json({
+        authenticated: false,
+        setupRequired: false,
+        error: 'Banco Neon não configurado no servidor (DATABASE_URL / OBSERVATORY_DATABASE_URL).',
+      });
+    }
+
+    await runtime.ensureSchemaReady();
+    const hasAdmin = await runtime.storage.hasActiveAdminUser();
+    if (!hasAdmin) {
+      return res.status(200).json({
+        authenticated: false,
+        setupRequired: true,
+      });
+    }
+
+    const auth = await AdminCookieSessionManager.isAuthenticatedRequest(
+      req,
+      runtime.storage,
+      runtime.buffer
+    );
     return res.status(200).json({
-      authenticated: AdminCookieSessionManager.isAuthenticatedRequest(req),
+      authenticated: auth.authenticated,
+      setupRequired: false,
+      username: auth.username,
     });
   }
 
@@ -103,10 +129,13 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({ ok: true, authenticated: false });
   }
 
-  if (action === 'login' && req.method === 'POST') {
-    const storage = tryGetObservatoryStorage();
+  if (action === 'setup-initial-admin' && req.method === 'POST') {
+    const runtime = getObservatoryRuntime();
+    await runtime.ensureSchemaReady();
+    const { storage, buffer } = runtime;
+
     const ipHash = getClientIpHash(req);
-    const rate = await AdminCookieSessionManager.checkLoginRateLimit(storage, ipHash);
+    const rate = await AdminCookieSessionManager.checkLoginRateLimit(storage, buffer, ipHash);
     if (!rate.allowed) {
       res.setHeader('Retry-After', String(rate.retryAfterSeconds));
       return res.status(429).json({
@@ -115,31 +144,131 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    const expectedPassword = AdminCookieSessionManager.getConfiguredAdminPassword();
-    if (!expectedPassword) {
-      return res.status(503).json({
+    const password = String(body?.password || '');
+    const emailRaw = String(body?.email || process.env.OBSERVATORY_ALERT_TO || 'filipe.nogueira@yesode.com').trim();
+    const strength = PasswordHasher.validatePasswordStrength(password);
+    if (!strength.ok) {
+      return res.status(400).json({ ok: false, error: strength.error });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw)) {
+      return res.status(400).json({ ok: false, error: 'Informe um e-mail administrativo válido.' });
+    }
+
+    const created = await storage.createInitialAdminUser({
+      username: 'admin',
+      email: emailRaw,
+      passwordHash: PasswordHasher.hashPassword(password),
+    });
+
+    if (!created) {
+      return res.status(409).json({
         ok: false,
-        error: 'OBSERVATORY_ADMIN_PASSWORD não configurada no servidor.',
+        error: 'Senha mestra já cadastrada no Neon. Faça login normalmente.',
+      });
+    }
+
+    const session = await AdminCookieSessionManager.createSessionToken(created, storage, buffer);
+    res.setHeader('Set-Cookie', AdminCookieSessionManager.buildSetCookieHeader(session.token));
+    return res.status(201).json({
+      ok: true,
+      authenticated: true,
+      expiresAt: session.expiresAt,
+      username: created.username,
+    });
+  }
+
+  if (action === 'login' && req.method === 'POST') {
+    const runtime = getObservatoryRuntime();
+    await runtime.ensureSchemaReady();
+    const { storage, buffer } = runtime;
+
+    const ipHash = getClientIpHash(req);
+    const rate = await AdminCookieSessionManager.checkLoginRateLimit(storage, buffer, ipHash);
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSeconds));
+      return res.status(429).json({
+        ok: false,
+        error: `Muitas tentativas. Aguarde ${rate.retryAfterSeconds}s.`,
       });
     }
 
     const providedPassword = String(body?.password || '');
-    if (!AdminCookieSessionManager.verifyPasswordTimingSafe(providedPassword, expectedPassword)) {
+    const verification = await AdminCookieSessionManager.verifyAdminPassword(
+      storage,
+      providedPassword,
+      'admin'
+    );
+
+    if (verification.setupRequired) {
+      return res.status(409).json({
+        ok: false,
+        setupRequired: true,
+        error: 'Nenhuma senha configurada no banco Neon ainda. Defina a senha inicial.',
+      });
+    }
+
+    if (!verification.ok || !verification.admin) {
       return res.status(401).json({ ok: false, error: 'Credenciais inválidas.' });
     }
 
-    const session = AdminCookieSessionManager.createSessionToken();
+    await storage.recordAdminLoginSuccess(verification.admin.id);
+    const session = await AdminCookieSessionManager.createSessionToken(
+      verification.admin,
+      storage,
+      buffer
+    );
     res.setHeader('Set-Cookie', AdminCookieSessionManager.buildSetCookieHeader(session.token));
-    return res.status(200).json({ ok: true, authenticated: true, expiresAt: session.expiresAt });
-  }
-
-  if (!AdminCookieSessionManager.isAuthenticatedRequest(req)) {
-    return res.status(401).json({ error: 'Não autorizado. Faça login no painel interno.' });
+    return res.status(200).json({
+      ok: true,
+      authenticated: true,
+      expiresAt: session.expiresAt,
+      username: verification.admin.username,
+    });
   }
 
   const runtime = getObservatoryRuntime();
   await runtime.ensureSchemaReady();
   const { storage, buffer } = runtime;
+
+  const authCheck = await AdminCookieSessionManager.isAuthenticatedRequest(req, storage, buffer);
+  if (!authCheck.authenticated || !authCheck.adminId) {
+    return res.status(401).json({ error: 'Não autorizado. Faça login no painel interno.' });
+  }
+
+  if (action === 'change-password' && (req.method === 'POST' || req.method === 'PATCH')) {
+    const currentPassword = String(body?.currentPassword || '');
+    const newPassword = String(body?.newPassword || '');
+
+    const verification = await AdminCookieSessionManager.verifyAdminPassword(
+      storage,
+      currentPassword,
+      authCheck.username || 'admin'
+    );
+    if (!verification.ok || !verification.admin) {
+      return res.status(401).json({ ok: false, error: 'Senha atual incorreta.' });
+    }
+
+    const strength = PasswordHasher.validatePasswordStrength(newPassword);
+    if (!strength.ok) {
+      return res.status(400).json({ ok: false, error: strength.error });
+    }
+
+    const updated = await storage.updateAdminPasswordHash(
+      verification.admin.id,
+      PasswordHasher.hashPassword(newPassword)
+    );
+    if (!updated) {
+      return res.status(500).json({ ok: false, error: 'Falha ao atualizar senha no Neon.' });
+    }
+
+    await AdminCookieSessionManager.invalidateSessionCache(buffer);
+    const nextSession = await AdminCookieSessionManager.createSessionToken(updated, storage, buffer);
+    res.setHeader('Set-Cookie', AdminCookieSessionManager.buildSetCookieHeader(nextSession.token));
+    return res.status(200).json({
+      ok: true,
+      message: 'Senha atualizada no Neon e sessões anteriores invalidadas.',
+    });
+  }
 
   if (action === 'overview' && req.method === 'GET') {
     // When budget >= 75% (economic/survival mode), serve cached overview for 120s to protect Neon CU-h

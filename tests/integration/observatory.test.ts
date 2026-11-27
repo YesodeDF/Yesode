@@ -12,6 +12,8 @@ import { BudgetGuardService } from '../../src/modules/observatory/domain/service
 import { IncidentPolicy } from '../../src/modules/observatory/domain/services/IncidentPolicy.ts';
 import { PrivacySanitizer } from '../../src/modules/observatory/domain/services/PrivacySanitizer.ts';
 import { HmacRequestVerifier } from '../../src/modules/observatory/infrastructure/security/HmacRequestVerifier.ts';
+import { PasswordHasher } from '../../src/modules/observatory/infrastructure/security/PasswordHasher.ts';
+import { AdminCookieSessionManager } from '../../src/modules/observatory/infrastructure/security/AdminCookieSessionManager.ts';
 
 class MockEmailAdapter implements IAlertNotificationPort {
   public sent: SendAlertEmailInput[] = [];
@@ -365,4 +367,75 @@ test('Moven legacy NULL pageviews are preserved accurately and rollups survive 3
   const analytics90d = await storage.getAnalyticsSummary(90, 'wedding-web');
   assert.equal(analytics90d.totalPageviews, 1);
   assert.equal(analytics90d.totalUniqueVisitors, 1);
+});
+
+test('Neon DB admin auth: enforces strong scrypt hashes, one-time initial setup, and session_version revocation', async () => {
+  const storage = new InMemoryObservatoryStorageAdapter();
+  const buffer = new InMemoryTelemetryBufferAdapter();
+
+  assert.equal(PasswordHasher.validatePasswordStrength('yesode2026').ok, false);
+  assert.equal(PasswordHasher.validatePasswordStrength('short1').ok, false);
+  assert.equal(PasswordHasher.validatePasswordStrength('Y3sode!Observatory#99').ok, true);
+
+  assert.equal(await storage.hasActiveAdminUser(), false);
+
+  const hash1 = PasswordHasher.hashPassword('Y3sode!Observatory#99');
+  assert.ok(hash1.startsWith('scrypt$'));
+  assert.equal(PasswordHasher.verifyPassword('Y3sode!Observatory#99', hash1), true);
+  assert.equal(PasswordHasher.verifyPassword('WrongPass!123', hash1), false);
+
+  const created = await storage.createInitialAdminUser({
+    username: 'admin',
+    email: 'filipe.nogueira@yesode.com',
+    passwordHash: hash1,
+  });
+  assert.ok(created);
+
+  // Second initial setup attempt must be blocked atomically
+  const duplicate = await storage.createInitialAdminUser({
+    username: 'admin',
+    email: 'attacker@example.com',
+    passwordHash: PasswordHasher.hashPassword('AttackerPass!999'),
+  });
+  assert.equal(duplicate, null);
+
+  const loginPass = await AdminCookieSessionManager.verifyAdminPassword(
+    storage,
+    'Y3sode!Observatory#99'
+  );
+  assert.equal(loginPass.ok, true);
+  assert.ok(loginPass.admin);
+
+  const session1 = await AdminCookieSessionManager.createSessionToken(
+    loginPass.admin,
+    storage,
+    buffer
+  );
+  const valid1 = await AdminCookieSessionManager.verifySessionToken(
+    session1.token,
+    storage,
+    buffer
+  );
+  assert.equal(valid1.valid, true);
+
+  // Rotating password bumps session_version and invalidates previous cookie
+  const hash2 = PasswordHasher.hashPassword('N3wY3sode!Strong#2027');
+  const updated = await storage.updateAdminPasswordHash(created.id, hash2);
+  assert.ok(updated);
+  assert.equal(updated.sessionVersion, 2);
+
+  const oldStillValid = await AdminCookieSessionManager.verifySessionToken(
+    session1.token,
+    storage,
+    buffer
+  );
+  assert.equal(oldStillValid.valid, false);
+
+  const session2 = await AdminCookieSessionManager.createSessionToken(updated, storage, buffer);
+  const newValid = await AdminCookieSessionManager.verifySessionToken(
+    session2.token,
+    storage,
+    buffer
+  );
+  assert.equal(newValid.valid, true);
 });

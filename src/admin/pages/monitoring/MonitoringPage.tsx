@@ -19,6 +19,7 @@ import type {
   ObservatorySettingsRecord,
   ServiceSlug,
 } from './MonitoringTypes';
+import { useAuth } from '@shared/context/AuthContext';
 import { OverviewTab } from './tabs/OverviewTab';
 import { ServicesHealthTab } from './tabs/ServicesHealthTab';
 import { AnalyticsTab } from './tabs/AnalyticsTab';
@@ -27,6 +28,7 @@ import { IncidentsTab } from './tabs/IncidentsTab';
 import { SettingsTab } from './tabs/SettingsTab';
 
 export const MonitoringPage: React.FC = () => {
+  const { changePassword } = useAuth();
   const [activeTab, setActiveTab] = useState<MonitoringTabId>('overview');
   const [overview, setOverview] = useState<ObservatoryOverviewPayload | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -293,7 +295,7 @@ export const MonitoringPage: React.FC = () => {
         <div style={{ padding: '1.5rem', borderRadius: '14px', backgroundColor: 'rgba(248, 113, 113, 0.1)', border: '1px solid rgba(248, 113, 113, 0.3)', color: '#FCA5A5' }}>
           <strong>Erro ao conectar ao Observatory:</strong> {loadError}
           <div style={{ fontSize: '0.82rem', color: '#D1D5DB', marginTop: '0.4rem' }}>
-            Certifique-se de configurar <code>DATABASE_URL</code> (ou <code>OBSERVATORY_DATABASE_URL</code>) no ambiente. As 11 tabelas são criadas automaticamente na primeira conexão.
+            Certifique-se de configurar <code>DATABASE_URL</code> (ou <code>OBSERVATORY_DATABASE_URL</code>) no ambiente. As tabelas do Observatory são criadas automaticamente na primeira conexão.
           </div>
         </div>
       ) : overview ? (
@@ -349,6 +351,7 @@ export const MonitoringPage: React.FC = () => {
               settings={overview.settings}
               onSaveSettings={handleSaveSettings}
               onSendTestEmail={handleSendTestEmail}
+              onChangePassword={changePassword}
             />
           )}
         </>

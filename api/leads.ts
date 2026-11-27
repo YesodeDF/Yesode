@@ -10,7 +10,6 @@ import { SecurityError, RateLimitExceededError } from '../src/modules/security/d
 
 dotenv.config();
 
-const resend = new Resend(process.env.RESEND_API_KEY || 're_mock_key');
 const rateLimiter = InMemoryRateLimiter.getInstance();
 
 export default async function handler(
@@ -68,6 +67,15 @@ export default async function handler(
     const safeCompany = HtmlSanitizer.escape(lead.company);
     const safeEmail = HtmlSanitizer.escape(lead.email.value);
     const timestamp = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+
+    const resendApiKey = (process.env.RESEND_API_KEY || '').trim();
+    if (!resendApiKey) {
+      return res.status(503).json({
+        success: false,
+        message: 'Serviço de mensageria não configurado no servidor.',
+      });
+    }
+    const resend = new Resend(resendApiKey);
 
     await Promise.all([
       resend.emails.send({

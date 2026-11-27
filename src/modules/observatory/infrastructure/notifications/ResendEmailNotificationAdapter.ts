@@ -11,7 +11,7 @@ export class ResendEmailNotificationAdapter implements IAlertNotificationPort {
 
   constructor(apiKey?: string) {
     this.apiKey = (apiKey || process.env.RESEND_API_KEY || '').trim();
-    this.client = this.apiKey && this.apiKey !== 're_mock_key' ? new Resend(this.apiKey) : null;
+    this.client = this.apiKey ? new Resend(this.apiKey) : null;
   }
 
   public async sendEmail(input: SendAlertEmailInput): Promise<SendAlertEmailResult> {
@@ -19,7 +19,7 @@ export class ResendEmailNotificationAdapter implements IAlertNotificationPort {
       return {
         ok: false,
         providerMessageId: null,
-        error: 'RESEND_API_KEY não configurada ou em modo mock.',
+        error: 'RESEND_API_KEY não configurada no servidor.',
       };
     }
 

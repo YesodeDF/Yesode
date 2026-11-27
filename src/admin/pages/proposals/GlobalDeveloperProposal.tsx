@@ -173,6 +173,7 @@ export const GlobalDeveloperProposal: React.FC = () => {
     try {
       const response = await fetch('/api/send-invite', {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
         },

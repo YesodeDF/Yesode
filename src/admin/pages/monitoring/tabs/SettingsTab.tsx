@@ -1,17 +1,19 @@
 import React, { useState } from 'react';
-import { Mail, Save, Send } from 'lucide-react';
+import { KeyRound, Mail, Save, Send } from 'lucide-react';
 import type { ObservatorySettingsRecord } from '../MonitoringTypes';
 
 interface SettingsTabProps {
   settings: ObservatorySettingsRecord;
   onSaveSettings: (patch: Partial<Omit<ObservatorySettingsRecord, 'id' | 'updatedAt'>>) => Promise<void>;
   onSendTestEmail: (recipients: string[]) => Promise<{ ok: boolean; message: string }>;
+  onChangePassword: (currentPassword: string, newPassword: string) => Promise<{ ok: boolean; message?: string; error?: string }>;
 }
 
 export const SettingsTab: React.FC<SettingsTabProps> = ({
   settings,
   onSaveSettings,
   onSendTestEmail,
+  onChangePassword,
 }) => {
   const [recipientsText, setRecipientsText] = useState(settings.alertRecipients.join(', '));
   const [cooldownMinutes, setCooldownMinutes] = useState(settings.cooldownMinutes);
@@ -27,6 +29,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [isTestingEmail, setIsTestingEmail] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [passwordFeedback, setPasswordFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   const parseRecipients = () =>
     recipientsText
@@ -80,7 +88,41 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     }
   };
 
+  const handlePasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordFeedback(null);
+    if (!currentPassword.trim() || !newPassword.trim()) {
+      setPasswordFeedback({ ok: false, text: 'Preencha a senha atual e a nova senha.' });
+      return;
+    }
+    if (newPassword.trim() !== confirmNewPassword.trim()) {
+      setPasswordFeedback({ ok: false, text: 'A confirmação da nova senha não confere.' });
+      return;
+    }
+    setIsChangingPassword(true);
+    try {
+      const res = await onChangePassword(currentPassword, newPassword);
+      if (res.ok) {
+        setCurrentPassword('');
+        setNewPassword('');
+        setConfirmNewPassword('');
+        setPasswordFeedback({
+          ok: true,
+          text: res.message || 'Senha atualizada no Neon com sucesso.',
+        });
+      } else {
+        setPasswordFeedback({
+          ok: false,
+          text: res.error || 'Falha ao atualizar a senha no Neon.',
+        });
+      }
+    } finally {
+      setIsChangingPassword(false);
+    }
+  };
+
   return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
     <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <div style={{ backgroundColor: '#12141A', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '16px', padding: '1.4rem', display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
@@ -183,6 +225,99 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         </div>
       </div>
     </form>
+
+    <form
+      onSubmit={handlePasswordChange}
+      style={{
+        backgroundColor: '#12141A',
+        border: '1px solid rgba(255,255,255,0.08)',
+        borderRadius: '16px',
+        padding: '1.4rem',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '1rem',
+      }}
+    >
+      <div>
+        <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: '#FFFFFF', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <KeyRound size={18} color="#C4A962" /> Segurança & Credenciais (Neon DB)
+        </h2>
+        <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.82rem', color: '#9CA3AF' }}>
+          A senha do painel é armazenada com hash <strong style={{ color: '#E5E7EB' }}>scrypt</strong> no Neon Postgres. Alterar a senha revoga sessões antigas imediatamente.
+        </p>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
+        <label style={labelStyle}>
+          Senha Atual
+          <input
+            type="password"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            style={inputStyle}
+            placeholder="••••••••••"
+          />
+        </label>
+        <label style={labelStyle}>
+          Nova Senha (mín. 10 caracteres)
+          <input
+            type="password"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            style={inputStyle}
+            placeholder="Letras + números/símbolos"
+          />
+        </label>
+        <label style={labelStyle}>
+          Confirmar Nova Senha
+          <input
+            type="password"
+            value={confirmNewPassword}
+            onChange={(e) => setConfirmNewPassword(e.target.value)}
+            style={inputStyle}
+            placeholder="Repita a nova senha"
+          />
+        </label>
+      </div>
+
+      {passwordFeedback && (
+        <div
+          style={{
+            padding: '0.75rem 1rem',
+            borderRadius: '10px',
+            backgroundColor: passwordFeedback.ok ? 'rgba(52, 211, 153, 0.12)' : 'rgba(248, 113, 113, 0.12)',
+            border: `1px solid ${passwordFeedback.ok ? 'rgba(52, 211, 153, 0.35)' : 'rgba(248, 113, 113, 0.35)'}`,
+            color: passwordFeedback.ok ? '#34D399' : '#FCA5A5',
+            fontSize: '0.84rem',
+          }}
+        >
+          {passwordFeedback.text}
+        </div>
+      )}
+
+      <div>
+        <button
+          type="submit"
+          disabled={isChangingPassword}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            padding: '0.65rem 1.2rem',
+            borderRadius: '10px',
+            border: '1px solid rgba(196, 169, 98, 0.45)',
+            backgroundColor: 'rgba(196, 169, 98, 0.14)',
+            color: '#C4A962',
+            fontWeight: 700,
+            fontSize: '0.86rem',
+            cursor: isChangingPassword ? 'not-allowed' : 'pointer',
+          }}
+        >
+          <KeyRound size={15} /> {isChangingPassword ? 'Atualizando no Neon...' : 'Atualizar Senha no Neon'}
+        </button>
+      </div>
+    </form>
+    </div>
   );
 };
 

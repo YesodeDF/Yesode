@@ -3,6 +3,7 @@ import nodemailer from 'nodemailer';
 import dotenv from 'dotenv';
 import { InMemoryRateLimiter } from '../src/modules/security/infrastructure/InMemoryRateLimiter.ts';
 import { AdminAuthGuard } from '../src/modules/security/infrastructure/AdminAuthGuard.ts';
+import { getObservatoryRuntime } from '../src/modules/observatory/application/ObservatoryContainer.ts';
 import { SecurityError, RateLimitExceededError, UnauthorizedError } from '../src/modules/security/domain/exceptions/SecurityErrors.ts';
 
 dotenv.config();
@@ -38,8 +39,10 @@ export default async function handler(
   const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.socket.remoteAddress || '127.0.0.1';
 
   try {
-    // 1. Blindagem de Autenticação Administrativa (Cookie HttpOnly ou Bearer Token)
-    AdminAuthGuard.verifyAdminToken(req.headers.authorization, req);
+    // 1. Blindagem de Autenticação Administrativa via Neon DB (Cookie HttpOnly ou Bearer Token)
+    const runtime = getObservatoryRuntime();
+    await runtime.ensureSchemaReady();
+    await AdminAuthGuard.verifyAdminRequest(req, runtime.storage, runtime.buffer);
 
     // 2. Rate Limiting por IP (Máximo 5 envios de convites por minuto)
     rateLimiter.check(clientIp, 'invite_send_burst', 5, 60);

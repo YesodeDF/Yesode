@@ -1,22 +1,22 @@
 import type { IncomingMessage } from 'http';
 import { UnauthorizedError } from '../domain/exceptions/SecurityErrors.ts';
+import type { IObservatoryStoragePort } from '../../observatory/domain/ports/IObservatoryStoragePort.ts';
+import type { ITelemetryBufferPort } from '../../observatory/domain/ports/ITelemetryBufferPort.ts';
 import { AdminCookieSessionManager } from '../../observatory/infrastructure/security/AdminCookieSessionManager.ts';
 
 export class AdminAuthGuard {
-  public static verifyAdminToken(headerValue?: string, req?: IncomingMessage): void {
-    if (req && AdminCookieSessionManager.isAuthenticatedRequest(req)) {
-      return;
+  public static async verifyAdminRequest(
+    req: IncomingMessage,
+    storage: IObservatoryStoragePort | null,
+    buffer?: ITelemetryBufferPort
+  ): Promise<{ adminId: number; username: string }> {
+    const auth = await AdminCookieSessionManager.isAuthenticatedRequest(req, storage, buffer);
+    if (!auth.authenticated || !auth.adminId) {
+      throw new UnauthorizedError('Autenticação administrativa ausente ou inválida.');
     }
-
-    const expectedSecret = AdminCookieSessionManager.getConfiguredAdminPassword();
-    if (!headerValue) {
-      throw new UnauthorizedError('Autenticação administrativa ausente.');
-    }
-
-    const token = headerValue.startsWith('Bearer ') ? headerValue.substring(7).trim() : headerValue.trim();
-
-    if (!token || !expectedSecret || !AdminCookieSessionManager.verifyPasswordTimingSafe(token, expectedSecret)) {
-      throw new UnauthorizedError('Token de autenticação administrativo inválido.');
-    }
+    return {
+      adminId: auth.adminId,
+      username: auth.username || 'admin',
+    };
   }
 }

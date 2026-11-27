@@ -1,5 +1,6 @@
 import { neon, type NeonQueryFunction } from '@neondatabase/serverless';
 import type {
+  AdminUserRecord,
   AnalyticsSummaryResponse,
   DailyRollupRecord,
   DbStatus,
@@ -1342,5 +1343,133 @@ export class NeonHttpPostgresAdapter implements IObservatoryStoragePort {
     } catch {
       return null;
     }
+  }
+
+  private mapAdminUser(row: Row): AdminUserRecord {
+    return {
+      id: Number(row.id),
+      username: String(row.username),
+      email: String(row.email || 'filipe.nogueira@yesode.com'),
+      passwordHash: String(row.password_hash),
+      sessionVersion: Number(row.session_version || 1),
+      isActive: Boolean(row.is_active),
+      lastLoginAt: toNullableIso(row.last_login_at),
+      passwordUpdatedAt: toIso(row.password_updated_at),
+      createdAt: toIso(row.created_at),
+    };
+  }
+
+  public async hasActiveAdminUser(): Promise<boolean> {
+    const rows = await this.sql.query(
+      `SELECT 1 FROM observatory_admin_users WHERE is_active = TRUE LIMIT 1`
+    );
+    return rows.length > 0;
+  }
+
+  public async getActiveAdminUser(username = 'admin'): Promise<AdminUserRecord | null> {
+    const rows = await this.sql.query(
+      `SELECT * FROM observatory_admin_users
+       WHERE username = $1 AND is_active = TRUE
+       LIMIT 1`,
+      [username]
+    );
+    if (rows[0]) return this.mapAdminUser(rows[0]);
+
+    const fallbackRows = await this.sql.query(
+      `SELECT * FROM observatory_admin_users
+       WHERE is_active = TRUE
+       ORDER BY id ASC
+       LIMIT 1`
+    );
+    return fallbackRows[0] ? this.mapAdminUser(fallbackRows[0]) : null;
+  }
+
+  public async createInitialAdminUser(input: {
+    username: string;
+    email: string;
+    passwordHash: string;
+  }): Promise<AdminUserRecord | null> {
+    const rows = await this.sql.query(
+      `INSERT INTO observatory_admin_users (username, email, password_hash)
+       SELECT $1, $2, $3
+       WHERE NOT EXISTS (SELECT 1 FROM observatory_admin_users WHERE is_active = TRUE)
+       RETURNING *`,
+      [input.username, input.email, input.passwordHash]
+    );
+    return rows[0] ? this.mapAdminUser(rows[0]) : null;
+  }
+
+  public async updateAdminPasswordHash(
+    id: number,
+    passwordHash: string
+  ): Promise<AdminUserRecord | null> {
+    const rows = await this.sql.query(
+      `UPDATE observatory_admin_users
+       SET password_hash = $2,
+           session_version = session_version + 1,
+           password_updated_at = NOW(),
+           is_active = TRUE
+       WHERE id = $1
+       RETURNING *`,
+      [id, passwordHash]
+    );
+    return rows[0] ? this.mapAdminUser(rows[0]) : null;
+  }
+
+  public async upsertAdminPassword(input: {
+    username: string;
+    email: string;
+    passwordHash: string;
+  }): Promise<AdminUserRecord> {
+    const rows = await this.sql.query(
+      `INSERT INTO observatory_admin_users (username, email, password_hash, session_version, is_active, password_updated_at)
+       VALUES ($1, $2, $3, 1, TRUE, NOW())
+       ON CONFLICT (username) DO UPDATE SET
+         email = EXCLUDED.email,
+         password_hash = EXCLUDED.password_hash,
+         session_version = observatory_admin_users.session_version + 1,
+         is_active = TRUE,
+         password_updated_at = NOW()
+       RETURNING *`,
+      [input.username, input.email, input.passwordHash]
+    );
+    return this.mapAdminUser(rows[0]);
+  }
+
+  public async recordAdminLoginSuccess(id: number): Promise<void> {
+    await this.sql.query(
+      `UPDATE observatory_admin_users SET last_login_at = NOW() WHERE id = $1`,
+      [id]
+    );
+  }
+
+  public async getOrCreateSecuritySecret(
+    keyName: string,
+    generator: () => string
+  ): Promise<string> {
+    const existing = await this.sql.query(
+      `SELECT secret_value FROM observatory_security_config WHERE config_key = $1 LIMIT 1`,
+      [keyName]
+    );
+    if (existing[0]?.secret_value) {
+      return String(existing[0].secret_value);
+    }
+
+    const generated = generator();
+    await this.sql.query(
+      `INSERT INTO observatory_security_config (config_key, secret_value)
+       VALUES ($1, $2)
+       ON CONFLICT (config_key) DO NOTHING`,
+      [keyName, generated]
+    );
+
+    const resolved = await this.sql.query(
+      `SELECT secret_value FROM observatory_security_config WHERE config_key = $1 LIMIT 1`,
+      [keyName]
+    );
+    if (!resolved[0]?.secret_value) {
+      throw new Error(`Falha ao resolver segredo de segurança '${keyName}' no Neon.`);
+    }
+    return String(resolved[0].secret_value);
   }
 }

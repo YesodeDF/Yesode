@@ -306,3 +306,15 @@ export interface ObservatoryOverviewPayload {
   storageEstimateMb: number | null;
   budgetStatus: BudgetStatusSummary;
 }
+
+export interface AdminUserRecord {
+  id: number;
+  username: string;
+  email: string;
+  passwordHash: string;
+  sessionVersion: number;
+  isActive: boolean;
+  lastLoginAt: string | null;
+  passwordUpdatedAt: string;
+  createdAt: string;
+}

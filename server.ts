@@ -11,6 +11,7 @@ import { InMemoryRateLimiter } from './src/modules/security/infrastructure/InMem
 import { BotTrapValidator } from './src/modules/security/domain/services/BotTrapValidator.ts';
 import { HtmlSanitizer } from './src/modules/security/infrastructure/HtmlSanitizer.ts';
 import { AdminAuthGuard } from './src/modules/security/infrastructure/AdminAuthGuard.ts';
+import { getObservatoryRuntime } from './src/modules/observatory/application/ObservatoryContainer.ts';
 import { SecurityError, RateLimitExceededError, UnauthorizedError } from './src/modules/security/domain/exceptions/SecurityErrors.ts';
 import {
   MediaCompatibilityProfile,
@@ -43,9 +44,6 @@ app.use(cors({
 app.use(express.json());
 app.use(express.text({ type: 'text/plain', limit: '16kb' }));
 
-// Resend instance
-const resend = new Resend(process.env.RESEND_API_KEY || 're_mock_key');
-
 // Endpoint /api/leads com validação via Domínio Rico + Anti-Bot + Rate Limiting
 app.post('/api/leads', async (req, res) => {
   const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.socket.remoteAddress || '127.0.0.1';
@@ -75,6 +73,11 @@ app.post('/api/leads', async (req, res) => {
     const safeCompany = HtmlSanitizer.escape(lead.company);
     const safeEmail = HtmlSanitizer.escape(lead.email.value);
     const timestamp = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+    const resendApiKey = (process.env.RESEND_API_KEY || '').trim();
+    if (!resendApiKey) {
+      return res.status(503).json({ success: false, message: 'RESEND_API_KEY não configurada no servidor.' });
+    }
+    const resend = new Resend(resendApiKey);
 
     await Promise.all([
       resend.emails.send({
@@ -120,7 +123,9 @@ app.post('/api/send-invite', async (req, res) => {
   const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.socket.remoteAddress || '127.0.0.1';
 
   try {
-    AdminAuthGuard.verifyAdminToken(req.headers.authorization, req);
+    const runtime = getObservatoryRuntime();
+    await runtime.ensureSchemaReady();
+    await AdminAuthGuard.verifyAdminRequest(req, runtime.storage, runtime.buffer);
     rateLimiter.check(clientIp, 'invite_send_burst', 5, 60);
 
     const { to, cc, subject, html } = req.body;

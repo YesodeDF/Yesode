@@ -1,4 +1,5 @@
 import type {
+  AdminUserRecord,
   AnalyticsSummaryResponse,
   DailyRollupRecord,
   ErrorEventInput,
@@ -118,4 +119,20 @@ export interface IObservatoryStoragePort {
   }>;
   consumeReplayNonce(nonceKey: string, ttlSeconds: number): Promise<boolean>;
   estimateDatabaseSizeMb(): Promise<number | null>;
+
+  hasActiveAdminUser(): Promise<boolean>;
+  getActiveAdminUser(username?: string): Promise<AdminUserRecord | null>;
+  createInitialAdminUser(input: {
+    username: string;
+    email: string;
+    passwordHash: string;
+  }): Promise<AdminUserRecord | null>;
+  updateAdminPasswordHash(id: number, passwordHash: string): Promise<AdminUserRecord | null>;
+  upsertAdminPassword(input: {
+    username: string;
+    email: string;
+    passwordHash: string;
+  }): Promise<AdminUserRecord>;
+  recordAdminLoginSuccess(id: number): Promise<void>;
+  getOrCreateSecuritySecret(keyName: string, generator: () => string): Promise<string>;
 }

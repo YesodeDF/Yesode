@@ -1,4 +1,5 @@
 import type {
+  AdminUserRecord,
   AnalyticsSummaryResponse,
   DailyRollupRecord,
   ErrorEventInput,
@@ -42,6 +43,8 @@ export class InMemoryObservatoryStorageAdapter implements IObservatoryStoragePor
   public incidents: IncidentRecord[] = [];
   public notifications: NotificationLogRecord[] = [];
   public guards = new Map<string, { kind: string; counter: number; expiresAtMs: number }>();
+  public adminUsers: AdminUserRecord[] = [];
+  public securityConfig = new Map<string, string>();
   public settings: ObservatorySettingsRecord;
 
   private seq = 1;
@@ -663,5 +666,99 @@ export class InMemoryObservatoryStorageAdapter implements IObservatoryStoragePor
 
   public async estimateDatabaseSizeMb(): Promise<number | null> {
     return 0.5;
+  }
+
+  public async hasActiveAdminUser(): Promise<boolean> {
+    return this.adminUsers.some((u) => u.isActive);
+  }
+
+  public async getActiveAdminUser(username = 'admin'): Promise<AdminUserRecord | null> {
+    const exact = this.adminUsers.find((u) => u.username === username && u.isActive);
+    if (exact) return { ...exact };
+    const first = this.adminUsers.find((u) => u.isActive);
+    return first ? { ...first } : null;
+  }
+
+  public async createInitialAdminUser(input: {
+    username: string;
+    email: string;
+    passwordHash: string;
+  }): Promise<AdminUserRecord | null> {
+    if (this.adminUsers.some((u) => u.isActive)) {
+      return null;
+    }
+    const now = new Date().toISOString();
+    const record: AdminUserRecord = {
+      id: this.nextId(),
+      username: input.username,
+      email: input.email,
+      passwordHash: input.passwordHash,
+      sessionVersion: 1,
+      isActive: true,
+      lastLoginAt: null,
+      passwordUpdatedAt: now,
+      createdAt: now,
+    };
+    this.adminUsers.push(record);
+    return { ...record };
+  }
+
+  public async updateAdminPasswordHash(
+    id: number,
+    passwordHash: string
+  ): Promise<AdminUserRecord | null> {
+    const user = this.adminUsers.find((u) => u.id === id);
+    if (!user) return null;
+    user.passwordHash = passwordHash;
+    user.sessionVersion += 1;
+    user.isActive = true;
+    user.passwordUpdatedAt = new Date().toISOString();
+    return { ...user };
+  }
+
+  public async upsertAdminPassword(input: {
+    username: string;
+    email: string;
+    passwordHash: string;
+  }): Promise<AdminUserRecord> {
+    const existing = this.adminUsers.find((u) => u.username === input.username);
+    const now = new Date().toISOString();
+    if (existing) {
+      existing.email = input.email;
+      existing.passwordHash = input.passwordHash;
+      existing.sessionVersion += 1;
+      existing.isActive = true;
+      existing.passwordUpdatedAt = now;
+      return { ...existing };
+    }
+    const created: AdminUserRecord = {
+      id: this.nextId(),
+      username: input.username,
+      email: input.email,
+      passwordHash: input.passwordHash,
+      sessionVersion: 1,
+      isActive: true,
+      lastLoginAt: null,
+      passwordUpdatedAt: now,
+      createdAt: now,
+    };
+    this.adminUsers.push(created);
+    return { ...created };
+  }
+
+  public async recordAdminLoginSuccess(id: number): Promise<void> {
+    const user = this.adminUsers.find((u) => u.id === id);
+    if (user) user.lastLoginAt = new Date().toISOString();
+  }
+
+  public async getOrCreateSecuritySecret(
+    keyName: string,
+    generator: () => string
+  ): Promise<string> {
+    const existing = this.securityConfig.get(keyName);
+    if (existing) return existing;
+    const generated = generator();
+    this.securityConfig.set(keyName, generated);
+    return generated;
   }
 }

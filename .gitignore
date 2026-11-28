@@ -31,7 +31,6 @@ dist-ssr/
 # Environment & Cache
 .env
 .env.*
-!.env.example
 .vercel/
 # Diagnostics & Private Source Maps
 .observatory-sourcemaps/

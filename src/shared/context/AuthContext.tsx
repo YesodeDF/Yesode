@@ -33,6 +33,12 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const DB_CODE_MESSAGES: Record<string, string> = {
+  NO_DATABASE_URL: 'Database connection is not configured in this environment.',
+  DB_AUTH_FAILED: 'Database rejected the configured credentials.',
+  DB_UNREACHABLE: 'Database host is unreachable or timed out.',
+};
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(true);
@@ -54,11 +60,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setIsAuthenticated(false);
         setSetupRequired(false);
         setCurrentUser(null);
+        const mapped = data?.code ? DB_CODE_MESSAGES[String(data.code)] : undefined;
         const fallbackMsg =
           res.status === 503
             ? 'Database service unavailable on the server.'
             : `Failed to verify session (HTTP ${res.status}).`;
-        setSessionError(data?.error || fallbackMsg);
+        setSessionError(mapped || data?.error || fallbackMsg);
         return;
       }
       const authed = Boolean(data?.authenticated);
@@ -114,10 +121,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (data?.setupRequired) {
         setSetupRequired(true);
       }
+      const mapped = data?.code ? DB_CODE_MESSAGES[String(data.code)] : undefined;
       return {
         ok: false,
         setupRequired: Boolean(data?.setupRequired),
         error:
+          mapped ||
           data?.error ||
           (res.status === 503
             ? 'Database service unavailable on the server.'

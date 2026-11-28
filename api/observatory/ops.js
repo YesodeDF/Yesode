@@ -3179,34 +3179,38 @@ var RunScheduledChecksUseCase = class {
 var cachedRuntime = null;
 var cachedDbUrl = null;
 var cachedBuffer = null;
-function resolveNeonDatabaseUrl() {
+function detectNeonDatabaseEnvKey() {
   const directCandidates = [
-    process.env.OBSERVATORY_DATABASE_URL,
-    process.env.DATABASE_URL,
-    process.env.POSTGRES_URL,
-    process.env.POSTGRES_PRISMA_URL,
-    process.env.NEON_DATABASE_URL,
-    process.env.STORAGE_DATABASE_URL,
-    process.env.STORAGE_POSTGRES_URL,
-    process.env.DATABASE_URL_UNPOOLED,
-    process.env.POSTGRES_URL_NON_POOLING
+    "OBSERVATORY_DATABASE_URL",
+    "DATABASE_URL",
+    "POSTGRES_URL",
+    "POSTGRES_PRISMA_URL",
+    "NEON_DATABASE_URL",
+    "STORAGE_DATABASE_URL",
+    "STORAGE_POSTGRES_URL",
+    "DATABASE_URL_UNPOOLED",
+    "POSTGRES_URL_NON_POOLING"
   ];
-  for (const candidate of directCandidates) {
-    const trimmed = (candidate || "").trim();
+  for (const key of directCandidates) {
+    const trimmed = (process.env[key] || "").trim();
     if (trimmed.startsWith("postgres://") || trimmed.startsWith("postgresql://")) {
-      return trimmed;
+      return key;
     }
   }
   for (const [key, val] of Object.entries(process.env)) {
     if (!val) continue;
-    if (/(DATABASE_URL|POSTGRES_URL|NEON.*URL)$/i.test(key)) {
+    if (/_URL$/i.test(key)) {
       const trimmed = val.trim();
       if (trimmed.startsWith("postgres://") || trimmed.startsWith("postgresql://")) {
-        return trimmed;
+        return key;
       }
     }
   }
   return "";
+}
+function resolveNeonDatabaseUrl() {
+  const key = detectNeonDatabaseEnvKey();
+  return key ? (process.env[key] || "").trim() : "";
 }
 function getTelemetryBuffer() {
   const upstashUrl = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "").trim();
@@ -3697,6 +3701,7 @@ async function handleAdmin(req, res) {
       return res.status(503).json({
         authenticated: false,
         setupRequired: false,
+        code: "NO_DATABASE_URL",
         error: "Database service is unavailable on the server."
       });
     }
@@ -4107,6 +4112,20 @@ async function handleAdmin(req, res) {
   }
   return res.status(400).json({ error: "Unknown administrative action." });
 }
+function classifyDatabaseError(err) {
+  const msg = err instanceof Error ? err.message : String(err);
+  const lower = msg.toLowerCase();
+  if (lower.includes("neon database connection not found")) {
+    return { code: "NO_DATABASE_URL", message: "Database connection is not configured." };
+  }
+  if (lower.includes("password authentication failed") || lower.includes("28p01")) {
+    return { code: "DB_AUTH_FAILED", message: "Database rejected the configured credentials." };
+  }
+  if (lower.includes("enotfound") || lower.includes("etimedout") || lower.includes("econnrefused") || lower.includes("fetch failed")) {
+    return { code: "DB_UNREACHABLE", message: "Database host is unreachable or timed out." };
+  }
+  return null;
+}
 async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -4117,8 +4136,17 @@ async function handler(req, res) {
     }
     return await handleAdmin(req, res);
   } catch (err) {
-    console.error("[Observatory Ops Error]:", err instanceof Error ? err.message : err);
-    return res.status(500).json({ error: err instanceof Error ? err.message : "Erro interno no Observatory." });
+    const rawMsg = err instanceof Error ? err.message : String(err);
+    console.error("[Observatory Ops Error]:", rawMsg);
+    const dbClassified = classifyDatabaseError(err);
+    if (dbClassified) {
+      return res.status(503).json({
+        ok: false,
+        code: dbClassified.code,
+        error: dbClassified.message
+      });
+    }
+    return res.status(500).json({ ok: false, error: "Internal Observatory error." });
   }
 }
 export {

@@ -1,3 +1,8 @@
-allowBuilds:
-  '@parcel/watcher': set this to true or false
-  esbuild: set this to true or false
+overrides:
+  vite: npm:rolldown-vite@7.2.5
+
+onlyBuiltDependencies:
+  - esbuild
+
+ignoredBuiltDependencies:
+  - '@parcel/watcher'

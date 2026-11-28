@@ -28,37 +28,42 @@ let cachedRuntime: ObservatoryRuntime | null = null;
 let cachedDbUrl: string | null = null;
 let cachedBuffer: ITelemetryBufferPort | null = null;
 
-export function resolveNeonDatabaseUrl(): string {
+export function detectNeonDatabaseEnvKey(): string {
   const directCandidates = [
-    process.env.OBSERVATORY_DATABASE_URL,
-    process.env.DATABASE_URL,
-    process.env.POSTGRES_URL,
-    process.env.POSTGRES_PRISMA_URL,
-    process.env.NEON_DATABASE_URL,
-    process.env.STORAGE_DATABASE_URL,
-    process.env.STORAGE_POSTGRES_URL,
-    process.env.DATABASE_URL_UNPOOLED,
-    process.env.POSTGRES_URL_NON_POOLING,
+    'OBSERVATORY_DATABASE_URL',
+    'DATABASE_URL',
+    'POSTGRES_URL',
+    'POSTGRES_PRISMA_URL',
+    'NEON_DATABASE_URL',
+    'STORAGE_DATABASE_URL',
+    'STORAGE_POSTGRES_URL',
+    'DATABASE_URL_UNPOOLED',
+    'POSTGRES_URL_NON_POOLING',
   ];
 
-  for (const candidate of directCandidates) {
-    const trimmed = (candidate || '').trim();
+  for (const key of directCandidates) {
+    const trimmed = (process.env[key] || '').trim();
     if (trimmed.startsWith('postgres://') || trimmed.startsWith('postgresql://')) {
-      return trimmed;
+      return key;
     }
   }
 
   for (const [key, val] of Object.entries(process.env)) {
     if (!val) continue;
-    if (/(DATABASE_URL|POSTGRES_URL|NEON.*URL)$/i.test(key)) {
+    if (/_URL$/i.test(key)) {
       const trimmed = val.trim();
       if (trimmed.startsWith('postgres://') || trimmed.startsWith('postgresql://')) {
-        return trimmed;
+        return key;
       }
     }
   }
 
   return '';
+}
+
+export function resolveNeonDatabaseUrl(): string {
+  const key = detectNeonDatabaseEnvKey();
+  return key ? (process.env[key] || '').trim() : '';
 }
 
 export function getTelemetryBuffer(): ITelemetryBufferPort {

@@ -1,9 +1,27 @@
+import crypto from 'crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import {
+  detectNeonDatabaseEnvKey,
+  getObservatoryRuntime,
   getTelemetryBuffer,
   tryGetObservatoryStorage,
 } from '../../application/ObservatoryContainer.ts';
 import { HmacRequestVerifier } from '../../infrastructure/security/HmacRequestVerifier.ts';
+
+function verifyCronBearer(req: VercelRequest): boolean {
+  const expected = (
+    process.env.OBSERVATORY_CRON_SECRET ||
+    process.env.CRON_SECRET ||
+    ''
+  ).trim();
+  if (!expected) return false;
+  const auth = String(req.headers.authorization || '');
+  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : auth.trim();
+  if (!token) return false;
+  const h1 = crypto.createHash('sha256').update(token).digest();
+  const h2 = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(h1, h2);
+}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
@@ -15,6 +33,43 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const probe = typeof req.query.probe === 'string' ? req.query.probe : '';
   const hasSignature = Boolean(req.headers['x-observatory-signature']);
+
+  // 0. Protected config diagnostics probe (returns booleans and key names only, never secrets)
+  if (probe === 'config') {
+    if (!verifyCronBearer(req)) {
+      return res.status(401).json({ status: 'error', error: 'Unauthorized config probe' });
+    }
+
+    const databaseEnvKey = detectNeonDatabaseEnvKey() || null;
+    let databaseReachable = false;
+    let hasAdmin = false;
+
+    if (databaseEnvKey) {
+      try {
+        const runtime = getObservatoryRuntime();
+        await runtime.ensureSchemaReady();
+        const ping = await runtime.storage.ping();
+        databaseReachable = ping.ok;
+        if (ping.ok) {
+          hasAdmin = await runtime.storage.hasActiveAdminUser();
+        }
+      } catch (err: unknown) {
+        console.error('[health:config] Database check failed:', err instanceof Error ? err.message : err);
+      }
+    }
+
+    const buffer = getTelemetryBuffer();
+    return res.status(200).json({
+      status: databaseReachable ? 'ok' : 'degraded',
+      databaseEnvKey,
+      databaseReachable,
+      hasAdmin,
+      sessionSecretConfigured: (process.env.OBSERVATORY_SESSION_SECRET || '').trim().length >= 32,
+      setupTokenConfigured: (process.env.OBSERVATORY_SETUP_TOKEN || '').trim().length > 0,
+      upstashConfigured: buffer.backendKind === 'upstash_redis',
+      commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || null,
+    });
+  }
 
   // 1. Watchdog probe (reads Upstash Redis heartbeat -> 0.00 CU-h on Neon!)
   if (probe === 'watchdog') {

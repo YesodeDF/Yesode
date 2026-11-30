@@ -23,6 +23,7 @@ import type {
   ObservatoryServiceRecord,
   ObservatorySettingsRecord,
   OriginChannel,
+  RefreshTokenRecord,
   SchedulerRunRecord,
   SchedulerRunStatus,
   SchedulerSource,
@@ -1659,8 +1660,104 @@ export class NeonHttpPostgresAdapter implements IObservatoryStoragePort {
       [keyName]
     );
     if (!resolved[0]?.secret_value) {
-      throw new Error(`Falha ao resolver segredo de segurança '${keyName}' no Neon.`);
+      throw new Error(`Failed to resolve security secret '${keyName}' in Neon.`);
     }
     return String(resolved[0].secret_value);
+  }
+
+  private mapRefreshToken(row: Row): RefreshTokenRecord {
+    return {
+      id: Number(row.id),
+      adminId: Number(row.admin_id),
+      familyId: String(row.family_id),
+      tokenHash: String(row.token_hash),
+      expiresAt: toIso(row.expires_at),
+      rotatedAt: toNullableIso(row.rotated_at),
+      revokedAt: toNullableIso(row.revoked_at),
+      replacedByHash: row.replaced_by_hash ? String(row.replaced_by_hash) : null,
+      createdAt: toIso(row.created_at),
+      ipHash: row.ip_hash ? String(row.ip_hash) : null,
+      userAgent: row.user_agent ? String(row.user_agent) : null,
+    };
+  }
+
+  public async createRefreshToken(input: {
+    adminId: number;
+    familyId: string;
+    tokenHash: string;
+    expiresAt: string;
+    ipHash?: string | null;
+    userAgent?: string | null;
+  }): Promise<RefreshTokenRecord> {
+    const rows = await this.sql.query(
+      `INSERT INTO observatory_refresh_tokens
+         (admin_id, family_id, token_hash, expires_at, ip_hash, user_agent)
+       VALUES ($1, $2, $3, $4::timestamptz, $5, $6)
+       RETURNING *`,
+      [
+        input.adminId,
+        input.familyId,
+        input.tokenHash,
+        input.expiresAt,
+        input.ipHash ?? null,
+        input.userAgent ?? null,
+      ]
+    );
+    return this.mapRefreshToken(rows[0]);
+  }
+
+  public async getRefreshTokenByHash(tokenHash: string): Promise<RefreshTokenRecord | null> {
+    const rows = await this.sql.query(
+      `SELECT * FROM observatory_refresh_tokens WHERE token_hash = $1 LIMIT 1`,
+      [tokenHash]
+    );
+    return rows[0] ? this.mapRefreshToken(rows[0]) : null;
+  }
+
+  public async rotateRefreshToken(input: {
+    oldTokenHash: string;
+    newTokenHash: string;
+    newExpiresAt: string;
+    ipHash?: string | null;
+    userAgent?: string | null;
+  }): Promise<RefreshTokenRecord | null> {
+    const updated = await this.sql.query(
+      `UPDATE observatory_refresh_tokens
+       SET rotated_at = NOW(), replaced_by_hash = $2
+       WHERE token_hash = $1
+         AND rotated_at IS NULL
+         AND revoked_at IS NULL
+         AND expires_at > NOW()
+       RETURNING admin_id, family_id, ip_hash, user_agent`,
+      [input.oldTokenHash, input.newTokenHash]
+    );
+    if (!updated[0]) return null;
+
+    return this.createRefreshToken({
+      adminId: Number(updated[0].admin_id),
+      familyId: String(updated[0].family_id),
+      tokenHash: input.newTokenHash,
+      expiresAt: input.newExpiresAt,
+      ipHash: input.ipHash ?? (updated[0].ip_hash ? String(updated[0].ip_hash) : null),
+      userAgent: input.userAgent ?? (updated[0].user_agent ? String(updated[0].user_agent) : null),
+    });
+  }
+
+  public async revokeRefreshTokenFamily(familyId: string): Promise<void> {
+    await this.sql.query(
+      `UPDATE observatory_refresh_tokens
+       SET revoked_at = NOW()
+       WHERE family_id = $1 AND revoked_at IS NULL`,
+      [familyId]
+    );
+  }
+
+  public async revokeAllRefreshTokensForAdmin(adminId: number): Promise<void> {
+    await this.sql.query(
+      `UPDATE observatory_refresh_tokens
+       SET revoked_at = NOW()
+       WHERE admin_id = $1 AND revoked_at IS NULL`,
+      [adminId]
+    );
   }
 }

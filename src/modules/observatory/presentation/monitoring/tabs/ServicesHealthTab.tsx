@@ -112,11 +112,21 @@ export const ServicesHealthTab: React.FC<ServicesHealthTabProps> = ({
                       ? 'Local (Browser)'
                       : latestCheck?.dbStatus === 'error'
                       ? 'ERRO DB'
+                      : latestCheck?.dbStatus === 'degraded' && latestCheck.httpStatus === 401
+                      ? 'Sem Auth HMAC'
+                      : latestCheck?.dbStatus === 'degraded'
+                      ? 'Degradado'
                       : svc.lastDbLatencyMs !== null
                       ? `${svc.lastDbLatencyMs} ms`
                       : 'OK'
                   }
-                  valueColor={latestCheck?.dbStatus === 'error' ? '#F87171' : undefined}
+                  valueColor={
+                    latestCheck?.dbStatus === 'error'
+                      ? '#F87171'
+                      : latestCheck?.dbStatus === 'degraded'
+                      ? '#FBBF24'
+                      : undefined
+                  }
                 />
                 <MetricBox
                   label="Storage"
@@ -126,9 +136,19 @@ export const ServicesHealthTab: React.FC<ServicesHealthTabProps> = ({
                       ? 'N/A'
                       : latestCheck?.storageStatus === 'error'
                       ? 'ERRO'
+                      : latestCheck?.storageStatus === 'degraded' && latestCheck.httpStatus === 401
+                      ? 'Sem Auth HMAC'
+                      : latestCheck?.storageStatus === 'degraded'
+                      ? 'Degradado'
                       : 'Operacional'
                   }
-                  valueColor={latestCheck?.storageStatus === 'error' ? '#F87171' : undefined}
+                  valueColor={
+                    latestCheck?.storageStatus === 'error'
+                      ? '#F87171'
+                      : latestCheck?.storageStatus === 'degraded'
+                      ? '#FBBF24'
+                      : undefined
+                  }
                 />
                 <MetricBox
                   label="Uptime (30d)"
@@ -178,7 +198,22 @@ export const ServicesHealthTab: React.FC<ServicesHealthTabProps> = ({
               </div>
 
               {latestCheck?.failureReason && (
-                <div style={{ padding: '0.6rem 0.8rem', borderRadius: '8px', backgroundColor: 'rgba(248, 113, 113, 0.1)', border: '1px solid rgba(248, 113, 113, 0.25)', fontSize: '0.78rem', color: '#FCA5A5' }}>
+                <div
+                  style={{
+                    padding: '0.6rem 0.8rem',
+                    borderRadius: '8px',
+                    backgroundColor:
+                      svc.currentStatus === 'degraded'
+                        ? 'rgba(251, 191, 36, 0.1)'
+                        : 'rgba(248, 113, 113, 0.1)',
+                    border:
+                      svc.currentStatus === 'degraded'
+                        ? '1px solid rgba(251, 191, 36, 0.25)'
+                        : '1px solid rgba(248, 113, 113, 0.25)',
+                    fontSize: '0.78rem',
+                    color: svc.currentStatus === 'degraded' ? '#FDE68A' : '#FCA5A5',
+                  }}
+                >
                   {latestCheck.failureReason}
                 </div>
               )}

@@ -14,6 +14,7 @@
     "bundle:api": "tsx scripts/bundle-api.ts",
     "migrate:observatory": "tsx scripts/migrate-observatory.ts",
     "db:check": "tsx scripts/check-database.ts",
+    "observatory:verify": "tsx scripts/verify-ecosystem-handshake.ts",
     "admin:password": "tsx scripts/set-admin-password.ts",
     "lint": "eslint .",
     "preview": "vite preview"

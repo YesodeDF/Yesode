@@ -17,6 +17,7 @@ import type {
   NotificationLogRecord,
   ObservatoryServiceRecord,
   ObservatorySettingsRecord,
+  RefreshTokenRecord,
   SchedulerRunRecord,
   SchedulerRunStatus,
   SchedulerSource,
@@ -178,6 +179,24 @@ export interface IObservatoryStoragePort {
   }): Promise<AdminUserRecord>;
   recordAdminLoginSuccess(id: number): Promise<void>;
   getOrCreateSecuritySecret(keyName: string, generator: () => string): Promise<string>;
+  createRefreshToken(input: {
+    adminId: number;
+    familyId: string;
+    tokenHash: string;
+    expiresAt: string;
+    ipHash?: string | null;
+    userAgent?: string | null;
+  }): Promise<RefreshTokenRecord>;
+  getRefreshTokenByHash(tokenHash: string): Promise<RefreshTokenRecord | null>;
+  rotateRefreshToken(input: {
+    oldTokenHash: string;
+    newTokenHash: string;
+    newExpiresAt: string;
+    ipHash?: string | null;
+    userAgent?: string | null;
+  }): Promise<RefreshTokenRecord | null>;
+  revokeRefreshTokenFamily(familyId: string): Promise<void>;
+  revokeAllRefreshTokensForAdmin(adminId: number): Promise<void>;
 }
 
 export interface BufferedBrowserErrorEvent {

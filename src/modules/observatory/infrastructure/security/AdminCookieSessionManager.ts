@@ -7,8 +7,16 @@ import { PasswordHasher } from './PasswordHasher.ts';
 
 const LEGACY_COOKIE_NAME = 'yesode_admin_session';
 const HOST_COOKIE_NAME = '__Host-yesode_admin_session';
-const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
-const SESSION_DURATION_SEC = 7 * 24 * 60 * 60;
+const ACCESS_COOKIE_LOCAL = 'yesode_access';
+const ACCESS_COOKIE_HOST = '__Host-yesode_access';
+const REFRESH_COOKIE_LOCAL = 'yesode_refresh';
+const REFRESH_COOKIE_HOST = '__Host-yesode_refresh';
+
+const ACCESS_DURATION_MS = 15 * 60 * 1000;
+const ACCESS_DURATION_SEC = 15 * 60;
+const REFRESH_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
+const REFRESH_DURATION_SEC = 7 * 24 * 60 * 60;
+const JWT_HEADER_B64 = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
 // Precomputed 64-byte dummy scrypt hash used to equalize timing when a user does not exist.
 const DUMMY_SCRYPT_HASH = `scrypt$00000000000000000000000000000000$${'00'.repeat(64)}`;
 
@@ -20,8 +28,12 @@ function isSecureCookieContext(): boolean {
   );
 }
 
-function getActiveCookieName(): string {
-  return isSecureCookieContext() ? HOST_COOKIE_NAME : LEGACY_COOKIE_NAME;
+function getAccessCookieName(): string {
+  return isSecureCookieContext() ? ACCESS_COOKIE_HOST : ACCESS_COOKIE_LOCAL;
+}
+
+function getRefreshCookieName(): string {
+  return isSecureCookieContext() ? REFRESH_COOKIE_HOST : REFRESH_COOKIE_LOCAL;
 }
 
 interface CachedAdminSessionMeta {
@@ -117,17 +129,158 @@ export class AdminCookieSessionManager {
       email: admin.email,
       role: 'admin',
       sv: admin.sessionVersion,
-      iat: now,
-      exp: now + SESSION_DURATION_MS,
+      iat: Math.floor(now / 1000),
+      exp: Math.floor((now + ACCESS_DURATION_MS) / 1000),
       jti: crypto.randomBytes(12).toString('hex'),
     };
     const payloadB64 = Buffer.from(JSON.stringify(payload)).toString('base64url');
-    const sig = crypto.createHmac('sha256', secret).update(payloadB64).digest('base64url');
+    const signingInput = `${JWT_HEADER_B64}.${payloadB64}`;
+    const sig = crypto.createHmac('sha256', secret).update(signingInput).digest('base64url');
 
     return {
-      token: `${payloadB64}.${sig}`,
-      expiresAt: payload.exp,
+      token: `${signingInput}.${sig}`,
+      expiresAt: now + ACCESS_DURATION_MS,
     };
+  }
+
+  public static hashRefreshToken(rawToken: string): string {
+    return crypto.createHash('sha256').update(rawToken).digest('hex');
+  }
+
+  public static async createAuthSessionPair(
+    admin: Pick<AdminUserRecord, 'id' | 'username' | 'email' | 'sessionVersion'>,
+    storage: IObservatoryStoragePort,
+    buffer?: ITelemetryBufferPort,
+    meta?: { ipHash?: string | null; userAgent?: string | null }
+  ): Promise<{
+    accessToken: string;
+    accessExpiresAt: number;
+    refreshToken: string;
+    refreshExpiresAt: string;
+    familyId: string;
+  }> {
+    const access = await AdminCookieSessionManager.createSessionToken(admin, storage, buffer);
+    const refreshToken = crypto.randomBytes(32).toString('base64url');
+    const tokenHash = AdminCookieSessionManager.hashRefreshToken(refreshToken);
+    const familyId = crypto.randomBytes(16).toString('hex');
+    const refreshExpiresAt = new Date(Date.now() + REFRESH_DURATION_MS).toISOString();
+
+    await storage.createRefreshToken({
+      adminId: admin.id,
+      familyId,
+      tokenHash,
+      expiresAt: refreshExpiresAt,
+      ipHash: meta?.ipHash ?? null,
+      userAgent: meta?.userAgent ?? null,
+    });
+
+    return {
+      accessToken: access.token,
+      accessExpiresAt: access.expiresAt,
+      refreshToken,
+      refreshExpiresAt,
+      familyId,
+    };
+  }
+
+  public static async rotateRefreshSession(
+    rawRefreshToken: string | undefined,
+    storage: IObservatoryStoragePort,
+    buffer?: ITelemetryBufferPort,
+    meta?: { ipHash?: string | null; userAgent?: string | null }
+  ): Promise<
+    | {
+        ok: true;
+        admin: AdminUserRecord;
+        accessToken: string;
+        accessExpiresAt: number;
+        refreshToken: string;
+        refreshExpiresAt: string;
+      }
+    | {
+        ok: false;
+        reason: 'missing' | 'not_found' | 'reuse_detected' | 'revoked' | 'expired' | 'inactive';
+      }
+  > {
+    if (!rawRefreshToken) {
+      return { ok: false, reason: 'missing' };
+    }
+
+    const oldHash = AdminCookieSessionManager.hashRefreshToken(rawRefreshToken);
+    const existing = await storage.getRefreshTokenByHash(oldHash);
+    if (!existing) {
+      return { ok: false, reason: 'not_found' };
+    }
+
+    if (existing.rotatedAt) {
+      // Reuse of an already-rotated refresh token signals theft: revoke the entire family.
+      await storage.revokeRefreshTokenFamily(existing.familyId);
+      await AdminCookieSessionManager.invalidateSessionCache(buffer, existing.adminId);
+      return { ok: false, reason: 'reuse_detected' };
+    }
+
+    if (existing.revokedAt) {
+      return { ok: false, reason: 'revoked' };
+    }
+
+    if (Date.parse(existing.expiresAt) <= Date.now()) {
+      return { ok: false, reason: 'expired' };
+    }
+
+    const admin = await storage.getActiveAdminById(existing.adminId);
+    if (!admin || !admin.isActive) {
+      await storage.revokeRefreshTokenFamily(existing.familyId);
+      await AdminCookieSessionManager.invalidateSessionCache(buffer, existing.adminId);
+      return { ok: false, reason: 'inactive' };
+    }
+
+    const nextRawRefresh = crypto.randomBytes(32).toString('base64url');
+    const nextHash = AdminCookieSessionManager.hashRefreshToken(nextRawRefresh);
+    const nextExpiresAt = new Date(Date.now() + REFRESH_DURATION_MS).toISOString();
+
+    const rotated = await storage.rotateRefreshToken({
+      oldTokenHash: oldHash,
+      newTokenHash: nextHash,
+      newExpiresAt: nextExpiresAt,
+      ipHash: meta?.ipHash ?? null,
+      userAgent: meta?.userAgent ?? null,
+    });
+
+    if (!rotated) {
+      await storage.revokeRefreshTokenFamily(existing.familyId);
+      await AdminCookieSessionManager.invalidateSessionCache(buffer, existing.adminId);
+      return { ok: false, reason: 'reuse_detected' };
+    }
+
+    const access = await AdminCookieSessionManager.createSessionToken(admin, storage, buffer);
+    return {
+      ok: true,
+      admin,
+      accessToken: access.token,
+      accessExpiresAt: access.expiresAt,
+      refreshToken: nextRawRefresh,
+      refreshExpiresAt: nextExpiresAt,
+    };
+  }
+
+  public static getRefreshTokenFromRequest(req: IncomingMessage): string | undefined {
+    const cookies = AdminCookieSessionManager.parseCookies(req.headers.cookie);
+    return cookies[REFRESH_COOKIE_HOST] || cookies[REFRESH_COOKIE_LOCAL];
+  }
+
+  public static async revokeRefreshSessionFromRequest(
+    req: IncomingMessage,
+    storage: IObservatoryStoragePort | null,
+    buffer?: ITelemetryBufferPort
+  ): Promise<void> {
+    if (!storage) return;
+    const raw = AdminCookieSessionManager.getRefreshTokenFromRequest(req);
+    if (!raw) return;
+    const rec = await storage.getRefreshTokenByHash(AdminCookieSessionManager.hashRefreshToken(raw));
+    if (rec) {
+      await storage.revokeRefreshTokenFamily(rec.familyId);
+      await AdminCookieSessionManager.invalidateSessionCache(buffer, rec.adminId);
+    }
   }
 
   public static async invalidateSessionCache(
@@ -159,12 +312,38 @@ export class AdminCookieSessionManager {
       return { valid: false };
     }
 
-    const [payloadB64, signature] = token.split('.');
-    if (!payloadB64 || !signature) return { valid: false };
+    const segments = token.split('.');
+    let signingInput = '';
+    let payloadB64 = '';
+    let signature = '';
+
+    if (segments.length === 3) {
+      // Standard JWT HS256 (header.payload.signature)
+      const [headerB64, bodyB64, sig] = segments;
+      if (!headerB64 || !bodyB64 || !sig) return { valid: false };
+      try {
+        const header = JSON.parse(Buffer.from(headerB64, 'base64url').toString('utf8'));
+        if (header.alg !== 'HS256') return { valid: false };
+      } catch {
+        return { valid: false };
+      }
+      signingInput = `${headerB64}.${bodyB64}`;
+      payloadB64 = bodyB64;
+      signature = sig;
+    } else if (segments.length === 2) {
+      // Legacy 2-part HMAC format
+      const [bodyB64, sig] = segments;
+      if (!bodyB64 || !sig) return { valid: false };
+      signingInput = bodyB64;
+      payloadB64 = bodyB64;
+      signature = sig;
+    } else {
+      return { valid: false };
+    }
 
     const expectedSig = crypto
       .createHmac('sha256', secret)
-      .update(payloadB64)
+      .update(signingInput)
       .digest('base64url');
 
     const a = Buffer.from(signature, 'utf8');
@@ -176,7 +355,11 @@ export class AdminCookieSessionManager {
     try {
       const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
       if (payload.role !== 'admin') return { valid: false };
-      if (typeof payload.exp !== 'number' || Date.now() > payload.exp) {
+      // Support both JWT numericDate (seconds) and legacy ms timestamps
+      const expMs = typeof payload.exp === 'number'
+        ? (payload.exp < 1e12 ? payload.exp * 1000 : payload.exp)
+        : 0;
+      if (!expMs || Date.now() > expMs) {
         return { valid: false };
       }
 

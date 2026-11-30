@@ -329,3 +329,31 @@ export interface AdminUserRecord {
 }
 
 export type AdminUserPublicSummary = Omit<AdminUserRecord, 'passwordHash'>;
+
+export interface RefreshTokenRecord {
+  id: number;
+  adminId: number;
+  familyId: string;
+  tokenHash: string;
+  expiresAt: string;
+  rotatedAt: string | null;
+  revokedAt: string | null;
+  replacedByHash: string | null;
+  createdAt: string;
+  ipHash: string | null;
+  userAgent: string | null;
+}
+
+export interface RefreshTokenRecord {
+  id: number;
+  adminId: number;
+  familyId: string;
+  tokenHash: string;
+  expiresAt: string;
+  rotatedAt: string | null;
+  revokedAt: string | null;
+  replacedByHash: string | null;
+  createdAt: string;
+  ipHash: string | null;
+  userAgent: string | null;
+}

@@ -3223,13 +3223,29 @@ var RunScheduledChecksUseCase = class {
       if (ct.includes("application/json")) {
         payload = await response.json().catch(() => null);
       }
-      const dbStatus = !service.hasRemoteDb ? "not_applicable" : payload?.db?.status === "ok" ? (payload.db.latencyMs ?? 0) >= dbWarnMs ? "degraded" : "ok" : payload?.db?.status === "degraded" ? "degraded" : payload?.db?.status === "error" ? "error" : response.ok ? "ok" : "error";
-      const storageStatus = !service.hasCloudStorage ? "not_applicable" : payload?.storage?.status === "ok" ? "ok" : payload?.storage?.status === "degraded" ? "degraded" : payload?.storage?.status === "error" ? "error" : response.ok ? "ok" : "error";
+      const isHmacAuthError = httpStatus === 401 || httpStatus === 403;
+      const dbStatus = !service.hasRemoteDb ? "not_applicable" : isHmacAuthError ? "degraded" : payload?.db?.status === "ok" ? (payload.db.latencyMs ?? 0) >= dbWarnMs ? "degraded" : "ok" : payload?.db?.status === "degraded" ? "degraded" : payload?.db?.status === "error" ? "error" : response.ok ? "ok" : "error";
+      const storageStatus = !service.hasCloudStorage ? "not_applicable" : isHmacAuthError ? "degraded" : payload?.storage?.status === "ok" ? "ok" : payload?.storage?.status === "degraded" ? "degraded" : payload?.storage?.status === "error" ? "error" : response.ok ? "ok" : "error";
       const operatingMode = payload?.operatingMode || null;
       const releaseVersion = payload?.releaseVersion || payload?.version || null;
       let overallStatus = "online";
       let failureReason = null;
-      if (!response.ok) {
+      if (isHmacAuthError) {
+        overallStatus = "degraded";
+        const authCode = payload?.code ? String(payload.code) : "";
+        if (!secret) {
+          failureReason = `HTTP ${httpStatus}: chave HMAC ausente em OBSERVATORY_HMAC_KEYS_JSON no Yesode para '${service.slug}'.`;
+        } else if (authCode === "hmac_secret_not_configured") {
+          failureReason = `HTTP ${httpStatus} (hmac_secret_not_configured): vari\xE1vel OBSERVATORY_SERVICE_SECRET* n\xE3o configurada na Vercel de '${service.slug}'.`;
+        } else if (authCode === "signature_mismatch") {
+          failureReason = `HTTP ${httpStatus} (signature_mismatch): segredo HMAC de '${service.slug}' diverge entre o Yesode e este projeto.`;
+        } else if (authCode) {
+          failureReason = `HTTP ${httpStatus} (${authCode}): falha de autentica\xE7\xE3o HMAC com '${service.slug}'.`;
+        } else {
+          failureReason = `HTTP ${httpStatus}: falha de autentica\xE7\xE3o HMAC (confira OBSERVATORY_SERVICE_SECRET* na Vercel de '${service.slug}' e OBSERVATORY_HMAC_KEYS_JSON no Yesode).`;
+        }
+        failureReason = PrivacySanitizer.sanitizeDiagnosticText(failureReason, 400);
+      } else if (!response.ok) {
         overallStatus = "offline";
         failureReason = payload?.db?.error ? PrivacySanitizer.sanitizeDiagnosticText(payload.db.error, 400) : `Endpoint retornou HTTP ${httpStatus}`;
       } else if (dbStatus === "error" || storageStatus === "error") {

@@ -212,6 +212,21 @@ const OBSERVATORY_DDL_STATEMENTS: string[] = [
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS uidx_observatory_admin_email ON observatory_admin_users (LOWER(email))`,
+  `CREATE TABLE IF NOT EXISTS observatory_refresh_tokens (
+    id BIGSERIAL PRIMARY KEY,
+    admin_id BIGINT NOT NULL REFERENCES observatory_admin_users(id) ON DELETE CASCADE,
+    family_id TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    rotated_at TIMESTAMPTZ,
+    revoked_at TIMESTAMPTZ,
+    replaced_by_hash TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    ip_hash TEXT,
+    user_agent TEXT
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_observatory_refresh_family ON observatory_refresh_tokens (family_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_observatory_refresh_admin ON observatory_refresh_tokens (admin_id)`,
 ];
 
 export async function ensureObservatorySchema(
@@ -221,7 +236,7 @@ export async function ensureObservatorySchema(
   if (schemaVerifiedInMemory) return;
 
   if (buffer && buffer.backendKind === 'upstash_redis') {
-    const cachedReady = await buffer.getCachedJson<boolean>('schema_v3_ready').catch(() => null);
+    const cachedReady = await buffer.getCachedJson<boolean>('schema_v4_ready').catch(() => null);
     if (cachedReady === true) {
       schemaVerifiedInMemory = true;
       return;
@@ -234,7 +249,8 @@ export async function ensureObservatorySchema(
             to_regclass('public.observatory_security_guards') IS NOT NULL AS guards_ready,
             to_regclass('public.observatory_admin_users') IS NOT NULL AS admin_ready,
             to_regclass('public.observatory_security_config') IS NOT NULL AS sec_ready,
-            to_regclass('public.uidx_observatory_admin_email') IS NOT NULL AS admin_email_idx_ready`
+            to_regclass('public.uidx_observatory_admin_email') IS NOT NULL AS admin_email_idx_ready,
+            to_regclass('public.observatory_refresh_tokens') IS NOT NULL AS refresh_ready`
   );
 
   if (
@@ -242,11 +258,12 @@ export async function ensureObservatorySchema(
     check[0]?.guards_ready &&
     check[0]?.admin_ready &&
     check[0]?.sec_ready &&
-    check[0]?.admin_email_idx_ready
+    check[0]?.admin_email_idx_ready &&
+    check[0]?.refresh_ready
   ) {
     schemaVerifiedInMemory = true;
     if (buffer && buffer.backendKind === 'upstash_redis') {
-      await buffer.setCachedJson('schema_v3_ready', true, 60 * 60 * 24 * 30).catch(() => {});
+      await buffer.setCachedJson('schema_v4_ready', true, 60 * 60 * 24 * 30).catch(() => {});
     }
     return;
   }

@@ -15,6 +15,7 @@ import type {
   NotificationLogRecord,
   ObservatoryServiceRecord,
   ObservatorySettingsRecord,
+  RefreshTokenRecord,
   SchedulerRunRecord,
   SchedulerRunStatus,
   SchedulerSource,
@@ -908,5 +909,77 @@ export class InMemoryObservatoryStorageAdapter implements IObservatoryStoragePor
     const generated = generator();
     this.securityConfig.set(keyName, generated);
     return generated;
+  }
+
+  public async createRefreshToken(input: {
+    adminId: number;
+    familyId: string;
+    tokenHash: string;
+    expiresAt: string;
+    ipHash?: string | null;
+    userAgent?: string | null;
+  }) {
+    const rec = {
+      id: this.nextId(),
+      adminId: input.adminId,
+      familyId: input.familyId,
+      tokenHash: input.tokenHash,
+      expiresAt: input.expiresAt,
+      rotatedAt: null,
+      revokedAt: null,
+      replacedByHash: null,
+      createdAt: new Date().toISOString(),
+      ipHash: input.ipHash ?? null,
+      userAgent: input.userAgent ?? null,
+    };
+    this.refreshTokens.push(rec);
+    return { ...rec };
+  }
+
+  public async getRefreshTokenByHash(tokenHash: string) {
+    const found = this.refreshTokens.find((t) => t.tokenHash === tokenHash);
+    return found ? { ...found } : null;
+  }
+
+  public async rotateRefreshToken(input: {
+    oldTokenHash: string;
+    newTokenHash: string;
+    newExpiresAt: string;
+    ipHash?: string | null;
+    userAgent?: string | null;
+  }) {
+    const existing = this.refreshTokens.find((t) => t.tokenHash === input.oldTokenHash);
+    if (!existing || existing.rotatedAt || existing.revokedAt) {
+      return null;
+    }
+    const now = new Date().toISOString();
+    existing.rotatedAt = now;
+    existing.replacedByHash = input.newTokenHash;
+    return this.createRefreshToken({
+      adminId: existing.adminId,
+      familyId: existing.familyId,
+      tokenHash: input.newTokenHash,
+      expiresAt: input.newExpiresAt,
+      ipHash: input.ipHash ?? existing.ipHash,
+      userAgent: input.userAgent ?? existing.userAgent,
+    });
+  }
+
+  public async revokeRefreshTokenFamily(familyId: string): Promise<void> {
+    const now = new Date().toISOString();
+    for (const token of this.refreshTokens) {
+      if (token.familyId === familyId && !token.revokedAt) {
+        token.revokedAt = now;
+      }
+    }
+  }
+
+  public async revokeAllRefreshTokensForAdmin(adminId: number): Promise<void> {
+    const now = new Date().toISOString();
+    for (const token of this.refreshTokens) {
+      if (token.adminId === adminId && !token.revokedAt) {
+        token.revokedAt = now;
+      }
+    }
   }
 }

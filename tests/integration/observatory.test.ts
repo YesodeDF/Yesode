@@ -555,3 +555,66 @@ test('Powered by Yesode attribution: tracks UTMs and referrer fallback, and aggr
   assert.equal(wedding.uniqueVisitors, 1);
   assert.deepEqual(wedding.discoveredRoutes, [{ label: '/pt/cases', count: 1 }]);
 });
+
+test('RunScheduledChecksUseCase classifies HTTP 401 HMAC failures as degraded with actionable diagnostic instead of offline/db error', async () => {
+  const storage = new InMemoryObservatoryStorageAdapter();
+  const buffer = new InMemoryTelemetryBufferAdapter();
+  const emailer = new MockEmailAdapter();
+  const alerts = new AlertDispatcherService(storage, emailer);
+  const runner = new RunScheduledChecksUseCase(storage, alerts, buffer, null, null);
+
+  const originalFetch = globalThis.fetch;
+  const originalKeys = process.env.OBSERVATORY_HMAC_KEYS_JSON;
+  process.env.OBSERVATORY_HMAC_KEYS_JSON = JSON.stringify({
+    moven: 'a'.repeat(64),
+    'see-you': 'b'.repeat(64),
+    'wedding-web': 'c'.repeat(64),
+    'wedding-photos': 'd'.repeat(64),
+  });
+
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = String(input);
+    if (url.includes('moven-two')) {
+      return new Response(JSON.stringify({ status: 'error', code: 'hmac_secret_not_configured', error: 'Unauthorized' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    if (url.includes('see-you')) {
+      return new Response(JSON.stringify({ status: 'error', code: 'signature_mismatch', error: 'Unauthorized' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    return new Response(JSON.stringify({ status: 'online', db: { status: 'not_applicable' }, storage: { status: 'not_applicable' } }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }) as typeof fetch;
+
+  try {
+    const summary = await runner.execute({
+      schedulerSource: 'manual_admin',
+      triggerType: 'manual',
+    });
+
+    const movenCheck = summary.results.find((r) => r.serviceSlug === 'moven');
+    const seeYouCheck = summary.results.find((r) => r.serviceSlug === 'see-you');
+    assert.ok(movenCheck);
+    assert.ok(seeYouCheck);
+
+    assert.equal(movenCheck.overallStatus, 'degraded');
+    assert.equal(movenCheck.dbStatus, 'degraded');
+    assert.ok(movenCheck.failureReason?.includes('hmac_secret_not_configured'));
+
+    assert.equal(seeYouCheck.overallStatus, 'degraded');
+    assert.equal(seeYouCheck.dbStatus, 'degraded');
+    assert.equal(seeYouCheck.storageStatus, 'degraded');
+    assert.ok(seeYouCheck.failureReason?.includes('signature_mismatch'));
+    assert.equal(emailer.sent.length, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalKeys === undefined) delete process.env.OBSERVATORY_HMAC_KEYS_JSON;
+    else process.env.OBSERVATORY_HMAC_KEYS_JSON = originalKeys;
+  }
+});

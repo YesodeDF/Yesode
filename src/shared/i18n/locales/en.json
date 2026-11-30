@@ -435,8 +435,8 @@
     "es": "Español"
   },
   "seo": {
-    "title": "Yesode — Enterprise Software Engineering, Architecture & AI Automation Consultancy",
-    "description": "Custom enterprise software development, mission-critical systems architecture, legacy modernization, ERP/CRM integration, and AI business automation aligned with P&L.",
+    "title": "Custom Software for Critical Operations | Yesode",
+    "description": "Custom software engineering, mission-critical architecture, and business automation. Senior-led diagnosis focused on security, scale, and outcomes.",
     "keywords": [
       "software engineering consultancy",
       "custom enterprise software development",
@@ -490,8 +490,8 @@
     }
   },
   "enterprise_page": {
-    "seo_title": "Enterprise Software Engineering & Systems Architecture Consultancy | Yesode",
-    "seo_desc": "Enterprise software architecture consulting, legacy monolith modernization, corporate system integration, and platform engineering aligned with P&L.",
+    "seo_title": "Enterprise Software Engineering | Yesode",
+    "seo_desc": "Enterprise software architecture, legacy modernization, and critical integrations for operations that demand security and predictability.",
     "seo_keywords": [
       "enterprise software engineering consultancy",
       "software architecture consulting",
@@ -580,8 +580,8 @@
     "crosslink_cta": "Explore Yesode Business"
   },
   "business_page": {
-    "seo_title": "Business Process Automation, Applied AI & Custom Systems | Yesode",
-    "seo_desc": "Reduce operational costs and manual work with business process automation, applied AI, ERP/CRM integration, and custom management software.",
+    "seo_title": "Business Process Automation & AI | Yesode",
+    "seo_desc": "Automate workflows, connect ERP and CRM systems, and apply AI with governance and measurable goals to reduce manual work.",
     "seo_keywords": [
       "business process automation",
       "AI automation agency",
@@ -670,8 +670,8 @@
     "crosslink_cta": "Explore Yesode Enterprise"
   },
   "cases_page": {
-    "seo_title": "Software Engineering Case Studies & Technical Insights | Yesode",
-    "seo_desc": "Explore Yesode's audited engineering case studies and methodology: 62% production lead time reduction, 6.6x faster p95 latency, and 93% fewer order cancellations.",
+    "seo_title": "Software Engineering Case Studies | Yesode",
+    "seo_desc": "Explore projects, architecture decisions, and the metrics used to assess performance, lead time, and operational efficiency.",
     "seo_keywords": [
       "software engineering case studies",
       "legacy modernization case study",
@@ -817,10 +817,10 @@
       "no_ads_desc": "No ad banners, no invasive trackers, and no artificial countdown timers."
     },
     "seo": {
-      "hub_title": "Yesode Free Tools — Ad-Free Engineering Utilities (Pix EMV, Video Downloader & Stickers)",
-      "hub_desc": "100% free, ad-free, privacy-first web utilities by Yesode Labs: Official Brazilian Pix EMV® QR Generator, Social Video Downloader, and WhatsApp Sticker Studio.",
-      "qr_title": "Free QR Code & Brazilian Pix EMV® Generator (CRC16) | Yesode",
-      "qr_desc": "Create official EMV® Pix QR codes with CRC16 validation, decode Pix Copia e Cola strings, and generate clean URL QR codes. 100% free and ad-free.",
+      "hub_title": "Free Online Tools | Pix QR, Video & Stickers | Yesode",
+      "hub_desc": "Free online tools from Yesode Labs: Brazilian Pix QR generator, social video downloader, and WhatsApp sticker maker. No ads.",
+      "qr_title": "Brazilian Pix QR Code Generator | Yesode",
+      "qr_desc": "Generate Pix QR codes with CRC16 validation, decode Pix Copia e Cola, and create URL QR codes. Free and ad-free.",
       "qr_keywords": [
         "qr code generator free",
         "pix qr code generator",
@@ -831,8 +831,8 @@
       ],
       "qr_schema_name": "Yesode Official QR Code & Pix EMV Generator",
       "qr_schema_desc": "Standards-compliant Brazilian Pix EMV® generator, reverse decoder, and clean URL QR code maker.",
-      "media_title": "Free YouTube, X, Instagram & Facebook Video Downloader | Yesode",
-      "media_desc": "Download compatible MP4 videos and audio from YouTube, X/Twitter, Instagram Reels, and Facebook with zero ads, zero pop-ups, and fast extraction.",
+      "media_title": "Social Media Video Downloader | Yesode",
+      "media_desc": "Download videos and audio from YouTube, X, Instagram, and Facebook with a simple, ad-free online tool.",
       "media_keywords": [
         "youtube video downloader free",
         "x twitter video download",
@@ -843,8 +843,8 @@
       ],
       "media_schema_name": "Yesode Social Media Video Downloader",
       "media_schema_desc": "High-compatibility MP4 and audio extractor for YouTube, X, Instagram, and Facebook.",
-      "sticker_title": "Online WhatsApp Sticker Maker from Video & GIF (512x512 WebP) | Yesode",
-      "sticker_desc": "Convert video clips and GIFs into official 512x512 WebP WhatsApp stickers under 500 KB with custom crop, zoom, and native EXIF metadata.",
+      "sticker_title": "WhatsApp Sticker Maker Online | Yesode",
+      "sticker_desc": "Turn video clips and GIFs into 512×512 WebP WhatsApp stickers with custom cropping and in-browser preview.",
       "sticker_keywords": [
         "whatsapp sticker maker online",
         "video to whatsapp sticker",

@@ -1145,7 +1145,12 @@ var NeonHttpPostgresAdapter = class {
           [service.slug, dateIso]
         ),
         this.sql.query(
-          `SELECT COALESCE(qr_code_ref, utm_campaign, utm_source) AS label, COUNT(*)::int AS count
+          `SELECT
+               CASE
+                 WHEN utm_medium = 'powered_by' AND NULLIF(utm_source, '') IS NOT NULL THEN 'powered_by:' || utm_source
+                 ELSE COALESCE(qr_code_ref, utm_campaign, utm_source)
+               END AS label,
+               COUNT(*)::int AS count
              FROM observatory_visits
              WHERE service_slug = $1 AND visited_at::date = $2::date
                AND COALESCE(qr_code_ref, utm_campaign, utm_source) IS NOT NULL
@@ -1191,7 +1196,7 @@ var NeonHttpPostgresAdapter = class {
     const safeDays = Math.max(1, Math.min(365, Math.floor(periodDays)));
     const serviceFilter = serviceSlug ? "AND service_slug = $2" : "";
     const params = serviceSlug ? [safeDays, serviceSlug] : [safeDays];
-    const [rollupRows, liveTodayRows, liveRoutesRows, liveSourcesRows, liveCampaignsRows] = await Promise.all([
+    const [rollupRows, liveTodayRows, liveRoutesRows, liveSourcesRows, liveCampaignsRows, poweredByRows, poweredByRoutesRows] = await Promise.all([
       this.sql.query(
         `SELECT
              service_slug,
@@ -1243,12 +1248,71 @@ var NeonHttpPostgresAdapter = class {
         params
       ),
       this.sql.query(
-        `SELECT COALESCE(qr_code_ref, utm_campaign, utm_source) AS label, COUNT(*)::int AS count
+        `SELECT
+             CASE
+               WHEN utm_medium = 'powered_by' AND NULLIF(utm_source, '') IS NOT NULL THEN 'powered_by:' || utm_source
+               ELSE COALESCE(qr_code_ref, utm_campaign, utm_source)
+             END AS label,
+             COUNT(*)::int AS count
            FROM observatory_visits
            WHERE visited_at >= CURRENT_DATE - ($1::int - 1)
              AND COALESCE(qr_code_ref, utm_campaign, utm_source) IS NOT NULL
            ${serviceFilter}
            GROUP BY 1 ORDER BY count DESC LIMIT 12`,
+        params
+      ),
+      this.sql.query(
+        `SELECT
+             COALESCE(
+               NULLIF(utm_source, ''),
+               CASE
+                 WHEN qr_code_ref LIKE 'powered_by_%' THEN REPLACE(REPLACE(SUBSTRING(qr_code_ref FROM 12), '_admin', ''), '_', '-')
+                 WHEN referrer_domain = 'moven-two.vercel.app' THEN 'moven'
+                 WHEN referrer_domain = 'wedding-kohl-omega.vercel.app' THEN 'wedding-web'
+                 WHEN referrer_domain = 'see-you-woad.vercel.app' THEN 'see-you'
+                 ELSE NULL
+               END
+             ) AS origin_service,
+             COUNT(*)::int AS clicks,
+             COUNT(DISTINCT visitor_day_hmac)::int AS unique_visitors,
+             MAX(visited_at)::text AS last_click_at
+           FROM observatory_visits
+           WHERE visited_at >= CURRENT_DATE - ($1::int - 1)
+             ${serviceFilter}
+             AND (
+               utm_medium = 'powered_by'
+               OR qr_code_ref LIKE 'powered_by_%'
+               OR referrer_domain IN ('moven-two.vercel.app', 'wedding-kohl-omega.vercel.app', 'see-you-woad.vercel.app')
+             )
+           GROUP BY 1
+           ORDER BY unique_visitors DESC, clicks DESC`,
+        params
+      ),
+      this.sql.query(
+        `SELECT
+             COALESCE(
+               NULLIF(utm_source, ''),
+               CASE
+                 WHEN qr_code_ref LIKE 'powered_by_%' THEN REPLACE(REPLACE(SUBSTRING(qr_code_ref FROM 12), '_admin', ''), '_', '-')
+                 WHEN referrer_domain = 'moven-two.vercel.app' THEN 'moven'
+                 WHEN referrer_domain = 'wedding-kohl-omega.vercel.app' THEN 'wedding-web'
+                 WHEN referrer_domain = 'see-you-woad.vercel.app' THEN 'see-you'
+                 ELSE NULL
+               END
+             ) AS origin_service,
+             route_path AS label,
+             COUNT(*)::int AS count
+           FROM observatory_visits
+           WHERE visited_at >= CURRENT_DATE - ($1::int - 1)
+             ${serviceFilter}
+             AND (
+               utm_medium = 'powered_by'
+               OR qr_code_ref LIKE 'powered_by_%'
+               OR referrer_domain IN ('moven-two.vercel.app', 'wedding-kohl-omega.vercel.app', 'see-you-woad.vercel.app')
+             )
+           GROUP BY 1, route_path
+           ORDER BY count DESC
+           LIMIT 30`,
         params
       )
     ]);
@@ -1354,6 +1418,35 @@ var NeonHttpPostgresAdapter = class {
       byServiceMap.set(entry.serviceSlug, svc);
     }
     const sortTop = (map) => Array.from(map.entries()).map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count).slice(0, 10);
+    const routesByOrigin = /* @__PURE__ */ new Map();
+    for (const rr of poweredByRoutesRows) {
+      const origin = String(rr.origin_service || "").trim();
+      if (!origin) continue;
+      const list = routesByOrigin.get(origin) || [];
+      if (list.length < 5) {
+        list.push({ label: String(rr.label || "/"), count: Number(rr.count || 0) });
+        routesByOrigin.set(origin, list);
+      }
+    }
+    let poweredByBreakdown = poweredByRows.filter((r) => Boolean(r.origin_service)).map((r) => {
+      const originService = String(r.origin_service);
+      return {
+        originService,
+        clicks: Number(r.clicks || 0),
+        uniqueVisitors: Number(r.unique_visitors || 0),
+        lastClickAt: toNullableIso(r.last_click_at),
+        discoveredRoutes: routesByOrigin.get(originService) || []
+      };
+    });
+    if (poweredByBreakdown.length === 0) {
+      poweredByBreakdown = Array.from(campaignTotals.entries()).filter(([label]) => label.startsWith("powered_by:")).map(([label, count]) => ({
+        originService: label.slice("powered_by:".length),
+        clicks: count,
+        uniqueVisitors: count,
+        lastClickAt: null,
+        discoveredRoutes: []
+      })).sort((a, b) => b.clicks - a.clicks);
+    }
     return {
       periodDays: safeDays,
       totalPageviews: hasKnownPageviews ? knownPageviewsSum : null,
@@ -1367,7 +1460,8 @@ var NeonHttpPostgresAdapter = class {
       topCampaigns: sortTop(campaignTotals),
       byService: Array.from(byServiceMap.values()).sort(
         (a, b) => (b.pageviews ?? b.uniqueVisitors) - (a.pageviews ?? a.uniqueVisitors)
-      )
+      ),
+      poweredByBreakdown
     };
   }
   async purgeExpiredRawRecords(retentionDays) {
@@ -2843,6 +2937,14 @@ var PrivacySanitizer = class _PrivacySanitizer {
       qrCodeRef
     };
   }
+  static inferEcosystemPoweredBySource(referrerDomain) {
+    if (!referrerDomain) return null;
+    const host = referrerDomain.toLowerCase();
+    if (host === "moven-two.vercel.app") return "moven";
+    if (host === "wedding-kohl-omega.vercel.app") return "wedding-web";
+    if (host === "see-you-woad.vercel.app") return "see-you";
+    return null;
+  }
   static extractReferrerDomain(rawReferrer) {
     if (!rawReferrer || typeof rawReferrer !== "string") return null;
     const trimmed = rawReferrer.trim();
@@ -3014,15 +3116,17 @@ var IngestBrowserTelemetryUseCase = class {
       if (budget.level === "economic_75" && Math.random() >= 0.5) {
         return { accepted: false, reason: "budget_economic_75_sampled" };
       }
+      const referrerDomain = PrivacySanitizer.extractReferrerDomain(params.payload.referrer);
+      const inferredPoweredBy = !sanitizedRoute.utmSource && !sanitizedRoute.utmMedium ? PrivacySanitizer.inferEcosystemPoweredBySource(referrerDomain) : null;
       const visit = {
         serviceSlug: params.payload.service,
         visitorDayHmac,
         routePath: sanitizedRoute.routePath,
-        referrerDomain: PrivacySanitizer.extractReferrerDomain(params.payload.referrer),
-        utmSource: sanitizedRoute.utmSource,
-        utmMedium: sanitizedRoute.utmMedium,
+        referrerDomain,
+        utmSource: sanitizedRoute.utmSource || inferredPoweredBy,
+        utmMedium: sanitizedRoute.utmMedium || (inferredPoweredBy ? "powered_by" : null),
         utmCampaign: sanitizedRoute.utmCampaign,
-        qrCodeRef: sanitizedRoute.qrCodeRef,
+        qrCodeRef: sanitizedRoute.qrCodeRef || (inferredPoweredBy ? `powered_by_${inferredPoweredBy.replace(/-/g, "_")}` : null),
         deviceCategory: PrivacySanitizer.detectDeviceCategory(params.userAgent),
         countryCode: params.countryCode ? params.countryCode.slice(0, 2).toUpperCase() : null,
         visitedAt: (/* @__PURE__ */ new Date()).toISOString()

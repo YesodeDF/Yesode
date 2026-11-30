@@ -237,6 +237,14 @@ export interface ServiceUptimeSummary {
   okChecks30d: number;
 }
 
+export interface PoweredByOriginSummary {
+  originService: string;
+  clicks: number;
+  uniqueVisitors: number;
+  lastClickAt: string | null;
+  discoveredRoutes: TopMetricItem[];
+}
+
 export interface AnalyticsSummaryResponse {
   periodDays: number;
   totalPageviews: number | null;
@@ -263,6 +271,7 @@ export interface AnalyticsSummaryResponse {
     uniqueVisitors: number;
     engagedInterests: number;
   }>;
+  poweredByBreakdown: PoweredByOriginSummary[];
 }
 
 export type BudgetLevel = 'normal' | 'warning_50' | 'economic_75' | 'survival_90';

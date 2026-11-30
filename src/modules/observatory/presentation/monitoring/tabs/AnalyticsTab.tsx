@@ -1,7 +1,7 @@
 import React from 'react';
-import { BarChart3, Globe, MousePointerClick, Smartphone, Users } from 'lucide-react';
+import { BarChart3, ExternalLink, Globe, MousePointerClick, Smartphone, Users } from 'lucide-react';
 import { SERVICE_SLUGS } from '@modules/observatory/domain/entities/ObservatoryTypes';
-import type { AnalyticsSummaryResponse, ServiceSlug } from '../MonitoringTypes';
+import { formatDateTimeBr, type AnalyticsSummaryResponse, type ServiceSlug } from '../MonitoringTypes';
 
 interface AnalyticsTabProps {
   analytics: AnalyticsSummaryResponse | null;
@@ -151,6 +151,55 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                     </div>
                   );
                 })}
+              </div>
+            )}
+          </div>
+
+          {/* Powered by Yesode Acquisition */}
+          <div style={{ backgroundColor: '#12141A', border: '1px solid rgba(196, 169, 98, 0.25)', borderRadius: '16px', padding: '1.25rem' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '0.9rem' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#FFFFFF', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <ExternalLink size={16} color="#C4A962" /> Descoberta via &ldquo;Powered by Yesode&rdquo;
+                </h3>
+                <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.78rem', color: '#9CA3AF' }}>
+                  Visitantes que clicaram no selo Yesode em Wedding, Moven ou See You e exploraram o site institucional.
+                </p>
+              </div>
+              <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#C4A962', padding: '0.25rem 0.65rem', borderRadius: '999px', backgroundColor: 'rgba(196, 169, 98, 0.14)', border: '1px solid rgba(196, 169, 98, 0.3)' }}>
+                {(analytics.poweredByBreakdown || []).reduce((acc, item) => acc + item.uniqueVisitors, 0)} únicos / {(analytics.poweredByBreakdown || []).reduce((acc, item) => acc + item.clicks, 0)} visualizações
+              </span>
+            </div>
+
+            {!analytics.poweredByBreakdown || analytics.poweredByBreakdown.length === 0 ? (
+              <p style={{ color: '#9CA3AF', fontSize: '0.84rem', margin: 0 }}>
+                Nenhum clique vindo dos selos Powered by Yesode registrado neste período.
+              </p>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.9rem' }}>
+                {analytics.poweredByBreakdown.map((origin) => (
+                  <div key={origin.originService} style={{ backgroundColor: '#08090C', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '12px', padding: '0.95rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                      <strong style={{ color: '#FFFFFF', fontSize: '0.92rem' }}>{origin.originService}</strong>
+                      <span style={{ fontSize: '0.74rem', color: '#34D399', fontWeight: 700 }}>
+                        {origin.uniqueVisitors} únicos · {origin.clicks} views
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '0.74rem', color: '#9CA3AF', marginBottom: '0.55rem' }}>
+                      Último clique: {formatDateTimeBr(origin.lastClickAt)}
+                    </div>
+                    {origin.discoveredRoutes.length > 0 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '0.5rem' }}>
+                        {origin.discoveredRoutes.map((r) => (
+                          <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', color: '#D1D5DB' }}>
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '185px' }}>{r.label}</span>
+                            <strong style={{ color: '#C4A962' }}>{r.count}</strong>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
               </div>
             )}
           </div>

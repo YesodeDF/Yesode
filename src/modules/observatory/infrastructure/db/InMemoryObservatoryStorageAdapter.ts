@@ -318,7 +318,18 @@ export class InMemoryObservatoryStorageAdapter implements IObservatoryStoragePor
         desktopPageviews: dayVisits.filter((v) => v.deviceCategory === 'desktop').length,
         topRoutes: [],
         topSources: [],
-        topCampaigns: [],
+        topCampaigns: Array.from(
+          dayVisits
+            .reduce((acc, v) => {
+              const label =
+                v.utmMedium === 'powered_by' && v.utmSource
+                  ? `powered_by:${v.utmSource}`
+                  : v.qrCodeRef || v.utmCampaign || v.utmSource;
+              if (label) acc.set(label, (acc.get(label) || 0) + 1);
+              return acc;
+            }, new Map<string, number>())
+            .entries()
+        ).map(([label, count]) => ({ label, count })),
         healthChecksTotal: dayChecks.length,
         healthChecksOk: dayChecks.filter((h) => h.overallStatus !== 'offline').length,
         avgHttpLatencyMs: null,
@@ -370,6 +381,71 @@ export class InMemoryObservatoryStorageAdapter implements IObservatoryStoragePor
       : null;
     const totalUniqueVisitors = dailySeries.reduce((sum, x) => sum + x.uniqueVisitors, 0);
     const hasKnownDevices = filteredVisits.length > 0 || filteredRollups.some((r) => r.mobilePageviews !== null);
+    const pbMap = new Map<
+      string,
+      { clicks: number; visitors: Set<string>; lastClickAt: string | null; routes: Map<string, number> }
+    >();
+    for (const v of filteredVisits) {
+      let origin: string | null = null;
+      if (v.utmMedium === 'powered_by' && v.utmSource) {
+        origin = v.utmSource;
+      } else if (v.qrCodeRef?.startsWith('powered_by_')) {
+        origin = v.qrCodeRef.slice('powered_by_'.length).replace(/_admin$/, '').replace(/_/g, '-');
+      } else if (v.referrerDomain === 'moven-two.vercel.app') {
+        origin = 'moven';
+      } else if (v.referrerDomain === 'wedding-kohl-omega.vercel.app') {
+        origin = 'wedding-web';
+      } else if (v.referrerDomain === 'see-you-woad.vercel.app') {
+        origin = 'see-you';
+      }
+      if (!origin) continue;
+      const cur = pbMap.get(origin) || {
+        clicks: 0,
+        visitors: new Set<string>(),
+        lastClickAt: null,
+        routes: new Map<string, number>(),
+      };
+      cur.clicks += 1;
+      cur.visitors.add(v.visitorDayHmac);
+      if (v.visitedAt && (!cur.lastClickAt || v.visitedAt > cur.lastClickAt)) {
+        cur.lastClickAt = v.visitedAt;
+      }
+      cur.routes.set(v.routePath, (cur.routes.get(v.routePath) || 0) + 1);
+      pbMap.set(origin, cur);
+    }
+
+    let poweredByBreakdown = Array.from(pbMap.entries())
+      .map(([originService, data]) => ({
+        originService,
+        clicks: data.clicks,
+        uniqueVisitors: data.visitors.size,
+        lastClickAt: data.lastClickAt,
+        discoveredRoutes: Array.from(data.routes.entries())
+          .map(([label, count]) => ({ label, count }))
+          .sort((a, b) => b.count - a.count)
+          .slice(0, 5),
+      }))
+      .sort((a, b) => b.uniqueVisitors - a.uniqueVisitors || b.clicks - a.clicks);
+
+    if (poweredByBreakdown.length === 0) {
+      const rollupPb = new Map<string, number>();
+      for (const r of filteredRollups) {
+        for (const c of r.topCampaigns || []) {
+          if (c.label.startsWith('powered_by:')) {
+            const origin = c.label.slice('powered_by:'.length);
+            rollupPb.set(origin, (rollupPb.get(origin) || 0) + c.count);
+          }
+        }
+      }
+      poweredByBreakdown = Array.from(rollupPb.entries()).map(([originService, clicks]) => ({
+        originService,
+        clicks,
+        uniqueVisitors: clicks,
+        lastClickAt: null,
+        discoveredRoutes: [],
+      }));
+    }
+
     return {
       periodDays,
       totalPageviews,
@@ -388,6 +464,7 @@ export class InMemoryObservatoryStorageAdapter implements IObservatoryStoragePor
       topSources: [],
       topCampaigns: [],
       byService: [],
+      poweredByBreakdown,
     };
   }
 

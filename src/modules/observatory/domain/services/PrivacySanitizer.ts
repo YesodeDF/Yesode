@@ -83,6 +83,17 @@ export class PrivacySanitizer {
     };
   }
 
+  public static inferEcosystemPoweredBySource(
+    referrerDomain: string | null
+  ): 'moven' | 'wedding-web' | 'see-you' | null {
+    if (!referrerDomain) return null;
+    const host = referrerDomain.toLowerCase();
+    if (host === 'moven-two.vercel.app') return 'moven';
+    if (host === 'wedding-kohl-omega.vercel.app') return 'wedding-web';
+    if (host === 'see-you-woad.vercel.app') return 'see-you';
+    return null;
+  }
+
   public static extractReferrerDomain(rawReferrer?: string | null): string | null {
     if (!rawReferrer || typeof rawReferrer !== 'string') return null;
     const trimmed = rawReferrer.trim();

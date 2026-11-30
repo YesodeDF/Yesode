@@ -6,11 +6,106 @@ interface BrowserErrorReport {
   diagnosticCode?: string;
 }
 
+export interface YesodeReferralContext {
+  utm_source: string;
+  utm_medium: string;
+  utm_campaign?: string;
+  ref?: string;
+  landingRoute: string;
+  landedAt: string;
+}
+
 const COLLECT_URL =
   import.meta.env.VITE_OBSERVATORY_COLLECT_URL || '/api/observatory/collect';
 const ENABLED = import.meta.env.VITE_OBSERVATORY_ENABLED !== 'false';
+const REFERRAL_STORAGE_KEY = 'yesode_referral_ctx';
+
+const ECOSYSTEM_REFERRER_MAP: Record<string, string> = {
+  'moven-two.vercel.app': 'moven',
+  'wedding-kohl-omega.vercel.app': 'wedding-web',
+  'see-you-woad.vercel.app': 'see-you',
+};
 
 let initialized = false;
+
+function readStoredReferral(): YesodeReferralContext | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(REFERRAL_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as YesodeReferralContext;
+    return parsed?.utm_source ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function captureAndPersistReferral(routePath: string): YesodeReferralContext | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const params = new URLSearchParams(window.location.search || '');
+    const utmSource = params.get('utm_source')?.trim();
+    const utmMedium = params.get('utm_medium')?.trim();
+    const utmCampaign = params.get('utm_campaign')?.trim();
+    const ref = params.get('ref')?.trim();
+
+    let inferredSource = utmSource || '';
+    let inferredMedium = utmMedium || '';
+
+    if (!inferredSource && document.referrer) {
+      try {
+        const refHost = new URL(document.referrer).hostname.toLowerCase();
+        if (ECOSYSTEM_REFERRER_MAP[refHost]) {
+          inferredSource = ECOSYSTEM_REFERRER_MAP[refHost];
+          inferredMedium = inferredMedium || 'powered_by';
+        }
+      } catch {
+        // ignore invalid referrer
+      }
+    }
+
+    if (
+      inferredSource &&
+      (inferredMedium === 'powered_by' || (ref && ref.startsWith('powered_by_')))
+    ) {
+      const ctx: YesodeReferralContext = {
+        utm_source: inferredSource.slice(0, 80),
+        utm_medium: (inferredMedium || 'powered_by').slice(0, 80),
+        ...(utmCampaign ? { utm_campaign: utmCampaign.slice(0, 80) } : {}),
+        ...(ref ? { ref: ref.slice(0, 80) } : {}),
+        landingRoute: routePath,
+        landedAt: new Date().toISOString(),
+      };
+      window.sessionStorage.setItem(REFERRAL_STORAGE_KEY, JSON.stringify(ctx));
+
+      // Strip tracking query params from visible URL bar after capture
+      const hadAttributionParams =
+        params.has('utm_source') ||
+        params.has('utm_medium') ||
+        params.has('utm_campaign') ||
+        params.has('ref');
+      if (hadAttributionParams && typeof window.history?.replaceState === 'function') {
+        params.delete('utm_source');
+        params.delete('utm_medium');
+        params.delete('utm_campaign');
+        params.delete('ref');
+        const remaining = params.toString();
+        const cleanUrl = `${window.location.pathname}${remaining ? `?${remaining}` : ''}${window.location.hash || ''}`;
+        window.history.replaceState(window.history.state, '', cleanUrl);
+      }
+
+      return ctx;
+    }
+
+    return readStoredReferral();
+  } catch {
+    return readStoredReferral();
+  }
+}
+
+export function getYesodeReferralContext(): YesodeReferralContext | null {
+  return readStoredReferral();
+}
 
 function sendBeaconPayload(payload: Record<string, unknown>): void {
   if (!ENABLED || typeof window === 'undefined') return;
@@ -37,11 +132,22 @@ function sendBeaconPayload(payload: Record<string, unknown>): void {
 
 export function trackObservatoryPageview(routePath: string): void {
   if (routePath.startsWith('/admin') || routePath.startsWith('/login')) return;
+  const referral = captureAndPersistReferral(routePath);
   sendBeaconPayload({
     service: 'yesode',
     kind: 'pageview',
     route: `${routePath}${window.location.search || ''}`,
     referrer: document.referrer || null,
+    ...(referral
+      ? {
+          campaign: {
+            utm_source: referral.utm_source,
+            utm_medium: referral.utm_medium,
+            ...(referral.utm_campaign ? { utm_campaign: referral.utm_campaign } : {}),
+            ...(referral.ref ? { ref: referral.ref } : {}),
+          },
+        }
+      : {}),
     environment: import.meta.env.PROD ? 'production' : 'development',
   });
 }

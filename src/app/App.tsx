@@ -16,7 +16,11 @@ export const App: React.FC = () => {
   }, []);
 
   React.useEffect(() => {
-    trackObservatoryPageview(location.pathname);
+    const p = location.pathname;
+    if (p.startsWith('/admin') || p.startsWith('/login')) return;
+    // Skip pre-redirect root/unlocalized paths until LanguageLayout normalizes to /:lang/*
+    if (!/^\/(pt|en|es)(\/|$)/.test(p)) return;
+    trackObservatoryPageview(p);
   }, [location.pathname]);
 
   React.useEffect(() => {

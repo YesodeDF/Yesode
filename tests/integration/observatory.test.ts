@@ -509,3 +509,49 @@ test('Security hardening: setup-initial-admin rejects missing or invalid X-Setup
   assert.equal(statusCode, 403);
   assert.equal(jsonBody.ok, false);
 });
+
+test('Powered by Yesode attribution: tracks UTMs and referrer fallback, and aggregates discovered routes', async () => {
+  const storage = new InMemoryObservatoryStorageAdapter();
+  const buffer = new InMemoryTelemetryBufferAdapter();
+  const ingest = new IngestBrowserTelemetryUseCase(buffer, storage);
+
+  await ingest.execute({
+    payload: {
+      service: 'yesode',
+      kind: 'pageview',
+      route: '/pt?utm_source=moven&utm_medium=powered_by&utm_campaign=footer&ref=powered_by_moven',
+      referrer: 'https://moven-two.vercel.app/',
+    },
+    clientIp: '198.51.100.11',
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0',
+  });
+
+  await ingest.execute({
+    payload: {
+      service: 'yesode',
+      kind: 'pageview',
+      route: '/pt/cases',
+      referrer: 'https://wedding-kohl-omega.vercel.app/',
+    },
+    clientIp: '198.51.100.12',
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148',
+  });
+
+  const drained = await buffer.drainCollectEvents(50);
+  const visits = drained.filter((d) => d.kind === 'visit').map((d) => d.visit);
+  await storage.recordVisitsBatch(visits);
+
+  const summary = await storage.getAnalyticsSummary(30, 'yesode');
+  assert.equal(summary.poweredByBreakdown.length, 2);
+
+  const moven = summary.poweredByBreakdown.find((x) => x.originService === 'moven');
+  const wedding = summary.poweredByBreakdown.find((x) => x.originService === 'wedding-web');
+  assert.ok(moven);
+  assert.ok(wedding);
+  assert.equal(moven.clicks, 1);
+  assert.equal(moven.uniqueVisitors, 1);
+  assert.deepEqual(moven.discoveredRoutes, [{ label: '/pt', count: 1 }]);
+  assert.equal(wedding.clicks, 1);
+  assert.equal(wedding.uniqueVisitors, 1);
+  assert.deepEqual(wedding.discoveredRoutes, [{ label: '/pt/cases', count: 1 }]);
+});

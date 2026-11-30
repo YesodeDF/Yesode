@@ -68,6 +68,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const safeName = HtmlSanitizer.escape(lead.name);
     const safeCompany = HtmlSanitizer.escape(lead.company);
     const safeEmail = HtmlSanitizer.escape(lead.email.value);
+    const attrRaw = req.body?.attribution;
+    const safeAttribution =
+      attrRaw && typeof attrRaw === 'object' && typeof attrRaw.source === 'string'
+        ? `${HtmlSanitizer.escape(String(attrRaw.source).slice(0, 60))} · ${HtmlSanitizer.escape(String(attrRaw.campaign || 'footer').slice(0, 60))}`
+        : null;
     const timestamp = new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' });
 
     const resendApiKey = (process.env.RESEND_API_KEY || '').trim();
@@ -90,6 +95,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             Name:&emsp;&emsp;${safeName}<br/>
             Email:&emsp;&nbsp;${safeEmail}<br/>
             Company:&nbsp;${safeCompany}<br/>
+            ${safeAttribution ? `Origin:&emsp;&nbsp;Powered by Yesode (${safeAttribution})<br/>` : ''}
             Time:&emsp;&emsp;${timestamp}<br/><br/>
             <em>Via Protected API Gateway</em>
           </div>

@@ -112,15 +112,23 @@ export class IngestBrowserTelemetryUseCase {
         return { accepted: false, reason: 'budget_economic_75_sampled' };
       }
 
+      const referrerDomain = PrivacySanitizer.extractReferrerDomain(params.payload.referrer);
+      const inferredPoweredBy =
+        !sanitizedRoute.utmSource && !sanitizedRoute.utmMedium
+          ? PrivacySanitizer.inferEcosystemPoweredBySource(referrerDomain)
+          : null;
+
       const visit = {
         serviceSlug: params.payload.service,
         visitorDayHmac,
         routePath: sanitizedRoute.routePath,
-        referrerDomain: PrivacySanitizer.extractReferrerDomain(params.payload.referrer),
-        utmSource: sanitizedRoute.utmSource,
-        utmMedium: sanitizedRoute.utmMedium,
+        referrerDomain,
+        utmSource: sanitizedRoute.utmSource || inferredPoweredBy,
+        utmMedium: sanitizedRoute.utmMedium || (inferredPoweredBy ? 'powered_by' : null),
         utmCampaign: sanitizedRoute.utmCampaign,
-        qrCodeRef: sanitizedRoute.qrCodeRef,
+        qrCodeRef:
+          sanitizedRoute.qrCodeRef ||
+          (inferredPoweredBy ? `powered_by_${inferredPoweredBy.replace(/-/g, '_')}` : null),
         deviceCategory: PrivacySanitizer.detectDeviceCategory(params.userAgent),
         countryCode: params.countryCode ? params.countryCode.slice(0, 2).toUpperCase() : null,
         visitedAt: new Date().toISOString(),

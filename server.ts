@@ -72,6 +72,11 @@ app.post('/api/leads', async (req, res) => {
     const safeName = HtmlSanitizer.escape(lead.name);
     const safeCompany = HtmlSanitizer.escape(lead.company);
     const safeEmail = HtmlSanitizer.escape(lead.email.value);
+    const attrRaw = req.body?.attribution;
+    const safeAttribution =
+      attrRaw && typeof attrRaw === 'object' && typeof attrRaw.source === 'string'
+        ? `${HtmlSanitizer.escape(String(attrRaw.source).slice(0, 60))} · ${HtmlSanitizer.escape(String(attrRaw.campaign || 'footer').slice(0, 60))}`
+        : null;
     const timestamp = new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' });
     const resendApiKey = (process.env.RESEND_API_KEY || '').trim();
     if (!resendApiKey) {
@@ -90,6 +95,7 @@ app.post('/api/leads', async (req, res) => {
             Nome:&emsp;&emsp;${safeName}<br/>
             E-mail:&emsp;${safeEmail}<br/>
             Empresa:&emsp;${safeCompany}<br/>
+            ${safeAttribution ? `Origem:&emsp;&emsp;Powered by Yesode (${safeAttribution})<br/>` : ''}
             Time:&emsp;&emsp;${timestamp}<br/><br/>
             <em>Via API Gateway Protegido</em>
           </div>

@@ -5,6 +5,7 @@ import { Button } from 'primereact/button';
 import { Toast } from 'primereact/toast';
 import { User, Mail, Building2, ArrowRight, ShieldCheck, Clock, Sparkles } from 'lucide-react';
 import { trackEvent } from '@shared/utils/analytics';
+import { getYesodeReferralContext } from '@shared/utils/observatoryClient';
 import { Lead } from '../domain/Lead';
 import { DomainError, type LeadField } from '../domain/LeadErrors';
 import './LeadCaptureSection.scss';
@@ -61,6 +62,7 @@ export const LeadCaptureSection: React.FC = () => {
     trackEvent('form_submit_attempt', { company: formData.company });
 
     try {
+      const referral = getYesodeReferralContext();
       const response = await fetch('/api/leads', {
         method: 'POST',
         headers: {
@@ -70,6 +72,16 @@ export const LeadCaptureSection: React.FC = () => {
         body: JSON.stringify({
           ...formData,
           website_url: honeypot, // Invisible anti-bot honeypot field
+          ...(referral
+            ? {
+                attribution: {
+                  source: referral.utm_source,
+                  medium: referral.utm_medium,
+                  campaign: referral.utm_campaign || 'footer',
+                  landingRoute: referral.landingRoute,
+                },
+              }
+            : {}),
         }),
       });
 

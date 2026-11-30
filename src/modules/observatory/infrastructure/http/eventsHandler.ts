@@ -58,6 +58,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     await runtime.ensureSchemaReady();
     const auth = await HmacRequestVerifier.verifyAndConsumeNonce({
       storage: runtime.storage,
+      buffer: runtime.buffer,
       serviceSlug: parsed.data.service,
       timestampHeader: String(req.headers['x-observatory-timestamp'] || ''),
       nonceHeader: String(req.headers['x-observatory-nonce'] || ''),

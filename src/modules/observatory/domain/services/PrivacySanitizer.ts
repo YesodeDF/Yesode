@@ -111,9 +111,10 @@ export class PrivacySanitizer {
     if (rawText === null || rawText === undefined) return '';
     let text = String(rawText);
 
-    // Redact connection strings, tokens, emails, CPFs, phone-like sequences
+    // Redact connection strings, JWTs, tokens, emails, CPFs, phone-like sequences
     text = text
       .replace(/(postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis):\/\/[^\s"'`]+/gi, '$1://[REDACTED]')
+      .replace(/\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, '[REDACTED_JWT]')
       .replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, 'Bearer [REDACTED]')
       .replace(/\b(sb_secret_|sb_publishable_|re_|ghp_|ghs_|sk_live_|sk_test_)[A-Za-z0-9_-]{8,}\b/g, '[REDACTED_KEY]')
       .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '[REDACTED_EMAIL]')
@@ -177,6 +178,40 @@ export class PrivacySanitizer {
       .createHmac('sha256', dailyKey)
       .update(`${serviceSlug}|${clientIp}|${uaSummary}`)
       .digest('hex');
+  }
+
+  public static computeDailyIpRateHash(
+    secret: string,
+    clientIp: string,
+    utcDateString: string
+  ): string {
+    const dailyKey = crypto
+      .createHmac('sha256', secret)
+      .update(`day:${utcDateString}`)
+      .digest('hex');
+
+    return crypto
+      .createHmac('sha256', dailyKey)
+      .update(`rl:${clientIp}`)
+      .digest('hex')
+      .slice(0, 24);
+  }
+
+  public static computeEventDedupHash(params: {
+    visitorDayHmac: string;
+    serviceSlug: ServiceSlug;
+    kind: string;
+    routePath: string;
+    bucketSeconds?: number;
+    nowMs?: number;
+  }): string {
+    const bucketSize = Math.max(5, params.bucketSeconds ?? 30);
+    const bucket = Math.floor((params.nowMs ?? Date.now()) / (bucketSize * 1000));
+    return crypto
+      .createHash('sha256')
+      .update(`${params.visitorDayHmac}|${params.serviceSlug}|${params.kind}|${params.routePath}|${bucket}`)
+      .digest('hex')
+      .slice(0, 24);
   }
 
   public static cleanToken(value?: string | null): string | null {

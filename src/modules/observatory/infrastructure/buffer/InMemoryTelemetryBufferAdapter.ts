@@ -1,4 +1,5 @@
 import type {
+  AtomicCollectIngestResult,
   BufferedCollectEvent,
   ITelemetryBufferPort,
   MonthlyBufferCounters,
@@ -13,6 +14,8 @@ export class InMemoryTelemetryBufferAdapter implements ITelemetryBufferPort {
   public watchdogHeartbeatEpoch: number | null = null;
   public lastRollupDate: string | null = null;
   public rateLimits = new Map<string, { counter: number; expiresAtMs: number }>();
+  public dedupKeys = new Map<string, number>();
+  public replayNonces = new Map<string, number>();
   public cache = new Map<string, { value: string; expiresAtMs: number }>();
   public budgetAlertsSent = new Set<string>();
   public counters: MonthlyBufferCounters = {
@@ -53,6 +56,58 @@ export class InMemoryTelemetryBufferAdapter implements ITelemetryBufferPort {
     if (this.queue.length > 5000) {
       this.queue.shift();
     }
+  }
+
+  public async ingestCollectEventAtomic(params: {
+    rateLimitKey: string;
+    maxRateCount: number;
+    rateWindowSeconds: number;
+    dedupHash: string;
+    dedupTtlSeconds: number;
+    event: BufferedCollectEvent;
+    skipEnqueue?: boolean;
+  }): Promise<AtomicCollectIngestResult> {
+    const rl = await this.checkAndIncrementRateLimit(
+      params.rateLimitKey,
+      params.maxRateCount,
+      params.rateWindowSeconds
+    );
+    if (!rl.allowed) {
+      return {
+        status: 'rate_limited',
+        retryAfterSeconds: rl.retryAfterSeconds,
+        counters: { ...this.counters },
+      };
+    }
+
+    const now = Date.now();
+    const existingDedup = this.dedupKeys.get(params.dedupHash);
+    if (existingDedup && existingDedup > now) {
+      return {
+        status: 'deduplicated',
+        counters: { ...this.counters },
+      };
+    }
+    this.dedupKeys.set(params.dedupHash, now + params.dedupTtlSeconds * 1000);
+
+    if (!params.skipEnqueue) {
+      await this.enqueueCollectEvent(params.event);
+    }
+
+    return {
+      status: 'enqueued',
+      counters: { ...this.counters },
+    };
+  }
+
+  public async consumeReplayNonce(nonceHash: string, ttlSeconds: number): Promise<boolean> {
+    const now = Date.now();
+    const existing = this.replayNonces.get(nonceHash);
+    if (existing && existing > now) {
+      return false;
+    }
+    this.replayNonces.set(nonceHash, now + ttlSeconds * 1000);
+    return true;
   }
 
   public async drainCollectEvents(maxBatch = 500): Promise<BufferedCollectEvent[]> {

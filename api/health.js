@@ -10,6 +10,8 @@ var InMemoryTelemetryBufferAdapter = class {
   watchdogHeartbeatEpoch = null;
   lastRollupDate = null;
   rateLimits = /* @__PURE__ */ new Map();
+  dedupKeys = /* @__PURE__ */ new Map();
+  replayNonces = /* @__PURE__ */ new Map();
   cache = /* @__PURE__ */ new Map();
   budgetAlertsSent = /* @__PURE__ */ new Set();
   counters = {
@@ -43,6 +45,45 @@ var InMemoryTelemetryBufferAdapter = class {
     if (this.queue.length > 5e3) {
       this.queue.shift();
     }
+  }
+  async ingestCollectEventAtomic(params) {
+    const rl = await this.checkAndIncrementRateLimit(
+      params.rateLimitKey,
+      params.maxRateCount,
+      params.rateWindowSeconds
+    );
+    if (!rl.allowed) {
+      return {
+        status: "rate_limited",
+        retryAfterSeconds: rl.retryAfterSeconds,
+        counters: { ...this.counters }
+      };
+    }
+    const now = Date.now();
+    const existingDedup = this.dedupKeys.get(params.dedupHash);
+    if (existingDedup && existingDedup > now) {
+      return {
+        status: "deduplicated",
+        counters: { ...this.counters }
+      };
+    }
+    this.dedupKeys.set(params.dedupHash, now + params.dedupTtlSeconds * 1e3);
+    if (!params.skipEnqueue) {
+      await this.enqueueCollectEvent(params.event);
+    }
+    return {
+      status: "enqueued",
+      counters: { ...this.counters }
+    };
+  }
+  async consumeReplayNonce(nonceHash, ttlSeconds) {
+    const now = Date.now();
+    const existing = this.replayNonces.get(nonceHash);
+    if (existing && existing > now) {
+      return false;
+    }
+    this.replayNonces.set(nonceHash, now + ttlSeconds * 1e3);
+    return true;
   }
   async drainCollectEvents(maxBatch = 500) {
     return this.queue.splice(0, maxBatch);
@@ -90,6 +131,8 @@ var UpstashRestBufferAdapter = class {
   backendKind = "upstash_redis";
   redis;
   configured;
+  cachedCounters = null;
+  enqueueCount = 0;
   constructor(restUrl, restToken) {
     const url = restUrl.trim().replace(/\/+$/, "");
     const token = restToken.trim();
@@ -127,6 +170,78 @@ var UpstashRestBufferAdapter = class {
     pipe.hincrby(`obs:metrics:${monthKey}`, "collectEvents", 1);
     pipe.hincrby(`obs:metrics:${monthKey}`, "upstashCommands", 4);
     await pipe.exec();
+  }
+  async ingestCollectEventAtomic(params) {
+    const monthKey = this.currentMonthKey();
+    const rlKey = `obs:rl:${params.rateLimitKey}`;
+    const dedupKey = `obs:dedup:${params.dedupHash}`;
+    const nowMs = Date.now();
+    const needCountersFetch = !this.cachedCounters || this.cachedCounters.expiresAtMs < nowMs || this.cachedCounters.value.monthKey !== monthKey;
+    const pipe1 = this.redis.pipeline();
+    pipe1.incr(rlKey);
+    pipe1.expire(rlKey, params.rateWindowSeconds, "NX");
+    pipe1.set(dedupKey, "1", { ex: params.dedupTtlSeconds, nx: true });
+    if (needCountersFetch) {
+      pipe1.hgetall(`obs:metrics:${monthKey}`);
+    }
+    const res1 = await pipe1.exec();
+    const counter = Number(res1[0] || 1);
+    const dedupOk = res1[2] === "OK";
+    if (needCountersFetch) {
+      const map = res1[3] || {};
+      this.cachedCounters = {
+        value: {
+          monthKey,
+          upstashCommands: Number(map.upstashCommands || 0),
+          collectEvents: Number(map.collectEvents || 0),
+          cronRuns: Number(map.cronRuns || 0),
+          neonWakeupsEstimate: Number(map.neonWakeupsEstimate || 0)
+        },
+        expiresAtMs: nowMs + 3e4
+      };
+    }
+    const counters = this.cachedCounters.value;
+    if (counter > params.maxRateCount) {
+      return {
+        status: "rate_limited",
+        retryAfterSeconds: params.rateWindowSeconds,
+        counters
+      };
+    }
+    if (!dedupOk) {
+      return {
+        status: "deduplicated",
+        counters
+      };
+    }
+    if (params.skipEnqueue) {
+      return {
+        status: "enqueued",
+        counters
+      };
+    }
+    this.enqueueCount += 1;
+    const pipe2 = this.redis.pipeline();
+    pipe2.lpush("obs:ingest_queue", JSON.stringify(params.event));
+    if (this.enqueueCount % 10 === 1) {
+      pipe2.ltrim("obs:ingest_queue", 0, 4999);
+    }
+    pipe2.hincrby(`obs:metrics:${monthKey}`, "collectEvents", 1);
+    pipe2.hincrby(`obs:metrics:${monthKey}`, "upstashCommands", needCountersFetch ? 7 : 6);
+    await pipe2.exec();
+    counters.collectEvents += 1;
+    counters.upstashCommands += needCountersFetch ? 7 : 6;
+    return {
+      status: "enqueued",
+      counters
+    };
+  }
+  async consumeReplayNonce(nonceHash, ttlSeconds) {
+    const res = await this.redis.set(`obs:nonce:${nonceHash}`, "1", {
+      ex: ttlSeconds,
+      nx: true
+    });
+    return res === "OK";
   }
   async drainCollectEvents(maxBatch = 500) {
     const safeLimit = Math.max(1, Math.min(1e3, maxBatch));
@@ -2090,8 +2205,9 @@ var HmacRequestVerifier = class _HmacRequestVerifier {
     if (!sigCheck.valid) {
       return { ok: false, reason: sigCheck.reason };
     }
-    const nonceAccepted = await params.storage.consumeReplayNonce(
-      `nonce:${params.serviceSlug}:${params.nonceHeader}`,
+    const nonceHash = crypto.createHash("sha256").update(`${params.serviceSlug}:${params.nonceHeader}`).digest("hex").slice(0, 32);
+    const nonceAccepted = params.buffer && params.buffer.backendKind === "upstash_redis" ? await params.buffer.consumeReplayNonce(nonceHash, _HmacRequestVerifier.NONCE_TTL_SECONDS) : await params.storage.consumeReplayNonce(
+      `nonce:${nonceHash}`,
       _HmacRequestVerifier.NONCE_TTL_SECONDS
     );
     if (!nonceAccepted) {
@@ -2622,7 +2738,7 @@ var PrivacySanitizer = class _PrivacySanitizer {
   static sanitizeDiagnosticText(rawText, maxLength = 2e3) {
     if (rawText === null || rawText === void 0) return "";
     let text = String(rawText);
-    text = text.replace(/(postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis):\/\/[^\s"'`]+/gi, "$1://[REDACTED]").replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, "Bearer [REDACTED]").replace(/\b(sb_secret_|sb_publishable_|re_|ghp_|ghs_|sk_live_|sk_test_)[A-Za-z0-9_-]{8,}\b/g, "[REDACTED_KEY]").replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, "[REDACTED_EMAIL]").replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, "[REDACTED_CPF]").replace(/\b(?:\+?55\s?)?(?:\(?\d{2}\)?\s?)?\d{4,5}-?\d{4}\b/g, "[REDACTED_PHONE]");
+    text = text.replace(/(postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis):\/\/[^\s"'`]+/gi, "$1://[REDACTED]").replace(/\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, "[REDACTED_JWT]").replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, "Bearer [REDACTED]").replace(/\b(sb_secret_|sb_publishable_|re_|ghp_|ghs_|sk_live_|sk_test_)[A-Za-z0-9_-]{8,}\b/g, "[REDACTED_KEY]").replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, "[REDACTED_EMAIL]").replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, "[REDACTED_CPF]").replace(/\b(?:\+?55\s?)?(?:\(?\d{2}\)?\s?)?\d{4,5}-?\d{4}\b/g, "[REDACTED_PHONE]");
     if (text.length > maxLength) {
       return `${text.slice(0, maxLength - 3)}...`;
     }
@@ -2661,6 +2777,15 @@ var PrivacySanitizer = class _PrivacySanitizer {
   static computeDailyVisitorHmac(secret, serviceSlug, clientIp, uaSummary, utcDateString) {
     const dailyKey = crypto2.createHmac("sha256", secret).update(`day:${utcDateString}`).digest("hex");
     return crypto2.createHmac("sha256", dailyKey).update(`${serviceSlug}|${clientIp}|${uaSummary}`).digest("hex");
+  }
+  static computeDailyIpRateHash(secret, clientIp, utcDateString) {
+    const dailyKey = crypto2.createHmac("sha256", secret).update(`day:${utcDateString}`).digest("hex");
+    return crypto2.createHmac("sha256", dailyKey).update(`rl:${clientIp}`).digest("hex").slice(0, 24);
+  }
+  static computeEventDedupHash(params) {
+    const bucketSize = Math.max(5, params.bucketSeconds ?? 30);
+    const bucket = Math.floor((params.nowMs ?? Date.now()) / (bucketSize * 1e3));
+    return crypto2.createHash("sha256").update(`${params.visitorDayHmac}|${params.serviceSlug}|${params.kind}|${params.routePath}|${bucket}`).digest("hex").slice(0, 24);
   }
   static cleanToken(value) {
     if (!value || typeof value !== "string") return null;
@@ -2729,7 +2854,10 @@ var IngestBrowserTelemetryUseCase = class {
       return { accepted: false, reason: "bot_filtered" };
     }
     const uaSummary = PrivacySanitizer.summarizeBrowserAgent(params.userAgent);
-    const visitorSecret = (process.env.OBSERVATORY_VISITOR_SECRET || process.env.OBSERVATORY_SESSION_SECRET || "yesode-default-daily-visitor-secret").trim();
+    const visitorSecret = (process.env.OBSERVATORY_VISITOR_SECRET || process.env.OBSERVATORY_SESSION_SECRET || "").trim();
+    if (!visitorSecret) {
+      return { accepted: false, reason: "collector_unconfigured" };
+    }
     const utcDate = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
     const visitorDayHmac = PrivacySanitizer.computeDailyVisitorHmac(
       visitorSecret,
@@ -2738,46 +2866,12 @@ var IngestBrowserTelemetryUseCase = class {
       uaSummary,
       utcDate
     );
-    const rate = await this.buffer.checkAndIncrementRateLimit(
-      `collect:${params.payload.service}:${visitorDayHmac}`,
-      120,
-      60
-    );
-    if (!rate.allowed) {
-      return { accepted: false, reason: "rate_limited" };
-    }
-    const counters = await this.buffer.getMonthlyCounters();
-    const budget = BudgetGuardService.evaluateBudget({
-      counters,
-      storageEstimateMb: null,
-      resendEmailsToday: 0,
-      settings: {
-        id: "global",
-        alertRecipients: [],
-        cooldownMinutes: 60,
-        dailyEmailBudget: 25,
-        httpLatencyWarnMs: 1500,
-        httpLatencyCritMs: 4e3,
-        dbLatencyWarnMs: 800,
-        dbLatencyCritMs: 2500,
-        schedulerStaleMinutes: 70,
-        rawRetentionDays: 30,
-        weeklyReportEnabled: true,
-        updatedAt: utcDate
-      },
-      bufferBackend: this.buffer.backendKind
-    });
     const sanitizedRoute = PrivacySanitizer.sanitizeRouteAndCampaign(
       params.payload.route || "/",
       params.payload.campaign
     );
+    const rateLimitKey = `collect:${params.payload.service}:${visitorDayHmac}`;
     if (params.payload.kind === "pageview") {
-      if (budget.level === "survival_90") {
-        return { accepted: false, reason: "budget_survival_90_dropped" };
-      }
-      if (budget.level === "economic_75" && Math.random() >= 0.5) {
-        return { accepted: false, reason: "budget_economic_75_sampled" };
-      }
       const referrerDomain = PrivacySanitizer.extractReferrerDomain(params.payload.referrer);
       const inferredPoweredBy = !sanitizedRoute.utmSource && !sanitizedRoute.utmMedium ? PrivacySanitizer.inferEcosystemPoweredBySource(referrerDomain) : null;
       const visit = {
@@ -2793,12 +2887,57 @@ var IngestBrowserTelemetryUseCase = class {
         countryCode: params.countryCode ? params.countryCode.slice(0, 2).toUpperCase() : null,
         visitedAt: (/* @__PURE__ */ new Date()).toISOString()
       };
-      if (this.buffer.backendKind === "upstash_redis" || !this.fallbackStorage) {
-        await this.buffer.enqueueCollectEvent({ kind: "visit", visit });
-        return { accepted: true, buffered: true };
+      const dedupHash = PrivacySanitizer.computeEventDedupHash({
+        visitorDayHmac,
+        serviceSlug: params.payload.service,
+        kind: "pageview",
+        routePath: sanitizedRoute.routePath,
+        bucketSeconds: 30
+      });
+      const skipQueue = this.buffer.backendKind !== "upstash_redis" && Boolean(this.fallbackStorage);
+      const ingestRes = await this.buffer.ingestCollectEventAtomic({
+        rateLimitKey,
+        maxRateCount: 120,
+        rateWindowSeconds: 60,
+        dedupHash,
+        dedupTtlSeconds: 30,
+        event: { kind: "visit", visit },
+        skipEnqueue: skipQueue
+      });
+      if (ingestRes.status === "rate_limited") {
+        return { accepted: false, reason: "rate_limited" };
       }
-      await this.fallbackStorage.recordVisit(visit);
-      return { accepted: true, buffered: false };
+      if (ingestRes.status === "deduplicated") {
+        return { accepted: true, reason: "deduplicated", buffered: true };
+      }
+      const budget = BudgetGuardService.evaluateBudget({
+        counters: ingestRes.counters,
+        storageEstimateMb: null,
+        resendEmailsToday: 0,
+        settings: {
+          id: "global",
+          alertRecipients: [],
+          cooldownMinutes: 60,
+          dailyEmailBudget: 25,
+          httpLatencyWarnMs: 1500,
+          httpLatencyCritMs: 4e3,
+          dbLatencyWarnMs: 800,
+          dbLatencyCritMs: 2500,
+          schedulerStaleMinutes: 70,
+          rawRetentionDays: 30,
+          weeklyReportEnabled: true,
+          updatedAt: utcDate
+        },
+        bufferBackend: this.buffer.backendKind
+      });
+      if (budget.level === "survival_90") {
+        return { accepted: false, reason: "budget_survival_90_dropped" };
+      }
+      if (this.buffer.backendKind !== "upstash_redis" && this.fallbackStorage) {
+        await this.fallbackStorage.recordVisit(visit);
+        return { accepted: true, buffered: false };
+      }
+      return { accepted: true, buffered: true };
     }
     const errInput = params.payload.error || {};
     const errorName = PrivacySanitizer.cleanToken(errInput.name) || "BrowserError";
@@ -2820,12 +2959,6 @@ var IngestBrowserTelemetryUseCase = class {
       message: rawMessage,
       diagnosticCode: errInput.diagnosticCode
     });
-    if (budget.level === "economic_75" && severity === "info") {
-      return { accepted: false, reason: "budget_economic_75_info_dropped" };
-    }
-    if (budget.level === "survival_90" && (severity === "info" || severity === "warning")) {
-      return { accepted: false, reason: "budget_survival_90_low_sev_dropped" };
-    }
     const cleanMeta = {};
     const diagnosticCode = errInput.diagnosticCode ? PrivacySanitizer.cleanToken(errInput.diagnosticCode) : null;
     if (diagnosticCode) {
@@ -2850,7 +2983,7 @@ var IngestBrowserTelemetryUseCase = class {
       errorName,
       normalizedMessage,
       sanitizedMessage,
-      sanitizedStack: errInput.stack ? PrivacySanitizer.sanitizeDiagnosticText(errInput.stack, 3e3) : null,
+      sanitizedStack: errInput.stack ? PrivacySanitizer.sanitizeDiagnosticText(errInput.stack, 1500) : null,
       routePath: sanitizedRoute.routePath,
       browserAgentSummary: uaSummary,
       releaseVersion: PrivacySanitizer.cleanToken(params.payload.release),
@@ -2859,8 +2992,56 @@ var IngestBrowserTelemetryUseCase = class {
       diagnosticMeta: cleanMeta,
       occurredAt: (/* @__PURE__ */ new Date()).toISOString()
     };
+    const errDedupHash = PrivacySanitizer.computeEventDedupHash({
+      visitorDayHmac,
+      serviceSlug: params.payload.service,
+      kind: "browser_error",
+      routePath: fingerprint,
+      bucketSeconds: 60
+    });
+    const skipErrQueue = this.buffer.backendKind !== "upstash_redis" && Boolean(this.fallbackStorage);
+    const errIngestRes = await this.buffer.ingestCollectEventAtomic({
+      rateLimitKey,
+      maxRateCount: 120,
+      rateWindowSeconds: 60,
+      dedupHash: errDedupHash,
+      dedupTtlSeconds: 60,
+      event: errorPayload,
+      skipEnqueue: skipErrQueue
+    });
+    if (errIngestRes.status === "rate_limited") {
+      return { accepted: false, reason: "rate_limited" };
+    }
+    if (errIngestRes.status === "deduplicated") {
+      return { accepted: true, reason: "deduplicated", buffered: true };
+    }
+    const errBudget = BudgetGuardService.evaluateBudget({
+      counters: errIngestRes.counters,
+      storageEstimateMb: null,
+      resendEmailsToday: 0,
+      settings: {
+        id: "global",
+        alertRecipients: [],
+        cooldownMinutes: 60,
+        dailyEmailBudget: 25,
+        httpLatencyWarnMs: 1500,
+        httpLatencyCritMs: 4e3,
+        dbLatencyWarnMs: 800,
+        dbLatencyCritMs: 2500,
+        schedulerStaleMinutes: 70,
+        rawRetentionDays: 30,
+        weeklyReportEnabled: true,
+        updatedAt: utcDate
+      },
+      bufferBackend: this.buffer.backendKind
+    });
+    if (errBudget.level === "economic_75" && severity === "info") {
+      return { accepted: false, reason: "budget_economic_75_info_dropped" };
+    }
+    if (errBudget.level === "survival_90" && (severity === "info" || severity === "warning")) {
+      return { accepted: false, reason: "budget_survival_90_low_sev_dropped" };
+    }
     if (this.buffer.backendKind === "upstash_redis" || !this.fallbackStorage) {
-      await this.buffer.enqueueCollectEvent(errorPayload);
       return { accepted: true, buffered: true };
     }
     await this.fallbackStorage.recordErrorEvent({
@@ -3569,8 +3750,10 @@ async function handler(req, res) {
         db: { status: "error", latencyMs: 0, error: "Database not configured" }
       });
     }
+    const buffer = getTelemetryBuffer();
     const auth = await HmacRequestVerifier.verifyAndConsumeNonce({
       storage,
+      buffer,
       serviceSlug: "yesode",
       timestampHeader: String(req.headers["x-observatory-timestamp"] || ""),
       nonceHeader: String(req.headers["x-observatory-nonce"] || ""),

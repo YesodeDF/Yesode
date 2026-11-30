@@ -12,6 +12,10 @@ import { BudgetGuardService } from '../../src/modules/observatory/domain/service
 import { IncidentPolicy } from '../../src/modules/observatory/domain/services/IncidentPolicy.ts';
 import { PrivacySanitizer } from '../../src/modules/observatory/domain/services/PrivacySanitizer.ts';
 import { HmacRequestVerifier } from '../../src/modules/observatory/infrastructure/security/HmacRequestVerifier.ts';
+import { CollectTokenManager } from '../../src/modules/observatory/infrastructure/security/CollectTokenManager.ts';
+import collectHandler from '../../src/modules/observatory/infrastructure/http/collectHandler.ts';
+
+process.env.OBSERVATORY_VISITOR_SECRET = process.env.OBSERVATORY_VISITOR_SECRET || 'test-visitor-secret-min-32-chars-ok';
 import { PasswordHasher } from '../../src/modules/observatory/infrastructure/security/PasswordHasher.ts';
 import { AdminCookieSessionManager } from '../../src/modules/observatory/infrastructure/security/AdminCookieSessionManager.ts';
 
@@ -617,6 +621,117 @@ test('RunScheduledChecksUseCase classifies HTTP 401 HMAC failures as degraded wi
     if (originalKeys === undefined) delete process.env.OBSERVATORY_HMAC_KEYS_JSON;
     else process.env.OBSERVATORY_HMAC_KEYS_JSON = originalKeys;
   }
+});
+
+test('Hash-first telemetry security: enforces Origin<->Service, CollectToken HMAC, 30s dedup, and fail-closed secret', async () => {
+  const prevVisitorSecret = process.env.OBSERVATORY_VISITOR_SECRET;
+  const prevSessionSecret = process.env.OBSERVATORY_SESSION_SECRET;
+
+  // 1. Fail-closed when secret is missing
+  delete process.env.OBSERVATORY_VISITOR_SECRET;
+  delete process.env.OBSERVATORY_SESSION_SECRET;
+  const bufferFail = new InMemoryTelemetryBufferAdapter();
+  const ingestFail = new IngestBrowserTelemetryUseCase(bufferFail, null);
+  const failRes = await ingestFail.execute({
+    payload: { service: 'yesode', kind: 'pageview', route: '/pt' },
+    clientIp: '198.51.100.5',
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0',
+  });
+  assert.equal(failRes.accepted, false);
+  assert.equal(failRes.reason, 'collector_unconfigured');
+
+  process.env.OBSERVATORY_VISITOR_SECRET = prevVisitorSecret || 'test-visitor-secret-min-32-chars-ok';
+  if (prevSessionSecret) process.env.OBSERVATORY_SESSION_SECRET = prevSessionSecret;
+
+  // 2. CollectTokenManager validates origin, service, UA, signature, and expiration
+  const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0';
+  const issued = CollectTokenManager.issueToken({
+    serviceSlug: 'moven',
+    origin: 'https://moven-two.vercel.app',
+    userAgent: ua,
+  });
+  assert.ok(issued);
+  assert.equal(
+    CollectTokenManager.verifyToken({
+      token: issued.token,
+      serviceSlug: 'moven',
+      origin: 'https://moven-two.vercel.app',
+      userAgent: ua,
+    }).valid,
+    true
+  );
+  assert.equal(
+    CollectTokenManager.verifyToken({
+      token: issued.token,
+      serviceSlug: 'yesode',
+      origin: 'https://moven-two.vercel.app',
+      userAgent: ua,
+    }).valid,
+    false
+  );
+  assert.equal(
+    CollectTokenManager.verifyToken({
+      token: issued.token,
+      serviceSlug: 'moven',
+      origin: 'https://evil.example',
+      userAgent: ua,
+    }).valid,
+    false
+  );
+  assert.equal(
+    CollectTokenManager.verifyToken({
+      token: issued.token,
+      serviceSlug: 'moven',
+      origin: 'https://moven-two.vercel.app',
+      userAgent: 'DifferentUA/1.0',
+    }).valid,
+    false
+  );
+
+  // 3. collectHandler rejects Origin <-> Service mismatch with 403 before touching buffer
+  let status = 0;
+  let body: Record<string, unknown> = {};
+  await collectHandler(
+    {
+      method: 'POST',
+      headers: {
+        origin: 'https://moven-two.vercel.app',
+        'user-agent': ua,
+      },
+      body: {
+        service: 'yesode',
+        kind: 'pageview',
+        route: '/pt',
+        token: issued.token,
+      },
+      query: {},
+    } as unknown as import('@vercel/node').VercelRequest,
+    {
+      setHeader() { return this; },
+      status(c: number) { status = c; return this; },
+      json(b: Record<string, unknown>) { body = b; return this; },
+      end() { return this; },
+    } as unknown as import('@vercel/node').VercelResponse
+  );
+  assert.equal(status, 403);
+  assert.equal(body.reason, 'origin_service_mismatch');
+
+  // 4. 30s event_dedup_hash prevents duplicate pageviews from hitting queue twice
+  const bufferDedup = new InMemoryTelemetryBufferAdapter();
+  const ingestDedup = new IngestBrowserTelemetryUseCase(bufferDedup, null);
+  const firstPv = await ingestDedup.execute({
+    payload: { service: 'yesode', kind: 'pageview', route: '/pt' },
+    clientIp: '198.51.100.77',
+    userAgent: ua,
+  });
+  const secondPv = await ingestDedup.execute({
+    payload: { service: 'yesode', kind: 'pageview', route: '/pt' },
+    clientIp: '198.51.100.77',
+    userAgent: ua,
+  });
+  assert.equal(firstPv.accepted, true);
+  assert.equal(secondPv.reason, 'deduplicated');
+  assert.equal(bufferDedup.queue.length, 1);
 });
 
 test('Dual-token auth: JWT HS256 access + rotating refresh token + reuse detection + server-side logout revocation', async () => {

@@ -57,8 +57,12 @@ export class IngestBrowserTelemetryUseCase {
     const visitorSecret = (
       process.env.OBSERVATORY_VISITOR_SECRET ||
       process.env.OBSERVATORY_SESSION_SECRET ||
-      'yesode-default-daily-visitor-secret'
+      ''
     ).trim();
+    if (!visitorSecret) {
+      return { accepted: false, reason: 'collector_unconfigured' };
+    }
+
     const utcDate = new Date().toISOString().slice(0, 10);
     const visitorDayHmac = PrivacySanitizer.computeDailyVisitorHmac(
       visitorSecret,
@@ -68,50 +72,14 @@ export class IngestBrowserTelemetryUseCase {
       utcDate
     );
 
-    const rate = await this.buffer.checkAndIncrementRateLimit(
-      `collect:${params.payload.service}:${visitorDayHmac}`,
-      120,
-      60
-    );
-    if (!rate.allowed) {
-      return { accepted: false, reason: 'rate_limited' };
-    }
-
-    const counters = await this.buffer.getMonthlyCounters();
-    const budget = BudgetGuardService.evaluateBudget({
-      counters,
-      storageEstimateMb: null,
-      resendEmailsToday: 0,
-      settings: {
-        id: 'global',
-        alertRecipients: [],
-        cooldownMinutes: 60,
-        dailyEmailBudget: 25,
-        httpLatencyWarnMs: 1500,
-        httpLatencyCritMs: 4000,
-        dbLatencyWarnMs: 800,
-        dbLatencyCritMs: 2500,
-        schedulerStaleMinutes: 70,
-        rawRetentionDays: 30,
-        weeklyReportEnabled: true,
-        updatedAt: utcDate,
-      },
-      bufferBackend: this.buffer.backendKind,
-    });
-
     const sanitizedRoute = PrivacySanitizer.sanitizeRouteAndCampaign(
       params.payload.route || '/',
       params.payload.campaign
     );
 
-    if (params.payload.kind === 'pageview') {
-      if (budget.level === 'survival_90') {
-        return { accepted: false, reason: 'budget_survival_90_dropped' };
-      }
-      if (budget.level === 'economic_75' && Math.random() >= 0.5) {
-        return { accepted: false, reason: 'budget_economic_75_sampled' };
-      }
+    const rateLimitKey = `collect:${params.payload.service}:${visitorDayHmac}`;
 
+    if (params.payload.kind === 'pageview') {
       const referrerDomain = PrivacySanitizer.extractReferrerDomain(params.payload.referrer);
       const inferredPoweredBy =
         !sanitizedRoute.utmSource && !sanitizedRoute.utmMedium
@@ -134,13 +102,63 @@ export class IngestBrowserTelemetryUseCase {
         visitedAt: new Date().toISOString(),
       };
 
-      if (this.buffer.backendKind === 'upstash_redis' || !this.fallbackStorage) {
-        await this.buffer.enqueueCollectEvent({ kind: 'visit', visit });
-        return { accepted: true, buffered: true };
+      const dedupHash = PrivacySanitizer.computeEventDedupHash({
+        visitorDayHmac,
+        serviceSlug: params.payload.service,
+        kind: 'pageview',
+        routePath: sanitizedRoute.routePath,
+        bucketSeconds: 30,
+      });
+
+      const skipQueue = this.buffer.backendKind !== 'upstash_redis' && Boolean(this.fallbackStorage);
+      const ingestRes = await this.buffer.ingestCollectEventAtomic({
+        rateLimitKey,
+        maxRateCount: 120,
+        rateWindowSeconds: 60,
+        dedupHash,
+        dedupTtlSeconds: 30,
+        event: { kind: 'visit', visit },
+        skipEnqueue: skipQueue,
+      });
+
+      if (ingestRes.status === 'rate_limited') {
+        return { accepted: false, reason: 'rate_limited' };
+      }
+      if (ingestRes.status === 'deduplicated') {
+        return { accepted: true, reason: 'deduplicated', buffered: true };
       }
 
-      await this.fallbackStorage.recordVisit(visit);
-      return { accepted: true, buffered: false };
+      const budget = BudgetGuardService.evaluateBudget({
+        counters: ingestRes.counters,
+        storageEstimateMb: null,
+        resendEmailsToday: 0,
+        settings: {
+          id: 'global',
+          alertRecipients: [],
+          cooldownMinutes: 60,
+          dailyEmailBudget: 25,
+          httpLatencyWarnMs: 1500,
+          httpLatencyCritMs: 4000,
+          dbLatencyWarnMs: 800,
+          dbLatencyCritMs: 2500,
+          schedulerStaleMinutes: 70,
+          rawRetentionDays: 30,
+          weeklyReportEnabled: true,
+          updatedAt: utcDate,
+        },
+        bufferBackend: this.buffer.backendKind,
+      });
+
+      if (budget.level === 'survival_90') {
+        return { accepted: false, reason: 'budget_survival_90_dropped' };
+      }
+
+      if (this.buffer.backendKind !== 'upstash_redis' && this.fallbackStorage) {
+        await this.fallbackStorage.recordVisit(visit);
+        return { accepted: true, buffered: false };
+      }
+
+      return { accepted: true, buffered: true };
     }
 
     const errInput = params.payload.error || {};
@@ -164,13 +182,6 @@ export class IngestBrowserTelemetryUseCase {
       message: rawMessage,
       diagnosticCode: errInput.diagnosticCode,
     });
-
-    if (budget.level === 'economic_75' && severity === 'info') {
-      return { accepted: false, reason: 'budget_economic_75_info_dropped' };
-    }
-    if (budget.level === 'survival_90' && (severity === 'info' || severity === 'warning')) {
-      return { accepted: false, reason: 'budget_survival_90_low_sev_dropped' };
-    }
 
     const cleanMeta: Record<string, string | number | boolean | null> = {};
     const diagnosticCode = errInput.diagnosticCode
@@ -200,7 +211,7 @@ export class IngestBrowserTelemetryUseCase {
       normalizedMessage,
       sanitizedMessage,
       sanitizedStack: errInput.stack
-        ? PrivacySanitizer.sanitizeDiagnosticText(errInput.stack, 3000)
+        ? PrivacySanitizer.sanitizeDiagnosticText(errInput.stack, 1500)
         : null,
       routePath: sanitizedRoute.routePath,
       browserAgentSummary: uaSummary,
@@ -211,8 +222,61 @@ export class IngestBrowserTelemetryUseCase {
       occurredAt: new Date().toISOString(),
     };
 
+    const errDedupHash = PrivacySanitizer.computeEventDedupHash({
+      visitorDayHmac,
+      serviceSlug: params.payload.service,
+      kind: 'browser_error',
+      routePath: fingerprint,
+      bucketSeconds: 60,
+    });
+
+    const skipErrQueue = this.buffer.backendKind !== 'upstash_redis' && Boolean(this.fallbackStorage);
+    const errIngestRes = await this.buffer.ingestCollectEventAtomic({
+      rateLimitKey,
+      maxRateCount: 120,
+      rateWindowSeconds: 60,
+      dedupHash: errDedupHash,
+      dedupTtlSeconds: 60,
+      event: errorPayload,
+      skipEnqueue: skipErrQueue,
+    });
+
+    if (errIngestRes.status === 'rate_limited') {
+      return { accepted: false, reason: 'rate_limited' };
+    }
+    if (errIngestRes.status === 'deduplicated') {
+      return { accepted: true, reason: 'deduplicated', buffered: true };
+    }
+
+    const errBudget = BudgetGuardService.evaluateBudget({
+      counters: errIngestRes.counters,
+      storageEstimateMb: null,
+      resendEmailsToday: 0,
+      settings: {
+        id: 'global',
+        alertRecipients: [],
+        cooldownMinutes: 60,
+        dailyEmailBudget: 25,
+        httpLatencyWarnMs: 1500,
+        httpLatencyCritMs: 4000,
+        dbLatencyWarnMs: 800,
+        dbLatencyCritMs: 2500,
+        schedulerStaleMinutes: 70,
+        rawRetentionDays: 30,
+        weeklyReportEnabled: true,
+        updatedAt: utcDate,
+      },
+      bufferBackend: this.buffer.backendKind,
+    });
+
+    if (errBudget.level === 'economic_75' && severity === 'info') {
+      return { accepted: false, reason: 'budget_economic_75_info_dropped' };
+    }
+    if (errBudget.level === 'survival_90' && (severity === 'info' || severity === 'warning')) {
+      return { accepted: false, reason: 'budget_survival_90_low_sev_dropped' };
+    }
+
     if (this.buffer.backendKind === 'upstash_redis' || !this.fallbackStorage) {
-      await this.buffer.enqueueCollectEvent(errorPayload);
       return { accepted: true, buffered: true };
     }
 

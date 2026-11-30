@@ -232,6 +232,12 @@ export interface MonthlyBufferCounters {
   neonWakeupsEstimate: number;
 }
 
+export interface AtomicCollectIngestResult {
+  status: 'enqueued' | 'rate_limited' | 'deduplicated';
+  retryAfterSeconds?: number;
+  counters: MonthlyBufferCounters;
+}
+
 export interface ITelemetryBufferPort {
   readonly backendKind: 'upstash_redis' | 'memory_fallback';
   isAvailable(): boolean;
@@ -240,6 +246,16 @@ export interface ITelemetryBufferPort {
     maxCount: number,
     windowSeconds: number
   ): Promise<{ allowed: boolean; remaining: number; retryAfterSeconds: number }>;
+  ingestCollectEventAtomic(params: {
+    rateLimitKey: string;
+    maxRateCount: number;
+    rateWindowSeconds: number;
+    dedupHash: string;
+    dedupTtlSeconds: number;
+    event: BufferedCollectEvent;
+    skipEnqueue?: boolean;
+  }): Promise<AtomicCollectIngestResult>;
+  consumeReplayNonce(nonceHash: string, ttlSeconds: number): Promise<boolean>;
   enqueueCollectEvent(event: BufferedCollectEvent): Promise<void>;
   drainCollectEvents(maxBatch?: number): Promise<BufferedCollectEvent[]>;
   setWatchdogHeartbeat(epochSeconds: number, ttlSeconds?: number): Promise<void>;

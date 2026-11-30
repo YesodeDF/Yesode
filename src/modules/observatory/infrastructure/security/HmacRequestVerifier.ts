@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import type { ServiceSlug } from '../../domain/entities/ObservatoryTypes.ts';
-import type { IObservatoryStoragePort } from '../../domain/ObservatoryPorts.ts';
+import type { IObservatoryStoragePort, ITelemetryBufferPort } from '../../domain/ObservatoryPorts.ts';
 
 export class HmacRequestVerifier {
   private static readonly MAX_SKEW_SECONDS = 300;
@@ -98,6 +98,7 @@ export class HmacRequestVerifier {
 
   public static async verifyAndConsumeNonce(params: {
     storage: IObservatoryStoragePort;
+    buffer?: ITelemetryBufferPort;
     serviceSlug: ServiceSlug;
     timestampHeader: string;
     nonceHeader: string;
@@ -121,10 +122,19 @@ export class HmacRequestVerifier {
       return { ok: false, reason: sigCheck.reason };
     }
 
-    const nonceAccepted = await params.storage.consumeReplayNonce(
-      `nonce:${params.serviceSlug}:${params.nonceHeader}`,
-      HmacRequestVerifier.NONCE_TTL_SECONDS
-    );
+    const nonceHash = crypto
+      .createHash('sha256')
+      .update(`${params.serviceSlug}:${params.nonceHeader}`)
+      .digest('hex')
+      .slice(0, 32);
+
+    const nonceAccepted =
+      params.buffer && params.buffer.backendKind === 'upstash_redis'
+        ? await params.buffer.consumeReplayNonce(nonceHash, HmacRequestVerifier.NONCE_TTL_SECONDS)
+        : await params.storage.consumeReplayNonce(
+            `nonce:${nonceHash}`,
+            HmacRequestVerifier.NONCE_TTL_SECONDS
+          );
 
     if (!nonceAccepted) {
       return { ok: false, reason: 'replay_detected' };

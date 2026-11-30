@@ -1,5 +1,6 @@
 import { Redis } from '@upstash/redis';
 import type {
+  AtomicCollectIngestResult,
   BufferedCollectEvent,
   ITelemetryBufferPort,
   MonthlyBufferCounters,
@@ -7,12 +8,14 @@ import type {
 
 /**
  * Upstash Redis REST adapter powered by @upstash/redis (zero TCP connections, 0 Neon CU-h).
- * Uses pipeline batching to minimize free-tier command consumption (500k cmds/month).
+ * Uses pipeline batching + 30s counter cache to minimize free-tier command consumption (500k cmds/month).
  */
 export class UpstashRestBufferAdapter implements ITelemetryBufferPort {
   public readonly backendKind = 'upstash_redis' as const;
   private readonly redis: Redis;
   private readonly configured: boolean;
+  private cachedCounters: { value: MonthlyBufferCounters; expiresAtMs: number } | null = null;
+  private enqueueCount = 0;
 
   constructor(restUrl: string, restToken: string) {
     const url = restUrl.trim().replace(/\/+$/, '');
@@ -60,6 +63,102 @@ export class UpstashRestBufferAdapter implements ITelemetryBufferPort {
     pipe.hincrby(`obs:metrics:${monthKey}`, 'collectEvents', 1);
     pipe.hincrby(`obs:metrics:${monthKey}`, 'upstashCommands', 4);
     await pipe.exec();
+  }
+
+  public async ingestCollectEventAtomic(params: {
+    rateLimitKey: string;
+    maxRateCount: number;
+    rateWindowSeconds: number;
+    dedupHash: string;
+    dedupTtlSeconds: number;
+    event: BufferedCollectEvent;
+    skipEnqueue?: boolean;
+  }): Promise<AtomicCollectIngestResult> {
+    const monthKey = this.currentMonthKey();
+    const rlKey = `obs:rl:${params.rateLimitKey}`;
+    const dedupKey = `obs:dedup:${params.dedupHash}`;
+
+    const nowMs = Date.now();
+    const needCountersFetch =
+      !this.cachedCounters ||
+      this.cachedCounters.expiresAtMs < nowMs ||
+      this.cachedCounters.value.monthKey !== monthKey;
+
+    const pipe1 = this.redis.pipeline();
+    pipe1.incr(rlKey);
+    pipe1.expire(rlKey, params.rateWindowSeconds, 'NX');
+    pipe1.set(dedupKey, '1', { ex: params.dedupTtlSeconds, nx: true });
+    if (needCountersFetch) {
+      pipe1.hgetall<Record<string, string | number>>(`obs:metrics:${monthKey}`);
+    }
+
+    const res1 = await pipe1.exec<[number, number, string | null, Record<string, string | number>?]>();
+    const counter = Number(res1[0] || 1);
+    const dedupOk = res1[2] === 'OK';
+
+    if (needCountersFetch) {
+      const map = res1[3] || {};
+      this.cachedCounters = {
+        value: {
+          monthKey,
+          upstashCommands: Number(map.upstashCommands || 0),
+          collectEvents: Number(map.collectEvents || 0),
+          cronRuns: Number(map.cronRuns || 0),
+          neonWakeupsEstimate: Number(map.neonWakeupsEstimate || 0),
+        },
+        expiresAtMs: nowMs + 30_000,
+      };
+    }
+
+    const counters = this.cachedCounters!.value;
+
+    if (counter > params.maxRateCount) {
+      return {
+        status: 'rate_limited',
+        retryAfterSeconds: params.rateWindowSeconds,
+        counters,
+      };
+    }
+
+    if (!dedupOk) {
+      return {
+        status: 'deduplicated',
+        counters,
+      };
+    }
+
+    if (params.skipEnqueue) {
+      return {
+        status: 'enqueued',
+        counters,
+      };
+    }
+
+    this.enqueueCount += 1;
+    const pipe2 = this.redis.pipeline();
+    pipe2.lpush('obs:ingest_queue', JSON.stringify(params.event));
+    if (this.enqueueCount % 10 === 1) {
+      pipe2.ltrim('obs:ingest_queue', 0, 4999);
+    }
+    pipe2.hincrby(`obs:metrics:${monthKey}`, 'collectEvents', 1);
+    pipe2.hincrby(`obs:metrics:${monthKey}`, 'upstashCommands', needCountersFetch ? 7 : 6);
+    await pipe2.exec();
+
+    counters.collectEvents += 1;
+    counters.upstashCommands += needCountersFetch ? 7 : 6;
+
+    return {
+      status: 'enqueued',
+      counters,
+    };
+  }
+
+  public async consumeReplayNonce(nonceHash: string, ttlSeconds: number): Promise<boolean> {
+    const res = await this.redis.set(`obs:nonce:${nonceHash}`, '1', {
+      ex: ttlSeconds,
+      nx: true,
+    });
+    return res === 'OK';
   }
 
   public async drainCollectEvents(maxBatch = 500): Promise<BufferedCollectEvent[]> {

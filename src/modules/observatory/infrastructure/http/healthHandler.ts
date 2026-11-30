@@ -122,8 +122,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
+    const buffer = getTelemetryBuffer();
     const auth = await HmacRequestVerifier.verifyAndConsumeNonce({
       storage,
+      buffer,
       serviceSlug: 'yesode',
       timestampHeader: String(req.headers['x-observatory-timestamp'] || ''),
       nonceHeader: String(req.headers['x-observatory-nonce'] || ''),

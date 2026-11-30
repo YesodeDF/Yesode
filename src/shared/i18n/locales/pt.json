@@ -1228,5 +1228,207 @@
       "setupTokenLabel": "Token de Setup",
       "setupTokenPlaceholder": "Token de setup inicial (OBSERVATORY_SETUP_TOKEN)"
     }
+  },
+  "service_pages": {
+    "common": {
+      "signals_eyebrow": "Diagnóstico e Aderência",
+      "when_needed": "Sinais Operacionais",
+      "fit_title": "Para quem é",
+      "not_fit_title": "Quando não começar por aqui",
+      "approach_eyebrow": "Modelo de Execução",
+      "deliverables_title": "Entregáveis Concretos",
+      "tradeoffs_title": "Trade-offs e Riscos Gerenciados",
+      "faq_title": "Perguntas Frequentes",
+      "related_title": "Serviços Relacionados"
+    },
+    "modernization": {
+      "breadcrumb": "Modernização de Sistemas",
+      "badge": "Modernização Enterprise",
+      "service_type": "Modernização de sistemas legados",
+      "seo_title": "Modernização de Sistemas Legados | Yesode",
+      "seo_desc": "Modernização incremental de sistemas legados com Strangler Fig, arquitetura modular e migração segura sem parar a operação.",
+      "h1": "Modernize sistemas legados sem interromper a operação.",
+      "subtitle": "Desacople monólitos frágeis, elimine gargalos de deploy e migre cargas críticas de forma incremental com observabilidade completa.",
+      "cta_primary": "Avaliar sistema legado",
+      "signals_title": "Quando a modernização incremental se torna urgente",
+      "signals": [
+        "Cada release exige coordenação manual e traz risco de quebrar módulos críticos",
+        "Latência p95 elevada ou travamentos de banco em horário comercial",
+        "Regras de negócio essenciais presas em código sem testes e com alto risco de dependência"
+      ],
+      "fit_for": [
+        "Operações com ERP, faturamento, logística ou portais críticos em produção",
+        "Times que precisam de entregas previsíveis sem reescrita big-bang arriscada"
+      ],
+      "not_fit_for": [
+        "Protótipos iniciais que podem ser substituídos em uma única sprint",
+        "Fluxos genéricos atendidos integralmente por SaaS de prateleira"
+      ],
+      "approach_title": "Como executamos sem reescrita big-bang",
+      "steps": [
+        {
+          "title": "1. Descoberta de Fronteiras",
+          "desc": "Mapeamos domínios, acoplamentos de banco e gargalos reais em produção."
+        },
+        {
+          "title": "2. Roteamento Strangler Fig",
+          "desc": "Extraímos módulos prioritários atrás de gateways e feature flags com rollback seguro."
+        },
+        {
+          "title": "3. Dados e Observabilidade",
+          "desc": "Sincronização controlada, suítes de regressão automatizadas e tracing OpenTelemetry."
+        }
+      ],
+      "deliverables": [
+        "Blueprint da arquitetura-alvo e mapa de fronteiras de domínio",
+        "Roadmap de migração incremental priorizado por risco de negócio",
+        "Serviços em produção com CI/CD, testes e observabilidade"
+      ],
+      "tradeoffs": [
+        "Períodos de coexistência exigem sincronização disciplinada de dados e versionamento de schema",
+        "Extração incremental demanda governança contínua em vez de uma única data de virada"
+      ],
+      "faqs": [
+        {
+          "q": "Precisamos reescrever tudo do zero?",
+          "a": "Raramente. Isolamos os gargalos críticos via Strangler Fig para que a empresa continue operando enquanto módulos antigos são aposentados com segurança."
+        },
+        {
+          "q": "Como evitam divergência de dados durante a migração?",
+          "a": "Usamos contratos idempotentes, rotinas de reconciliação e leituras em sombra antes da virada de tráfego."
+        }
+      ],
+      "keywords": [
+        "modernização de sistemas legados",
+        "arquitetura strangler fig",
+        "consultoria de engenharia de software"
+      ]
+    },
+    "integration": {
+      "breadcrumb": "Integração ERP e CRM",
+      "badge": "Integração de Sistemas",
+      "service_type": "Integração de sistemas ERP e CRM",
+      "seo_title": "Integração de Sistemas ERP e CRM | Yesode",
+      "seo_desc": "APIs resilientes, webhooks e pipelines assíncronos conectando ERPs, CRMs, faturamento e portais operacionais sem retrabalho.",
+      "h1": "Integre ERP, CRM e operação sem retrabalho manual.",
+      "subtitle": "Substitua planilhas e cronjobs frágeis por APIs idempotentes, filas de eventos e reconciliação auditável.",
+      "cta_primary": "Mapear integrações",
+      "signals_title": "Sinais de que suas integrações estão custando margem",
+      "signals": [
+        "Equipes redigitando pedidos, notas fiscais ou estoque entre ERP, CRM e planilhas",
+        "Falhas silenciosas de webhook ou registros duplicados em picos de volume",
+        "Divergência de estoque ou financeiro entre time comercial e operação"
+      ],
+      "fit_for": [
+        "Empresas integrando ERPs (SAP, TOTVS, Oracle, Omie) com CRMs, e-commerce ou portais próprios",
+        "Operações que exigem rastreabilidade, retentativas e tratamento de dead-letter"
+      ],
+      "not_fit_for": [
+        "Automações pessoais simples resolvidas com conectores básicos no-code",
+        "Sistemas sem acesso a API, banco de dados ou exportação estruturada"
+      ],
+      "approach_title": "Engenharia de integração resiliente",
+      "steps": [
+        {
+          "title": "1. Auditoria de Contratos",
+          "desc": "Definimos fonte da verdade, limites de taxa e modos de falha de cada plataforma."
+        },
+        {
+          "title": "2. Middleware Idempotente",
+          "desc": "Implementamos filas, chaves de deduplicação e validação estrita de schema."
+        },
+        {
+          "title": "3. Reconciliação e Alertas",
+          "desc": "Detecção automática de divergências, políticas de retry e alertas operacionais."
+        }
+      ],
+      "deliverables": [
+        "Contratos canônicos de dados e matriz de fonte da verdade",
+        "APIs de integração idempotentes e workers assíncronos",
+        "Painel de falhas (dead-letter) e rotinas de reconciliação"
+      ],
+      "tradeoffs": [
+        "ERPs legados impõem limites rígidos de requisições, exigindo controle de fila e throttling",
+        "Consistência eventual requer estados explícitos na interface e regras de reconciliação"
+      ],
+      "faqs": [
+        {
+          "q": "É possível integrar ERPs antigos sem webhooks modernos?",
+          "a": "Sim. Combinamos polling controlado com hash de mudança ou CDC quando há acesso autorizado ao banco."
+        },
+        {
+          "q": "Como vocês evitam registros duplicados?",
+          "a": "Toda operação de escrita usa chaves determinísticas de idempotência e controle transacional de estado."
+        }
+      ],
+      "keywords": [
+        "integração ERP e CRM",
+        "integração de sistemas corporativos",
+        "APIs empresariais"
+      ]
+    },
+    "automation": {
+      "breadcrumb": "Automação com IA",
+      "badge": "IA Aplicada e Workflows",
+      "service_type": "Automação de processos com inteligência artificial",
+      "seo_title": "Automação de Processos com IA | Yesode",
+      "seo_desc": "Workflows estruturados e agentes de IA supervisionados integrados aos sistemas da sua empresa com guardrails e trilha de auditoria.",
+      "h1": "Automatize gargalos operacionais com workflows determinísticos e IA aplicada.",
+      "subtitle": "Una regras previsíveis com triagem, extração e roteamento por IA—com supervisão humana onde a precisão é crítica.",
+      "cta_primary": "Diagnosticar processo",
+      "signals_title": "Onde IA aplicada e automação geram retorno mensurável",
+      "signals": [
+        "Alto volume de triagem de documentos, e-mails, chamados ou extração de dados",
+        "Equipes gastando horas em conferência repetitiva entre ferramentas internas",
+        "Necessidade de trilha de auditoria, limiares de confiança e aprovação humana"
+      ],
+      "fit_for": [
+        "Operações B2B com fluxos repetitivos de múltiplas etapas e regras claras",
+        "Empresas buscando redução de tempo de ciclo com governança de dados"
+      ],
+      "not_fit_for": [
+        "Casos 100% autônomos sem tolerância a revisão humana em entradas ambíguas",
+        "Processos sem regras de negócio minimamente definidas"
+      ],
+      "approach_title": "Automação guiada por engenharia",
+      "steps": [
+        {
+          "title": "1. Auditoria do Fluxo",
+          "desc": "Separamos regras determinísticas das etapas que realmente precisam de raciocínio de IA."
+        },
+        {
+          "title": "2. Guardrails e Integração",
+          "desc": "Aplicamos schemas JSON estritos, sanitização de PII e hooks diretos nas APIs internas."
+        },
+        {
+          "title": "3. Avaliação e Supervisão",
+          "desc": "Medimos precisão, latência e custo de tokens com filas de aprovação humana."
+        }
+      ],
+      "deliverables": [
+        "Arquitetura separando código determinístico de etapas com IA",
+        "Automação em produção integrada ao seu CRM, ERP ou portal",
+        "Suíte de avaliação, controle de custo e logs de auditoria"
+      ],
+      "tradeoffs": [
+        "Etapas com LLM adicionam latência e custo variável em comparação a regras determinísticas",
+        "Fluxos sensíveis exigem limiares de aprovação humana antes de gravações críticas"
+      ],
+      "faqs": [
+        {
+          "q": "Quando usar automação tradicional em vez de agente de IA?",
+          "a": "Usamos código determinístico para regras fixas e cálculos, reservando a IA para entradas não estruturadas como documentos e e-mails."
+        },
+        {
+          "q": "Como controlam alucinações e privacidade?",
+          "a": "Com schemas JSON estritos, contexto ancorado, sanitização de dados sensíveis e aprovação humana em ações críticas."
+        }
+      ],
+      "keywords": [
+        "automação de processos com IA",
+        "agentes de IA empresarial",
+        "automação empresarial"
+      ]
+    }
   }
 }

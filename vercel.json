@@ -60,6 +60,16 @@
       "source": "/en/tools/media-downloader",
       "destination": "/en/tools/youtube-social-video-downloader",
       "permanent": true
+    },
+    {
+      "source": "/home",
+      "destination": "/pt",
+      "permanent": true
+    },
+    {
+      "source": "/home/",
+      "destination": "/pt",
+      "permanent": true
     }
   ],
   "rewrites": [

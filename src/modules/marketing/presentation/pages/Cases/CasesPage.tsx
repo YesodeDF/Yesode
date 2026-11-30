@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FileCode2, ArrowRight, ArrowLeft } from 'lucide-react';
 import { SeoHead } from '@shared/components/SeoHead.tsx';
 import { LeadCaptureSection } from '@modules/leads/presentation/LeadCaptureSection.tsx';
 import { scrollToSection } from '@shared/utils/scrollToSection';
+import { trackEvent } from '@shared/utils/analytics';
 import {
   BASE_URL,
   getLocaleCode,
@@ -41,6 +42,10 @@ export const CasesPage: React.FC = () => {
   const { lang: rawLang = 'pt' } = useParams<{ lang: string }>();
   const lang = normalizeLang(rawLang);
   const canonical = `${BASE_URL}${getStrategicPath(lang, 'cases')}`;
+
+  useEffect(() => {
+    trackEvent('case_study_view', { case_id: 'cases_hub', language: lang });
+  }, [lang]);
 
   const studies = t('cases_page.studies', { returnObjects: true }) as CaseStudyDetail[];
   const insights = t('cases_page.insights', { returnObjects: true }) as TechnicalInsight[];

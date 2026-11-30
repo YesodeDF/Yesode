@@ -1,6 +1,7 @@
 export type SupportedLang = 'pt' | 'en' | 'es';
 export type ToolTab = 'qr' | 'media' | 'sticker';
 export type StrategicPage = 'enterprise' | 'business' | 'cases';
+export type ServiceSlug = 'modernization' | 'integration' | 'automation';
 
 export const BASE_URL = 'https://yesode.com';
 export const DEFAULT_LANG: SupportedLang = 'pt';
@@ -61,6 +62,30 @@ export const STRATEGIC_SLUGS: Record<StrategicPage, Record<SupportedLang, string
   },
 };
 
+export const SERVICE_HUB_SEGMENTS: Record<SupportedLang, string> = {
+  pt: 'servicos',
+  en: 'services',
+  es: 'servicios',
+};
+
+export const SERVICE_SLUGS: Record<ServiceSlug, Record<SupportedLang, string>> = {
+  modernization: {
+    pt: 'modernizacao-de-sistemas',
+    en: 'legacy-modernization',
+    es: 'modernizacion-de-sistemas',
+  },
+  integration: {
+    pt: 'integracao-erp-crm',
+    en: 'erp-crm-integration',
+    es: 'integracion-erp-crm',
+  },
+  automation: {
+    pt: 'automacao-processos-ia',
+    en: 'ai-process-automation',
+    es: 'automatizacion-procesos-ia',
+  },
+};
+
 export function normalizeLang(lang?: string): SupportedLang {
   if (lang === 'en' || lang === 'es' || lang === 'pt') return lang;
   return DEFAULT_LANG;
@@ -80,6 +105,20 @@ export function getToolPath(lang: SupportedLang, tab?: ToolTab): string {
 
 export function getStrategicPath(lang: SupportedLang, page: StrategicPage): string {
   return `/${lang}/${STRATEGIC_SLUGS[page][lang]}`;
+}
+
+export function getServicePath(lang: SupportedLang, service: ServiceSlug): string {
+  return `/${lang}/${SERVICE_HUB_SEGMENTS[lang]}/${SERVICE_SLUGS[service][lang]}`;
+}
+
+export function getServiceFromPathname(pathname: string): ServiceSlug | null {
+  const normalized = pathname.toLowerCase();
+  for (const slug of ['modernization', 'integration', 'automation'] as ServiceSlug[]) {
+    if (Object.values(SERVICE_SLUGS[slug]).some((seg) => normalized.includes(seg))) {
+      return slug;
+    }
+  }
+  return null;
 }
 
 export function getLegalPath(lang: SupportedLang, type: 'privacy' | 'terms'): string {
@@ -147,6 +186,10 @@ export function getStrategicAlternates(page: StrategicPage): AlternateLink[] {
   return withPtBrAndDefault((l) => getStrategicPath(l, page));
 }
 
+export function getServiceAlternates(service: ServiceSlug): AlternateLink[] {
+  return withPtBrAndDefault((l) => getServicePath(l, service));
+}
+
 /**
  * Translates any localized route pathname to its equivalent in `targetLang`.
  */
@@ -174,6 +217,14 @@ export function translateRoutePath(pathname: string, targetLang: SupportedLang):
     }
     const tab = getTabFromPathname(clean);
     return getToolPath(targetLang, tab);
+  }
+
+  // Check Service routes
+  if (Object.values(SERVICE_HUB_SEGMENTS).includes(first)) {
+    const svc = getServiceFromPathname(clean);
+    if (svc) {
+      return getServicePath(targetLang, svc);
+    }
   }
 
   // Check Legal routes

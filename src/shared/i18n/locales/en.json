@@ -1228,5 +1228,207 @@
       "setupTokenLabel": "Setup Token",
       "setupTokenPlaceholder": "Initial setup token (OBSERVATORY_SETUP_TOKEN)"
     }
+  },
+  "service_pages": {
+    "common": {
+      "signals_eyebrow": "Diagnostic & Fit",
+      "when_needed": "Operational Signals",
+      "fit_title": "Who this is for",
+      "not_fit_title": "When not to start here",
+      "approach_eyebrow": "Execution Model",
+      "deliverables_title": "Concrete Deliverables",
+      "tradeoffs_title": "Trade-offs & Risks Managed",
+      "faq_title": "Frequently Asked Questions",
+      "related_title": "Related Engineering Services"
+    },
+    "modernization": {
+      "breadcrumb": "Legacy Modernization",
+      "badge": "Enterprise Modernization",
+      "service_type": "Legacy software modernization",
+      "seo_title": "Legacy Software Modernization | Yesode",
+      "seo_desc": "Incremental legacy modernization using Strangler Fig, modular architecture, and zero-downtime data migration for critical corporate operations.",
+      "h1": "Modernize legacy systems without stopping operations.",
+      "subtitle": "Decouple brittle monoliths, eliminate deployment bottlenecks, and migrate critical workloads incrementally with full observability.",
+      "cta_primary": "Request legacy assessment",
+      "signals_title": "When incremental modernization becomes urgent",
+      "signals": [
+        "Every release requires manual coordination and risks breaking unrelated modules",
+        "High p95 latency or database locks during business hours",
+        "Key business rules trapped in undocumented code with high turnover risk"
+      ],
+      "fit_for": [
+        "Operations running critical ERP, billing, logistics, or portal workloads",
+        "Teams needing predictable releases without a risky big-bang rewrite"
+      ],
+      "not_fit_for": [
+        "Early-stage prototypes that can be replaced in a single sprint",
+        "Off-the-shelf SaaS workflows with zero custom domain logic"
+      ],
+      "approach_title": "How we execute without big-bang rewrites",
+      "steps": [
+        {
+          "title": "1. Boundary Discovery",
+          "desc": "Map domain boundaries, database couplings, and latency bottlenecks in production."
+        },
+        {
+          "title": "2. Strangler Fig Routing",
+          "desc": "Extract high-value modules behind API gateways and feature flags with rollback safety."
+        },
+        {
+          "title": "3. Data & Observability",
+          "desc": "Dual-write/CDC synchronization, automated regression suites, and OpenTelemetry tracing."
+        }
+      ],
+      "deliverables": [
+        "Target architecture blueprint and domain boundary map",
+        "Incremental migration roadmap prioritized by business risk",
+        "Production-ready services with CI/CD, tests, and observability"
+      ],
+      "tradeoffs": [
+        "Dual-running periods require disciplined data synchronization and schema versioning",
+        "Incremental extraction takes staged governance rather than a single cutover date"
+      ],
+      "faqs": [
+        {
+          "q": "Do we need to rewrite everything from scratch?",
+          "a": "Rarely. We isolate critical bottlenecks first via Strangler Fig so the business keeps operating while old modules are retired safely."
+        },
+        {
+          "q": "How do you prevent data divergence during migration?",
+          "a": "We use idempotent contracts, reconciliation checks, and controlled shadow reads before switching traffic."
+        }
+      ],
+      "keywords": [
+        "legacy system modernization",
+        "strangler fig architecture",
+        "enterprise software modernization"
+      ]
+    },
+    "integration": {
+      "breadcrumb": "ERP & CRM Integration",
+      "badge": "Systems Integration",
+      "service_type": "Enterprise ERP and CRM integration",
+      "seo_title": "ERP & CRM Systems Integration | Yesode",
+      "seo_desc": "Resilient APIs, webhooks, and event-driven integration connecting ERPs, CRMs, billing, and custom operational portals.",
+      "h1": "Connect ERP, CRM, and operations with zero manual rework.",
+      "subtitle": "Replace fragile spreadsheets and brittle cronjobs with idempotent APIs, event pipelines, and full reconciliation.",
+      "cta_primary": "Map your integrations",
+      "signals_title": "Signs your integration layer is costing margin",
+      "signals": [
+        "Teams re-entering orders, invoices, or inventory across ERP, CRM, and spreadsheets",
+        "Silent webhook failures or duplicate records during peak volume",
+        "Delayed stock or financial visibility between commercial and operational teams"
+      ],
+      "fit_for": [
+        "Companies integrating ERPs (SAP, TOTVS, Oracle, Omie) with CRMs, e-commerce, or custom portals",
+        "Operations requiring auditability, retries, and dead-letter handling"
+      ],
+      "not_fit_for": [
+        "Simple one-off personal automations solvable with a basic no-code zap",
+        "Systems without API, database, or export access"
+      ],
+      "approach_title": "Resilient integration engineering",
+      "steps": [
+        {
+          "title": "1. Contract & Flow Audit",
+          "desc": "Map source-of-truth rules, rate limits, and failure modes across each system."
+        },
+        {
+          "title": "2. Idempotent Middleware",
+          "desc": "Build queued workers, deduplication keys, and schema validation."
+        },
+        {
+          "title": "3. Reconciliation & Alerts",
+          "desc": "Automated drift detection, retry policies, and real-time operational alerts."
+        }
+      ],
+      "deliverables": [
+        "Canonical data contracts and source-of-truth matrix",
+        "Idempotent integration APIs and asynchronous workers",
+        "Dead-letter dashboards and reconciliation jobs"
+      ],
+      "tradeoffs": [
+        "Legacy ERPs often impose strict rate limits requiring queue throttling",
+        "Eventual consistency requires explicit UI states and reconciliation rules"
+      ],
+      "faqs": [
+        {
+          "q": "Can you integrate legacy ERPs without modern webhooks?",
+          "a": "Yes. We combine scheduled polling with change-detection hashes or CDC where database access is permitted."
+        },
+        {
+          "q": "How are duplicate events prevented?",
+          "a": "Every write operation uses deterministic idempotency keys and transactional state tracking."
+        }
+      ],
+      "keywords": [
+        "ERP CRM integration",
+        "enterprise API integration",
+        "system integration consultancy"
+      ]
+    },
+    "automation": {
+      "breadcrumb": "AI Process Automation",
+      "badge": "Applied AI & Workflows",
+      "service_type": "Business process automation with AI",
+      "seo_title": "Business Process Automation & Applied AI | Yesode",
+      "seo_desc": "Practical workflow automation and supervised AI agents integrated into real corporate systems with guardrails and audit trails.",
+      "h1": "Automate operational bottlenecks with deterministic workflows and applied AI.",
+      "subtitle": "Combine structured workflows with supervised AI extraction, triage, and routing—with human-in-the-loop controls where accuracy matters.",
+      "cta_primary": "Diagnose your workflow",
+      "signals_title": "Where applied AI and automation deliver measurable value",
+      "signals": [
+        "High-volume document triage, email/ticket routing, or structured data extraction",
+        "Operational teams spending hours on repetitive validation across internal tools",
+        "Need for audit logs, confidence thresholds, and human approval gates"
+      ],
+      "fit_for": [
+        "B2B operations with repeatable multi-step workflows and clear business rules",
+        "Teams wanting measurable cycle-time reduction with strict data governance"
+      ],
+      "not_fit_for": [
+        "Autonomous AI use cases with zero tolerance for review on ambiguous inputs",
+        "Processes whose underlying business rules are undefined"
+      ],
+      "approach_title": "Engineering-first automation",
+      "steps": [
+        {
+          "title": "1. Process Bottleneck Audit",
+          "desc": "Separate deterministic rules from steps that genuinely benefit from LLM/AI reasoning."
+        },
+        {
+          "title": "2. Guardrails & Integration",
+          "desc": "Implement structured outputs, schema validation, PII redaction, and API hooks."
+        },
+        {
+          "title": "3. Evaluation & Human Review",
+          "desc": "Measure precision/recall, latency, and token cost with human escalation queues."
+        }
+      ],
+      "deliverables": [
+        "Workflow architecture separating deterministic code from AI steps",
+        "Production automation integrated with your CRM, ERP, or internal portal",
+        "Evaluation harness, cost guardrails, and audit logging"
+      ],
+      "tradeoffs": [
+        "LLM steps introduce latency and variable cost compared to deterministic rules",
+        "Sensitive workflows require human-in-the-loop thresholds before write actions"
+      ],
+      "faqs": [
+        {
+          "q": "When do you use traditional automation vs an AI agent?",
+          "a": "We use deterministic code for fixed rules and calculations, and reserve AI for unstructured inputs like documents, emails, and classification."
+        },
+        {
+          "q": "How do you control hallucinations and data privacy?",
+          "a": "Through strict JSON schemas, grounded retrieval, PII sanitization, and mandatory approval gates for critical writes."
+        }
+      ],
+      "keywords": [
+        "AI business process automation",
+        "applied AI engineering",
+        "enterprise workflow automation"
+      ]
+    }
   }
 }

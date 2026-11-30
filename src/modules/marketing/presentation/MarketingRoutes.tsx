@@ -18,6 +18,7 @@ import { TermsOfUse } from './pages/Legal/TermsOfUse';
 import { EnterprisePage } from './pages/Enterprise/EnterprisePage';
 import { BusinessPage } from './pages/Business/BusinessPage';
 import { CasesPage } from './pages/Cases/CasesPage';
+import { ServicePage } from './pages/Services/ServicePage';
 import { FreeToolsPage } from '@modules/free-tools/presentation/FreeToolsPage';
 import { SeoHead } from '@shared/components/SeoHead.tsx';
 import {
@@ -34,7 +35,6 @@ const HomePage: React.FC = () => {
   const lang = normalizeLang(rawLang);
   const canonical = `${BASE_URL}/${lang}`;
 
-  const faqItems = t('faq.items', { returnObjects: true }) as Array<{ q: string; a: string }>;
   const pillarItems = t('pillars.items', { returnObjects: true }) as Array<{
     title: string;
     semantic?: string;
@@ -82,21 +82,6 @@ const HomePage: React.FC = () => {
       ],
     },
   ];
-
-  if (Array.isArray(faqItems) && faqItems.length > 0) {
-    jsonLd.push({
-      '@type': 'FAQPage',
-      inLanguage: lang,
-      mainEntity: faqItems.map((item) => ({
-        '@type': 'Question',
-        name: item.q,
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: item.a,
-        },
-      })),
-    });
-  }
 
   return (
     <>
@@ -173,6 +158,17 @@ const LanguageLayout: React.FC = () => {
           <Route path="/case-studies" element={<CasesPage />} />
           <Route path="/casos-de-estudio" element={<CasesPage />} />
 
+          {/* Dedicated B2B Service Pages */}
+          <Route path="/servicos/modernizacao-de-sistemas" element={<ServicePage serviceSlug="modernization" />} />
+          <Route path="/servicos/integracao-erp-crm" element={<ServicePage serviceSlug="integration" />} />
+          <Route path="/servicos/automacao-processos-ia" element={<ServicePage serviceSlug="automation" />} />
+          <Route path="/services/legacy-modernization" element={<ServicePage serviceSlug="modernization" />} />
+          <Route path="/services/erp-crm-integration" element={<ServicePage serviceSlug="integration" />} />
+          <Route path="/services/ai-process-automation" element={<ServicePage serviceSlug="automation" />} />
+          <Route path="/servicios/modernizacion-de-sistemas" element={<ServicePage serviceSlug="modernization" />} />
+          <Route path="/servicios/integracion-erp-crm" element={<ServicePage serviceSlug="integration" />} />
+          <Route path="/servicios/automatizacion-procesos-ia" element={<ServicePage serviceSlug="automation" />} />
+
           {/* Portuguese tools routes */}
           <Route path="/ferramentas" element={<FreeToolsPage />} />
           <Route path="/ferramentas/gerador-qr-code-pix" element={<FreeToolsPage />} />
@@ -209,6 +205,8 @@ const LanguageLayout: React.FC = () => {
 export const MarketingRoutes: React.FC = () => {
   return (
     <Routes>
+      <Route path="/home" element={<Navigate to="/pt" replace />} />
+      <Route path="/home/*" element={<Navigate to="/pt" replace />} />
       <Route path="/:lang/*" element={<LanguageLayout />} />
       <Route path="*" element={<LanguageLayout />} />
     </Routes>

@@ -142,21 +142,6 @@ export const FreeToolsPage: React.FC = () => {
     });
   }
 
-  if (Array.isArray(faqs) && faqs.length > 0) {
-    jsonLd.push({
-      '@type': 'FAQPage',
-      inLanguage: lang,
-      mainEntity: faqs.map((item) => ({
-        '@type': 'Question',
-        name: item.q,
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: item.a,
-        },
-      })),
-    });
-  }
-
   return (
     <div className="ys-free-tools-page">
       <SeoHead

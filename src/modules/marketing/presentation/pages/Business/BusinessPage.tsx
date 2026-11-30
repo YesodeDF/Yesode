@@ -82,21 +82,6 @@ export const BusinessPage: React.FC = () => {
     },
   ];
 
-  if (Array.isArray(faqs) && faqs.length > 0) {
-    jsonLd.push({
-      '@type': 'FAQPage',
-      inLanguage: lang,
-      mainEntity: faqs.map((f) => ({
-        '@type': 'Question',
-        name: f.q,
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: f.a,
-        },
-      })),
-    });
-  }
-
   return (
     <div className="ys-strategic-page">
       <SeoHead

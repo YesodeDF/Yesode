@@ -133,6 +133,105 @@
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://yesode.com/pt/servicos/modernizacao-de-sistemas</loc>
+    <lastmod>2026-11-30</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://yesode.com/pt/servicos/modernizacao-de-sistemas"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://yesode.com/pt/servicos/modernizacao-de-sistemas"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://yesode.com/en/services/legacy-modernization"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://yesode.com/es/servicios/modernizacion-de-sistemas"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://yesode.com/pt/servicos/modernizacao-de-sistemas"/>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://yesode.com/en/services/legacy-modernization</loc>
+    <lastmod>2026-11-30</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://yesode.com/pt/servicos/modernizacao-de-sistemas"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://yesode.com/pt/servicos/modernizacao-de-sistemas"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://yesode.com/en/services/legacy-modernization"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://yesode.com/es/servicios/modernizacion-de-sistemas"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://yesode.com/pt/servicos/modernizacao-de-sistemas"/>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://yesode.com/es/servicios/modernizacion-de-sistemas</loc>
+    <lastmod>2026-11-30</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://yesode.com/pt/servicos/modernizacao-de-sistemas"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://yesode.com/pt/servicos/modernizacao-de-sistemas"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://yesode.com/en/services/legacy-modernization"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://yesode.com/es/servicios/modernizacion-de-sistemas"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://yesode.com/pt/servicos/modernizacao-de-sistemas"/>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://yesode.com/pt/servicos/integracao-erp-crm</loc>
+    <lastmod>2026-11-30</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://yesode.com/pt/servicos/integracao-erp-crm"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://yesode.com/pt/servicos/integracao-erp-crm"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://yesode.com/en/services/erp-crm-integration"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://yesode.com/es/servicios/integracion-erp-crm"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://yesode.com/pt/servicos/integracao-erp-crm"/>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://yesode.com/en/services/erp-crm-integration</loc>
+    <lastmod>2026-11-30</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://yesode.com/pt/servicos/integracao-erp-crm"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://yesode.com/pt/servicos/integracao-erp-crm"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://yesode.com/en/services/erp-crm-integration"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://yesode.com/es/servicios/integracion-erp-crm"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://yesode.com/pt/servicos/integracao-erp-crm"/>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://yesode.com/es/servicios/integracion-erp-crm</loc>
+    <lastmod>2026-11-30</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://yesode.com/pt/servicos/integracao-erp-crm"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://yesode.com/pt/servicos/integracao-erp-crm"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://yesode.com/en/services/erp-crm-integration"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://yesode.com/es/servicios/integracion-erp-crm"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://yesode.com/pt/servicos/integracao-erp-crm"/>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://yesode.com/pt/servicos/automacao-processos-ia</loc>
+    <lastmod>2026-11-30</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://yesode.com/pt/servicos/automacao-processos-ia"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://yesode.com/pt/servicos/automacao-processos-ia"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://yesode.com/en/services/ai-process-automation"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://yesode.com/es/servicios/automatizacion-procesos-ia"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://yesode.com/pt/servicos/automacao-processos-ia"/>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://yesode.com/en/services/ai-process-automation</loc>
+    <lastmod>2026-11-30</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://yesode.com/pt/servicos/automacao-processos-ia"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://yesode.com/pt/servicos/automacao-processos-ia"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://yesode.com/en/services/ai-process-automation"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://yesode.com/es/servicios/automatizacion-procesos-ia"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://yesode.com/pt/servicos/automacao-processos-ia"/>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://yesode.com/es/servicios/automatizacion-procesos-ia</loc>
+    <lastmod>2026-11-30</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://yesode.com/pt/servicos/automacao-processos-ia"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://yesode.com/pt/servicos/automacao-processos-ia"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://yesode.com/en/services/ai-process-automation"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://yesode.com/es/servicios/automatizacion-procesos-ia"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://yesode.com/pt/servicos/automacao-processos-ia"/>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://yesode.com/pt/ferramentas</loc>
     <lastmod>2026-11-30</lastmod>
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://yesode.com/pt/ferramentas"/>

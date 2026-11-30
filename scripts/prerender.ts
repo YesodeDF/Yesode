@@ -10,10 +10,13 @@ import {
   getLegalAlternates,
   getLegalPath,
   getLocaleCode,
+  getServiceAlternates,
+  getServicePath,
   getStrategicAlternates,
   getStrategicPath,
   getToolAlternates,
   getToolPath,
+  type ServiceSlug,
   type StrategicPage,
   type SupportedLang,
   type ToolTab,
@@ -27,11 +30,15 @@ function buildRoutesList(): string[] {
   const routes: string[] = [];
   const toolTabs: ToolTab[] = ['qr', 'media', 'sticker'];
   const strategicPages: StrategicPage[] = ['enterprise', 'business', 'cases'];
+  const servicePages: ServiceSlug[] = ['modernization', 'integration', 'automation'];
 
   for (const lang of SUPPORTED_LANGS) {
     routes.push(`/${lang}`);
     for (const page of strategicPages) {
       routes.push(getStrategicPath(lang, page));
+    }
+    for (const svc of servicePages) {
+      routes.push(getServicePath(lang, svc));
     }
     routes.push(getToolPath(lang));
     for (const tab of toolTabs) {

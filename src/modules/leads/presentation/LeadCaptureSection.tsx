@@ -19,6 +19,7 @@ export const LeadCaptureSection: React.FC = () => {
   const [mountedAt] = useState(() => Date.now());
   const [errors, setErrors] = useState<Errors>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [formStarted, setFormStarted] = useState(false);
   const [loading, setLoading] = useState(false);
   const toast = useRef<Toast>(null);
 
@@ -37,6 +38,10 @@ export const LeadCaptureSection: React.FC = () => {
   const fieldError = (key: LeadField) => (touched[key] ? errors[key] : undefined);
 
   const onChange = (key: LeadField, value: string) => {
+    if (!formStarted && value.length > 0) {
+      setFormStarted(true);
+      trackEvent('contact_form_start', { form_id: 'lead_capture', page_path: window.location.pathname });
+    }
     const next = { ...formData, [key]: value };
     setFormData(next);
     if (touched[key]) setErrors(validateWithDomain(next));
@@ -89,6 +94,10 @@ export const LeadCaptureSection: React.FC = () => {
 
       if (response.ok && data.success) {
         trackEvent('form_submit_success');
+        trackEvent('contact_form_submit', {
+          form_id: 'lead_capture',
+          language: document.documentElement.lang || 'pt',
+        });
         toast.current?.show({
           severity: 'success',
           summary: t('capture.toast_success_summary'),

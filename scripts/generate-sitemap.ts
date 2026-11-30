@@ -7,11 +7,14 @@ import {
   SUPPORTED_LANGS,
   getHomeAlternates,
   getLegalAlternates,
+  getServiceAlternates,
+  getServicePath,
   getStrategicAlternates,
   getStrategicPath,
   getToolAlternates,
   getToolPath,
   type AlternateLink,
+  type ServiceSlug,
   type StrategicPage,
   type ToolTab,
 } from '../src/modules/marketing/domain/SiteRoutes.ts';
@@ -45,6 +48,19 @@ for (const page of strategicPages) {
       alternates: getStrategicAlternates(page),
       changefreq: 'weekly',
       priority: page === 'cases' ? '0.9' : '0.95',
+    });
+  }
+}
+
+// 2b. Dedicated B2B Service Pages
+const servicePages: ServiceSlug[] = ['modernization', 'integration', 'automation'];
+for (const svc of servicePages) {
+  for (const lang of SUPPORTED_LANGS) {
+    entries.push({
+      loc: `${BASE_URL}${getServicePath(lang, svc)}`,
+      alternates: getServiceAlternates(svc),
+      changefreq: 'weekly',
+      priority: '0.9',
     });
   }
 }

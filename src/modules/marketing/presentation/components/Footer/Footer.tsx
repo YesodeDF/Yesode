@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Linkedin, Github, Mail, ArrowUpRight } from 'lucide-react';
 import {
   getLegalPath,
+  getServicePath,
   getStrategicPath,
   getToolPath,
   normalizeLang,
@@ -21,8 +22,9 @@ export const Footer: React.FC = () => {
       links: [
         { label: t('header.nav_enterprise'), href: getStrategicPath(lang, 'enterprise') },
         { label: t('header.nav_business'), href: getStrategicPath(lang, 'business') },
-        { label: t('pillars.items.2.title'), href: `/${lang}#pillars` },
-        { label: t('pillars.items.0.title'), href: `/${lang}#pillars` },
+        { label: t('service_pages.modernization.breadcrumb'), href: getServicePath(lang, 'modernization') },
+        { label: t('service_pages.integration.breadcrumb'), href: getServicePath(lang, 'integration') },
+        { label: t('service_pages.automation.breadcrumb'), href: getServicePath(lang, 'automation') },
       ],
     },
     {

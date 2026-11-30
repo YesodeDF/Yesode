@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { adminFetch } from '@shared/utils/adminFetch';
 
 export interface AuthActionResult {
   ok: boolean;
@@ -101,7 +102,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const res = await fetch('/api/observatory/admin?action=login', {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'yesode-admin',
+        },
         body: JSON.stringify({ email: trimmedEmail, password: rawPass }),
       });
       const data = await res.json().catch(() => ({}));
@@ -143,7 +147,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setupToken?: string
     ): Promise<AuthActionResult> => {
       try {
-        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'yesode-admin',
+        };
         if (setupToken) {
           headers['X-Setup-Token'] = setupToken.trim();
         }
@@ -182,9 +189,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const changePassword = useCallback(
     async (currentPassword: string, newPassword: string): Promise<AuthActionResult> => {
       try {
-        const res = await fetch('/api/observatory/admin?action=change-password', {
+        const res = await adminFetch('/api/observatory/admin?action=change-password', {
           method: 'POST',
-          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             currentPassword,
@@ -214,6 +220,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await fetch('/api/observatory/admin?action=logout', {
         method: 'POST',
         credentials: 'include',
+        headers: { 'X-Requested-With': 'yesode-admin' },
       });
     } catch {
       // ignore network error on logout

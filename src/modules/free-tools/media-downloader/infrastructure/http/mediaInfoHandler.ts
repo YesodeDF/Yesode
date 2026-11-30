@@ -1,17 +1,10 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { InMemoryRateLimiter } from '../../../../security/infrastructure/InMemoryRateLimiter.ts';
+import { resolveClientIp } from '../../../../security/infrastructure/ClientIpResolver.ts';
 import { RateLimitExceededError } from '../../../../security/domain/SecurityErrors.ts';
 import { MediaSourceUrl } from '../../domain/value-objects/MediaSourceUrl.ts';
 import { MediaDomainError } from '../../domain/exceptions/MediaErrors.ts';
 import { ServerlessMediaExtractor } from '../ServerlessMediaExtractor.ts';
-
-function getClientIp(req: VercelRequest): string {
-  const fwd = req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string') {
-    return fwd.split(',')[0].trim();
-  }
-  return req.socket?.remoteAddress || 'unknown';
-}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET' && req.method !== 'POST') {
@@ -19,7 +12,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    InMemoryRateLimiter.getInstance().check(getClientIp(req), 'media_info', 25, 60);
+    InMemoryRateLimiter.getInstance().check(resolveClientIp(req), 'media_info', 25, 60);
 
     const rawUrl =
       req.method === 'POST'

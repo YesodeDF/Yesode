@@ -495,7 +495,7 @@ test('Security hardening: setup-initial-admin rejects missing or invalid X-Setup
   const mockReq = {
     method: 'POST',
     query: { route: 'admin', action: 'setup-initial-admin' },
-    headers: { host: 'localhost:3001' },
+    headers: { host: 'localhost:3001', 'x-requested-with': 'yesode-admin' },
     body: { users: [{ email: 'attacker@evil.com', password: 'StrongPassword!123' }] },
   } as unknown as import('@vercel/node').VercelRequest;
 
@@ -617,4 +617,120 @@ test('RunScheduledChecksUseCase classifies HTTP 401 HMAC failures as degraded wi
     if (originalKeys === undefined) delete process.env.OBSERVATORY_HMAC_KEYS_JSON;
     else process.env.OBSERVATORY_HMAC_KEYS_JSON = originalKeys;
   }
+});
+
+test('Dual-token auth: JWT HS256 access + rotating refresh token + reuse detection + server-side logout revocation', async () => {
+  const storage = new InMemoryObservatoryStorageAdapter();
+  const buffer = new InMemoryTelemetryBufferAdapter();
+
+  const created = await storage.createInitialAdmins([
+    {
+      username: 'filipe.nogueira@yesode.com',
+      email: 'filipe.nogueira@yesode.com',
+      passwordHash: PasswordHasher.hashPassword('F1l1p3!Yesode#2026'),
+    },
+  ]);
+  const admin = created[0];
+  assert.ok(admin);
+
+  const pair1 = await AdminCookieSessionManager.createAuthSessionPair(admin, storage, buffer, {
+    ipHash: 'ip-1',
+    userAgent: 'TestAgent',
+  });
+
+  // Access token is a 3-part HS256 JWT
+  const jwtParts = pair1.accessToken.split('.');
+  assert.equal(jwtParts.length, 3);
+  const jwtHeader = JSON.parse(Buffer.from(jwtParts[0], 'base64url').toString('utf8'));
+  assert.equal(jwtHeader.alg, 'HS256');
+  assert.equal(jwtHeader.typ, 'JWT');
+
+  const verifiedAccess = await AdminCookieSessionManager.verifySessionToken(
+    pair1.accessToken,
+    storage,
+    buffer
+  );
+  assert.equal(verifiedAccess.valid, true);
+
+  // Rotate refresh token -> yields new pair and marks old token rotated
+  const pair2 = await AdminCookieSessionManager.rotateRefreshSession(
+    pair1.refreshToken,
+    storage,
+    buffer
+  );
+  assert.equal(pair2.ok, true);
+  if (!pair2.ok) return;
+  assert.notEqual(pair2.refreshToken, pair1.refreshToken);
+
+  // Reusing the already-rotated refresh token must trigger reuse_detected and revoke the family
+  const reuseAttempt = await AdminCookieSessionManager.rotateRefreshSession(
+    pair1.refreshToken,
+    storage,
+    buffer
+  );
+  assert.equal(reuseAttempt.ok, false);
+  if (!reuseAttempt.ok) {
+    assert.equal(reuseAttempt.reason, 'reuse_detected');
+  }
+
+  // Subsequent use of pair2.refreshToken must also fail because the entire family was revoked
+  const familyRevokedAttempt = await AdminCookieSessionManager.rotateRefreshSession(
+    pair2.refreshToken,
+    storage,
+    buffer
+  );
+  assert.equal(familyRevokedAttempt.ok, false);
+
+  // Fresh session + server-side logout revocation
+  const pair3 = await AdminCookieSessionManager.createAuthSessionPair(admin, storage, buffer);
+  const logoutReq = {
+    headers: { cookie: `yesode_refresh=${encodeURIComponent(pair3.refreshToken)}` },
+  } as unknown as import('http').IncomingMessage;
+  await AdminCookieSessionManager.revokeRefreshSessionFromRequest(logoutReq, storage, buffer);
+
+  const afterLogout = await AdminCookieSessionManager.rotateRefreshSession(
+    pair3.refreshToken,
+    storage,
+    buffer
+  );
+  assert.equal(afterLogout.ok, false);
+});
+
+test('MeetingInvitation.build escapes HTML/XSS payloads and sanitizes colors', async () => {
+  const { MeetingInvitation } = await import('../../src/modules/meetings/domain/MeetingInvitation.ts');
+  const result = MeetingInvitation.build(
+    {
+      clientName: '<script>alert(1)</script>',
+      clientEmail: 'client@example.com',
+      ccEmail: '',
+      subject: '<img src=x onerror=alert(2)>',
+      date: '2026-12-01',
+      time: '14:00',
+      agenda: 'Line 1\n<script>evil()</script>',
+      meetingType: 'in_person',
+      location: '<b>Room</b>',
+      buttonColor: 'red; background:url(javascript:alert(1))',
+      accentColor: '#123456',
+    },
+    {
+      subjectPrefix: '[Yesode]',
+      headline: 'Invite',
+      greetingPrefix: 'Hello',
+      greetingMiddle: 'session',
+      greetingSuffix: 'today',
+      dateLabel: 'Date',
+      timeLabel: 'Time',
+      locationLabel: 'Location',
+      ctaLabel: 'Join',
+      agendaLabel: 'Agenda',
+      footerText: 'Yesode',
+      tagline: 'Architecture',
+    }
+  );
+
+  assert.equal(result.htmlEmail.includes('<script>'), false);
+  assert.equal(result.htmlEmail.includes('<img'), false);
+  assert.equal(result.htmlEmail.includes('javascript:'), false);
+  assert.ok(result.htmlEmail.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+  assert.ok(result.htmlEmail.includes('#123456'));
 });

@@ -20,6 +20,7 @@ import {
   type GeneratedMeetingInvitation,
   type MeetingInvitationInput,
 } from '../domain/MeetingInvitation';
+import { adminFetch } from '@shared/utils/adminFetch';
 import './MeetingInvitePage.scss';
 
 export const MeetingInvitePage: React.FC = () => {
@@ -105,9 +106,8 @@ export const MeetingInvitePage: React.FC = () => {
     setEmailStatus('idle');
 
     try {
-      const response = await fetch('/api/send-invite', {
+      const response = await adminFetch('/api/send-invite', {
         method: 'POST',
-        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           to: formData.clientEmail,

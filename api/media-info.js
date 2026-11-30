@@ -59,6 +59,14 @@ var InMemoryRateLimiter = class _InMemoryRateLimiter {
   }
 };
 
+// src/modules/security/infrastructure/ClientIpResolver.ts
+function resolveClientIp(req) {
+  const realIp = req.headers["x-real-ip"]?.trim();
+  const vercelIp = req.headers["x-vercel-forwarded-for"]?.split(",")[0]?.trim();
+  const fwdIp = req.headers["x-forwarded-for"]?.split(",")[0]?.trim();
+  return realIp || vercelIp || fwdIp || req.socket?.remoteAddress || "127.0.0.1";
+}
+
 // src/modules/free-tools/media-downloader/domain/exceptions/MediaErrors.ts
 var MediaDomainError = class extends Error {
   code;
@@ -797,19 +805,12 @@ var ServerlessMediaExtractor = class {
 };
 
 // src/modules/free-tools/media-downloader/infrastructure/http/mediaInfoHandler.ts
-function getClientIp(req) {
-  const fwd = req.headers["x-forwarded-for"];
-  if (typeof fwd === "string") {
-    return fwd.split(",")[0].trim();
-  }
-  return req.socket?.remoteAddress || "unknown";
-}
 async function handler(req, res) {
   if (req.method !== "GET" && req.method !== "POST") {
     return res.status(405).json({ error: "Method Not Allowed" });
   }
   try {
-    InMemoryRateLimiter.getInstance().check(getClientIp(req), "media_info", 25, 60);
+    InMemoryRateLimiter.getInstance().check(resolveClientIp(req), "media_info", 25, 60);
     const rawUrl = req.method === "POST" ? String(req.body?.url || "") : String(req.query?.url || "");
     const sourceUrl = MediaSourceUrl.create(rawUrl);
     const info = await ServerlessMediaExtractor.getInfo(sourceUrl.url);

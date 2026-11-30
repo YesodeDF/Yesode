@@ -448,7 +448,8 @@ export class AdminCookieSessionManager {
     const referer = req.headers.referer as string | undefined;
     if (!origin && !referer) {
       const fetchSite = req.headers['sec-fetch-site'] as string | undefined;
-      return !fetchSite || fetchSite === 'same-origin' || fetchSite === 'none';
+      const requestedWith = String(req.headers['x-requested-with'] || '');
+      return fetchSite === 'same-origin' || requestedWith === 'yesode-admin';
     }
 
     try {
@@ -467,7 +468,11 @@ export class AdminCookieSessionManager {
     if (!storage) return { authenticated: false };
 
     const cookies = AdminCookieSessionManager.parseCookies(req.headers.cookie);
-    const cookieToken = cookies[HOST_COOKIE_NAME] || cookies[LEGACY_COOKIE_NAME];
+    const cookieToken =
+      cookies[ACCESS_COOKIE_HOST] ||
+      cookies[ACCESS_COOKIE_LOCAL] ||
+      cookies[HOST_COOKIE_NAME] ||
+      cookies[LEGACY_COOKIE_NAME];
     if (cookieToken) {
       const verified = await AdminCookieSessionManager.verifySessionToken(
         cookieToken,
@@ -487,14 +492,40 @@ export class AdminCookieSessionManager {
     return { authenticated: false };
   }
 
+  public static buildSetAuthCookies(accessToken: string, refreshToken: string): string[] {
+    const secure = isSecureCookieContext();
+    const accessName = getAccessCookieName();
+    const refreshName = getRefreshCookieName();
+    const secureFlag = secure ? '; Secure' : '';
+
+    return [
+      `${accessName}=${encodeURIComponent(accessToken)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${ACCESS_DURATION_SEC}${secureFlag}`,
+      `${refreshName}=${encodeURIComponent(refreshToken)}; Path=/api/observatory/admin; HttpOnly; SameSite=Strict; Max-Age=${REFRESH_DURATION_SEC}${secureFlag}`,
+    ];
+  }
+
+  public static buildClearAuthCookies(): string[] {
+    const secure = isSecureCookieContext();
+    const secureFlag = secure ? '; Secure' : '';
+    const expired = 'Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    return [
+      `${ACCESS_COOKIE_HOST}=; Path=/; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`,
+      `${ACCESS_COOKIE_LOCAL}=; Path=/; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`,
+      `${REFRESH_COOKIE_HOST}=; Path=/api/observatory/admin; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`,
+      `${REFRESH_COOKIE_LOCAL}=; Path=/api/observatory/admin; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`,
+      `${HOST_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`,
+      `${LEGACY_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`,
+    ];
+  }
+
   public static buildSetCookieHeader(token: string): string {
     const secure = isSecureCookieContext();
     const parts = [
-      `${getActiveCookieName()}=${encodeURIComponent(token)}`,
+      `${getAccessCookieName()}=${encodeURIComponent(token)}`,
       'Path=/',
       'HttpOnly',
       'SameSite=Strict',
-      `Max-Age=${SESSION_DURATION_SEC}`,
+      `Max-Age=${ACCESS_DURATION_SEC}`,
     ];
     if (secure) {
       parts.push('Secure');
@@ -505,7 +536,7 @@ export class AdminCookieSessionManager {
   public static buildClearCookieHeader(): string {
     const secure = isSecureCookieContext();
     const parts = [
-      `${getActiveCookieName()}=`,
+      `${getAccessCookieName()}=`,
       'Path=/',
       'HttpOnly',
       'SameSite=Strict',

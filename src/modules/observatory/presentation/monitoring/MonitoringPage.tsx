@@ -21,6 +21,7 @@ import type {
   ServiceSlug,
 } from './MonitoringTypes';
 import { useAuth } from '@shared/context/AuthContext';
+import { adminFetch } from '@shared/utils/adminFetch';
 import { OverviewTab } from './tabs/OverviewTab';
 import { ServicesHealthTab } from './tabs/ServicesHealthTab';
 import { AnalyticsTab } from './tabs/AnalyticsTab';
@@ -57,7 +58,7 @@ export const MonitoringPage: React.FC = () => {
     setIsLoading(true);
     setLoadError(null);
     try {
-      const res = await fetch('/api/observatory/admin?action=overview', {
+      const res = await adminFetch('/api/observatory/admin?action=overview', {
         credentials: 'include',
       });
       const data = await res.json();
@@ -106,7 +107,7 @@ export const MonitoringPage: React.FC = () => {
   );
 
   const fetchAdminUsers = useCallback(async () => {
-    const res = await fetch('/api/observatory/admin?action=admin-users', {
+    const res = await adminFetch('/api/observatory/admin?action=admin-users', {
       credentials: 'include',
     });
     if (res.ok) {
@@ -132,7 +133,7 @@ export const MonitoringPage: React.FC = () => {
   const handleRunManualCheck = async () => {
     setIsCheckingNow(true);
     try {
-      await fetch('/api/observatory/admin?action=run-manual-check', {
+      await adminFetch('/api/observatory/admin?action=run-manual-check', {
         method: 'POST',
         credentials: 'include',
       });
@@ -143,7 +144,7 @@ export const MonitoringPage: React.FC = () => {
   };
 
   const handleAcknowledgeIncident = async (incidentId: number) => {
-    await fetch('/api/observatory/admin?action=acknowledge-incident', {
+    await adminFetch('/api/observatory/admin?action=acknowledge-incident', {
       method: 'PATCH',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
@@ -165,7 +166,7 @@ export const MonitoringPage: React.FC = () => {
   };
 
   const handleUpdateErrorStatus = async (groupId: number, status: ErrorInvestigationStatus) => {
-    await fetch('/api/observatory/admin?action=update-error-status', {
+    await adminFetch('/api/observatory/admin?action=update-error-status', {
       method: 'PATCH',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
@@ -179,7 +180,7 @@ export const MonitoringPage: React.FC = () => {
   const handleSaveSettings = async (
     patch: Partial<Omit<ObservatorySettingsRecord, 'id' | 'updatedAt'>>
   ) => {
-    const res = await fetch('/api/observatory/admin?action=update-settings', {
+    const res = await adminFetch('/api/observatory/admin?action=update-settings', {
       method: 'PATCH',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
@@ -191,7 +192,7 @@ export const MonitoringPage: React.FC = () => {
   };
 
   const handleSendTestEmail = async (recipients: string[]) => {
-    const res = await fetch('/api/observatory/admin?action=send-test-email', {
+    const res = await adminFetch('/api/observatory/admin?action=send-test-email', {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
@@ -209,7 +210,7 @@ export const MonitoringPage: React.FC = () => {
   };
 
   const handleCreateAdminUser = async (email: string, password: string) => {
-    const res = await fetch('/api/observatory/admin?action=create-admin', {
+    const res = await adminFetch('/api/observatory/admin?action=create-admin', {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
@@ -224,7 +225,7 @@ export const MonitoringPage: React.FC = () => {
   };
 
   const handleResetAdminPassword = async (adminId: number, newPassword: string) => {
-    const res = await fetch('/api/observatory/admin?action=reset-admin-password', {
+    const res = await adminFetch('/api/observatory/admin?action=reset-admin-password', {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
@@ -239,7 +240,7 @@ export const MonitoringPage: React.FC = () => {
   };
 
   const handleToggleAdminActive = async (adminId: number, isActive: boolean) => {
-    const res = await fetch('/api/observatory/admin?action=toggle-admin', {
+    const res = await adminFetch('/api/observatory/admin?action=toggle-admin', {
       method: 'PATCH',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },

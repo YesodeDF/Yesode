@@ -182,6 +182,14 @@ var InMemoryRateLimiter = class _InMemoryRateLimiter {
   }
 };
 
+// src/modules/security/infrastructure/ClientIpResolver.ts
+function resolveClientIp(req) {
+  const realIp = req.headers["x-real-ip"]?.trim();
+  const vercelIp = req.headers["x-vercel-forwarded-for"]?.split(",")[0]?.trim();
+  const fwdIp = req.headers["x-forwarded-for"]?.split(",")[0]?.trim();
+  return realIp || vercelIp || fwdIp || req.socket?.remoteAddress || "127.0.0.1";
+}
+
 // src/modules/security/domain/BotTrapValidator.ts
 var BotTrapValidator = class _BotTrapValidator {
   static MIN_FILL_TIME_MS = 1800;
@@ -231,14 +239,11 @@ var HtmlSanitizer = class _HtmlSanitizer {
 dotenv.config();
 var rateLimiter = InMemoryRateLimiter.getInstance();
 async function handler(req, res) {
-  const origin = req.headers.origin || "";
-  const allowedOrigins = [
-    "https://yesode.com",
-    "https://yesode.com.br",
-    "http://localhost:5173",
-    "http://localhost:3000",
-    "http://localhost:3001"
-  ];
+  const origin = String(req.headers.origin || "").trim();
+  const prodOrigins = ["https://yesode.com", "https://yesode.com.br"];
+  const devOrigins = ["http://localhost:5173", "http://localhost:3000", "http://localhost:3001"];
+  const allowedOrigins = process.env.VERCEL_ENV === "production" ? prodOrigins : [...prodOrigins, ...devOrigins];
+  res.setHeader("Vary", "Origin");
   if (allowedOrigins.includes(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
   } else {
@@ -255,7 +260,7 @@ async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method Not Allowed. Use POST." });
   }
-  const clientIp = req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.socket.remoteAddress || "127.0.0.1";
+  const clientIp = resolveClientIp(req);
   try {
     rateLimiter.check(clientIp, "leads_submit_burst", 3, 60);
     rateLimiter.check(clientIp, "leads_submit_hourly", 10, 3600);

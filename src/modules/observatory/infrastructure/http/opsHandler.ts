@@ -131,16 +131,102 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse) {
       runtime.storage,
       runtime.buffer
     );
+    if (auth.authenticated) {
+      return res.status(200).json({
+        authenticated: true,
+        setupRequired: false,
+        username: auth.username,
+        email: auth.email,
+      });
+    }
+
+    const rawRefresh = AdminCookieSessionManager.getRefreshTokenFromRequest(req);
+    if (rawRefresh) {
+      const rotated = await AdminCookieSessionManager.rotateRefreshSession(
+        rawRefresh,
+        runtime.storage,
+        runtime.buffer,
+        {
+          ipHash: getClientIpHash(req),
+          userAgent: String(req.headers['user-agent'] || '').slice(0, 160),
+        }
+      );
+      if (rotated.ok) {
+        res.setHeader(
+          'Set-Cookie',
+          AdminCookieSessionManager.buildSetAuthCookies(rotated.accessToken, rotated.refreshToken)
+        );
+        return res.status(200).json({
+          authenticated: true,
+          setupRequired: false,
+          username: rotated.admin.username,
+          email: rotated.admin.email,
+        });
+      }
+      res.setHeader('Set-Cookie', AdminCookieSessionManager.buildClearAuthCookies());
+    }
+
     return res.status(200).json({
-      authenticated: auth.authenticated,
+      authenticated: false,
       setupRequired: false,
-      username: auth.username,
-      email: auth.email,
+    });
+  }
+
+  if (action === 'refresh' && req.method === 'POST') {
+    const runtime = getObservatoryRuntime();
+    await runtime.ensureSchemaReady();
+    const { storage, buffer } = runtime;
+
+    const ipHash = getClientIpHash(req);
+    const rate = await AdminCookieSessionManager.checkLoginRateLimit(storage, buffer, ipHash);
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSeconds));
+      return res.status(429).json({
+        ok: false,
+        error: `Too many refresh attempts. Wait ${rate.retryAfterSeconds}s.`,
+      });
+    }
+
+    const rawRefresh = AdminCookieSessionManager.getRefreshTokenFromRequest(req);
+    const rotated = await AdminCookieSessionManager.rotateRefreshSession(
+      rawRefresh,
+      storage,
+      buffer,
+      {
+        ipHash,
+        userAgent: String(req.headers['user-agent'] || '').slice(0, 160),
+      }
+    );
+
+    if (!rotated.ok) {
+      res.setHeader('Set-Cookie', AdminCookieSessionManager.buildClearAuthCookies());
+      return res.status(401).json({
+        ok: false,
+        authenticated: false,
+        code: rotated.reason === 'reuse_detected' ? 'REFRESH_REUSE_DETECTED' : 'REFRESH_INVALID',
+        error: 'Session expired. Please sign in again.',
+      });
+    }
+
+    res.setHeader(
+      'Set-Cookie',
+      AdminCookieSessionManager.buildSetAuthCookies(rotated.accessToken, rotated.refreshToken)
+    );
+    return res.status(200).json({
+      ok: true,
+      authenticated: true,
+      expiresAt: rotated.accessExpiresAt,
+      username: rotated.admin.username,
+      email: rotated.admin.email,
     });
   }
 
   if (action === 'logout' && req.method === 'POST') {
-    res.setHeader('Set-Cookie', AdminCookieSessionManager.buildClearCookieHeader());
+    const storage = tryGetObservatoryStorage();
+    if (storage) {
+      await AdminCookieSessionManager.revokeRefreshSessionFromRequest(req, storage).catch(() => {});
+    }
+    res.setHeader('Set-Cookie', AdminCookieSessionManager.buildClearAuthCookies());
     return res.status(200).json({ ok: true, authenticated: false });
   }
 
@@ -215,12 +301,23 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse) {
     }
 
     const primaryAdmin = createdList[0];
-    const session = await AdminCookieSessionManager.createSessionToken(primaryAdmin, storage, buffer);
-    res.setHeader('Set-Cookie', AdminCookieSessionManager.buildSetCookieHeader(session.token));
+    const session = await AdminCookieSessionManager.createAuthSessionPair(
+      primaryAdmin,
+      storage,
+      buffer,
+      {
+        ipHash,
+        userAgent: String(req.headers['user-agent'] || '').slice(0, 160),
+      }
+    );
+    res.setHeader(
+      'Set-Cookie',
+      AdminCookieSessionManager.buildSetAuthCookies(session.accessToken, session.refreshToken)
+    );
     return res.status(201).json({
       ok: true,
       authenticated: true,
-      expiresAt: session.expiresAt,
+      expiresAt: session.accessExpiresAt,
       username: primaryAdmin.username,
       email: primaryAdmin.email,
       createdCount: createdList.length,
@@ -280,16 +377,23 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse) {
     }
 
     await storage.recordAdminLoginSuccess(verification.admin.id);
-    const session = await AdminCookieSessionManager.createSessionToken(
+    const session = await AdminCookieSessionManager.createAuthSessionPair(
       verification.admin,
       storage,
-      buffer
+      buffer,
+      {
+        ipHash,
+        userAgent: String(req.headers['user-agent'] || '').slice(0, 160),
+      }
     );
-    res.setHeader('Set-Cookie', AdminCookieSessionManager.buildSetCookieHeader(session.token));
+    res.setHeader(
+      'Set-Cookie',
+      AdminCookieSessionManager.buildSetAuthCookies(session.accessToken, session.refreshToken)
+    );
     return res.status(200).json({
       ok: true,
       authenticated: true,
-      expiresAt: session.expiresAt,
+      expiresAt: session.accessExpiresAt,
       username: verification.admin.username,
       email: verification.admin.email,
     });
@@ -301,7 +405,10 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse) {
 
   const authCheck = await AdminCookieSessionManager.isAuthenticatedRequest(req, storage, buffer);
   if (!authCheck.authenticated || !authCheck.adminId) {
-    return res.status(401).json({ error: 'Unauthorized. Please sign in to the internal portal.' });
+    return res.status(401).json({
+      code: 'TOKEN_EXPIRED',
+      error: 'Unauthorized. Please sign in to the internal portal.',
+    });
   }
 
   if (action === 'admin-users' && req.method === 'GET') {
@@ -369,9 +476,24 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse) {
     }
 
     await AdminCookieSessionManager.invalidateSessionCache(buffer, updated.id);
+    await storage.revokeAllRefreshTokensForAdmin(updated.id);
     if (updated.id === authCheck.adminId) {
-      const nextSession = await AdminCookieSessionManager.createSessionToken(updated, storage, buffer);
-      res.setHeader('Set-Cookie', AdminCookieSessionManager.buildSetCookieHeader(nextSession.token));
+      const nextSession = await AdminCookieSessionManager.createAuthSessionPair(
+        updated,
+        storage,
+        buffer,
+        {
+          ipHash: getClientIpHash(req),
+          userAgent: String(req.headers['user-agent'] || '').slice(0, 160),
+        }
+      );
+      res.setHeader(
+        'Set-Cookie',
+        AdminCookieSessionManager.buildSetAuthCookies(
+          nextSession.accessToken,
+          nextSession.refreshToken
+        )
+      );
     }
     return res.status(200).json({
       ok: true,
@@ -394,6 +516,7 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse) {
       return res.status(404).json({ ok: false, error: 'User not found.' });
     }
     await AdminCookieSessionManager.invalidateSessionCache(buffer, updated.id);
+    await storage.revokeAllRefreshTokensForAdmin(updated.id);
     return res.status(200).json({ ok: true, isActive: updated.isActive });
   }
 
@@ -420,8 +543,23 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse) {
     }
 
     await AdminCookieSessionManager.invalidateSessionCache(buffer, updated.id);
-    const nextSession = await AdminCookieSessionManager.createSessionToken(updated, storage, buffer);
-    res.setHeader('Set-Cookie', AdminCookieSessionManager.buildSetCookieHeader(nextSession.token));
+    await storage.revokeAllRefreshTokensForAdmin(updated.id);
+    const nextSession = await AdminCookieSessionManager.createAuthSessionPair(
+      updated,
+      storage,
+      buffer,
+      {
+        ipHash: getClientIpHash(req),
+        userAgent: String(req.headers['user-agent'] || '').slice(0, 160),
+      }
+    );
+    res.setHeader(
+      'Set-Cookie',
+      AdminCookieSessionManager.buildSetAuthCookies(
+        nextSession.accessToken,
+        nextSession.refreshToken
+      )
+    );
     return res.status(200).json({
       ok: true,
       message: 'Your password was updated in Neon and previous sessions invalidated.',

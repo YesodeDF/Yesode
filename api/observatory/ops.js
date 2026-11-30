@@ -1689,9 +1689,85 @@ var NeonHttpPostgresAdapter = class {
       [keyName]
     );
     if (!resolved[0]?.secret_value) {
-      throw new Error(`Falha ao resolver segredo de seguran\xE7a '${keyName}' no Neon.`);
+      throw new Error(`Failed to resolve security secret '${keyName}' in Neon.`);
     }
     return String(resolved[0].secret_value);
+  }
+  mapRefreshToken(row) {
+    return {
+      id: Number(row.id),
+      adminId: Number(row.admin_id),
+      familyId: String(row.family_id),
+      tokenHash: String(row.token_hash),
+      expiresAt: toIso(row.expires_at),
+      rotatedAt: toNullableIso(row.rotated_at),
+      revokedAt: toNullableIso(row.revoked_at),
+      replacedByHash: row.replaced_by_hash ? String(row.replaced_by_hash) : null,
+      createdAt: toIso(row.created_at),
+      ipHash: row.ip_hash ? String(row.ip_hash) : null,
+      userAgent: row.user_agent ? String(row.user_agent) : null
+    };
+  }
+  async createRefreshToken(input) {
+    const rows = await this.sql.query(
+      `INSERT INTO observatory_refresh_tokens
+         (admin_id, family_id, token_hash, expires_at, ip_hash, user_agent)
+       VALUES ($1, $2, $3, $4::timestamptz, $5, $6)
+       RETURNING *`,
+      [
+        input.adminId,
+        input.familyId,
+        input.tokenHash,
+        input.expiresAt,
+        input.ipHash ?? null,
+        input.userAgent ?? null
+      ]
+    );
+    return this.mapRefreshToken(rows[0]);
+  }
+  async getRefreshTokenByHash(tokenHash) {
+    const rows = await this.sql.query(
+      `SELECT * FROM observatory_refresh_tokens WHERE token_hash = $1 LIMIT 1`,
+      [tokenHash]
+    );
+    return rows[0] ? this.mapRefreshToken(rows[0]) : null;
+  }
+  async rotateRefreshToken(input) {
+    const updated = await this.sql.query(
+      `UPDATE observatory_refresh_tokens
+       SET rotated_at = NOW(), replaced_by_hash = $2
+       WHERE token_hash = $1
+         AND rotated_at IS NULL
+         AND revoked_at IS NULL
+         AND expires_at > NOW()
+       RETURNING admin_id, family_id, ip_hash, user_agent`,
+      [input.oldTokenHash, input.newTokenHash]
+    );
+    if (!updated[0]) return null;
+    return this.createRefreshToken({
+      adminId: Number(updated[0].admin_id),
+      familyId: String(updated[0].family_id),
+      tokenHash: input.newTokenHash,
+      expiresAt: input.newExpiresAt,
+      ipHash: input.ipHash ?? (updated[0].ip_hash ? String(updated[0].ip_hash) : null),
+      userAgent: input.userAgent ?? (updated[0].user_agent ? String(updated[0].user_agent) : null)
+    });
+  }
+  async revokeRefreshTokenFamily(familyId) {
+    await this.sql.query(
+      `UPDATE observatory_refresh_tokens
+       SET revoked_at = NOW()
+       WHERE family_id = $1 AND revoked_at IS NULL`,
+      [familyId]
+    );
+  }
+  async revokeAllRefreshTokensForAdmin(adminId) {
+    await this.sql.query(
+      `UPDATE observatory_refresh_tokens
+       SET revoked_at = NOW()
+       WHERE admin_id = $1 AND revoked_at IS NULL`,
+      [adminId]
+    );
   }
 };
 
@@ -1906,12 +1982,27 @@ var OBSERVATORY_DDL_STATEMENTS = [
     secret_value TEXT NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS uidx_observatory_admin_email ON observatory_admin_users (LOWER(email))`
+  `CREATE UNIQUE INDEX IF NOT EXISTS uidx_observatory_admin_email ON observatory_admin_users (LOWER(email))`,
+  `CREATE TABLE IF NOT EXISTS observatory_refresh_tokens (
+    id BIGSERIAL PRIMARY KEY,
+    admin_id BIGINT NOT NULL REFERENCES observatory_admin_users(id) ON DELETE CASCADE,
+    family_id TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    rotated_at TIMESTAMPTZ,
+    revoked_at TIMESTAMPTZ,
+    replaced_by_hash TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    ip_hash TEXT,
+    user_agent TEXT
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_observatory_refresh_family ON observatory_refresh_tokens (family_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_observatory_refresh_admin ON observatory_refresh_tokens (admin_id)`
 ];
 async function ensureObservatorySchema(databaseUrl, buffer) {
   if (schemaVerifiedInMemory) return;
   if (buffer && buffer.backendKind === "upstash_redis") {
-    const cachedReady = await buffer.getCachedJson("schema_v3_ready").catch(() => null);
+    const cachedReady = await buffer.getCachedJson("schema_v4_ready").catch(() => null);
     if (cachedReady === true) {
       schemaVerifiedInMemory = true;
       return;
@@ -1923,12 +2014,13 @@ async function ensureObservatorySchema(databaseUrl, buffer) {
             to_regclass('public.observatory_security_guards') IS NOT NULL AS guards_ready,
             to_regclass('public.observatory_admin_users') IS NOT NULL AS admin_ready,
             to_regclass('public.observatory_security_config') IS NOT NULL AS sec_ready,
-            to_regclass('public.uidx_observatory_admin_email') IS NOT NULL AS admin_email_idx_ready`
+            to_regclass('public.uidx_observatory_admin_email') IS NOT NULL AS admin_email_idx_ready,
+            to_regclass('public.observatory_refresh_tokens') IS NOT NULL AS refresh_ready`
   );
-  if (check[0]?.ready && check[0]?.guards_ready && check[0]?.admin_ready && check[0]?.sec_ready && check[0]?.admin_email_idx_ready) {
+  if (check[0]?.ready && check[0]?.guards_ready && check[0]?.admin_ready && check[0]?.sec_ready && check[0]?.admin_email_idx_ready && check[0]?.refresh_ready) {
     schemaVerifiedInMemory = true;
     if (buffer && buffer.backendKind === "upstash_redis") {
-      await buffer.setCachedJson("schema_v3_ready", true, 60 * 60 * 24 * 30).catch(() => {
+      await buffer.setCachedJson("schema_v4_ready", true, 60 * 60 * 24 * 30).catch(() => {
       });
     }
     return;
@@ -3473,16 +3565,26 @@ var PasswordHasher = class {
 // src/modules/observatory/infrastructure/security/AdminCookieSessionManager.ts
 var LEGACY_COOKIE_NAME = "yesode_admin_session";
 var HOST_COOKIE_NAME = "__Host-yesode_admin_session";
-var SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1e3;
-var SESSION_DURATION_SEC = 7 * 24 * 60 * 60;
+var ACCESS_COOKIE_LOCAL = "yesode_access";
+var ACCESS_COOKIE_HOST = "__Host-yesode_access";
+var REFRESH_COOKIE_LOCAL = "yesode_refresh";
+var REFRESH_COOKIE_HOST = "__Host-yesode_refresh";
+var ACCESS_DURATION_MS = 15 * 60 * 1e3;
+var ACCESS_DURATION_SEC = 15 * 60;
+var REFRESH_DURATION_MS = 7 * 24 * 60 * 60 * 1e3;
+var REFRESH_DURATION_SEC = 7 * 24 * 60 * 60;
+var JWT_HEADER_B64 = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
 var DUMMY_SCRYPT_HASH = `scrypt$00000000000000000000000000000000$${"00".repeat(64)}`;
 function isSecureCookieContext() {
   return Boolean(
     process.env.VERCEL || process.env.VERCEL_ENV || process.env.NODE_ENV === "production"
   );
 }
-function getActiveCookieName() {
-  return isSecureCookieContext() ? HOST_COOKIE_NAME : LEGACY_COOKIE_NAME;
+function getAccessCookieName() {
+  return isSecureCookieContext() ? ACCESS_COOKIE_HOST : ACCESS_COOKIE_LOCAL;
+}
+function getRefreshCookieName() {
+  return isSecureCookieContext() ? REFRESH_COOKIE_HOST : REFRESH_COOKIE_LOCAL;
 }
 var cachedSigningSecret = null;
 function svCacheKey(adminId) {
@@ -3545,16 +3647,107 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
       email: admin.email,
       role: "admin",
       sv: admin.sessionVersion,
-      iat: now,
-      exp: now + SESSION_DURATION_MS,
+      iat: Math.floor(now / 1e3),
+      exp: Math.floor((now + ACCESS_DURATION_MS) / 1e3),
       jti: crypto5.randomBytes(12).toString("hex")
     };
     const payloadB64 = Buffer.from(JSON.stringify(payload)).toString("base64url");
-    const sig = crypto5.createHmac("sha256", secret).update(payloadB64).digest("base64url");
+    const signingInput = `${JWT_HEADER_B64}.${payloadB64}`;
+    const sig = crypto5.createHmac("sha256", secret).update(signingInput).digest("base64url");
     return {
-      token: `${payloadB64}.${sig}`,
-      expiresAt: payload.exp
+      token: `${signingInput}.${sig}`,
+      expiresAt: now + ACCESS_DURATION_MS
     };
+  }
+  static hashRefreshToken(rawToken) {
+    return crypto5.createHash("sha256").update(rawToken).digest("hex");
+  }
+  static async createAuthSessionPair(admin, storage, buffer, meta) {
+    const access = await _AdminCookieSessionManager.createSessionToken(admin, storage, buffer);
+    const refreshToken = crypto5.randomBytes(32).toString("base64url");
+    const tokenHash = _AdminCookieSessionManager.hashRefreshToken(refreshToken);
+    const familyId = crypto5.randomBytes(16).toString("hex");
+    const refreshExpiresAt = new Date(Date.now() + REFRESH_DURATION_MS).toISOString();
+    await storage.createRefreshToken({
+      adminId: admin.id,
+      familyId,
+      tokenHash,
+      expiresAt: refreshExpiresAt,
+      ipHash: meta?.ipHash ?? null,
+      userAgent: meta?.userAgent ?? null
+    });
+    return {
+      accessToken: access.token,
+      accessExpiresAt: access.expiresAt,
+      refreshToken,
+      refreshExpiresAt,
+      familyId
+    };
+  }
+  static async rotateRefreshSession(rawRefreshToken, storage, buffer, meta) {
+    if (!rawRefreshToken) {
+      return { ok: false, reason: "missing" };
+    }
+    const oldHash = _AdminCookieSessionManager.hashRefreshToken(rawRefreshToken);
+    const existing = await storage.getRefreshTokenByHash(oldHash);
+    if (!existing) {
+      return { ok: false, reason: "not_found" };
+    }
+    if (existing.rotatedAt) {
+      await storage.revokeRefreshTokenFamily(existing.familyId);
+      await _AdminCookieSessionManager.invalidateSessionCache(buffer, existing.adminId);
+      return { ok: false, reason: "reuse_detected" };
+    }
+    if (existing.revokedAt) {
+      return { ok: false, reason: "revoked" };
+    }
+    if (Date.parse(existing.expiresAt) <= Date.now()) {
+      return { ok: false, reason: "expired" };
+    }
+    const admin = await storage.getActiveAdminById(existing.adminId);
+    if (!admin || !admin.isActive) {
+      await storage.revokeRefreshTokenFamily(existing.familyId);
+      await _AdminCookieSessionManager.invalidateSessionCache(buffer, existing.adminId);
+      return { ok: false, reason: "inactive" };
+    }
+    const nextRawRefresh = crypto5.randomBytes(32).toString("base64url");
+    const nextHash = _AdminCookieSessionManager.hashRefreshToken(nextRawRefresh);
+    const nextExpiresAt = new Date(Date.now() + REFRESH_DURATION_MS).toISOString();
+    const rotated = await storage.rotateRefreshToken({
+      oldTokenHash: oldHash,
+      newTokenHash: nextHash,
+      newExpiresAt: nextExpiresAt,
+      ipHash: meta?.ipHash ?? null,
+      userAgent: meta?.userAgent ?? null
+    });
+    if (!rotated) {
+      await storage.revokeRefreshTokenFamily(existing.familyId);
+      await _AdminCookieSessionManager.invalidateSessionCache(buffer, existing.adminId);
+      return { ok: false, reason: "reuse_detected" };
+    }
+    const access = await _AdminCookieSessionManager.createSessionToken(admin, storage, buffer);
+    return {
+      ok: true,
+      admin,
+      accessToken: access.token,
+      accessExpiresAt: access.expiresAt,
+      refreshToken: nextRawRefresh,
+      refreshExpiresAt: nextExpiresAt
+    };
+  }
+  static getRefreshTokenFromRequest(req) {
+    const cookies = _AdminCookieSessionManager.parseCookies(req.headers.cookie);
+    return cookies[REFRESH_COOKIE_HOST] || cookies[REFRESH_COOKIE_LOCAL];
+  }
+  static async revokeRefreshSessionFromRequest(req, storage, buffer) {
+    if (!storage) return;
+    const raw = _AdminCookieSessionManager.getRefreshTokenFromRequest(req);
+    if (!raw) return;
+    const rec = await storage.getRefreshTokenByHash(_AdminCookieSessionManager.hashRefreshToken(raw));
+    if (rec) {
+      await storage.revokeRefreshTokenFamily(rec.familyId);
+      await _AdminCookieSessionManager.invalidateSessionCache(buffer, rec.adminId);
+    }
   }
   static async invalidateSessionCache(buffer, adminId) {
     if (buffer && buffer.backendKind === "upstash_redis") {
@@ -3574,9 +3767,32 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
     if (!secret) {
       return { valid: false };
     }
-    const [payloadB64, signature] = token.split(".");
-    if (!payloadB64 || !signature) return { valid: false };
-    const expectedSig = crypto5.createHmac("sha256", secret).update(payloadB64).digest("base64url");
+    const segments = token.split(".");
+    let signingInput = "";
+    let payloadB64 = "";
+    let signature = "";
+    if (segments.length === 3) {
+      const [headerB64, bodyB64, sig] = segments;
+      if (!headerB64 || !bodyB64 || !sig) return { valid: false };
+      try {
+        const header = JSON.parse(Buffer.from(headerB64, "base64url").toString("utf8"));
+        if (header.alg !== "HS256") return { valid: false };
+      } catch {
+        return { valid: false };
+      }
+      signingInput = `${headerB64}.${bodyB64}`;
+      payloadB64 = bodyB64;
+      signature = sig;
+    } else if (segments.length === 2) {
+      const [bodyB64, sig] = segments;
+      if (!bodyB64 || !sig) return { valid: false };
+      signingInput = bodyB64;
+      payloadB64 = bodyB64;
+      signature = sig;
+    } else {
+      return { valid: false };
+    }
+    const expectedSig = crypto5.createHmac("sha256", secret).update(signingInput).digest("base64url");
     const a = Buffer.from(signature, "utf8");
     const b = Buffer.from(expectedSig, "utf8");
     if (a.length !== b.length || !crypto5.timingSafeEqual(a, b)) {
@@ -3585,7 +3801,8 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
     try {
       const payload = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8"));
       if (payload.role !== "admin") return { valid: false };
-      if (typeof payload.exp !== "number" || Date.now() > payload.exp) {
+      const expMs = typeof payload.exp === "number" ? payload.exp < 1e12 ? payload.exp * 1e3 : payload.exp : 0;
+      if (!expMs || Date.now() > expMs) {
         return { valid: false };
       }
       const tokenSub = Number(payload.sub);
@@ -3662,7 +3879,8 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
     const referer = req.headers.referer;
     if (!origin && !referer) {
       const fetchSite = req.headers["sec-fetch-site"];
-      return !fetchSite || fetchSite === "same-origin" || fetchSite === "none";
+      const requestedWith = String(req.headers["x-requested-with"] || "");
+      return fetchSite === "same-origin" || requestedWith === "yesode-admin";
     }
     try {
       const parsed = new URL(origin || referer || "");
@@ -3674,7 +3892,7 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
   static async isAuthenticatedRequest(req, storage, buffer) {
     if (!storage) return { authenticated: false };
     const cookies = _AdminCookieSessionManager.parseCookies(req.headers.cookie);
-    const cookieToken = cookies[HOST_COOKIE_NAME] || cookies[LEGACY_COOKIE_NAME];
+    const cookieToken = cookies[ACCESS_COOKIE_HOST] || cookies[ACCESS_COOKIE_LOCAL] || cookies[HOST_COOKIE_NAME] || cookies[LEGACY_COOKIE_NAME];
     if (cookieToken) {
       const verified = await _AdminCookieSessionManager.verifySessionToken(
         cookieToken,
@@ -3692,14 +3910,37 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
     }
     return { authenticated: false };
   }
+  static buildSetAuthCookies(accessToken, refreshToken) {
+    const secure = isSecureCookieContext();
+    const accessName = getAccessCookieName();
+    const refreshName = getRefreshCookieName();
+    const secureFlag = secure ? "; Secure" : "";
+    return [
+      `${accessName}=${encodeURIComponent(accessToken)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${ACCESS_DURATION_SEC}${secureFlag}`,
+      `${refreshName}=${encodeURIComponent(refreshToken)}; Path=/api/observatory/admin; HttpOnly; SameSite=Strict; Max-Age=${REFRESH_DURATION_SEC}${secureFlag}`
+    ];
+  }
+  static buildClearAuthCookies() {
+    const secure = isSecureCookieContext();
+    const secureFlag = secure ? "; Secure" : "";
+    const expired = "Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT";
+    return [
+      `${ACCESS_COOKIE_HOST}=; Path=/; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`,
+      `${ACCESS_COOKIE_LOCAL}=; Path=/; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`,
+      `${REFRESH_COOKIE_HOST}=; Path=/api/observatory/admin; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`,
+      `${REFRESH_COOKIE_LOCAL}=; Path=/api/observatory/admin; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`,
+      `${HOST_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`,
+      `${LEGACY_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`
+    ];
+  }
   static buildSetCookieHeader(token) {
     const secure = isSecureCookieContext();
     const parts = [
-      `${getActiveCookieName()}=${encodeURIComponent(token)}`,
+      `${getAccessCookieName()}=${encodeURIComponent(token)}`,
       "Path=/",
       "HttpOnly",
       "SameSite=Strict",
-      `Max-Age=${SESSION_DURATION_SEC}`
+      `Max-Age=${ACCESS_DURATION_SEC}`
     ];
     if (secure) {
       parts.push("Secure");
@@ -3709,7 +3950,7 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
   static buildClearCookieHeader() {
     const secure = isSecureCookieContext();
     const parts = [
-      `${getActiveCookieName()}=`,
+      `${getAccessCookieName()}=`,
       "Path=/",
       "HttpOnly",
       "SameSite=Strict",
@@ -3838,15 +4079,95 @@ async function handleAdmin(req, res) {
       runtime2.storage,
       runtime2.buffer
     );
+    if (auth.authenticated) {
+      return res.status(200).json({
+        authenticated: true,
+        setupRequired: false,
+        username: auth.username,
+        email: auth.email
+      });
+    }
+    const rawRefresh = AdminCookieSessionManager.getRefreshTokenFromRequest(req);
+    if (rawRefresh) {
+      const rotated = await AdminCookieSessionManager.rotateRefreshSession(
+        rawRefresh,
+        runtime2.storage,
+        runtime2.buffer,
+        {
+          ipHash: getClientIpHash(req),
+          userAgent: String(req.headers["user-agent"] || "").slice(0, 160)
+        }
+      );
+      if (rotated.ok) {
+        res.setHeader(
+          "Set-Cookie",
+          AdminCookieSessionManager.buildSetAuthCookies(rotated.accessToken, rotated.refreshToken)
+        );
+        return res.status(200).json({
+          authenticated: true,
+          setupRequired: false,
+          username: rotated.admin.username,
+          email: rotated.admin.email
+        });
+      }
+      res.setHeader("Set-Cookie", AdminCookieSessionManager.buildClearAuthCookies());
+    }
     return res.status(200).json({
-      authenticated: auth.authenticated,
-      setupRequired: false,
-      username: auth.username,
-      email: auth.email
+      authenticated: false,
+      setupRequired: false
+    });
+  }
+  if (action === "refresh" && req.method === "POST") {
+    const runtime2 = getObservatoryRuntime();
+    await runtime2.ensureSchemaReady();
+    const { storage: storage2, buffer: buffer2 } = runtime2;
+    const ipHash = getClientIpHash(req);
+    const rate = await AdminCookieSessionManager.checkLoginRateLimit(storage2, buffer2, ipHash);
+    if (!rate.allowed) {
+      res.setHeader("Retry-After", String(rate.retryAfterSeconds));
+      return res.status(429).json({
+        ok: false,
+        error: `Too many refresh attempts. Wait ${rate.retryAfterSeconds}s.`
+      });
+    }
+    const rawRefresh = AdminCookieSessionManager.getRefreshTokenFromRequest(req);
+    const rotated = await AdminCookieSessionManager.rotateRefreshSession(
+      rawRefresh,
+      storage2,
+      buffer2,
+      {
+        ipHash,
+        userAgent: String(req.headers["user-agent"] || "").slice(0, 160)
+      }
+    );
+    if (!rotated.ok) {
+      res.setHeader("Set-Cookie", AdminCookieSessionManager.buildClearAuthCookies());
+      return res.status(401).json({
+        ok: false,
+        authenticated: false,
+        code: rotated.reason === "reuse_detected" ? "REFRESH_REUSE_DETECTED" : "REFRESH_INVALID",
+        error: "Session expired. Please sign in again."
+      });
+    }
+    res.setHeader(
+      "Set-Cookie",
+      AdminCookieSessionManager.buildSetAuthCookies(rotated.accessToken, rotated.refreshToken)
+    );
+    return res.status(200).json({
+      ok: true,
+      authenticated: true,
+      expiresAt: rotated.accessExpiresAt,
+      username: rotated.admin.username,
+      email: rotated.admin.email
     });
   }
   if (action === "logout" && req.method === "POST") {
-    res.setHeader("Set-Cookie", AdminCookieSessionManager.buildClearCookieHeader());
+    const storage2 = tryGetObservatoryStorage();
+    if (storage2) {
+      await AdminCookieSessionManager.revokeRefreshSessionFromRequest(req, storage2).catch(() => {
+      });
+    }
+    res.setHeader("Set-Cookie", AdminCookieSessionManager.buildClearAuthCookies());
     return res.status(200).json({ ok: true, authenticated: false });
   }
   if (action === "setup-initial-admin" && req.method === "POST") {
@@ -3907,12 +4228,23 @@ async function handleAdmin(req, res) {
       });
     }
     const primaryAdmin = createdList[0];
-    const session = await AdminCookieSessionManager.createSessionToken(primaryAdmin, storage2, buffer2);
-    res.setHeader("Set-Cookie", AdminCookieSessionManager.buildSetCookieHeader(session.token));
+    const session = await AdminCookieSessionManager.createAuthSessionPair(
+      primaryAdmin,
+      storage2,
+      buffer2,
+      {
+        ipHash,
+        userAgent: String(req.headers["user-agent"] || "").slice(0, 160)
+      }
+    );
+    res.setHeader(
+      "Set-Cookie",
+      AdminCookieSessionManager.buildSetAuthCookies(session.accessToken, session.refreshToken)
+    );
     return res.status(201).json({
       ok: true,
       authenticated: true,
-      expiresAt: session.expiresAt,
+      expiresAt: session.accessExpiresAt,
       username: primaryAdmin.username,
       email: primaryAdmin.email,
       createdCount: createdList.length
@@ -3964,16 +4296,23 @@ async function handleAdmin(req, res) {
       return res.status(401).json({ ok: false, error: "Invalid email or password." });
     }
     await storage2.recordAdminLoginSuccess(verification.admin.id);
-    const session = await AdminCookieSessionManager.createSessionToken(
+    const session = await AdminCookieSessionManager.createAuthSessionPair(
       verification.admin,
       storage2,
-      buffer2
+      buffer2,
+      {
+        ipHash,
+        userAgent: String(req.headers["user-agent"] || "").slice(0, 160)
+      }
     );
-    res.setHeader("Set-Cookie", AdminCookieSessionManager.buildSetCookieHeader(session.token));
+    res.setHeader(
+      "Set-Cookie",
+      AdminCookieSessionManager.buildSetAuthCookies(session.accessToken, session.refreshToken)
+    );
     return res.status(200).json({
       ok: true,
       authenticated: true,
-      expiresAt: session.expiresAt,
+      expiresAt: session.accessExpiresAt,
       username: verification.admin.username,
       email: verification.admin.email
     });
@@ -3983,7 +4322,10 @@ async function handleAdmin(req, res) {
   const { storage, buffer } = runtime;
   const authCheck = await AdminCookieSessionManager.isAuthenticatedRequest(req, storage, buffer);
   if (!authCheck.authenticated || !authCheck.adminId) {
-    return res.status(401).json({ error: "Unauthorized. Please sign in to the internal portal." });
+    return res.status(401).json({
+      code: "TOKEN_EXPIRED",
+      error: "Unauthorized. Please sign in to the internal portal."
+    });
   }
   if (action === "admin-users" && req.method === "GET") {
     const users = await storage.listAdminUsers();
@@ -4040,9 +4382,24 @@ async function handleAdmin(req, res) {
       return res.status(404).json({ ok: false, error: "User not found." });
     }
     await AdminCookieSessionManager.invalidateSessionCache(buffer, updated.id);
+    await storage.revokeAllRefreshTokensForAdmin(updated.id);
     if (updated.id === authCheck.adminId) {
-      const nextSession = await AdminCookieSessionManager.createSessionToken(updated, storage, buffer);
-      res.setHeader("Set-Cookie", AdminCookieSessionManager.buildSetCookieHeader(nextSession.token));
+      const nextSession = await AdminCookieSessionManager.createAuthSessionPair(
+        updated,
+        storage,
+        buffer,
+        {
+          ipHash: getClientIpHash(req),
+          userAgent: String(req.headers["user-agent"] || "").slice(0, 160)
+        }
+      );
+      res.setHeader(
+        "Set-Cookie",
+        AdminCookieSessionManager.buildSetAuthCookies(
+          nextSession.accessToken,
+          nextSession.refreshToken
+        )
+      );
     }
     return res.status(200).json({
       ok: true,
@@ -4063,6 +4420,7 @@ async function handleAdmin(req, res) {
       return res.status(404).json({ ok: false, error: "User not found." });
     }
     await AdminCookieSessionManager.invalidateSessionCache(buffer, updated.id);
+    await storage.revokeAllRefreshTokensForAdmin(updated.id);
     return res.status(200).json({ ok: true, isActive: updated.isActive });
   }
   if (action === "change-password" && (req.method === "POST" || req.method === "PATCH")) {
@@ -4084,8 +4442,23 @@ async function handleAdmin(req, res) {
       return res.status(500).json({ ok: false, error: "Failed to update password in Neon." });
     }
     await AdminCookieSessionManager.invalidateSessionCache(buffer, updated.id);
-    const nextSession = await AdminCookieSessionManager.createSessionToken(updated, storage, buffer);
-    res.setHeader("Set-Cookie", AdminCookieSessionManager.buildSetCookieHeader(nextSession.token));
+    await storage.revokeAllRefreshTokensForAdmin(updated.id);
+    const nextSession = await AdminCookieSessionManager.createAuthSessionPair(
+      updated,
+      storage,
+      buffer,
+      {
+        ipHash: getClientIpHash(req),
+        userAgent: String(req.headers["user-agent"] || "").slice(0, 160)
+      }
+    );
+    res.setHeader(
+      "Set-Cookie",
+      AdminCookieSessionManager.buildSetAuthCookies(
+        nextSession.accessToken,
+        nextSession.refreshToken
+      )
+    );
     return res.status(200).json({
       ok: true,
       message: "Your password was updated in Neon and previous sessions invalidated."

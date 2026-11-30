@@ -33,6 +33,8 @@ export const AdminLoginPage: React.FC = () => {
       );
       setIsSubmitting(false);
       if (res.ok) {
+        setPassword('');
+        setSetupToken('');
         navigate('/admin', { replace: true });
       } else {
         setErrorMsg(res.error || t('admin.auth.setupFailed'));
@@ -44,6 +46,7 @@ export const AdminLoginPage: React.FC = () => {
     const res = await login(email, password);
     setIsSubmitting(false);
     if (res.ok) {
+      setPassword('');
       navigate('/admin', { replace: true });
     } else {
       setErrorMsg(res.error || t('admin.auth.invalidCredentials'));

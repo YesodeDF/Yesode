@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import { Lead } from '../../domain/Lead.ts';
 import { DomainError } from '../../domain/LeadErrors.ts';
 import { InMemoryRateLimiter } from '../../../security/infrastructure/InMemoryRateLimiter.ts';
+import { resolveClientIp } from '../../../security/infrastructure/ClientIpResolver.ts';
 import { BotTrapValidator } from '../../../security/domain/BotTrapValidator.ts';
 import { HtmlSanitizer } from '../../../security/infrastructure/HtmlSanitizer.ts';
 import { SecurityError, RateLimitExceededError } from '../../../security/domain/SecurityErrors.ts';
@@ -13,14 +14,13 @@ dotenv.config();
 const rateLimiter = InMemoryRateLimiter.getInstance();
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  const origin = req.headers.origin || '';
-  const allowedOrigins = [
-    'https://yesode.com',
-    'https://yesode.com.br',
-    'http://localhost:5173',
-    'http://localhost:3000',
-    'http://localhost:3001',
-  ];
+  const origin = String(req.headers.origin || '').trim();
+  const prodOrigins = ['https://yesode.com', 'https://yesode.com.br'];
+  const devOrigins = ['http://localhost:5173', 'http://localhost:3000', 'http://localhost:3001'];
+  const allowedOrigins =
+    process.env.VERCEL_ENV === 'production' ? prodOrigins : [...prodOrigins, ...devOrigins];
+
+  res.setHeader('Vary', 'Origin');
   if (allowedOrigins.includes(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
   } else {
@@ -41,10 +41,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).json({ error: 'Method Not Allowed. Use POST.' });
   }
 
-  const clientIp =
-    (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-    req.socket.remoteAddress ||
-    '127.0.0.1';
+  const clientIp = resolveClientIp(req);
 
   try {
     rateLimiter.check(clientIp, 'leads_submit_burst', 3, 60);

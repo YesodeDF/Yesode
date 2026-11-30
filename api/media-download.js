@@ -59,6 +59,14 @@ var InMemoryRateLimiter = class _InMemoryRateLimiter {
   }
 };
 
+// src/modules/security/infrastructure/ClientIpResolver.ts
+function resolveClientIp(req) {
+  const realIp = req.headers["x-real-ip"]?.trim();
+  const vercelIp = req.headers["x-vercel-forwarded-for"]?.split(",")[0]?.trim();
+  const fwdIp = req.headers["x-forwarded-for"]?.split(",")[0]?.trim();
+  return realIp || vercelIp || fwdIp || req.socket?.remoteAddress || "127.0.0.1";
+}
+
 // src/modules/free-tools/media-downloader/domain/exceptions/MediaErrors.ts
 var MediaDomainError = class extends Error {
   code;
@@ -905,13 +913,6 @@ var ServerlessMediaExtractor = class {
 var MAX_PROXY_BYTES = 4 * 1024 * 1024;
 var VALID_FORMATS = /* @__PURE__ */ new Set(["video_muxed", "audio_only", "video_only", "gif"]);
 var VALID_PROFILES = /* @__PURE__ */ new Set(["compatibility", "whatsapp_4k", "studio_max"]);
-function getClientIp(req) {
-  const fwd = req.headers["x-forwarded-for"];
-  if (typeof fwd === "string") {
-    return fwd.split(",")[0].trim();
-  }
-  return req.socket?.remoteAddress || "unknown";
-}
 function sanitizeFileName(title, extension) {
   const base = title.replace(/[^\w\s-]/g, "").trim().replace(/\s+/g, "-").slice(0, 64);
   return `${base || "yesode-media"}.${extension}`;
@@ -921,7 +922,7 @@ async function handler(req, res) {
     return res.status(405).json({ error: "Method Not Allowed" });
   }
   try {
-    InMemoryRateLimiter.getInstance().check(getClientIp(req), "media_download", 15, 60);
+    InMemoryRateLimiter.getInstance().check(resolveClientIp(req), "media_download", 15, 60);
     const payload = req.method === "POST" ? req.body || {} : req.query;
     const rawUrl = String(payload.url || "");
     const rawFormat = String(payload.format || "video_muxed");

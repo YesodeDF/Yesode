@@ -46,6 +46,7 @@ export class InMemoryObservatoryStorageAdapter implements IObservatoryStoragePor
   public notifications: NotificationLogRecord[] = [];
   public guards = new Map<string, { kind: string; counter: number; expiresAtMs: number }>();
   public adminUsers: AdminUserRecord[] = [];
+  public refreshTokens: RefreshTokenRecord[] = [];
   public securityConfig = new Map<string, string>();
   public settings: ObservatorySettingsRecord;
 

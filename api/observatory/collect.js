@@ -2027,9 +2027,85 @@ var NeonHttpPostgresAdapter = class {
       [keyName]
     );
     if (!resolved[0]?.secret_value) {
-      throw new Error(`Falha ao resolver segredo de seguran\xE7a '${keyName}' no Neon.`);
+      throw new Error(`Failed to resolve security secret '${keyName}' in Neon.`);
     }
     return String(resolved[0].secret_value);
+  }
+  mapRefreshToken(row) {
+    return {
+      id: Number(row.id),
+      adminId: Number(row.admin_id),
+      familyId: String(row.family_id),
+      tokenHash: String(row.token_hash),
+      expiresAt: toIso(row.expires_at),
+      rotatedAt: toNullableIso(row.rotated_at),
+      revokedAt: toNullableIso(row.revoked_at),
+      replacedByHash: row.replaced_by_hash ? String(row.replaced_by_hash) : null,
+      createdAt: toIso(row.created_at),
+      ipHash: row.ip_hash ? String(row.ip_hash) : null,
+      userAgent: row.user_agent ? String(row.user_agent) : null
+    };
+  }
+  async createRefreshToken(input) {
+    const rows = await this.sql.query(
+      `INSERT INTO observatory_refresh_tokens
+         (admin_id, family_id, token_hash, expires_at, ip_hash, user_agent)
+       VALUES ($1, $2, $3, $4::timestamptz, $5, $6)
+       RETURNING *`,
+      [
+        input.adminId,
+        input.familyId,
+        input.tokenHash,
+        input.expiresAt,
+        input.ipHash ?? null,
+        input.userAgent ?? null
+      ]
+    );
+    return this.mapRefreshToken(rows[0]);
+  }
+  async getRefreshTokenByHash(tokenHash) {
+    const rows = await this.sql.query(
+      `SELECT * FROM observatory_refresh_tokens WHERE token_hash = $1 LIMIT 1`,
+      [tokenHash]
+    );
+    return rows[0] ? this.mapRefreshToken(rows[0]) : null;
+  }
+  async rotateRefreshToken(input) {
+    const updated = await this.sql.query(
+      `UPDATE observatory_refresh_tokens
+       SET rotated_at = NOW(), replaced_by_hash = $2
+       WHERE token_hash = $1
+         AND rotated_at IS NULL
+         AND revoked_at IS NULL
+         AND expires_at > NOW()
+       RETURNING admin_id, family_id, ip_hash, user_agent`,
+      [input.oldTokenHash, input.newTokenHash]
+    );
+    if (!updated[0]) return null;
+    return this.createRefreshToken({
+      adminId: Number(updated[0].admin_id),
+      familyId: String(updated[0].family_id),
+      tokenHash: input.newTokenHash,
+      expiresAt: input.newExpiresAt,
+      ipHash: input.ipHash ?? (updated[0].ip_hash ? String(updated[0].ip_hash) : null),
+      userAgent: input.userAgent ?? (updated[0].user_agent ? String(updated[0].user_agent) : null)
+    });
+  }
+  async revokeRefreshTokenFamily(familyId) {
+    await this.sql.query(
+      `UPDATE observatory_refresh_tokens
+       SET revoked_at = NOW()
+       WHERE family_id = $1 AND revoked_at IS NULL`,
+      [familyId]
+    );
+  }
+  async revokeAllRefreshTokensForAdmin(adminId) {
+    await this.sql.query(
+      `UPDATE observatory_refresh_tokens
+       SET revoked_at = NOW()
+       WHERE admin_id = $1 AND revoked_at IS NULL`,
+      [adminId]
+    );
   }
 };
 
@@ -2244,12 +2320,27 @@ var OBSERVATORY_DDL_STATEMENTS = [
     secret_value TEXT NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS uidx_observatory_admin_email ON observatory_admin_users (LOWER(email))`
+  `CREATE UNIQUE INDEX IF NOT EXISTS uidx_observatory_admin_email ON observatory_admin_users (LOWER(email))`,
+  `CREATE TABLE IF NOT EXISTS observatory_refresh_tokens (
+    id BIGSERIAL PRIMARY KEY,
+    admin_id BIGINT NOT NULL REFERENCES observatory_admin_users(id) ON DELETE CASCADE,
+    family_id TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    rotated_at TIMESTAMPTZ,
+    revoked_at TIMESTAMPTZ,
+    replaced_by_hash TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    ip_hash TEXT,
+    user_agent TEXT
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_observatory_refresh_family ON observatory_refresh_tokens (family_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_observatory_refresh_admin ON observatory_refresh_tokens (admin_id)`
 ];
 async function ensureObservatorySchema(databaseUrl, buffer) {
   if (schemaVerifiedInMemory) return;
   if (buffer && buffer.backendKind === "upstash_redis") {
-    const cachedReady = await buffer.getCachedJson("schema_v3_ready").catch(() => null);
+    const cachedReady = await buffer.getCachedJson("schema_v4_ready").catch(() => null);
     if (cachedReady === true) {
       schemaVerifiedInMemory = true;
       return;
@@ -2261,12 +2352,13 @@ async function ensureObservatorySchema(databaseUrl, buffer) {
             to_regclass('public.observatory_security_guards') IS NOT NULL AS guards_ready,
             to_regclass('public.observatory_admin_users') IS NOT NULL AS admin_ready,
             to_regclass('public.observatory_security_config') IS NOT NULL AS sec_ready,
-            to_regclass('public.uidx_observatory_admin_email') IS NOT NULL AS admin_email_idx_ready`
+            to_regclass('public.uidx_observatory_admin_email') IS NOT NULL AS admin_email_idx_ready,
+            to_regclass('public.observatory_refresh_tokens') IS NOT NULL AS refresh_ready`
   );
-  if (check[0]?.ready && check[0]?.guards_ready && check[0]?.admin_ready && check[0]?.sec_ready && check[0]?.admin_email_idx_ready) {
+  if (check[0]?.ready && check[0]?.guards_ready && check[0]?.admin_ready && check[0]?.sec_ready && check[0]?.admin_email_idx_ready && check[0]?.refresh_ready) {
     schemaVerifiedInMemory = true;
     if (buffer && buffer.backendKind === "upstash_redis") {
-      await buffer.setCachedJson("schema_v3_ready", true, 60 * 60 * 24 * 30).catch(() => {
+      await buffer.setCachedJson("schema_v4_ready", true, 60 * 60 * 24 * 30).catch(() => {
       });
     }
     return;

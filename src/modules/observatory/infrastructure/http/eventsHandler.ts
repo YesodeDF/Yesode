@@ -33,24 +33,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       : '';
 
   if (Buffer.byteLength(rawBodyStr, 'utf8') > 32768) {
-    return res.status(413).json({ error: 'Payload excede o limite de 32 KB.' });
+    return res.status(413).json({ error: 'Payload exceeds 32 KB limit.' });
   }
 
   let parsedJson: unknown;
   try {
     parsedJson = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
   } catch {
-    return res.status(400).json({ error: 'JSON inválido.' });
+    return res.status(400).json({ error: 'Invalid JSON payload.' });
   }
 
   const parsed = serverEventSchema.safeParse(parsedJson);
   if (!parsed.success) {
-    return res.status(400).json({ error: 'Evento de servidor inválido.' });
+    return res.status(400).json({ error: 'Invalid server event payload.' });
   }
 
   const headerService = String(req.headers['x-observatory-service'] || '');
   if (headerService !== parsed.data.service) {
-    return res.status(401).json({ error: 'Serviço do header não corresponde ao payload.' });
+    return res.status(401).json({ error: 'Unauthorized server event.' });
   }
 
   try {
@@ -66,7 +66,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
 
     if (!auth.ok) {
-      return res.status(401).json({ error: 'Assinatura HMAC inválida.', reason: auth.reason });
+      console.warn('[Observatory Events] HMAC verification failed:', auth.reason);
+      return res.status(401).json({ error: 'Invalid HMAC signature.' });
     }
 
     const result = await runtime.ingestServer.execute(parsed.data);
@@ -74,6 +75,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(202).json({ accepted: true, ...result });
   } catch (err: unknown) {
     console.error('[Observatory Events Error]:', err instanceof Error ? err.message : err);
-    return res.status(500).json({ error: 'Falha ao processar evento de servidor.' });
+    return res.status(500).json({ error: 'Failed to process server event.' });
   }
 }

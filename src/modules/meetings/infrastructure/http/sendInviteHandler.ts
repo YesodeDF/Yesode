@@ -1,8 +1,12 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import nodemailer from 'nodemailer';
+import { Resend } from 'resend';
 import dotenv from 'dotenv';
+import { z } from 'zod';
 import { InMemoryRateLimiter } from '../../../security/infrastructure/InMemoryRateLimiter.ts';
+import { resolveClientIp } from '../../../security/infrastructure/ClientIpResolver.ts';
 import { AdminAuthGuard } from '../../../security/infrastructure/AdminAuthGuard.ts';
+import { AdminCookieSessionManager } from '../../../observatory/infrastructure/security/AdminCookieSessionManager.ts';
 import { getObservatoryRuntime } from '../../../observatory/application/ObservatoryContainer.ts';
 import {
   SecurityError,
@@ -14,15 +18,21 @@ dotenv.config();
 
 const rateLimiter = InMemoryRateLimiter.getInstance();
 
+const inviteSchema = z.object({
+  to: z.string().trim().email().max(200),
+  cc: z.string().trim().email().max(200).optional(),
+  subject: z.string().trim().min(1).max(200),
+  html: z.string().min(1).max(65536),
+});
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  const origin = req.headers.origin || '';
-  const allowedOrigins = [
-    'https://yesode.com',
-    'https://yesode.com.br',
-    'http://localhost:5173',
-    'http://localhost:3000',
-    'http://localhost:3001',
-  ];
+  const origin = String(req.headers.origin || '').trim();
+  const prodOrigins = ['https://yesode.com', 'https://yesode.com.br'];
+  const devOrigins = ['http://localhost:5173', 'http://localhost:3000', 'http://localhost:3001'];
+  const allowedOrigins =
+    process.env.VERCEL_ENV === 'production' ? prodOrigins : [...prodOrigins, ...devOrigins];
+
+  res.setHeader('Vary', 'Origin');
   if (allowedOrigins.includes(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
   } else {
@@ -31,7 +41,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   res.setHeader('Access-Control-Allow-Credentials', 'true');
   res.setHeader('Access-Control-Allow-Methods', 'POST,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Requested-With');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
 
@@ -43,10 +53,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).json({ error: 'Method Not Allowed. Use POST.' });
   }
 
-  const clientIp =
-    (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-    req.socket.remoteAddress ||
-    '127.0.0.1';
+  if (!AdminCookieSessionManager.verifyOriginForMutation(req)) {
+    return res.status(403).json({ error: 'Invalid request origin (CSRF protection).' });
+  }
+
+  const clientIp = resolveClientIp(req);
 
   try {
     const runtime = getObservatoryRuntime();
@@ -55,9 +66,34 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     rateLimiter.check(clientIp, 'invite_send_burst', 5, 60);
 
-    const { to, cc, subject, html } = req.body;
-    if (!to || !subject || !html) {
-      return res.status(400).json({ error: 'Missing required fields: to, subject, html.' });
+    const parsed = inviteSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Invalid invitation payload.' });
+    }
+    const { to, cc, subject, html } = parsed.data;
+
+    const resendKey = (process.env.RESEND_API_KEY || '').trim();
+    if (resendKey) {
+      const resend = new Resend(resendKey);
+      const fromAddr = (
+        process.env.OBSERVATORY_ALERT_FROM || 'Yesode Engineering <hello@yesode.com>'
+      ).trim();
+      const sendRes = await resend.emails.send({
+        from: fromAddr,
+        to,
+        ...(cc ? { cc } : {}),
+        subject,
+        html,
+      });
+      if (sendRes.error) {
+        console.error('Resend invite error:', sendRes.error.message);
+        return res.status(502).json({ error: 'Email provider failed to send invitation.' });
+      }
+      return res.status(200).json({ success: true, message: 'Invitation sent successfully.' });
+    }
+
+    if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
+      return res.status(503).json({ error: 'Email delivery service is not configured.' });
     }
 
     const transporter = nodemailer.createTransport({
@@ -90,7 +126,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (error instanceof SecurityError) {
       return res.status(403).json({ success: false, error: error.message });
     }
-    console.error('Serverless error sending meeting invite:', error instanceof Error ? error.message : error);
+    console.error(
+      'Serverless error sending meeting invite:',
+      error instanceof Error ? error.message : error
+    );
     return res.status(500).json({ error: 'Failed to send meeting invitation.' });
   }
 }

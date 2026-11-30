@@ -21,6 +21,53 @@ async function promptFlagOrAsk(flag: string, question: string): Promise<string> 
   }
 }
 
+async function promptMaskedPassword(question: string): Promise<string> {
+  const arg = process.argv.find((a) => a.startsWith('--password='));
+  if (arg) return arg.slice('--password='.length);
+
+  if (!input.isTTY) {
+    return promptFlagOrAsk('password', question);
+  }
+
+  output.write(question);
+  return new Promise((resolve) => {
+    const chars: string[] = [];
+    const wasRaw = input.isRaw;
+    input.setRawMode(true);
+    input.resume();
+    input.setEncoding('utf8');
+
+    const onData = (chunk: string) => {
+      for (const ch of chunk) {
+        if (ch === '\r' || ch === '\n') {
+          input.removeListener('data', onData);
+          input.setRawMode(Boolean(wasRaw));
+          input.pause();
+          output.write('\n');
+          resolve(chars.join(''));
+          return;
+        }
+        if (ch === '\u0003') {
+          input.setRawMode(Boolean(wasRaw));
+          output.write('\n');
+          process.exit(130);
+        }
+        if (ch === '\u007f' || ch === '\b') {
+          if (chars.length > 0) {
+            chars.pop();
+            output.write('\b \b');
+          }
+          continue;
+        }
+        chars.push(ch);
+        output.write('*');
+      }
+    };
+
+    input.on('data', onData);
+  });
+}
+
 async function main() {
   const dbUrl = resolveNeonDatabaseUrl();
   if (!dbUrl) {
@@ -36,9 +83,9 @@ async function main() {
     throw new Error('E-mail inválido.');
   }
 
-  const envPass = (process.env.NEW_ADMIN_PASSWORD || '').trim();
+  const envPass = process.env.NEW_ADMIN_PASSWORD || '';
   const plainPassword =
-    envPass || (await promptFlagOrAsk('password', `Nova senha para ${email} (mín. 10 chars): `));
+    envPass || (await promptMaskedPassword(`Nova senha para ${email} (mín. 10 chars): `));
 
   const strength = PasswordHasher.validatePasswordStrength(plainPassword);
   if (!strength.ok) {

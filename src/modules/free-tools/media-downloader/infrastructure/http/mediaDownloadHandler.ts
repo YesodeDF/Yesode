@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { InMemoryRateLimiter } from '../../../../security/infrastructure/InMemoryRateLimiter.ts';
+import { resolveClientIp } from '../../../../security/infrastructure/ClientIpResolver.ts';
 import { RateLimitExceededError } from '../../../../security/domain/SecurityErrors.ts';
 import { MediaSourceUrl } from '../../domain/value-objects/MediaSourceUrl.ts';
 import {
@@ -13,14 +14,6 @@ import { ServerlessMediaExtractor } from '../ServerlessMediaExtractor.ts';
 const MAX_PROXY_BYTES = 4 * 1024 * 1024;
 const VALID_FORMATS = new Set<DownloadFormat>(['video_muxed', 'audio_only', 'video_only', 'gif']);
 const VALID_PROFILES = new Set<DownloadProfile>(['compatibility', 'whatsapp_4k', 'studio_max']);
-
-function getClientIp(req: VercelRequest): string {
-  const fwd = req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string') {
-    return fwd.split(',')[0].trim();
-  }
-  return req.socket?.remoteAddress || 'unknown';
-}
 
 function sanitizeFileName(title: string, extension: string): string {
   const base = title
@@ -37,7 +30,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    InMemoryRateLimiter.getInstance().check(getClientIp(req), 'media_download', 15, 60);
+    InMemoryRateLimiter.getInstance().check(resolveClientIp(req), 'media_download', 15, 60);
 
     const payload =
       req.method === 'POST'

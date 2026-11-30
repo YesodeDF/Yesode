@@ -435,8 +435,8 @@
     "es": "Español"
   },
   "seo": {
-    "title": "Yesode — Consultoría de Ingeniería de Software, Arquitectura y Automatización con IA",
-    "description": "Ingeniería de software corporativa, arquitectura de sistemas críticos, modernización de legados, integración ERP/CRM y automatización empresarial con IA alineada al P&L.",
+    "title": "Software a Medida para Operaciones Críticas | Yesode",
+    "description": "Desarrollo de software a medida, arquitectura de sistemas críticos y automatización empresarial. Diagnóstico técnico centrado en seguridad y resultados.",
     "keywords": [
       "consultoría de ingeniería de software",
       "desarrollo de software a medida",
@@ -490,8 +490,8 @@
     }
   },
   "enterprise_page": {
-    "seo_title": "Ingeniería de Software Enterprise y Arquitectura de Sistemas | Yesode",
-    "seo_desc": "Consultoría de arquitectura de software empresarial, modernización de sistemas legados, integración corporativa e ingeniería de plataformas críticas alineadas al P&L.",
+    "seo_title": "Ingeniería de Software Empresarial | Yesode",
+    "seo_desc": "Arquitectura de software empresarial, modernización de sistemas legados e integraciones críticas para operaciones seguras y predecibles.",
     "seo_keywords": [
       "consultoría de ingeniería de software",
       "arquitectura de software empresarial",
@@ -580,8 +580,8 @@
     "crosslink_cta": "Conocer Yesode Business"
   },
   "business_page": {
-    "seo_title": "Automatización de Procesos Empresariales, IA y Sistemas a Medida | Yesode",
-    "seo_desc": "Reduzca costos operativos y trabajo manual con automatización empresarial, inteligencia artificial aplicada, integración ERP/CRM y sistemas de gestión personalizados.",
+    "seo_title": "Automatización Empresarial con IA | Yesode",
+    "seo_desc": "Automatiza procesos, integra ERP y CRM y aplica IA con gobernanza y métricas para reducir tareas manuales y costos operativos.",
     "seo_keywords": [
       "automatización de procesos empresariales",
       "empresa de automatización con IA",
@@ -670,8 +670,8 @@
     "crosslink_cta": "Conocer Yesode Enterprise"
   },
   "cases_page": {
-    "seo_title": "Casos de Estudio de Ingeniería de Software e Insights Técnicos | Yesode",
-    "seo_desc": "Conozca la metodología, arquitectura y resultados auditados de Yesode: reducción del 62% en lead time, 6,6x más velocidad y 93% menos cancelaciones.",
+    "seo_title": "Casos de Ingeniería de Software | Yesode",
+    "seo_desc": "Conoce proyectos, decisiones de arquitectura y métricas para evaluar rendimiento, lead time y eficiencia operativa.",
     "seo_keywords": [
       "casos de estudio ingeniería de software",
       "caso modernización de sistemas legados",
@@ -817,10 +817,10 @@
       "no_ads_desc": "Sin banners publicitarios, sin rastreadores invasivos y sin esperas artificiales."
     },
     "seo": {
-      "hub_title": "Yesode Free Tools — Herramientas Gratuitas de Ingeniería (Pix EMV, Videos y Stickers)",
-      "hub_desc": "Suite gratuita, sin anuncios y 100% privada de Yesode Labs: Generador y Decodificador QR Pix EMV®, Descargador de Videos y WhatsApp Sticker Studio.",
-      "qr_title": "Generador de Código QR y Pix Oficial EMV® Gratis (CRC16) | Yesode",
-      "qr_desc": "Crea códigos QR Pix estáticos oficiales con validación CRC16, decodifica Pix Copia e Cola y genera códigos QR limpios para enlaces. 100% gratis y sin anuncios.",
+      "hub_title": "Herramientas Gratis Online | Pix, Videos y Stickers",
+      "hub_desc": "Utiliza herramientas gratuitas de Yesode Labs: generador QR Pix, descargador de videos y creador de stickers para WhatsApp.",
+      "qr_title": "Generador QR Pix Gratis | Yesode",
+      "qr_desc": "Crea códigos QR Pix con validación CRC16, decodifica Pix Copia e Cola y genera QR para enlaces. Gratis y sin registro.",
       "qr_keywords": [
         "generador codigo qr gratis",
         "generador qr pix",
@@ -831,8 +831,8 @@
       ],
       "qr_schema_name": "Yesode Generador de Código QR y Pix Oficial",
       "qr_schema_desc": "Generador normativo de pagos Pix estándar Banco Central de Brasil y creador de QR para enlaces.",
-      "media_title": "Descargar Videos y Audios de YouTube, X, Instagram y Facebook Gratis | Yesode",
-      "media_desc": "Descarga videos en MP4 compatible y audios de YouTube, X/Twitter, Instagram Reels y Facebook sin anuncios, sin virus y a máxima velocidad.",
+      "media_title": "Descargar Videos de Redes Sociales | Yesode",
+      "media_desc": "Descarga videos y audio de YouTube, X, Instagram y Facebook con una herramienta online sencilla y sin anuncios.",
       "media_keywords": [
         "descargar videos youtube gratis",
         "bajar video twitter x",
@@ -843,8 +843,8 @@
       ],
       "media_schema_name": "Yesode Descargador de Medios y Redes Sociales",
       "media_schema_desc": "Extractor de videos en alta compatibilidad y audios para YouTube, X, Instagram y Facebook.",
-      "sticker_title": "Crear Stickers para WhatsApp de Video y GIF Online (WebP 512x512) | Yesode",
-      "sticker_desc": "Convierte clips de video y GIFs en stickers para WhatsApp en formato oficial WebP 512x512 (<500 KB) con recorte libre, zoom y metadatos EXIF.",
+      "sticker_title": "Crear Stickers para WhatsApp Online | Yesode",
+      "sticker_desc": "Convierte videos y GIFs en stickers WebP 512×512 para WhatsApp, con recorte personalizado y vista previa en el navegador.",
       "sticker_keywords": [
         "crear stickers whatsapp online",
         "video a sticker whatsapp",

@@ -7,24 +7,43 @@ interface ApiEntry {
   output: string;
 }
 
-const ENTRIES: ApiEntry[] = [
-  { input: 'src/modules/observatory/infrastructure/http/healthHandler.ts', output: 'api/health.js' },
-  { input: 'src/modules/leads/infrastructure/http/leadsHandler.ts', output: 'api/leads.js' },
-  { input: 'src/modules/meetings/infrastructure/http/sendInviteHandler.ts', output: 'api/send-invite.js' },
-  { input: 'src/modules/free-tools/media-downloader/infrastructure/http/mediaInfoHandler.ts', output: 'api/media-info.js' },
-  { input: 'src/modules/free-tools/media-downloader/infrastructure/http/mediaDownloadHandler.ts', output: 'api/media-download.js' },
-  { input: 'src/modules/observatory/infrastructure/http/collectHandler.ts', output: 'api/observatory/collect.js' },
-  { input: 'src/modules/observatory/infrastructure/http/eventsHandler.ts', output: 'api/observatory/events.js' },
-  { input: 'src/modules/observatory/infrastructure/http/opsHandler.ts', output: 'api/observatory/ops.js' },
-];
+type BundleTarget = 'root' | 'site';
+
+function resolveTarget(): BundleTarget {
+  const arg = process.argv.find((a) => a.startsWith('--target='));
+  const val = arg ? arg.split('=')[1] : 'root';
+  if (val === 'site') return 'site';
+  return 'root';
+}
+
+const TARGET_ENTRIES: Record<BundleTarget, ApiEntry[]> = {
+  root: [
+    { input: 'src/modules/observatory/infrastructure/http/healthHandler.ts', output: 'api/health.js' },
+    { input: 'src/modules/leads/infrastructure/http/leadsHandler.ts', output: 'api/leads.js' },
+    { input: 'src/modules/meetings/infrastructure/http/sendInviteHandler.ts', output: 'api/send-invite.js' },
+    { input: 'src/modules/free-tools/media-downloader/infrastructure/http/mediaInfoHandler.ts', output: 'api/media-info.js' },
+    { input: 'src/modules/free-tools/media-downloader/infrastructure/http/mediaDownloadHandler.ts', output: 'api/media-download.js' },
+    { input: 'src/modules/observatory/infrastructure/http/collectHandler.ts', output: 'api/observatory/collect.js' },
+    { input: 'src/modules/observatory/infrastructure/http/eventsHandler.ts', output: 'api/observatory/events.js' },
+    { input: 'src/modules/observatory/infrastructure/http/opsHandler.ts', output: 'api/observatory/ops.js' },
+  ],
+  site: [
+    { input: 'src/modules/observatory/infrastructure/http/healthHandler.ts', output: 'apps/site/api/health.js' },
+    { input: 'src/modules/leads/infrastructure/http/leadsHandler.ts', output: 'apps/site/api/leads.js' },
+  ],
+};
 
 async function main(): Promise<void> {
-  for (const entry of ENTRIES) {
-    const outPath = path.resolve(process.cwd(), entry.output);
+  const target = resolveTarget();
+  const entries = TARGET_ENTRIES[target];
+  const rootDir = path.resolve(import.meta.dirname, '..');
+
+  for (const entry of entries) {
+    const outPath = path.resolve(rootDir, entry.output);
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
 
     await build({
-      entryPoints: [path.resolve(process.cwd(), entry.input)],
+      entryPoints: [path.resolve(rootDir, entry.input)],
       outfile: outPath,
       bundle: true,
       platform: 'node',
@@ -39,7 +58,7 @@ async function main(): Promise<void> {
     });
   }
 
-  console.log(`[bundle-api] Bundled ${ENTRIES.length} serverless endpoint(s) into api/*.js.`);
+  console.log(`[bundle-api:${target}] Bundled ${entries.length} serverless endpoint(s).`);
 }
 
 main().catch((err) => {

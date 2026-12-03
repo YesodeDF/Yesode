@@ -29,6 +29,10 @@ interface SitemapEntry {
   priority: string;
 }
 
+const rootDir = path.resolve(import.meta.dirname, '..');
+const targetArg = process.argv.find((a) => a.startsWith('--target='))?.split('=')[1] || 'root';
+const isSiteTarget = targetArg === 'site';
+
 const today = new Date().toISOString().slice(0, 10);
 const entries: SitemapEntry[] = [];
 
@@ -87,26 +91,28 @@ for (const insight of ALL_INSIGHT_SLUGS) {
   }
 }
 
-// 3. Free Tools Hub
-for (const lang of SUPPORTED_LANGS) {
-  entries.push({
-    loc: `${BASE_URL}${getToolPath(lang)}`,
-    alternates: getToolAlternates(),
-    changefreq: 'weekly',
-    priority: '0.85',
-  });
-}
-
-// 4. Individual Free Tools
-const toolTabs: ToolTab[] = ['qr', 'media', 'sticker'];
-for (const tab of toolTabs) {
+// 3. Free Tools Hub (root legacy build only; excluded from apps/site)
+if (!isSiteTarget) {
   for (const lang of SUPPORTED_LANGS) {
     entries.push({
-      loc: `${BASE_URL}${getToolPath(lang, tab)}`,
-      alternates: getToolAlternates(tab),
+      loc: `${BASE_URL}${getToolPath(lang)}`,
+      alternates: getToolAlternates(),
       changefreq: 'weekly',
       priority: '0.85',
     });
+  }
+
+  // 4. Individual Free Tools
+  const toolTabs: ToolTab[] = ['qr', 'media', 'sticker'];
+  for (const tab of toolTabs) {
+    for (const lang of SUPPORTED_LANGS) {
+      entries.push({
+        loc: `${BASE_URL}${getToolPath(lang, tab)}`,
+        alternates: getToolAlternates(tab),
+        changefreq: 'weekly',
+        priority: '0.85',
+      });
+    }
   }
 }
 
@@ -149,6 +155,9 @@ const xml = [
   '',
 ].join('\n');
 
-const outPath = path.resolve(process.cwd(), 'public/sitemap.xml');
+const outPath = isSiteTarget
+  ? path.resolve(rootDir, 'apps/site/public/sitemap.xml')
+  : path.resolve(rootDir, 'public/sitemap.xml');
+fs.mkdirSync(path.dirname(outPath), { recursive: true });
 fs.writeFileSync(outPath, xml, 'utf8');
-console.log(`[sitemap] Generated ${entries.length} canonical URLs in public/sitemap.xml`);
+console.log(`[sitemap:${targetArg}] Generated ${entries.length} canonical URLs in ${path.relative(rootDir, outPath)}`);

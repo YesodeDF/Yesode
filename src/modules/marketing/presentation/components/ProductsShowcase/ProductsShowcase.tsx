@@ -7,11 +7,24 @@ import { getServicePath, getToolPath, normalizeLang } from '@modules/marketing/d
 import { trackEvent } from '@shared/utils/analytics';
 import './ProductsShowcase.scss';
 
-export const ProductsShowcase: React.FC = () => {
+export interface ProductsShowcaseProps {
+  labsBaseUrl?: string;
+}
+
+export const ProductsShowcase: React.FC<ProductsShowcaseProps> = ({ labsBaseUrl }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { lang = 'pt' } = useParams<{ lang: string }>();
   const normalizedLang = normalizeLang(lang);
+
+  const navigateToLabs = (productName: string) => {
+    trackEvent('cta_hero_secondary_click', { target: `product_${productName}` });
+    if (labsBaseUrl) {
+      window.location.assign(`${labsBaseUrl.replace(/\/+$/, '')}/${normalizedLang}`);
+      return;
+    }
+    navigate(getToolPath(normalizedLang));
+  };
 
   const handleProductClick = (productName: string, targetPath: string) => {
     trackEvent('cta_hero_secondary_click', { target: `product_${productName}` });
@@ -103,9 +116,7 @@ export const ProductsShowcase: React.FC = () => {
               <Button
                 className="p-button-outlined"
                 style={{ fontSize: '0.8125rem', padding: '0.5rem 1rem' }}
-                onClick={() =>
-                  handleProductClick('labs_roadmap', getToolPath(normalizedLang))
-                }
+                onClick={() => navigateToLabs('labs_roadmap')}
               >
                 <span>{t('products.coming_soon.cta')}</span>
                 <ArrowUpRight size={14} strokeWidth={2} />
@@ -149,7 +160,7 @@ export const ProductsShowcase: React.FC = () => {
               <span className="ys-product-stack">{t('products.free_stack')}</span>
               <Button
                 className="p-button-primary"
-                onClick={() => navigate(getToolPath(normalizedLang))}
+                onClick={() => navigateToLabs('free_tools')}
               >
                 <span>{t('products.free_cta')}</span>
                 <ArrowUpRight size={15} strokeWidth={2.25} />

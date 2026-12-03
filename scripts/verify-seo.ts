@@ -70,8 +70,12 @@ function extractHeadings(html: string): Array<{ level: number; text: string }> {
 }
 
 function main(): void {
-  const distDir = path.resolve(process.cwd(), 'dist');
-  const sitemapPath = path.resolve(process.cwd(), 'public/sitemap.xml');
+  const rootDir = path.resolve(import.meta.dirname, '..');
+  const target = process.argv.find((a) => a.startsWith('--target='))?.split('=')[1] || 'root';
+  const isSiteTarget = target === 'site';
+  const appDir = isSiteTarget ? path.resolve(rootDir, 'apps/site') : rootDir;
+  const distDir = path.resolve(appDir, 'dist');
+  const sitemapPath = path.resolve(appDir, 'public/sitemap.xml');
 
   if (!fs.existsSync(sitemapPath)) {
     throw new Error('public/sitemap.xml not found. Run generate:sitemap first.');
@@ -95,6 +99,12 @@ function main(): void {
   let fallbackPages = 0;
 
   for (const entry of sitemapEntries) {
+    if (
+      isSiteTarget &&
+      /\/(ferramentas|tools|herramientas|admin|login)(\/|$)/i.test(entry.loc)
+    ) {
+      errors.push(`[boundary] ${entry.loc} must not appear in apps/site sitemap`);
+    }
     const route = entry.loc.replace(BASE_URL, '').replace(/^\/+/, '');
     const htmlPath = path.join(distDir, route, 'index.html');
 

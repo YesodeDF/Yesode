@@ -12,10 +12,17 @@ import {
 } from '@modules/marketing/domain/SiteRoutes.ts';
 import './Footer.scss';
 
-export const Footer: React.FC = () => {
+export interface FooterProps {
+  labsBaseUrl?: string;
+}
+
+export const Footer: React.FC<FooterProps> = ({ labsBaseUrl }) => {
   const { t } = useTranslation();
   const { lang: rawLang = 'pt' } = useParams<{ lang: string }>();
   const lang = normalizeLang(rawLang);
+  const toolsHref = labsBaseUrl
+    ? `${labsBaseUrl.replace(/\/+$/, '')}/${lang}`
+    : getToolPath(lang);
 
   const columns = [
     {
@@ -44,7 +51,7 @@ export const Footer: React.FC = () => {
     {
       title: t('footer.col_resources'),
       links: [
-        { label: t('header.tools_free'), href: getToolPath(lang) },
+        { label: t('header.tools_free'), href: toolsHref, external: Boolean(labsBaseUrl) },
         { label: t('footer.link_status'), href: 'https://status.yesode.com.br', external: true },
         { label: t('footer.link_privacy'), href: getLegalPath(lang, 'privacy') },
         { label: t('footer.link_terms'), href: getLegalPath(lang, 'terms') },

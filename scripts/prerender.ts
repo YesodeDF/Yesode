@@ -29,7 +29,11 @@ import {
 
 const PORT = 4173;
 const ORIGIN = `http://127.0.0.1:${PORT}`;
-const DIST_DIR = path.resolve(process.cwd(), 'dist');
+const ROOT_DIR = path.resolve(import.meta.dirname, '..');
+const TARGET = process.argv.find((a) => a.startsWith('--target='))?.split('=')[1] || 'root';
+const IS_SITE_TARGET = TARGET === 'site';
+const APP_CWD = IS_SITE_TARGET ? path.resolve(ROOT_DIR, 'apps/site') : ROOT_DIR;
+const DIST_DIR = path.resolve(APP_CWD, 'dist');
 
 function buildRoutesList(): string[] {
   const routes: string[] = [];
@@ -48,9 +52,11 @@ function buildRoutesList(): string[] {
     for (const insight of ALL_INSIGHT_SLUGS) {
       routes.push(getInsightPath(lang, insight));
     }
-    routes.push(getToolPath(lang));
-    for (const tab of toolTabs) {
-      routes.push(getToolPath(lang, tab));
+    if (!IS_SITE_TARGET) {
+      routes.push(getToolPath(lang));
+      for (const tab of toolTabs) {
+        routes.push(getToolPath(lang, tab));
+      }
     }
     routes.push(getLegalPath(lang, 'privacy'));
     routes.push(getLegalPath(lang, 'terms'));
@@ -111,7 +117,7 @@ function getFallbackMetaForRoute(route: string): {
   const lang = (['pt', 'en', 'es'].includes(parts[0]) ? parts[0] : 'pt') as SupportedLang;
   const localeCode = getLocaleCode(lang);
   const locale = JSON.parse(
-    fs.readFileSync(path.resolve(process.cwd(), `src/shared/i18n/locales/${lang}.json`), 'utf8')
+    fs.readFileSync(path.resolve(ROOT_DIR, `src/shared/i18n/locales/${lang}.json`), 'utf8')
   );
 
   const slug = parts[1] || '';
@@ -343,7 +349,7 @@ async function run(): Promise<void> {
   const server = spawn(
     process.platform === 'win32' ? 'npx.cmd' : 'npx',
     ['vite', 'preview', '--port', String(PORT), '--host', '127.0.0.1', '--strictPort'],
-    { stdio: 'ignore', shell: process.platform === 'win32' }
+    { stdio: 'ignore', shell: process.platform === 'win32', cwd: APP_CWD }
   );
 
   try {

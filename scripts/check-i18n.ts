@@ -15,9 +15,10 @@ function collectKeys(obj: unknown, prefix = ''): string[] {
   return [prefix];
 }
 
+const rootDir = path.resolve(import.meta.dirname, '..');
 const maps: Record<string, Set<string>> = {};
 for (const lang of langs) {
-  const filePath = path.resolve(process.cwd(), `src/shared/i18n/locales/${lang}.json`);
+  const filePath = path.resolve(rootDir, `src/shared/i18n/locales/${lang}.json`);
   const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
   maps[lang] = new Set(collectKeys(parsed));
 }

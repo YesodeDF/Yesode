@@ -402,16 +402,16 @@
     "badge_live": "Disponível",
     "badge_coming_soon": "Roadmap / Em Breve",
     "item_1": {
-      "title": "Yesode Hub e Analytics",
-      "tagline": "Plataforma de Observabilidade e Gestão de Métricas de Engenharia",
-      "desc": "Solução SaaS completa para monitoramento contínuo de KPIs de software, lead time de deploys, segurança e conformidade arquitetural em tempo real.",
+      "title": "Yesode Observatory",
+      "tagline": "Plataforma de Telemetria, Saúde de Serviços e Incidentes",
+      "desc": "Monitoramento operacional contínuo com health checks programados, telemetria de navegador em borda, agrupamento de erros e alertas automáticos de incidentes.",
       "features": [
-        "Dashboard unificado de observabilidade",
-        "Métricas DORA e P&L em tempo real",
-        "Alertas inteligentes e auditoria contínua"
+        "Monitoramento de disponibilidade, latência HTTP e banco de dados",
+        "Analytics de tráfego, funil de leads e agrupamento de erros",
+        "Ciclo completo de incidentes com alertas e auditoria via e-mail"
       ],
-      "stack": "Go · React · PostgreSQL · Kubernetes",
-      "cta": "Acessar Plataforma"
+      "stack": "React · TypeScript · Neon Postgres · Upstash Redis",
+      "cta": "Conhecer Observabilidade"
     },
     "coming_soon": {
       "title": "Novas Soluções em Desenvolvimento",

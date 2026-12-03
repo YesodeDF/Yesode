@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { InMemoryRateLimiter } from '../../../../security/infrastructure/InMemoryRateLimiter.ts';
 import { resolveClientIp } from '../../../../security/infrastructure/ClientIpResolver.ts';
 import { RateLimitExceededError } from '../../../../security/domain/SecurityErrors.ts';
+import { applyPublicCors } from '../../../../security/infrastructure/CorsPolicy.ts';
 import { MediaSourceUrl } from '../../domain/value-objects/MediaSourceUrl.ts';
 import {
   MediaCompatibilityProfile,
@@ -25,6 +26,21 @@ function sanitizeFileName(title: string, extension: string): string {
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  const { origin, originAllowed } = applyPublicCors(
+    req,
+    res,
+    'GET,POST,OPTIONS',
+    'Content-Type, X-Requested-With'
+  );
+
+  if (req.method === 'OPTIONS') {
+    return res.status(origin && !originAllowed ? 403 : 200).end();
+  }
+
+  if (origin && !originAllowed) {
+    return res.status(403).json({ error: 'Origin not allowed.' });
+  }
+
   if (req.method !== 'GET' && req.method !== 'POST') {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }

@@ -402,16 +402,16 @@
     "badge_live": "Available",
     "badge_coming_soon": "Roadmap / Coming Soon",
     "item_1": {
-      "title": "Yesode Hub and Analytics",
-      "tagline": "Observability and Engineering Metrics Management Platform",
-      "desc": "Complete SaaS solution for continuous monitoring of software KPIs, deploy lead times, security, and architectural compliance in real time.",
+      "title": "Yesode Observatory",
+      "tagline": "Service Health, Browser Telemetry & Incident Platform",
+      "desc": "Continuous operational monitoring with scheduled health checks, edge-buffered browser telemetry, error fingerprinting, and automated incident alerts.",
       "features": [
-        "Unified observability dashboard",
-        "Real-time DORA & P&L metrics",
-        "Intelligent alerts & continuous auditing"
+        "Availability, HTTP latency, and database health monitoring",
+        "Traffic analytics, lead attribution, and browser error grouping",
+        "Full incident lifecycle with cooldowns and email audit logs"
       ],
-      "stack": "Go · React · PostgreSQL · Kubernetes",
-      "cta": "Access Platform"
+      "stack": "React · TypeScript · Neon Postgres · Upstash Redis",
+      "cta": "Explore Observability"
     },
     "coming_soon": {
       "title": "New Solutions in Pipeline",

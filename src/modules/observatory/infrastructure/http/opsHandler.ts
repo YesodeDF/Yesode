@@ -10,6 +10,7 @@ import {
 import { BudgetGuardService } from '../../domain/services/BudgetGuardService.ts';
 import { getObservatoryRuntime, tryGetObservatoryStorage } from '../../application/ObservatoryContainer.ts';
 import { AdminCookieSessionManager } from '../../infrastructure/security/AdminCookieSessionManager.ts';
+import { AdminHostGuard } from '../../../security/infrastructure/AdminHostGuard.ts';
 import { PasswordHasher } from '../../infrastructure/security/PasswordHasher.ts';
 
 const settingsUpdateSchema = z.object({
@@ -75,6 +76,11 @@ function parseJsonBody(req: VercelRequest): Record<string, unknown> {
 }
 
 async function handleCron(req: VercelRequest, res: VercelResponse) {
+  if (AdminHostGuard.isPreviewBlocked()) {
+    return res.status(403).json({
+      error: 'Cron execution is disabled in Preview environments.',
+    });
+  }
   if (req.method !== 'POST' && req.method !== 'GET') {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
@@ -98,6 +104,12 @@ async function handleCron(req: VercelRequest, res: VercelResponse) {
 }
 
 async function handleAdmin(req: VercelRequest, res: VercelResponse) {
+  if (!AdminHostGuard.isAllowed(req)) {
+    return res.status(403).json({
+      error: 'Administrative endpoint restricted to Console host.',
+    });
+  }
+
   const action = String(req.query.action || 'overview');
   const body = parseJsonBody(req);
 

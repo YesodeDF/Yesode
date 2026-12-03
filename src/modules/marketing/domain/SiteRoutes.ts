@@ -190,9 +190,14 @@ export function getServicePath(lang: SupportedLang, service: ServiceSlug): strin
 }
 
 export function getServiceFromPathname(pathname: string): ServiceSlug | null {
-  const normalized = pathname.toLowerCase();
+  const parts = pathname.toLowerCase().replace(/^\/+|\/+$/g, '').split('/');
+  const hubSeg = parts[1];
+  const slugSeg = parts[2];
+  if (!hubSeg || !slugSeg || !Object.values(SERVICE_HUB_SEGMENTS).includes(hubSeg)) {
+    return null;
+  }
   for (const slug of ALL_SERVICE_SLUGS) {
-    if (Object.values(SERVICE_SLUGS[slug]).some((seg) => normalized.includes(seg))) {
+    if (Object.values(SERVICE_SLUGS[slug]).includes(slugSeg)) {
       return slug;
     }
   }
@@ -206,9 +211,14 @@ export function getInsightPath(lang: SupportedLang, slug?: InsightSlug): string 
 }
 
 export function getInsightFromPathname(pathname: string): InsightSlug | null {
-  const normalized = pathname.toLowerCase();
+  const parts = pathname.toLowerCase().replace(/^\/+|\/+$/g, '').split('/');
+  const hubSeg = parts[1];
+  const slugSeg = parts[2];
+  if (!hubSeg || !slugSeg || !Object.values(INSIGHT_HUB_SEGMENTS).includes(hubSeg)) {
+    return null;
+  }
   for (const slug of ALL_INSIGHT_SLUGS) {
-    if (Object.values(INSIGHT_SLUGS[slug]).some((seg) => normalized.includes(seg))) {
+    if (Object.values(INSIGHT_SLUGS[slug]).includes(slugSeg)) {
       return slug;
     }
   }

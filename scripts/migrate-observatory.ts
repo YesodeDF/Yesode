@@ -15,16 +15,25 @@ function splitSqlStatements(sqlContent: string): string[] {
   const statements: string[] = [];
   let current = '';
   let inSingleQuote = false;
+  let inDollarBlock = false;
 
   for (let i = 0; i < withoutLineComments.length; i++) {
     const char = withoutLineComments[i];
+    const next = i + 1 < withoutLineComments.length ? withoutLineComments[i + 1] : '';
     const prev = i > 0 ? withoutLineComments[i - 1] : '';
 
-    if (char === "'" && prev !== '\\') {
+    if (!inSingleQuote && char === '$' && next === '$') {
+      inDollarBlock = !inDollarBlock;
+      current += '$$';
+      i += 1;
+      continue;
+    }
+
+    if (!inDollarBlock && char === "'" && prev !== '\\') {
       inSingleQuote = !inSingleQuote;
     }
 
-    if (char === ';' && !inSingleQuote) {
+    if (char === ';' && !inSingleQuote && !inDollarBlock) {
       const trimmed = current.trim();
       if (trimmed) {
         statements.push(trimmed);

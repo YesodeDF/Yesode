@@ -331,7 +331,8 @@ async function run(): Promise<void> {
   }
 
   const routes = buildRoutesList();
-  const browser = await launchAvailableBrowser();
+  const browser =
+    process.env.PRERENDER_FORCE_FALLBACK === '1' ? null : await launchAvailableBrowser();
 
   if (!browser) {
     console.warn('[prerender] No headless Chromium binary available in this environment. Applying static SEO metadata prerender fallback.');

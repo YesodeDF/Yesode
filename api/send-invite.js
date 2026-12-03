@@ -164,7 +164,8 @@ var HOST_COOKIE_NAME = "__Host-yesode_admin_session";
 var ACCESS_COOKIE_LOCAL = "yesode_access";
 var ACCESS_COOKIE_HOST = "__Host-yesode_access";
 var REFRESH_COOKIE_LOCAL = "yesode_refresh";
-var REFRESH_COOKIE_HOST = "__Host-yesode_refresh";
+var REFRESH_COOKIE_HOST = "__Secure-yesode_refresh";
+var LEGACY_HOST_REFRESH_COOKIE = "__Host-yesode_refresh";
 var ACCESS_DURATION_MS = 15 * 60 * 1e3;
 var ACCESS_DURATION_SEC = 15 * 60;
 var REFRESH_DURATION_MS = 7 * 24 * 60 * 60 * 1e3;
@@ -333,7 +334,7 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
   }
   static getRefreshTokenFromRequest(req) {
     const cookies = _AdminCookieSessionManager.parseCookies(req.headers.cookie);
-    return cookies[REFRESH_COOKIE_HOST] || cookies[REFRESH_COOKIE_LOCAL];
+    return cookies[REFRESH_COOKIE_HOST] || cookies[REFRESH_COOKIE_LOCAL] || cookies[LEGACY_HOST_REFRESH_COOKIE];
   }
   static async revokeRefreshSessionFromRequest(req, storage, buffer) {
     if (!storage) return;
@@ -525,6 +526,8 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
       `${ACCESS_COOKIE_LOCAL}=; Path=/; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`,
       `${REFRESH_COOKIE_HOST}=; Path=/api/observatory/admin; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`,
       `${REFRESH_COOKIE_LOCAL}=; Path=/api/observatory/admin; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`,
+      `${LEGACY_HOST_REFRESH_COOKIE}=; Path=/api/observatory/admin; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`,
+      `${LEGACY_HOST_REFRESH_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`,
       `${HOST_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`,
       `${LEGACY_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`
     ];
@@ -589,6 +592,57 @@ var AdminAuthGuard = class {
       username: auth.username || auth.email || "admin",
       email: auth.email || ""
     };
+  }
+};
+
+// src/modules/security/infrastructure/AdminHostGuard.ts
+var STRICT_CONSOLE_HOSTS = /* @__PURE__ */ new Set(["console.yesode.com"]);
+var TRANSITION_ALLOWED_HOSTS = /* @__PURE__ */ new Set([
+  "console.yesode.com",
+  "admin.yesode.com",
+  "yesode.com",
+  "www.yesode.com",
+  "yesode.com.br",
+  "www.yesode.com.br"
+]);
+function normalizeHost(raw) {
+  const first = raw.split(",")[0]?.trim().toLowerCase() || "";
+  if (!first) return "";
+  return first.replace(/:\d+$/, "");
+}
+function getExtraAllowedHosts() {
+  return (process.env.ADMIN_ALLOWED_HOSTS || "").split(",").map((h) => normalizeHost(h)).filter(Boolean);
+}
+var AdminHostGuard = class _AdminHostGuard {
+  static extractHost(req) {
+    const rawHeader = String(req.headers["x-forwarded-host"] || req.headers.host || "");
+    return normalizeHost(rawHeader);
+  }
+  static isStrictModeEnabled() {
+    return process.env.OBSERVATORY_ENFORCE_CONSOLE_HOST === "true";
+  }
+  static isPreviewBlocked() {
+    return process.env.VERCEL_ENV === "preview" && process.env.ALLOW_PREVIEW_ADMIN !== "true";
+  }
+  static isAllowed(req) {
+    if (_AdminHostGuard.isPreviewBlocked()) {
+      return false;
+    }
+    if (process.env.VERCEL_ENV !== "production") {
+      return true;
+    }
+    const host = _AdminHostGuard.extractHost(req);
+    if (!host) {
+      return false;
+    }
+    const extraHosts = getExtraAllowedHosts();
+    if (extraHosts.includes(host)) {
+      return true;
+    }
+    if (_AdminHostGuard.isStrictModeEnabled()) {
+      return STRICT_CONSOLE_HOSTS.has(host);
+    }
+    return TRANSITION_ALLOWED_HOSTS.has(host);
   }
 };
 
@@ -954,6 +1008,9 @@ function mapService(row) {
   } else if (slug === "yesode" && process.env.YESODE_BASE_URL?.trim()) {
     baseUrl = process.env.YESODE_BASE_URL.trim().replace(/\/+$/, "");
     healthUrl = `${baseUrl}/api/health`;
+  } else if (slug === "yesode-labs" && process.env.LABS_BASE_URL?.trim()) {
+    baseUrl = process.env.LABS_BASE_URL.trim().replace(/\/+$/, "");
+    healthUrl = `${baseUrl}/api/health`;
   }
   return {
     slug,
@@ -1112,10 +1169,11 @@ var NeonHttpPostgresAdapter = class {
     const rows = await this.sql.query(
       `SELECT * FROM observatory_services ORDER BY CASE slug
         WHEN 'yesode' THEN 1
-        WHEN 'moven' THEN 2
-        WHEN 'see-you' THEN 3
-        WHEN 'wedding-web' THEN 4
-        WHEN 'wedding-photos' THEN 5
+        WHEN 'yesode-labs' THEN 2
+        WHEN 'moven' THEN 3
+        WHEN 'see-you' THEN 4
+        WHEN 'wedding-web' THEN 5
+        WHEN 'wedding-photos' THEN 6
         ELSE 99 END`
     );
     return rows.map(mapService);
@@ -2409,10 +2467,62 @@ var NeonHttpPostgresAdapter = class {
 
 // src/modules/observatory/infrastructure/db/ObservatorySchemaBootstrap.ts
 import { neon as neon2 } from "@neondatabase/serverless";
+
+// src/modules/observatory/domain/entities/ObservatoryTypes.ts
+var SERVICE_SLUGS = [
+  "yesode",
+  "yesode-labs",
+  "moven",
+  "see-you",
+  "wedding-web",
+  "wedding-photos"
+];
+
+// src/modules/observatory/infrastructure/db/ObservatorySchemaBootstrap.ts
+var SERVICE_SLUGS_SQL = SERVICE_SLUGS.map((slug) => `'${slug}'`).join(", ");
+var SCHEMA_CACHE_KEY = "schema_v5_ready";
 var schemaVerifiedInMemory = false;
+var inFlightSchemaPromise = null;
+var MIGRATION_004_YESODE_LABS_STATEMENTS = [
+  `DO $$
+DECLARE
+  con_name TEXT;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtext('observatory_004_yesode_labs'));
+
+  SELECT c.conname INTO con_name
+  FROM pg_constraint c
+  JOIN pg_class t ON c.conrelid = t.oid
+  JOIN pg_namespace n ON t.relnamespace = n.oid
+  WHERE n.nspname = 'public'
+    AND t.relname = 'observatory_services'
+    AND c.contype = 'c'
+    AND pg_get_constraintdef(c.oid) LIKE '%slug%'
+  LIMIT 1;
+
+  IF con_name IS NOT NULL THEN
+    EXECUTE format('ALTER TABLE public.observatory_services DROP CONSTRAINT %I', con_name);
+  END IF;
+
+  BEGIN
+    ALTER TABLE public.observatory_services
+      ADD CONSTRAINT observatory_services_slug_check
+      CHECK (slug IN (${SERVICE_SLUGS_SQL}));
+  EXCEPTION
+    WHEN duplicate_object THEN NULL;
+  END;
+END $$`,
+  `INSERT INTO public.observatory_services (
+    slug, display_name, base_url, health_url, has_remote_db, has_cloud_storage, is_enabled
+  )
+  VALUES (
+    'yesode-labs', 'Yesode Labs', 'https://labs.yesode.com', 'https://labs.yesode.com/api/health', FALSE, FALSE, FALSE
+  )
+  ON CONFLICT (slug) DO NOTHING`
+];
 var OBSERVATORY_DDL_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS observatory_services (
-    slug TEXT PRIMARY KEY CHECK (slug IN ('yesode', 'moven', 'see-you', 'wedding-web', 'wedding-photos')),
+    slug TEXT PRIMARY KEY CHECK (slug IN (${SERVICE_SLUGS_SQL})),
     display_name TEXT NOT NULL,
     base_url TEXT NOT NULL,
     health_url TEXT NOT NULL,
@@ -2591,13 +2701,13 @@ var OBSERVATORY_DDL_STATEMENTS = [
     expires_at TIMESTAMPTZ NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_security_guards_expires ON observatory_security_guards (expires_at)`,
-  `INSERT INTO observatory_services (slug, display_name, base_url, health_url, has_remote_db, has_cloud_storage)
+  `INSERT INTO observatory_services (slug, display_name, base_url, health_url, has_remote_db, has_cloud_storage, is_enabled)
    VALUES
-     ('yesode', 'Yesode Institucional', 'https://yesode.com', 'https://yesode.com/api/health', TRUE, FALSE),
-     ('moven', 'Moven Oficial', 'https://moven-two.vercel.app', 'https://moven-two.vercel.app/api/health', TRUE, FALSE),
-     ('see-you', 'See You', 'https://see-you-woad.vercel.app', 'https://see-you-woad.vercel.app/api/health', TRUE, TRUE),
-     ('wedding-web', 'Wedding Web', 'https://wedding-kohl-omega.vercel.app', 'https://wedding-kohl-omega.vercel.app/api/health', FALSE, FALSE),
-     ('wedding-photos', 'Wedding Photos', 'https://wedding-kohl-omega.vercel.app/photos', 'https://wedding-kohl-omega.vercel.app/photos/api/health', FALSE, FALSE)
+     ('yesode', 'Yesode Institucional', 'https://yesode.com', 'https://yesode.com/api/health', TRUE, FALSE, TRUE),
+     ('moven', 'Moven Oficial', 'https://moven-two.vercel.app', 'https://moven-two.vercel.app/api/health', TRUE, FALSE, TRUE),
+     ('see-you', 'See You', 'https://see-you-woad.vercel.app', 'https://see-you-woad.vercel.app/api/health', TRUE, TRUE, TRUE),
+     ('wedding-web', 'Wedding Web', 'https://wedding-kohl-omega.vercel.app', 'https://wedding-kohl-omega.vercel.app/api/health', FALSE, FALSE, TRUE),
+     ('wedding-photos', 'Wedding Photos', 'https://wedding-kohl-omega.vercel.app/photos', 'https://wedding-kohl-omega.vercel.app/photos/api/health', FALSE, FALSE, TRUE)
    ON CONFLICT (slug) DO NOTHING`,
   `INSERT INTO observatory_settings (id, alert_recipients)
    VALUES ('global', ARRAY['filipe.nogueira@yesode.com'])
@@ -2635,40 +2745,74 @@ var OBSERVATORY_DDL_STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS idx_observatory_refresh_family ON observatory_refresh_tokens (family_id)`,
   `CREATE INDEX IF NOT EXISTS idx_observatory_refresh_admin ON observatory_refresh_tokens (admin_id)`
 ];
-async function ensureObservatorySchema(databaseUrl, buffer) {
+async function ensureObservatorySchema(databaseUrl, buffer, customSqlRunner) {
   if (schemaVerifiedInMemory) return;
-  if (buffer && buffer.backendKind === "upstash_redis") {
-    const cachedReady = await buffer.getCachedJson("schema_v4_ready").catch(() => null);
-    if (cachedReady === true) {
+  if (inFlightSchemaPromise) return inFlightSchemaPromise;
+  inFlightSchemaPromise = (async () => {
+    if (buffer && buffer.backendKind === "upstash_redis") {
+      const cachedReady = await buffer.getCachedJson(SCHEMA_CACHE_KEY).catch(() => null);
+      if (cachedReady === true) {
+        schemaVerifiedInMemory = true;
+        return;
+      }
+    }
+    const sql = customSqlRunner || neon2(databaseUrl);
+    const tableCheck = await sql.query(
+      `SELECT to_regclass('public.observatory_services') IS NOT NULL AS ready,
+              to_regclass('public.observatory_security_guards') IS NOT NULL AS guards_ready,
+              to_regclass('public.observatory_admin_users') IS NOT NULL AS admin_ready,
+              to_regclass('public.observatory_security_config') IS NOT NULL AS sec_ready,
+              to_regclass('public.uidx_observatory_admin_email') IS NOT NULL AS admin_email_idx_ready,
+              to_regclass('public.observatory_refresh_tokens') IS NOT NULL AS refresh_ready`
+    );
+    const row = tableCheck[0] || {};
+    const baseTablesReady = Boolean(
+      row.ready && row.guards_ready && row.admin_ready && row.sec_ready && row.admin_email_idx_ready && row.refresh_ready
+    );
+    if (baseTablesReady) {
+      const labsCheck = await sql.query(
+        `SELECT EXISTS (SELECT 1 FROM public.observatory_services WHERE slug = 'yesode-labs') AS labs_seeded,
+                COALESCE(
+                  (SELECT pg_get_constraintdef(c.oid) LIKE '%yesode-labs%'
+                   FROM pg_constraint c
+                   JOIN pg_class t ON c.conrelid = t.oid
+                   JOIN pg_namespace n ON t.relnamespace = n.oid
+                   WHERE n.nspname = 'public'
+                     AND t.relname = 'observatory_services'
+                     AND c.contype = 'c'
+                     AND pg_get_constraintdef(c.oid) LIKE '%slug%'
+                   LIMIT 1),
+                  FALSE
+                ) AS labs_constraint_ready`
+      );
+      const labsRow = labsCheck[0] || {};
+      if (!labsRow.labs_seeded || !labsRow.labs_constraint_ready) {
+        for (const stmt of MIGRATION_004_YESODE_LABS_STATEMENTS) {
+          await sql.query(stmt);
+        }
+      }
       schemaVerifiedInMemory = true;
+      if (buffer && buffer.backendKind === "upstash_redis") {
+        await buffer.setCachedJson(SCHEMA_CACHE_KEY, true, 60 * 60 * 24 * 30).catch(() => {
+        });
+      }
       return;
     }
-  }
-  const sql = neon2(databaseUrl);
-  const check = await sql.query(
-    `SELECT to_regclass('public.observatory_services') IS NOT NULL AS ready,
-            to_regclass('public.observatory_security_guards') IS NOT NULL AS guards_ready,
-            to_regclass('public.observatory_admin_users') IS NOT NULL AS admin_ready,
-            to_regclass('public.observatory_security_config') IS NOT NULL AS sec_ready,
-            to_regclass('public.uidx_observatory_admin_email') IS NOT NULL AS admin_email_idx_ready,
-            to_regclass('public.observatory_refresh_tokens') IS NOT NULL AS refresh_ready`
-  );
-  if (check[0]?.ready && check[0]?.guards_ready && check[0]?.admin_ready && check[0]?.sec_ready && check[0]?.admin_email_idx_ready && check[0]?.refresh_ready) {
+    for (const stmt of OBSERVATORY_DDL_STATEMENTS) {
+      await sql.query(stmt);
+    }
+    for (const stmt of MIGRATION_004_YESODE_LABS_STATEMENTS) {
+      await sql.query(stmt);
+    }
     schemaVerifiedInMemory = true;
     if (buffer && buffer.backendKind === "upstash_redis") {
-      await buffer.setCachedJson("schema_v4_ready", true, 60 * 60 * 24 * 30).catch(() => {
+      await buffer.setCachedJson(SCHEMA_CACHE_KEY, true, 60 * 60 * 24 * 30).catch(() => {
       });
     }
-    return;
-  }
-  for (const stmt of OBSERVATORY_DDL_STATEMENTS) {
-    await sql.query(stmt);
-  }
-  schemaVerifiedInMemory = true;
-  if (buffer && buffer.backendKind === "upstash_redis") {
-    await buffer.setCachedJson("schema_v3_ready", true, 60 * 60 * 24 * 30).catch(() => {
-    });
-  }
+  })().finally(() => {
+    inFlightSchemaPromise = null;
+  });
+  return inFlightSchemaPromise;
 }
 
 // src/modules/observatory/infrastructure/notifications/ResendEmailNotificationAdapter.ts
@@ -4245,26 +4389,45 @@ var inviteSchema = z.object({
   html: z.string().min(1).max(65536)
 });
 async function handler(req, res) {
-  const origin = String(req.headers.origin || "").trim();
-  const prodOrigins = ["https://yesode.com", "https://yesode.com.br"];
-  const devOrigins = ["http://localhost:5173", "http://localhost:3000", "http://localhost:3001"];
+  const origin = String(req.headers.origin || "").trim().replace(/\/+$/, "");
+  const strictConsoleOnly = AdminHostGuard.isStrictModeEnabled();
+  const extraHosts = (process.env.ADMIN_ALLOWED_HOSTS || "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean).map((h) => h.startsWith("http") ? h : `https://${h}`);
+  const prodOrigins = strictConsoleOnly ? ["https://console.yesode.com", ...extraHosts] : [
+    "https://console.yesode.com",
+    "https://admin.yesode.com",
+    "https://yesode.com",
+    "https://yesode.com.br",
+    ...extraHosts
+  ];
+  const devOrigins = [
+    "http://localhost:5173",
+    "http://localhost:5174",
+    "http://localhost:5175",
+    "http://localhost:3000",
+    "http://localhost:3001",
+    "http://console.localhost:5173"
+  ];
   const allowedOrigins = process.env.VERCEL_ENV === "production" ? prodOrigins : [...prodOrigins, ...devOrigins];
   res.setHeader("Vary", "Origin");
-  if (allowedOrigins.includes(origin)) {
+  if (origin && allowedOrigins.includes(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
-  } else {
-    res.setHeader("Access-Control-Allow-Origin", "https://yesode.com");
+    res.setHeader("Access-Control-Allow-Credentials", "true");
   }
-  res.setHeader("Access-Control-Allow-Credentials", "true");
   res.setHeader("Access-Control-Allow-Methods", "POST,OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Requested-With");
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   if (req.method === "OPTIONS") {
+    if (origin && !allowedOrigins.includes(origin)) {
+      return res.status(403).end();
+    }
     return res.status(200).end();
   }
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method Not Allowed. Use POST." });
+  }
+  if (!AdminHostGuard.isAllowed(req)) {
+    return res.status(403).json({ error: "Administrative endpoint restricted to Console host." });
   }
   if (!AdminCookieSessionManager.verifyOriginForMutation(req)) {
     return res.status(403).json({ error: "Invalid request origin (CSRF protection)." });

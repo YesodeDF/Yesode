@@ -67,6 +67,48 @@ function resolveClientIp(req) {
   return realIp || vercelIp || fwdIp || req.socket?.remoteAddress || "127.0.0.1";
 }
 
+// src/modules/security/infrastructure/CorsPolicy.ts
+var PUBLIC_PROD_ORIGINS = [
+  "https://yesode.com",
+  "https://yesode.com.br",
+  "https://labs.yesode.com"
+];
+var DEV_ORIGINS = [
+  "http://localhost:5173",
+  "http://localhost:5174",
+  "http://localhost:5175",
+  "http://localhost:3000",
+  "http://localhost:3001",
+  "http://labs.localhost:5173",
+  "http://console.localhost:5173"
+];
+function resolveAllowedPublicOrigins() {
+  const allowed = new Set(PUBLIC_PROD_ORIGINS);
+  for (const extra of [process.env.YESODE_BASE_URL, process.env.LABS_BASE_URL]) {
+    const clean = (extra || "").trim().replace(/\/+$/, "");
+    if (clean) allowed.add(clean);
+  }
+  if (process.env.VERCEL_ENV !== "production") {
+    for (const dev of DEV_ORIGINS) allowed.add(dev);
+  }
+  return allowed;
+}
+function applyPublicCors(req, res, methods, headers = "Content-Type, X-Client-Timestamp, X-Requested-With") {
+  const origin = String(req.headers.origin || "").trim().replace(/\/+$/, "");
+  const allowed = resolveAllowedPublicOrigins();
+  const originAllowed = !origin || allowed.has(origin);
+  res.setHeader("Vary", "Origin");
+  if (origin && allowed.has(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Access-Control-Allow-Credentials", "true");
+  }
+  res.setHeader("Access-Control-Allow-Methods", methods);
+  res.setHeader("Access-Control-Allow-Headers", headers);
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  return { origin, originAllowed };
+}
+
 // src/modules/free-tools/media-downloader/domain/exceptions/MediaErrors.ts
 var MediaDomainError = class extends Error {
   code;
@@ -918,6 +960,18 @@ function sanitizeFileName(title, extension) {
   return `${base || "yesode-media"}.${extension}`;
 }
 async function handler(req, res) {
+  const { origin, originAllowed } = applyPublicCors(
+    req,
+    res,
+    "GET,POST,OPTIONS",
+    "Content-Type, X-Requested-With"
+  );
+  if (req.method === "OPTIONS") {
+    return res.status(origin && !originAllowed ? 403 : 200).end();
+  }
+  if (origin && !originAllowed) {
+    return res.status(403).json({ error: "Origin not allowed." });
+  }
   if (req.method !== "GET" && req.method !== "POST") {
     return res.status(405).json({ error: "Method Not Allowed" });
   }

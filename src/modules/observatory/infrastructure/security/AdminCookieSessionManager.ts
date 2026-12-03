@@ -10,7 +10,8 @@ const HOST_COOKIE_NAME = '__Host-yesode_admin_session';
 const ACCESS_COOKIE_LOCAL = 'yesode_access';
 const ACCESS_COOKIE_HOST = '__Host-yesode_access';
 const REFRESH_COOKIE_LOCAL = 'yesode_refresh';
-const REFRESH_COOKIE_HOST = '__Host-yesode_refresh';
+const REFRESH_COOKIE_HOST = '__Secure-yesode_refresh';
+const LEGACY_HOST_REFRESH_COOKIE = '__Host-yesode_refresh';
 
 const ACCESS_DURATION_MS = 15 * 60 * 1000;
 const ACCESS_DURATION_SEC = 15 * 60;
@@ -265,7 +266,11 @@ export class AdminCookieSessionManager {
 
   public static getRefreshTokenFromRequest(req: IncomingMessage): string | undefined {
     const cookies = AdminCookieSessionManager.parseCookies(req.headers.cookie);
-    return cookies[REFRESH_COOKIE_HOST] || cookies[REFRESH_COOKIE_LOCAL];
+    return (
+      cookies[REFRESH_COOKIE_HOST] ||
+      cookies[REFRESH_COOKIE_LOCAL] ||
+      cookies[LEGACY_HOST_REFRESH_COOKIE]
+    );
   }
 
   public static async revokeRefreshSessionFromRequest(
@@ -513,6 +518,8 @@ export class AdminCookieSessionManager {
       `${ACCESS_COOKIE_LOCAL}=; Path=/; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`,
       `${REFRESH_COOKIE_HOST}=; Path=/api/observatory/admin; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`,
       `${REFRESH_COOKIE_LOCAL}=; Path=/api/observatory/admin; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`,
+      `${LEGACY_HOST_REFRESH_COOKIE}=; Path=/api/observatory/admin; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`,
+      `${LEGACY_HOST_REFRESH_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`,
       `${HOST_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`,
       `${LEGACY_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Strict; ${expired}${secureFlag}`,
     ];

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from 'primereact/button';
 import { CheckCircle2, ExternalLink, Sparkles, Layers, ArrowUpRight, Wrench, QrCode, Video, Smile } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { getToolPath, normalizeLang } from '@modules/marketing/domain/SiteRoutes.ts';
+import { getServicePath, getToolPath, normalizeLang } from '@modules/marketing/domain/SiteRoutes.ts';
 import { trackEvent } from '@shared/utils/analytics';
 import './ProductsShowcase.scss';
 
@@ -11,9 +11,11 @@ export const ProductsShowcase: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { lang = 'pt' } = useParams<{ lang: string }>();
+  const normalizedLang = normalizeLang(lang);
 
-  const handleProductClick = (productName: string) => {
+  const handleProductClick = (productName: string, targetPath: string) => {
     trackEvent('cta_hero_secondary_click', { target: `product_${productName}` });
+    navigate(targetPath);
   };
 
   return (
@@ -68,7 +70,9 @@ export const ProductsShowcase: React.FC = () => {
               </span>
               <Button
                 className="p-button-primary"
-                onClick={() => handleProductClick('yesode_hub')}
+                onClick={() =>
+                  handleProductClick('yesode_hub', getServicePath(normalizedLang, 'devops'))
+                }
               >
                 <span>{t('products.item_1.cta')}</span>
                 <ExternalLink size={15} strokeWidth={2.25} />
@@ -99,7 +103,9 @@ export const ProductsShowcase: React.FC = () => {
               <Button
                 className="p-button-outlined"
                 style={{ fontSize: '0.8125rem', padding: '0.5rem 1rem' }}
-                onClick={() => handleProductClick('labs_roadmap')}
+                onClick={() =>
+                  handleProductClick('labs_roadmap', getToolPath(normalizedLang))
+                }
               >
                 <span>{t('products.coming_soon.cta')}</span>
                 <ArrowUpRight size={14} strokeWidth={2} />
@@ -143,7 +149,7 @@ export const ProductsShowcase: React.FC = () => {
               <span className="ys-product-stack">{t('products.free_stack')}</span>
               <Button
                 className="p-button-primary"
-                onClick={() => navigate(getToolPath(normalizeLang(lang)))}
+                onClick={() => navigate(getToolPath(normalizedLang))}
               >
                 <span>{t('products.free_cta')}</span>
                 <ArrowUpRight size={15} strokeWidth={2.25} />

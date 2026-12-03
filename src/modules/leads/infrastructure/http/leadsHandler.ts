@@ -8,33 +8,24 @@ import { resolveClientIp } from '../../../security/infrastructure/ClientIpResolv
 import { BotTrapValidator } from '../../../security/domain/BotTrapValidator.ts';
 import { HtmlSanitizer } from '../../../security/infrastructure/HtmlSanitizer.ts';
 import { SecurityError, RateLimitExceededError } from '../../../security/domain/SecurityErrors.ts';
+import { applyPublicCors } from '../../../security/infrastructure/CorsPolicy.ts';
 
 dotenv.config();
 
 const rateLimiter = InMemoryRateLimiter.getInstance();
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  const origin = String(req.headers.origin || '').trim();
-  const prodOrigins = ['https://yesode.com', 'https://yesode.com.br'];
-  const devOrigins = ['http://localhost:5173', 'http://localhost:3000', 'http://localhost:3001'];
-  const allowedOrigins =
-    process.env.VERCEL_ENV === 'production' ? prodOrigins : [...prodOrigins, ...devOrigins];
-
-  res.setHeader('Vary', 'Origin');
-  if (allowedOrigins.includes(origin)) {
-    res.setHeader('Access-Control-Allow-Origin', origin);
-  } else {
-    res.setHeader('Access-Control-Allow-Origin', 'https://yesode.com');
-  }
-
-  res.setHeader('Access-Control-Allow-Credentials', 'true');
-  res.setHeader('Access-Control-Allow-Methods', 'POST,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Client-Timestamp, X-Requested-With');
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
+  const { origin, originAllowed } = applyPublicCors(req, res, 'POST,OPTIONS');
 
   if (req.method === 'OPTIONS') {
+    if (origin && !originAllowed) {
+      return res.status(403).end();
+    }
     return res.status(200).end();
+  }
+
+  if (origin && !originAllowed) {
+    return res.status(403).json({ error: 'Origin not allowed.' });
   }
 
   if (req.method !== 'POST') {

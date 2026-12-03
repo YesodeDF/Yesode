@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { InMemoryRateLimiter } from '../../../security/infrastructure/InMemoryRateLimiter.ts';
 import { resolveClientIp } from '../../../security/infrastructure/ClientIpResolver.ts';
 import { AdminAuthGuard } from '../../../security/infrastructure/AdminAuthGuard.ts';
+import { AdminHostGuard } from '../../../security/infrastructure/AdminHostGuard.ts';
 import { AdminCookieSessionManager } from '../../../observatory/infrastructure/security/AdminCookieSessionManager.ts';
 import { getObservatoryRuntime } from '../../../observatory/application/ObservatoryContainer.ts';
 import {
@@ -26,31 +27,57 @@ const inviteSchema = z.object({
 });
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  const origin = String(req.headers.origin || '').trim();
-  const prodOrigins = ['https://yesode.com', 'https://yesode.com.br'];
-  const devOrigins = ['http://localhost:5173', 'http://localhost:3000', 'http://localhost:3001'];
+  const origin = String(req.headers.origin || '').trim().replace(/\/+$/, '');
+  const strictConsoleOnly = AdminHostGuard.isStrictModeEnabled();
+  const extraHosts = (process.env.ADMIN_ALLOWED_HOSTS || '')
+    .split(',')
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean)
+    .map((h) => (h.startsWith('http') ? h : `https://${h}`));
+
+  const prodOrigins = strictConsoleOnly
+    ? ['https://console.yesode.com', ...extraHosts]
+    : [
+        'https://console.yesode.com',
+        'https://admin.yesode.com',
+        'https://yesode.com',
+        'https://yesode.com.br',
+        ...extraHosts,
+      ];
+  const devOrigins = [
+    'http://localhost:5173',
+    'http://localhost:5174',
+    'http://localhost:5175',
+    'http://localhost:3000',
+    'http://localhost:3001',
+    'http://console.localhost:5173',
+  ];
   const allowedOrigins =
     process.env.VERCEL_ENV === 'production' ? prodOrigins : [...prodOrigins, ...devOrigins];
 
   res.setHeader('Vary', 'Origin');
-  if (allowedOrigins.includes(origin)) {
+  if (origin && allowedOrigins.includes(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
-  } else {
-    res.setHeader('Access-Control-Allow-Origin', 'https://yesode.com');
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
   }
-
-  res.setHeader('Access-Control-Allow-Credentials', 'true');
   res.setHeader('Access-Control-Allow-Methods', 'POST,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Requested-With');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
 
   if (req.method === 'OPTIONS') {
+    if (origin && !allowedOrigins.includes(origin)) {
+      return res.status(403).end();
+    }
     return res.status(200).end();
   }
 
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method Not Allowed. Use POST.' });
+  }
+
+  if (!AdminHostGuard.isAllowed(req)) {
+    return res.status(403).json({ error: 'Administrative endpoint restricted to Console host.' });
   }
 
   if (!AdminCookieSessionManager.verifyOriginForMutation(req)) {

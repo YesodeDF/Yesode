@@ -1,14 +1,31 @@
-import React from 'react';
-import { APP_SURFACES } from '@yesode/app-surface';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { ThemeProvider } from '@shared/context/ThemeContext';
+import { AuthProvider } from '@shared/context/AuthContext';
+import { ProtectedRoute } from '@shared/components/ProtectedRoute';
+import { AdminLoginPage } from '@modules/observatory/presentation/AdminLoginPage';
+import { AdminRoutes } from '@modules/observatory/presentation/AdminRoutes';
 
-export const App: React.FC = () => {
-  const surface = APP_SURFACES.console;
+export function App() {
   return (
-    <main>
-      <h1>{surface.name}</h1>
-      <p>{surface.canonicalHost}</p>
-    </main>
+    <AuthProvider>
+      <ThemeProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/login" element={<AdminLoginPage redirectTo="/monitoring" />} />
+            <Route path="/" element={<Navigate to="/monitoring" replace />} />
+            <Route
+              path="/*"
+              element={
+                <ProtectedRoute>
+                  <AdminRoutes basePath="" />
+                </ProtectedRoute>
+              }
+            />
+          </Routes>
+        </BrowserRouter>
+      </ThemeProvider>
+    </AuthProvider>
   );
-};
+}
 
 export default App;

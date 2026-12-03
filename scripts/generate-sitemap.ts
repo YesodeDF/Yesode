@@ -32,10 +32,33 @@ interface SitemapEntry {
 const rootDir = path.resolve(import.meta.dirname, '..');
 const targetArg = process.argv.find((a) => a.startsWith('--target='))?.split('=')[1] || 'root';
 const isSiteTarget = targetArg === 'site';
+const isLabsTarget = targetArg === 'labs';
+const LABS_BASE_URL = 'https://labs.yesode.com';
 
 const today = new Date().toISOString().slice(0, 10);
 const entries: SitemapEntry[] = [];
 
+if (isLabsTarget) {
+  const labsSlugs = ['', 'pix', 'media', 'sticker', 'observatory'] as const;
+  for (const slug of labsSlugs) {
+    const suffix = slug ? `/${slug}` : '';
+    const alternates: AlternateLink[] = [
+      { hreflang: 'pt-BR', href: `${LABS_BASE_URL}/pt${suffix}` },
+      { hreflang: 'pt', href: `${LABS_BASE_URL}/pt${suffix}` },
+      { hreflang: 'en', href: `${LABS_BASE_URL}/en${suffix}` },
+      { hreflang: 'es', href: `${LABS_BASE_URL}/es${suffix}` },
+      { hreflang: 'x-default', href: `${LABS_BASE_URL}/pt${suffix}` },
+    ];
+    for (const lang of SUPPORTED_LANGS) {
+      entries.push({
+        loc: `${LABS_BASE_URL}/${lang}${suffix}`,
+        alternates,
+        changefreq: 'weekly',
+        priority: slug === '' ? (lang === 'pt' ? '1.0' : '0.95') : '0.85',
+      });
+    }
+  }
+} else {
 // 1. Homepages
 for (const lang of SUPPORTED_LANGS) {
   entries.push({
@@ -127,6 +150,7 @@ for (const type of ['privacy', 'terms'] as const) {
     });
   }
 }
+}
 
 // Validate that STRATEGIC_SLUGS is referenced
 void STRATEGIC_SLUGS;
@@ -157,7 +181,9 @@ const xml = [
 
 const outPath = isSiteTarget
   ? path.resolve(rootDir, 'apps/site/public/sitemap.xml')
-  : path.resolve(rootDir, 'public/sitemap.xml');
+  : isLabsTarget
+    ? path.resolve(rootDir, 'apps/labs/public/sitemap.xml')
+    : path.resolve(rootDir, 'public/sitemap.xml');
 fs.mkdirSync(path.dirname(outPath), { recursive: true });
 fs.writeFileSync(outPath, xml, 'utf8');
 console.log(`[sitemap:${targetArg}] Generated ${entries.length} canonical URLs in ${path.relative(rootDir, outPath)}`);

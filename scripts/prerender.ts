@@ -32,11 +32,23 @@ const ORIGIN = `http://127.0.0.1:${PORT}`;
 const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 const TARGET = process.argv.find((a) => a.startsWith('--target='))?.split('=')[1] || 'root';
 const IS_SITE_TARGET = TARGET === 'site';
-const APP_CWD = IS_SITE_TARGET ? path.resolve(ROOT_DIR, 'apps/site') : ROOT_DIR;
+const IS_LABS_TARGET = TARGET === 'labs';
+const LABS_BASE_URL = 'https://labs.yesode.com';
+const APP_CWD = IS_SITE_TARGET
+  ? path.resolve(ROOT_DIR, 'apps/site')
+  : IS_LABS_TARGET
+    ? path.resolve(ROOT_DIR, 'apps/labs')
+    : ROOT_DIR;
 const DIST_DIR = path.resolve(APP_CWD, 'dist');
 
 function buildRoutesList(): string[] {
   const routes: string[] = [];
+  if (IS_LABS_TARGET) {
+    for (const lang of SUPPORTED_LANGS) {
+      routes.push(`/${lang}`, `/${lang}/pix`, `/${lang}/media`, `/${lang}/sticker`, `/${lang}/observatory`);
+    }
+    return routes;
+  }
   const toolTabs: ToolTab[] = ['qr', 'media', 'sticker'];
   const strategicPages: StrategicPage[] = ['enterprise', 'business', 'cases'];
 
@@ -121,6 +133,55 @@ function getFallbackMetaForRoute(route: string): {
   );
 
   const slug = parts[1] || '';
+
+  if (IS_LABS_TARGET) {
+    const suffix = slug ? `/${slug}` : '';
+    const alternates = [
+      { hreflang: 'pt-BR', href: `${LABS_BASE_URL}/pt${suffix}` },
+      { hreflang: 'pt', href: `${LABS_BASE_URL}/pt${suffix}` },
+      { hreflang: 'en', href: `${LABS_BASE_URL}/en${suffix}` },
+      { hreflang: 'es', href: `${LABS_BASE_URL}/es${suffix}` },
+      { hreflang: 'x-default', href: `${LABS_BASE_URL}/pt${suffix}` },
+    ];
+    const labsMeta: Record<string, { title: string; description: string; ogImage: string }> = {
+      '': {
+        title: `Yesode Labs (${lang.toUpperCase()}) — Ferramentas e Demos`,
+        description: locale.tools.hero_desc,
+        ogImage: `${LABS_BASE_URL}/og-cover.png`,
+      },
+      pix: {
+        title: locale.tools.seo.qr_title,
+        description: locale.tools.seo.qr_desc,
+        ogImage: `${LABS_BASE_URL}/og-qr.png`,
+      },
+      media: {
+        title: locale.tools.seo.media_title,
+        description: locale.tools.seo.media_desc,
+        ogImage: `${LABS_BASE_URL}/og-media.png`,
+      },
+      sticker: {
+        title: locale.tools.seo.sticker_title,
+        description: locale.tools.seo.sticker_desc,
+        ogImage: `${LABS_BASE_URL}/og-sticker.png`,
+      },
+      observatory: {
+        title: `Observatory Live Demo (${lang.toUpperCase()}) | Yesode Labs`,
+        description: `Interactive client-side Yesode Observatory demonstration (${lang}).`,
+        ogImage: `${LABS_BASE_URL}/og-cover.png`,
+      },
+    };
+    const picked = labsMeta[slug] || labsMeta[''];
+    return {
+      lang,
+      localeCode,
+      title: picked.title,
+      description: picked.description,
+      canonical: `${LABS_BASE_URL}${route}`,
+      ogImage: picked.ogImage,
+      alternates,
+      semanticSummary: `<h1>${escapeHtml(picked.title)}</h1><p>${escapeHtml(picked.description)}</p>`,
+    };
+  }
 
   if (slug === 'enterprise') {
     return {

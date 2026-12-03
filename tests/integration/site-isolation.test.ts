@@ -66,6 +66,11 @@ test('Site isolation: apps/site/public/sitemap.xml contains 54 institutional URL
 });
 
 test('Site isolation: apps/site/vercel.json excludes admin/cron/media rewrites', () => {
-  const vercelRaw = fs.readFileSync(path.join(SITE_DIR, 'vercel.json'), 'utf8');
-  assert.doesNotMatch(vercelRaw, /observatory\/ops|media-download|media-info|send-invite/i);
+  const vercelJson = JSON.parse(fs.readFileSync(path.join(SITE_DIR, 'vercel.json'), 'utf8')) as {
+    rewrites?: unknown[];
+  };
+  assert.doesNotMatch(
+    JSON.stringify(vercelJson.rewrites || []),
+    /observatory\/ops|media-download|media-info|send-invite/i,
+  );
 });

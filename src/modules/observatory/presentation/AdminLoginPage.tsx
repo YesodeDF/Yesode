@@ -4,7 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { ArrowRight, KeyRound, Lock, Mail, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@shared/context/AuthContext';
 
-export const AdminLoginPage: React.FC = () => {
+export interface AdminLoginPageProps {
+  redirectTo?: string;
+}
+
+export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ redirectTo = '/admin' }) => {
   const { t } = useTranslation();
   const { isAuthenticated, isCheckingAuth, login, setupRequired, sessionError, setupInitialAdmins } = useAuth();
   const [email, setEmail] = useState('');
@@ -16,7 +20,7 @@ export const AdminLoginPage: React.FC = () => {
 
   useEffect(() => {
     if (!isCheckingAuth && isAuthenticated) {
-      navigate('/admin', { replace: true });
+      navigate(redirectTo, { replace: true });
     }
   }, [isAuthenticated, isCheckingAuth, navigate]);
 
@@ -35,7 +39,7 @@ export const AdminLoginPage: React.FC = () => {
       if (res.ok) {
         setPassword('');
         setSetupToken('');
-        navigate('/admin', { replace: true });
+        navigate(redirectTo, { replace: true });
       } else {
         setErrorMsg(res.error || t('admin.auth.setupFailed'));
       }
@@ -47,7 +51,7 @@ export const AdminLoginPage: React.FC = () => {
     setIsSubmitting(false);
     if (res.ok) {
       setPassword('');
-      navigate('/admin', { replace: true });
+      navigate(redirectTo, { replace: true });
     } else {
       setErrorMsg(res.error || t('admin.auth.invalidCredentials'));
     }

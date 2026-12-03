@@ -15,11 +15,24 @@ export interface YesodeReferralContext {
   landedAt: string;
 }
 
-const COLLECT_URL =
+export type ObservatoryTelemetryService = 'yesode' | 'yesode-labs';
+
+export interface ObservatoryClientOptions {
+  service?: ObservatoryTelemetryService;
+  collectUrl?: string;
+}
+
+const DEFAULT_COLLECT_URL =
   import.meta.env.VITE_OBSERVATORY_COLLECT_URL || '/api/observatory/collect';
 const ENABLED = import.meta.env.VITE_OBSERVATORY_ENABLED !== 'false';
 const REFERRAL_STORAGE_KEY = 'yesode_referral_ctx';
-const TOKEN_STORAGE_KEY = 'yesode_obs_ct_yesode';
+
+let activeService: ObservatoryTelemetryService = 'yesode';
+let activeCollectUrl: string = DEFAULT_COLLECT_URL;
+
+function getTokenStorageKey(): string {
+  return `yesode_obs_ct_${activeService}`;
+}
 
 const ECOSYSTEM_REFERRER_MAP: Record<string, string> = {
   'moven-two.vercel.app': 'moven',
@@ -44,7 +57,7 @@ function scheduleIdle(fn: () => void): void {
 async function getCollectToken(): Promise<string | null> {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
+    const raw = window.sessionStorage.getItem(getTokenStorageKey());
     if (raw) {
       const parsed = JSON.parse(raw) as { token?: string; expiresAt?: number };
       if (parsed.token && typeof parsed.expiresAt === 'number' && parsed.expiresAt - Date.now() > 60_000) {
@@ -57,7 +70,10 @@ async function getCollectToken(): Promise<string | null> {
 
   if (pendingTokenReq) return pendingTokenReq;
 
-  pendingTokenReq = fetch(`${COLLECT_URL}?service=yesode`, {
+  const targetService = activeService;
+  const targetCollectUrl = activeCollectUrl;
+
+  pendingTokenReq = fetch(`${targetCollectUrl}?service=${targetService}`, {
     method: 'GET',
     credentials: 'omit',
   })
@@ -66,7 +82,7 @@ async function getCollectToken(): Promise<string | null> {
       const data = (await res.json()) as { token?: string; expiresAt?: number };
       if (!data?.token || !data?.expiresAt) return null;
       try {
-        window.sessionStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify(data));
+        window.sessionStorage.setItem(getTokenStorageKey(), JSON.stringify(data));
       } catch {
         // ignore storage quota errors
       }
@@ -181,10 +197,10 @@ function sendBeaconPayload(payload: Record<string, unknown>): void {
 
         if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
           const blob = new Blob([body], { type: 'text/plain;charset=UTF-8' });
-          if (navigator.sendBeacon(COLLECT_URL, blob)) return;
+          if (navigator.sendBeacon(activeCollectUrl, blob)) return;
         }
 
-        fetch(COLLECT_URL, {
+        fetch(activeCollectUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body,
@@ -200,7 +216,7 @@ export function trackObservatoryPageview(routePath: string): void {
   if (routePath.startsWith('/admin') || routePath.startsWith('/login')) return;
   const referral = captureAndPersistReferral(routePath);
   sendBeaconPayload({
-    service: 'yesode',
+    service: activeService,
     kind: 'pageview',
     route: `${routePath}${window.location.search || ''}`,
     referrer: document.referrer || null,
@@ -224,7 +240,7 @@ export function reportObservatoryBrowserError(err: BrowserErrorReport): void {
   if (isDuplicateError(errKey)) return;
 
   sendBeaconPayload({
-    service: 'yesode',
+    service: activeService,
     kind: 'browser_error',
     route,
     environment: import.meta.env.PROD ? 'production' : 'development',
@@ -238,7 +254,13 @@ export function reportObservatoryBrowserError(err: BrowserErrorReport): void {
   });
 }
 
-export function initYesodeObservatoryClient(): void {
+export function initYesodeObservatoryClient(options?: ObservatoryClientOptions): void {
+  if (options?.service) {
+    activeService = options.service;
+  }
+  if (options?.collectUrl) {
+    activeCollectUrl = options.collectUrl;
+  }
   if (initialized || !ENABLED || typeof window === 'undefined') return;
   initialized = true;
 

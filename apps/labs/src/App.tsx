@@ -1,14 +1,15 @@
-import React from 'react';
-import { APP_SURFACES } from '@yesode/app-surface';
+import { BrowserRouter } from 'react-router-dom';
+import { ThemeProvider } from '@shared/context/ThemeContext';
+import { LabsRoutes } from './LabsRoutes';
 
-export const App: React.FC = () => {
-  const surface = APP_SURFACES.labs;
+export function App() {
   return (
-    <main>
-      <h1>{surface.name}</h1>
-      <p>{surface.canonicalHost}</p>
-    </main>
+    <ThemeProvider>
+      <BrowserRouter>
+        <LabsRoutes />
+      </BrowserRouter>
+    </ThemeProvider>
   );
-};
+}
 
 export default App;

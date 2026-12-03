@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { PGlite } from '@electric-sql/pglite';
 import type { ITelemetryBufferPort } from '../../src/modules/observatory/domain/ObservatoryPorts.ts';
 import {
   ensureObservatorySchema,
   resetSchemaCacheForTests,
+  type SqlQueryRunner,
 } from '../../src/modules/observatory/infrastructure/db/ObservatorySchemaBootstrap.ts';
 
 function createFakeUpstashBuffer(initialCache: Record<string, unknown> = {}): {
@@ -27,78 +29,188 @@ function createFakeUpstashBuffer(initialCache: Record<string, unknown> = {}): {
   return { buffer, cacheStore };
 }
 
-test('Neon migration 004: runs idempotently on legacy schema without recreating tables and ignores stale schema_v4_ready', async () => {
-  resetSchemaCacheForTests();
-  const { buffer, cacheStore } = createFakeUpstashBuffer({ schema_v4_ready: true });
-
-  let constraintUpdated = false;
-  let labsSeeded = false;
-  const executedStatements: string[] = [];
-
-  const mockSql = {
-    async query(sql: string) {
-      executedStatements.push(sql);
-      if (sql.includes('to_regclass')) {
-        return [
-          {
-            ready: true,
-            guards_ready: true,
-            admin_ready: true,
-            sec_ready: true,
-            admin_email_idx_ready: true,
-            refresh_ready: true,
-            labs_seeded: labsSeeded,
-            labs_constraint_ready: constraintUpdated,
-          },
-        ];
-      }
-      if (sql.includes('observatory_services_slug_check') && sql.includes('ALTER TABLE')) {
-        constraintUpdated = true;
+function createPGliteRunner(db: PGlite): SqlQueryRunner {
+  return {
+    async query(sql: string, params?: unknown[]) {
+      const trimmed = sql.trim();
+      // PGlite exec() supports DO $$ ... END $$ blocks cleanly without prepared-statement limits
+      if (/^DO\s+\$\$/i.test(trimmed) && (!params || params.length === 0)) {
+        await db.exec(trimmed);
         return [];
       }
-      if (sql.includes('INSERT INTO public.observatory_services') && sql.includes('yesode-labs')) {
-        labsSeeded = true;
-        return [];
-      }
-      return [];
+      const res = await db.query<Record<string, unknown>>(trimmed, params);
+      return res.rows;
     },
   };
+}
 
-  // Concurrent cold-start calls against an already-provisioned legacy Neon DB
-  await Promise.all([
-    ensureObservatorySchema('postgres://mock', buffer, mockSql),
-    ensureObservatorySchema('postgres://mock', buffer, mockSql),
-  ]);
+function splitSqlStatements(sqlContent: string): string[] {
+  const withoutLineComments = sqlContent
+    .split(/\r?\n/)
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n');
 
-  assert.equal(constraintUpdated, true, 'Constraint should be updated on legacy DB');
-  assert.equal(labsSeeded, true, 'yesode-labs should be inserted on legacy DB');
-  assert.equal(cacheStore.get('schema_v5_ready'), true, 'v5 cache key should be set');
+  const statements: string[] = [];
+  let current = '';
+  let inSingleQuote = false;
+  let inDollarBlock = false;
 
-  const createTableCalls = executedStatements.filter((s) =>
-    /CREATE\s+TABLE/i.test(s)
-  );
-  assert.equal(
-    createTableCalls.length,
-    0,
-    'Migration on existing schema must not run CREATE TABLE'
-  );
+  for (let i = 0; i < withoutLineComments.length; i++) {
+    const char = withoutLineComments[i];
+    const next = i + 1 < withoutLineComments.length ? withoutLineComments[i + 1] : '';
+    const prev = i > 0 ? withoutLineComments[i - 1] : '';
 
-  const checkQueries = executedStatements.filter((s) => s.includes('to_regclass'));
-  assert.equal(
-    checkQueries.length,
-    1,
-    'Concurrent calls must share one in-flight migration execution'
-  );
+    if (!inSingleQuote && char === '$' && next === '$') {
+      inDollarBlock = !inDollarBlock;
+      current += '$$';
+      i += 1;
+      continue;
+    }
 
-  // Verify SQL migration file 004_observatory_yesode_labs.sql matches invariants
-  const sqlFilePath = path.resolve(
-    process.cwd(),
-    'database/migrations/004_observatory_yesode_labs.sql'
-  );
-  assert.equal(fs.existsSync(sqlFilePath), true, '004_observatory_yesode_labs.sql must exist');
-  const sqlFile = fs.readFileSync(sqlFilePath, 'utf8');
-  assert.match(sqlFile, /pg_advisory_xact_lock/);
-  assert.match(sqlFile, /yesode-labs/);
-  assert.match(sqlFile, /ON CONFLICT \(slug\) DO NOTHING/i);
-  assert.doesNotMatch(sqlFile, /CREATE\s+TABLE|DROP\s+TABLE/i);
+    if (!inDollarBlock && char === "'" && prev !== '\\') {
+      inSingleQuote = !inSingleQuote;
+    }
+
+    if (char === ';' && !inSingleQuote && !inDollarBlock) {
+      const trimmed = current.trim();
+      if (trimmed) statements.push(trimmed);
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+
+  const tail = current.trim();
+  if (tail) statements.push(tail);
+  return statements;
+}
+
+test('Real Postgres (empty DB): ensureObservatorySchema bootstraps from 0 tables without relation errors', async () => {
+  resetSchemaCacheForTests();
+  const db = new PGlite();
+  const runner = createPGliteRunner(db);
+  const { buffer, cacheStore } = createFakeUpstashBuffer();
+
+  try {
+    await ensureObservatorySchema('postgres://pglite-empty', buffer, runner);
+
+    const services = await db.query<{ slug: string; is_enabled: boolean }>(
+      `SELECT slug, is_enabled FROM public.observatory_services ORDER BY slug`
+    );
+    const slugs = services.rows.map((r) => r.slug);
+    assert.deepEqual(slugs, [
+      'moven',
+      'see-you',
+      'wedding-photos',
+      'wedding-web',
+      'yesode',
+      'yesode-labs',
+    ]);
+
+    const labsRow = services.rows.find((r) => r.slug === 'yesode-labs');
+    assert.equal(labsRow?.is_enabled, false);
+    assert.equal(cacheStore.get('schema_v5_ready'), true);
+  } finally {
+    await db.close();
+  }
+});
+
+test('Real Postgres (legacy DB): ensureObservatorySchema ignores schema_v4_ready, preserves rows, and applies migration 004 concurrently', async () => {
+  resetSchemaCacheForTests();
+  const db = new PGlite();
+  const runner = createPGliteRunner(db);
+  const { buffer, cacheStore } = createFakeUpstashBuffer({ schema_v4_ready: true });
+
+  try {
+    // Bootstrap legacy schema from 001 + 002 + 003 + v4 tables (without yesode-labs)
+    for (const file of [
+      '001_observatory_init.sql',
+      '002_observatory_admin_users.sql',
+      '003_observatory_multi_admin.sql',
+    ]) {
+      const sqlContent = fs.readFileSync(
+        path.resolve(process.cwd(), 'database', 'migrations', file),
+        'utf8'
+      );
+      for (const stmt of splitSqlStatements(sqlContent)) {
+        await runner.query(stmt);
+      }
+    }
+
+    await db.exec(`
+      CREATE TABLE IF NOT EXISTS observatory_security_config (
+        config_key TEXT PRIMARY KEY,
+        secret_value TEXT NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE TABLE IF NOT EXISTS observatory_refresh_tokens (
+        id BIGSERIAL PRIMARY KEY,
+        admin_id BIGINT NOT NULL REFERENCES observatory_admin_users(id) ON DELETE CASCADE,
+        family_id TEXT NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE,
+        expires_at TIMESTAMPTZ NOT NULL,
+        rotated_at TIMESTAMPTZ,
+        revoked_at TIMESTAMPTZ,
+        replaced_by_hash TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        ip_hash TEXT,
+        user_agent TEXT
+      );
+    `);
+
+    // Confirm legacy constraint rejects yesode-labs before migration
+    await assert.rejects(
+      db.query(
+        `INSERT INTO public.observatory_services (slug, display_name, base_url, health_url)
+         VALUES ('yesode-labs', 'Yesode Labs', 'https://labs.yesode.com', 'https://labs.yesode.com/api/health')`
+      )
+    );
+
+    // Concurrent calls against legacy DB with stale schema_v4_ready in Redis
+    await Promise.all([
+      ensureObservatorySchema('postgres://pglite-legacy', buffer, runner),
+      ensureObservatorySchema('postgres://pglite-legacy', buffer, runner),
+    ]);
+
+    const services = await db.query<{ slug: string; is_enabled: boolean }>(
+      `SELECT slug, is_enabled FROM public.observatory_services ORDER BY slug`
+    );
+    assert.equal(services.rows.length, 6);
+    const labsRow = services.rows.find((r) => r.slug === 'yesode-labs');
+    assert.equal(labsRow?.is_enabled, false);
+    assert.equal(cacheStore.get('schema_v5_ready'), true);
+  } finally {
+    await db.close();
+  }
+});
+
+test('Real Postgres (SQL file 004): executes cleanly and idempotently over 001+002+003 legacy schema', async () => {
+  const db = new PGlite();
+  const runner = createPGliteRunner(db);
+
+  try {
+    for (const file of [
+      '001_observatory_init.sql',
+      '002_observatory_admin_users.sql',
+      '003_observatory_multi_admin.sql',
+      '004_observatory_yesode_labs.sql',
+      '004_observatory_yesode_labs.sql', // run twice to assert idempotency
+    ]) {
+      const sqlContent = fs.readFileSync(
+        path.resolve(process.cwd(), 'database', 'migrations', file),
+        'utf8'
+      );
+      for (const stmt of splitSqlStatements(sqlContent)) {
+        await runner.query(stmt);
+      }
+    }
+
+    const services = await db.query<{ slug: string; is_enabled: boolean }>(
+      `SELECT slug, is_enabled FROM public.observatory_services WHERE slug = 'yesode-labs'`
+    );
+    assert.equal(services.rows.length, 1);
+    assert.equal(services.rows[0].is_enabled, false);
+  } finally {
+    await db.close();
+  }
 });

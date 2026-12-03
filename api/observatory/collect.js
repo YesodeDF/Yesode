@@ -2296,6 +2296,7 @@ var NeonHttpPostgresAdapter = class {
 
 // src/modules/observatory/infrastructure/db/ObservatorySchemaBootstrap.ts
 import { neon as neon2 } from "@neondatabase/serverless";
+var SERVICE_SLUGS_SQL = SERVICE_SLUGS.map((slug) => `'${slug}'`).join(", ");
 var SCHEMA_CACHE_KEY = "schema_v5_ready";
 var schemaVerifiedInMemory = false;
 var inFlightSchemaPromise = null;
@@ -2323,7 +2324,7 @@ BEGIN
   BEGIN
     ALTER TABLE public.observatory_services
       ADD CONSTRAINT observatory_services_slug_check
-      CHECK (slug IN ('yesode', 'yesode-labs', 'moven', 'see-you', 'wedding-web', 'wedding-photos'));
+      CHECK (slug IN (${SERVICE_SLUGS_SQL}));
   EXCEPTION
     WHEN duplicate_object THEN NULL;
   END;
@@ -2338,7 +2339,7 @@ END $$`,
 ];
 var OBSERVATORY_DDL_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS observatory_services (
-    slug TEXT PRIMARY KEY CHECK (slug IN ('yesode', 'yesode-labs', 'moven', 'see-you', 'wedding-web', 'wedding-photos')),
+    slug TEXT PRIMARY KEY CHECK (slug IN (${SERVICE_SLUGS_SQL})),
     display_name TEXT NOT NULL,
     base_url TEXT NOT NULL,
     health_url TEXT NOT NULL,
@@ -2517,12 +2518,9 @@ var OBSERVATORY_DDL_STATEMENTS = [
     expires_at TIMESTAMPTZ NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_security_guards_expires ON observatory_security_guards (expires_at)`,
-  `ALTER TABLE observatory_services DROP CONSTRAINT IF EXISTS observatory_services_slug_check`,
-  `ALTER TABLE observatory_services ADD CONSTRAINT observatory_services_slug_check CHECK (slug IN ('yesode', 'yesode-labs', 'moven', 'see-you', 'wedding-web', 'wedding-photos'))`,
   `INSERT INTO observatory_services (slug, display_name, base_url, health_url, has_remote_db, has_cloud_storage, is_enabled)
    VALUES
      ('yesode', 'Yesode Institucional', 'https://yesode.com', 'https://yesode.com/api/health', TRUE, FALSE, TRUE),
-     ('yesode-labs', 'Yesode Labs', 'https://labs.yesode.com', 'https://labs.yesode.com/api/health', FALSE, FALSE, FALSE),
      ('moven', 'Moven Oficial', 'https://moven-two.vercel.app', 'https://moven-two.vercel.app/api/health', TRUE, FALSE, TRUE),
      ('see-you', 'See You', 'https://see-you-woad.vercel.app', 'https://see-you-woad.vercel.app/api/health', TRUE, TRUE, TRUE),
      ('wedding-web', 'Wedding Web', 'https://wedding-kohl-omega.vercel.app', 'https://wedding-kohl-omega.vercel.app/api/health', FALSE, FALSE, TRUE),
@@ -2576,30 +2574,36 @@ async function ensureObservatorySchema(databaseUrl, buffer, customSqlRunner) {
       }
     }
     const sql = customSqlRunner || neon2(databaseUrl);
-    const check = await sql.query(
+    const tableCheck = await sql.query(
       `SELECT to_regclass('public.observatory_services') IS NOT NULL AS ready,
               to_regclass('public.observatory_security_guards') IS NOT NULL AS guards_ready,
               to_regclass('public.observatory_admin_users') IS NOT NULL AS admin_ready,
               to_regclass('public.observatory_security_config') IS NOT NULL AS sec_ready,
               to_regclass('public.uidx_observatory_admin_email') IS NOT NULL AS admin_email_idx_ready,
-              to_regclass('public.observatory_refresh_tokens') IS NOT NULL AS refresh_ready,
-              EXISTS (SELECT 1 FROM observatory_services WHERE slug = 'yesode-labs') AS labs_seeded,
-              COALESCE(
-                (SELECT pg_get_constraintdef(c.oid) LIKE '%yesode-labs%'
-                 FROM pg_constraint c
-                 JOIN pg_class t ON c.conrelid = t.oid
-                 WHERE t.relname = 'observatory_services' AND c.contype = 'c'
-                   AND pg_get_constraintdef(c.oid) LIKE '%slug%'
-                 LIMIT 1),
-                FALSE
-              ) AS labs_constraint_ready`
+              to_regclass('public.observatory_refresh_tokens') IS NOT NULL AS refresh_ready`
     );
-    const row = check[0] || {};
+    const row = tableCheck[0] || {};
     const baseTablesReady = Boolean(
       row.ready && row.guards_ready && row.admin_ready && row.sec_ready && row.admin_email_idx_ready && row.refresh_ready
     );
     if (baseTablesReady) {
-      if (!row.labs_seeded || !row.labs_constraint_ready) {
+      const labsCheck = await sql.query(
+        `SELECT EXISTS (SELECT 1 FROM public.observatory_services WHERE slug = 'yesode-labs') AS labs_seeded,
+                COALESCE(
+                  (SELECT pg_get_constraintdef(c.oid) LIKE '%yesode-labs%'
+                   FROM pg_constraint c
+                   JOIN pg_class t ON c.conrelid = t.oid
+                   JOIN pg_namespace n ON t.relnamespace = n.oid
+                   WHERE n.nspname = 'public'
+                     AND t.relname = 'observatory_services'
+                     AND c.contype = 'c'
+                     AND pg_get_constraintdef(c.oid) LIKE '%slug%'
+                   LIMIT 1),
+                  FALSE
+                ) AS labs_constraint_ready`
+      );
+      const labsRow = labsCheck[0] || {};
+      if (!labsRow.labs_seeded || !labsRow.labs_constraint_ready) {
         for (const stmt of MIGRATION_004_YESODE_LABS_STATEMENTS) {
           await sql.query(stmt);
         }
@@ -2612,6 +2616,9 @@ async function ensureObservatorySchema(databaseUrl, buffer, customSqlRunner) {
       return;
     }
     for (const stmt of OBSERVATORY_DDL_STATEMENTS) {
+      await sql.query(stmt);
+    }
+    for (const stmt of MIGRATION_004_YESODE_LABS_STATEMENTS) {
       await sql.query(stmt);
     }
     schemaVerifiedInMemory = true;

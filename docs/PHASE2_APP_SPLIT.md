@@ -78,10 +78,11 @@ Must not expose:
 | `/api/leads` | Site | Public lead intake only |
 | `/api/media-info` | Labs | Public media metadata |
 | `/api/media-download` | Labs | Public media processing |
-| `/api/observatory/collect` | Labs / monitored clients | Public telemetry ingestion; validate allowed service slugs |
-| `/api/observatory/events` | Labs / monitored clients | Public event ingestion; validate allowed service slugs |
+| `/api/observatory/collect` | Console | Central public telemetry ingestion; accepts events from Site, Labs, and monitored clients with service slug + origin validation |
+| `/api/observatory/events` | Console | Central server-to-server event ingestion; HMAC-verified by allowed service slugs |
 | `/api/observatory/admin` | Console | Authenticated admin operations only |
 | `/api/observatory/cron` | Console | Secret-authenticated scheduled operations only |
+| `/api/send-invite` | Console | Authenticated meeting invitation delivery (`AdminAuthGuard` + `AdminHostGuard`) |
 | `/api/health` | Per deployment | Each app must report its own deployment/service identity |
 
 The existing bundled `api/observatory/ops.js` may currently serve both admin and cron rewrite paths. Split or route it deliberately so only the Console deployment contains privileged operations. Do not rely solely on UI route hiding as a security boundary.

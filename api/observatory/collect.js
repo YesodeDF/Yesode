@@ -6,6 +6,7 @@ import { z } from "zod";
 // src/modules/observatory/domain/entities/ObservatoryTypes.ts
 var SERVICE_SLUGS = [
   "yesode",
+  "yesode-labs",
   "moven",
   "see-you",
   "wedding-web",
@@ -836,6 +837,9 @@ function mapService(row) {
   } else if (slug === "yesode" && process.env.YESODE_BASE_URL?.trim()) {
     baseUrl = process.env.YESODE_BASE_URL.trim().replace(/\/+$/, "");
     healthUrl = `${baseUrl}/api/health`;
+  } else if (slug === "yesode-labs" && process.env.LABS_BASE_URL?.trim()) {
+    baseUrl = process.env.LABS_BASE_URL.trim().replace(/\/+$/, "");
+    healthUrl = `${baseUrl}/api/health`;
   }
   return {
     slug,
@@ -994,10 +998,11 @@ var NeonHttpPostgresAdapter = class {
     const rows = await this.sql.query(
       `SELECT * FROM observatory_services ORDER BY CASE slug
         WHEN 'yesode' THEN 1
-        WHEN 'moven' THEN 2
-        WHEN 'see-you' THEN 3
-        WHEN 'wedding-web' THEN 4
-        WHEN 'wedding-photos' THEN 5
+        WHEN 'yesode-labs' THEN 2
+        WHEN 'moven' THEN 3
+        WHEN 'see-you' THEN 4
+        WHEN 'wedding-web' THEN 5
+        WHEN 'wedding-photos' THEN 6
         ELSE 99 END`
     );
     return rows.map(mapService);
@@ -2294,7 +2299,7 @@ import { neon as neon2 } from "@neondatabase/serverless";
 var schemaVerifiedInMemory = false;
 var OBSERVATORY_DDL_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS observatory_services (
-    slug TEXT PRIMARY KEY CHECK (slug IN ('yesode', 'moven', 'see-you', 'wedding-web', 'wedding-photos')),
+    slug TEXT PRIMARY KEY CHECK (slug IN ('yesode', 'yesode-labs', 'moven', 'see-you', 'wedding-web', 'wedding-photos')),
     display_name TEXT NOT NULL,
     base_url TEXT NOT NULL,
     health_url TEXT NOT NULL,
@@ -2473,13 +2478,16 @@ var OBSERVATORY_DDL_STATEMENTS = [
     expires_at TIMESTAMPTZ NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_security_guards_expires ON observatory_security_guards (expires_at)`,
-  `INSERT INTO observatory_services (slug, display_name, base_url, health_url, has_remote_db, has_cloud_storage)
+  `ALTER TABLE observatory_services DROP CONSTRAINT IF EXISTS observatory_services_slug_check`,
+  `ALTER TABLE observatory_services ADD CONSTRAINT observatory_services_slug_check CHECK (slug IN ('yesode', 'yesode-labs', 'moven', 'see-you', 'wedding-web', 'wedding-photos'))`,
+  `INSERT INTO observatory_services (slug, display_name, base_url, health_url, has_remote_db, has_cloud_storage, is_enabled)
    VALUES
-     ('yesode', 'Yesode Institucional', 'https://yesode.com', 'https://yesode.com/api/health', TRUE, FALSE),
-     ('moven', 'Moven Oficial', 'https://moven-two.vercel.app', 'https://moven-two.vercel.app/api/health', TRUE, FALSE),
-     ('see-you', 'See You', 'https://see-you-woad.vercel.app', 'https://see-you-woad.vercel.app/api/health', TRUE, TRUE),
-     ('wedding-web', 'Wedding Web', 'https://wedding-kohl-omega.vercel.app', 'https://wedding-kohl-omega.vercel.app/api/health', FALSE, FALSE),
-     ('wedding-photos', 'Wedding Photos', 'https://wedding-kohl-omega.vercel.app/photos', 'https://wedding-kohl-omega.vercel.app/photos/api/health', FALSE, FALSE)
+     ('yesode', 'Yesode Institucional', 'https://yesode.com', 'https://yesode.com/api/health', TRUE, FALSE, TRUE),
+     ('yesode-labs', 'Yesode Labs', 'https://labs.yesode.com', 'https://labs.yesode.com/api/health', FALSE, FALSE, FALSE),
+     ('moven', 'Moven Oficial', 'https://moven-two.vercel.app', 'https://moven-two.vercel.app/api/health', TRUE, FALSE, TRUE),
+     ('see-you', 'See You', 'https://see-you-woad.vercel.app', 'https://see-you-woad.vercel.app/api/health', TRUE, TRUE, TRUE),
+     ('wedding-web', 'Wedding Web', 'https://wedding-kohl-omega.vercel.app', 'https://wedding-kohl-omega.vercel.app/api/health', FALSE, FALSE, TRUE),
+     ('wedding-photos', 'Wedding Photos', 'https://wedding-kohl-omega.vercel.app/photos', 'https://wedding-kohl-omega.vercel.app/photos/api/health', FALSE, FALSE, TRUE)
    ON CONFLICT (slug) DO NOTHING`,
   `INSERT INTO observatory_settings (id, alert_recipients)
    VALUES ('global', ARRAY['filipe.nogueira@yesode.com'])
@@ -3801,17 +3809,23 @@ var MAX_PAGEVIEW_BYTES = 4096;
 var PROD_ALLOWED_ORIGINS = /* @__PURE__ */ new Set([
   "https://yesode.com",
   "https://yesode.com.br",
+  "https://labs.yesode.com",
   "https://moven-two.vercel.app",
   "https://see-you-woad.vercel.app",
   "https://wedding-kohl-omega.vercel.app"
 ]);
 var DEV_ALLOWED_ORIGINS = /* @__PURE__ */ new Set([
   "http://localhost:5173",
+  "http://localhost:5174",
+  "http://localhost:5175",
   "http://localhost:3000",
-  "http://localhost:3001"
+  "http://localhost:3001",
+  "http://labs.localhost:5173",
+  "http://console.localhost:5173"
 ]);
 var SERVICE_ORIGINS = {
   yesode: ["https://yesode.com", "https://yesode.com.br"],
+  "yesode-labs": ["https://labs.yesode.com"],
   moven: ["https://moven-two.vercel.app"],
   "see-you": ["https://see-you-woad.vercel.app"],
   "wedding-web": ["https://wedding-kohl-omega.vercel.app"],
@@ -3821,6 +3835,7 @@ function getAllowedOriginsForService(service) {
   const allowed = new Set(SERVICE_ORIGINS[service] || []);
   const envMap = {
     yesode: process.env.YESODE_BASE_URL,
+    "yesode-labs": process.env.LABS_BASE_URL,
     moven: process.env.MOVEN_BASE_URL,
     "see-you": process.env.SEE_YOU_BASE_URL,
     "wedding-web": process.env.WEDDING_BASE_URL,
@@ -3843,7 +3858,8 @@ function isOriginAllowed(origin) {
     process.env.MOVEN_BASE_URL,
     process.env.SEE_YOU_BASE_URL,
     process.env.WEDDING_BASE_URL,
-    process.env.YESODE_BASE_URL
+    process.env.YESODE_BASE_URL,
+    process.env.LABS_BASE_URL
   ].filter(Boolean).map((u) => String(u).trim().replace(/\/+$/, ""));
   return extra.includes(origin);
 }

@@ -10,6 +10,7 @@ import {
 import { BudgetGuardService } from '../../domain/services/BudgetGuardService.ts';
 import { getObservatoryRuntime, tryGetObservatoryStorage } from '../../application/ObservatoryContainer.ts';
 import { AdminCookieSessionManager } from '../../infrastructure/security/AdminCookieSessionManager.ts';
+import { AdminHostGuard } from '../../../security/infrastructure/AdminHostGuard.ts';
 import { PasswordHasher } from '../../infrastructure/security/PasswordHasher.ts';
 
 const settingsUpdateSchema = z.object({
@@ -98,6 +99,12 @@ async function handleCron(req: VercelRequest, res: VercelResponse) {
 }
 
 async function handleAdmin(req: VercelRequest, res: VercelResponse) {
+  if (!AdminHostGuard.isAllowed(req)) {
+    return res.status(403).json({
+      error: 'Administrative endpoint restricted to Console host.',
+    });
+  }
+
   const action = String(req.query.action || 'overview');
   const body = parseJsonBody(req);
 

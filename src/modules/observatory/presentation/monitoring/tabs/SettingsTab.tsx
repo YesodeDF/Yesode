@@ -46,7 +46,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [passwordFeedback, setPasswordFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const [newAdminEmail, setNewAdminEmail] = useState('davi.ribeiro@yesode.com');
+  const [newAdminEmail, setNewAdminEmail] = useState('');
   const [newAdminPass, setNewAdminPass] = useState('');
   const [isCreatingAdmin, setIsCreatingAdmin] = useState(false);
   const [resetTargetId, setResetTargetId] = useState<number | null>(null);
@@ -217,7 +217,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             value={recipientsText}
             onChange={(e) => setRecipientsText(e.target.value)}
             style={inputStyle}
-            placeholder="filipe.nogueira@yesode.com"
+            placeholder="alerts@yesode.com"
           />
         </label>
 
@@ -388,7 +388,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           <Users size={18} color="#C4A962" /> Operadores no Neon DB
         </h2>
         <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.82rem', color: '#9CA3AF' }}>
-          Gerencie contas administrativas autorizadas (ex.: <strong style={{ color: '#E5E7EB' }}>filipe.nogueira@yesode.com</strong> e <strong style={{ color: '#E5E7EB' }}>davi.ribeiro@yesode.com</strong>).
+          Gerencie contas administrativas autorizadas (<strong style={{ color: '#E5E7EB' }}>@yesode.com</strong>).
         </p>
       </div>
 
@@ -486,7 +486,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             value={newAdminEmail}
             onChange={(e) => setNewAdminEmail(e.target.value)}
             style={inputStyle}
-            placeholder="davi.ribeiro@yesode.com"
+            placeholder="operator@yesode.com"
           />
         </label>
         <label style={labelStyle}>

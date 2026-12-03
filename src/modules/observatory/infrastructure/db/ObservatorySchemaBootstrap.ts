@@ -5,7 +5,7 @@ let schemaVerifiedInMemory = false;
 
 const OBSERVATORY_DDL_STATEMENTS: string[] = [
   `CREATE TABLE IF NOT EXISTS observatory_services (
-    slug TEXT PRIMARY KEY CHECK (slug IN ('yesode', 'moven', 'see-you', 'wedding-web', 'wedding-photos')),
+    slug TEXT PRIMARY KEY CHECK (slug IN ('yesode', 'yesode-labs', 'moven', 'see-you', 'wedding-web', 'wedding-photos')),
     display_name TEXT NOT NULL,
     base_url TEXT NOT NULL,
     health_url TEXT NOT NULL,
@@ -184,13 +184,16 @@ const OBSERVATORY_DDL_STATEMENTS: string[] = [
     expires_at TIMESTAMPTZ NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_security_guards_expires ON observatory_security_guards (expires_at)`,
-  `INSERT INTO observatory_services (slug, display_name, base_url, health_url, has_remote_db, has_cloud_storage)
+  `ALTER TABLE observatory_services DROP CONSTRAINT IF EXISTS observatory_services_slug_check`,
+  `ALTER TABLE observatory_services ADD CONSTRAINT observatory_services_slug_check CHECK (slug IN ('yesode', 'yesode-labs', 'moven', 'see-you', 'wedding-web', 'wedding-photos'))`,
+  `INSERT INTO observatory_services (slug, display_name, base_url, health_url, has_remote_db, has_cloud_storage, is_enabled)
    VALUES
-     ('yesode', 'Yesode Institucional', 'https://yesode.com', 'https://yesode.com/api/health', TRUE, FALSE),
-     ('moven', 'Moven Oficial', 'https://moven-two.vercel.app', 'https://moven-two.vercel.app/api/health', TRUE, FALSE),
-     ('see-you', 'See You', 'https://see-you-woad.vercel.app', 'https://see-you-woad.vercel.app/api/health', TRUE, TRUE),
-     ('wedding-web', 'Wedding Web', 'https://wedding-kohl-omega.vercel.app', 'https://wedding-kohl-omega.vercel.app/api/health', FALSE, FALSE),
-     ('wedding-photos', 'Wedding Photos', 'https://wedding-kohl-omega.vercel.app/photos', 'https://wedding-kohl-omega.vercel.app/photos/api/health', FALSE, FALSE)
+     ('yesode', 'Yesode Institucional', 'https://yesode.com', 'https://yesode.com/api/health', TRUE, FALSE, TRUE),
+     ('yesode-labs', 'Yesode Labs', 'https://labs.yesode.com', 'https://labs.yesode.com/api/health', FALSE, FALSE, FALSE),
+     ('moven', 'Moven Oficial', 'https://moven-two.vercel.app', 'https://moven-two.vercel.app/api/health', TRUE, FALSE, TRUE),
+     ('see-you', 'See You', 'https://see-you-woad.vercel.app', 'https://see-you-woad.vercel.app/api/health', TRUE, TRUE, TRUE),
+     ('wedding-web', 'Wedding Web', 'https://wedding-kohl-omega.vercel.app', 'https://wedding-kohl-omega.vercel.app/api/health', FALSE, FALSE, TRUE),
+     ('wedding-photos', 'Wedding Photos', 'https://wedding-kohl-omega.vercel.app/photos', 'https://wedding-kohl-omega.vercel.app/photos/api/health', FALSE, FALSE, TRUE)
    ON CONFLICT (slug) DO NOTHING`,
   `INSERT INTO observatory_settings (id, alert_recipients)
    VALUES ('global', ARRAY['filipe.nogueira@yesode.com'])

@@ -38,7 +38,19 @@ const port = process.env.PORT || 3001;
 const rateLimiter = InMemoryRateLimiter.getInstance();
 
 app.use(cors({
-  origin: ['https://yesode.com', 'https://yesode.com.br', 'http://localhost:5173', 'http://localhost:3000', 'http://localhost:3001'],
+  origin: [
+    'https://yesode.com',
+    'https://yesode.com.br',
+    'https://labs.yesode.com',
+    'https://console.yesode.com',
+    'http://localhost:5173',
+    'http://localhost:5174',
+    'http://localhost:5175',
+    'http://labs.localhost:5173',
+    'http://console.localhost:5173',
+    'http://localhost:3000',
+    'http://localhost:3001',
+  ],
   credentials: true
 }));
 app.use(express.json());

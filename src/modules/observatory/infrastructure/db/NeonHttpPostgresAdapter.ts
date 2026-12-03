@@ -82,6 +82,9 @@ function mapService(row: Row): ObservatoryServiceRecord {
   } else if (slug === 'yesode' && process.env.YESODE_BASE_URL?.trim()) {
     baseUrl = process.env.YESODE_BASE_URL.trim().replace(/\/+$/, '');
     healthUrl = `${baseUrl}/api/health`;
+  } else if (slug === 'yesode-labs' && process.env.LABS_BASE_URL?.trim()) {
+    baseUrl = process.env.LABS_BASE_URL.trim().replace(/\/+$/, '');
+    healthUrl = `${baseUrl}/api/health`;
   }
 
   return {
@@ -254,10 +257,11 @@ export class NeonHttpPostgresAdapter implements IObservatoryStoragePort {
     const rows = await this.sql.query(
       `SELECT * FROM observatory_services ORDER BY CASE slug
         WHEN 'yesode' THEN 1
-        WHEN 'moven' THEN 2
-        WHEN 'see-you' THEN 3
-        WHEN 'wedding-web' THEN 4
-        WHEN 'wedding-photos' THEN 5
+        WHEN 'yesode-labs' THEN 2
+        WHEN 'moven' THEN 3
+        WHEN 'see-you' THEN 4
+        WHEN 'wedding-web' THEN 5
+        WHEN 'wedding-photos' THEN 6
         ELSE 99 END`
     );
     return rows.map(mapService);

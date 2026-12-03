@@ -16,6 +16,7 @@ const MAX_PAGEVIEW_BYTES = 4096;
 const PROD_ALLOWED_ORIGINS = new Set([
   'https://yesode.com',
   'https://yesode.com.br',
+  'https://labs.yesode.com',
   'https://moven-two.vercel.app',
   'https://see-you-woad.vercel.app',
   'https://wedding-kohl-omega.vercel.app',
@@ -23,12 +24,17 @@ const PROD_ALLOWED_ORIGINS = new Set([
 
 const DEV_ALLOWED_ORIGINS = new Set([
   'http://localhost:5173',
+  'http://localhost:5174',
+  'http://localhost:5175',
   'http://localhost:3000',
   'http://localhost:3001',
+  'http://labs.localhost:5173',
+  'http://console.localhost:5173',
 ]);
 
 const SERVICE_ORIGINS: Record<ServiceSlug, string[]> = {
   yesode: ['https://yesode.com', 'https://yesode.com.br'],
+  'yesode-labs': ['https://labs.yesode.com'],
   moven: ['https://moven-two.vercel.app'],
   'see-you': ['https://see-you-woad.vercel.app'],
   'wedding-web': ['https://wedding-kohl-omega.vercel.app'],
@@ -39,6 +45,7 @@ function getAllowedOriginsForService(service: ServiceSlug): Set<string> {
   const allowed = new Set(SERVICE_ORIGINS[service] || []);
   const envMap: Partial<Record<ServiceSlug, string | undefined>> = {
     yesode: process.env.YESODE_BASE_URL,
+    'yesode-labs': process.env.LABS_BASE_URL,
     moven: process.env.MOVEN_BASE_URL,
     'see-you': process.env.SEE_YOU_BASE_URL,
     'wedding-web': process.env.WEDDING_BASE_URL,
@@ -63,6 +70,7 @@ function isOriginAllowed(origin: string): boolean {
     process.env.SEE_YOU_BASE_URL,
     process.env.WEDDING_BASE_URL,
     process.env.YESODE_BASE_URL,
+    process.env.LABS_BASE_URL,
   ]
     .filter(Boolean)
     .map((u) => String(u).trim().replace(/\/+$/, ''));

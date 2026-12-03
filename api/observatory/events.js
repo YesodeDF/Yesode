@@ -7,6 +7,7 @@ import { z } from "zod";
 var SERVICE_SLUGS = [
   "yesode",
   "yesode-labs",
+  "yesode-console",
   "moven",
   "see-you",
   "wedding-web",
@@ -378,6 +379,9 @@ function mapService(row) {
   } else if (slug === "yesode-labs" && process.env.LABS_BASE_URL?.trim()) {
     baseUrl = process.env.LABS_BASE_URL.trim().replace(/\/+$/, "");
     healthUrl = `${baseUrl}/api/health`;
+  } else if (slug === "yesode-console" && process.env.CONSOLE_BASE_URL?.trim()) {
+    baseUrl = process.env.CONSOLE_BASE_URL.trim().replace(/\/+$/, "");
+    healthUrl = `${baseUrl}/api/health`;
   }
   return {
     slug,
@@ -537,10 +541,11 @@ var NeonHttpPostgresAdapter = class {
       `SELECT * FROM observatory_services ORDER BY CASE slug
         WHEN 'yesode' THEN 1
         WHEN 'yesode-labs' THEN 2
-        WHEN 'moven' THEN 3
-        WHEN 'see-you' THEN 4
-        WHEN 'wedding-web' THEN 5
-        WHEN 'wedding-photos' THEN 6
+        WHEN 'yesode-console' THEN 3
+        WHEN 'moven' THEN 4
+        WHEN 'see-you' THEN 5
+        WHEN 'wedding-web' THEN 6
+        WHEN 'wedding-photos' THEN 7
         ELSE 99 END`
     );
     return rows.map(mapService);
@@ -1835,7 +1840,7 @@ var NeonHttpPostgresAdapter = class {
 // src/modules/observatory/infrastructure/db/ObservatorySchemaBootstrap.ts
 import { neon as neon2 } from "@neondatabase/serverless";
 var SERVICE_SLUGS_SQL = SERVICE_SLUGS.map((slug) => `'${slug}'`).join(", ");
-var SCHEMA_CACHE_KEY = "schema_v5_ready";
+var SCHEMA_CACHE_KEY = "schema_v6_ready";
 var schemaVerifiedInMemory = false;
 var inFlightSchemaPromise = null;
 var MIGRATION_004_YESODE_LABS_STATEMENTS = [
@@ -1872,6 +1877,36 @@ END $$`,
   )
   VALUES (
     'yesode-labs', 'Yesode Labs', 'https://labs.yesode.com', 'https://labs.yesode.com/api/health', FALSE, FALSE, FALSE
+  )
+  ON CONFLICT (slug) DO NOTHING`
+];
+var MIGRATION_005_YESODE_CONSOLE_STATEMENTS = [
+  `DO $$
+  DECLARE
+    constraint_name TEXT;
+  BEGIN
+    SELECT c.conname INTO constraint_name
+    FROM pg_constraint c
+    JOIN pg_class t ON c.conrelid = t.oid
+    JOIN pg_namespace n ON t.relnamespace = n.oid
+    WHERE n.nspname = 'public'
+      AND t.relname = 'observatory_services'
+      AND c.contype = 'c'
+      AND pg_get_constraintdef(c.oid) LIKE '%slug%'
+    LIMIT 1;
+
+    IF constraint_name IS NOT NULL THEN
+      EXECUTE format('ALTER TABLE public.observatory_services DROP CONSTRAINT %I', constraint_name);
+    END IF;
+  END $$`,
+  `ALTER TABLE public.observatory_services
+   ADD CONSTRAINT observatory_services_slug_check
+   CHECK (slug IN (${SERVICE_SLUGS_SQL}))`,
+  `INSERT INTO public.observatory_services (
+    slug, display_name, base_url, health_url, has_remote_db, has_cloud_storage, is_enabled
+  )
+  VALUES (
+    'yesode-console', 'Yesode Console', 'https://console.yesode.com', 'https://console.yesode.com/api/health', FALSE, FALSE, FALSE
   )
   ON CONFLICT (slug) DO NOTHING`
 ];
@@ -2125,8 +2160,9 @@ async function ensureObservatorySchema(databaseUrl, buffer, customSqlRunner) {
       row.ready && row.guards_ready && row.admin_ready && row.sec_ready && row.admin_email_idx_ready && row.refresh_ready
     );
     if (baseTablesReady) {
-      const labsCheck = await sql.query(
+      const migrationCheck = await sql.query(
         `SELECT EXISTS (SELECT 1 FROM public.observatory_services WHERE slug = 'yesode-labs') AS labs_seeded,
+                EXISTS (SELECT 1 FROM public.observatory_services WHERE slug = 'yesode-console') AS console_seeded,
                 COALESCE(
                   (SELECT pg_get_constraintdef(c.oid) LIKE '%yesode-labs%'
                    FROM pg_constraint c
@@ -2138,11 +2174,28 @@ async function ensureObservatorySchema(databaseUrl, buffer, customSqlRunner) {
                      AND pg_get_constraintdef(c.oid) LIKE '%slug%'
                    LIMIT 1),
                   FALSE
-                ) AS labs_constraint_ready`
+                ) AS labs_constraint_ready,
+                COALESCE(
+                  (SELECT pg_get_constraintdef(c.oid) LIKE '%yesode-console%'
+                   FROM pg_constraint c
+                   JOIN pg_class t ON c.conrelid = t.oid
+                   JOIN pg_namespace n ON t.relnamespace = n.oid
+                   WHERE n.nspname = 'public'
+                     AND t.relname = 'observatory_services'
+                     AND c.contype = 'c'
+                     AND pg_get_constraintdef(c.oid) LIKE '%slug%'
+                   LIMIT 1),
+                  FALSE
+                ) AS console_constraint_ready`
       );
-      const labsRow = labsCheck[0] || {};
-      if (!labsRow.labs_seeded || !labsRow.labs_constraint_ready) {
+      const migrationRow = migrationCheck[0] || {};
+      if (!migrationRow.labs_seeded || !migrationRow.labs_constraint_ready) {
         for (const stmt of MIGRATION_004_YESODE_LABS_STATEMENTS) {
+          await sql.query(stmt);
+        }
+      }
+      if (!migrationRow.console_seeded || !migrationRow.console_constraint_ready) {
+        for (const stmt of MIGRATION_005_YESODE_CONSOLE_STATEMENTS) {
           await sql.query(stmt);
         }
       }
@@ -2157,6 +2210,9 @@ async function ensureObservatorySchema(databaseUrl, buffer, customSqlRunner) {
       await sql.query(stmt);
     }
     for (const stmt of MIGRATION_004_YESODE_LABS_STATEMENTS) {
+      await sql.query(stmt);
+    }
+    for (const stmt of MIGRATION_005_YESODE_CONSOLE_STATEMENTS) {
       await sql.query(stmt);
     }
     schemaVerifiedInMemory = true;

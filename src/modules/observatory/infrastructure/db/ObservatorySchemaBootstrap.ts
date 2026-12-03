@@ -3,7 +3,7 @@ import type { ITelemetryBufferPort } from '../../domain/ObservatoryPorts.ts';
 import { SERVICE_SLUGS } from '../../domain/entities/ObservatoryTypes.ts';
 
 const SERVICE_SLUGS_SQL = SERVICE_SLUGS.map((slug) => `'${slug}'`).join(', ');
-const SCHEMA_CACHE_KEY = 'schema_v5_ready';
+const SCHEMA_CACHE_KEY = 'schema_v6_ready';
 let schemaVerifiedInMemory = false;
 let inFlightSchemaPromise: Promise<void> | null = null;
 
@@ -50,6 +50,37 @@ END $$`,
   )
   VALUES (
     'yesode-labs', 'Yesode Labs', 'https://labs.yesode.com', 'https://labs.yesode.com/api/health', FALSE, FALSE, FALSE
+  )
+  ON CONFLICT (slug) DO NOTHING`,
+];
+
+const MIGRATION_005_YESODE_CONSOLE_STATEMENTS: string[] = [
+  `DO $$
+  DECLARE
+    constraint_name TEXT;
+  BEGIN
+    SELECT c.conname INTO constraint_name
+    FROM pg_constraint c
+    JOIN pg_class t ON c.conrelid = t.oid
+    JOIN pg_namespace n ON t.relnamespace = n.oid
+    WHERE n.nspname = 'public'
+      AND t.relname = 'observatory_services'
+      AND c.contype = 'c'
+      AND pg_get_constraintdef(c.oid) LIKE '%slug%'
+    LIMIT 1;
+
+    IF constraint_name IS NOT NULL THEN
+      EXECUTE format('ALTER TABLE public.observatory_services DROP CONSTRAINT %I', constraint_name);
+    END IF;
+  END $$`,
+  `ALTER TABLE public.observatory_services
+   ADD CONSTRAINT observatory_services_slug_check
+   CHECK (slug IN (${SERVICE_SLUGS_SQL}))`,
+  `INSERT INTO public.observatory_services (
+    slug, display_name, base_url, health_url, has_remote_db, has_cloud_storage, is_enabled
+  )
+  VALUES (
+    'yesode-console', 'Yesode Console', 'https://console.yesode.com', 'https://console.yesode.com/api/health', FALSE, FALSE, FALSE
   )
   ON CONFLICT (slug) DO NOTHING`,
 ];
@@ -320,9 +351,10 @@ export async function ensureObservatorySchema(
     );
 
     if (baseTablesReady) {
-      // Step 2: Now that observatory_services is guaranteed to exist, verify v5 migration state.
-      const labsCheck = await sql.query(
+      // Step 2: Now that observatory_services is guaranteed to exist, verify v5/v6 migration state.
+      const migrationCheck = await sql.query(
         `SELECT EXISTS (SELECT 1 FROM public.observatory_services WHERE slug = 'yesode-labs') AS labs_seeded,
+                EXISTS (SELECT 1 FROM public.observatory_services WHERE slug = 'yesode-console') AS console_seeded,
                 COALESCE(
                   (SELECT pg_get_constraintdef(c.oid) LIKE '%yesode-labs%'
                    FROM pg_constraint c
@@ -334,11 +366,28 @@ export async function ensureObservatorySchema(
                      AND pg_get_constraintdef(c.oid) LIKE '%slug%'
                    LIMIT 1),
                   FALSE
-                ) AS labs_constraint_ready`
+                ) AS labs_constraint_ready,
+                COALESCE(
+                  (SELECT pg_get_constraintdef(c.oid) LIKE '%yesode-console%'
+                   FROM pg_constraint c
+                   JOIN pg_class t ON c.conrelid = t.oid
+                   JOIN pg_namespace n ON t.relnamespace = n.oid
+                   WHERE n.nspname = 'public'
+                     AND t.relname = 'observatory_services'
+                     AND c.contype = 'c'
+                     AND pg_get_constraintdef(c.oid) LIKE '%slug%'
+                   LIMIT 1),
+                  FALSE
+                ) AS console_constraint_ready`
       );
-      const labsRow = labsCheck[0] || {};
-      if (!labsRow.labs_seeded || !labsRow.labs_constraint_ready) {
+      const migrationRow = migrationCheck[0] || {};
+      if (!migrationRow.labs_seeded || !migrationRow.labs_constraint_ready) {
         for (const stmt of MIGRATION_004_YESODE_LABS_STATEMENTS) {
+          await sql.query(stmt);
+        }
+      }
+      if (!migrationRow.console_seeded || !migrationRow.console_constraint_ready) {
+        for (const stmt of MIGRATION_005_YESODE_CONSOLE_STATEMENTS) {
           await sql.query(stmt);
         }
       }
@@ -353,6 +402,9 @@ export async function ensureObservatorySchema(
       await sql.query(stmt);
     }
     for (const stmt of MIGRATION_004_YESODE_LABS_STATEMENTS) {
+      await sql.query(stmt);
+    }
+    for (const stmt of MIGRATION_005_YESODE_CONSOLE_STATEMENTS) {
       await sql.query(stmt);
     }
 

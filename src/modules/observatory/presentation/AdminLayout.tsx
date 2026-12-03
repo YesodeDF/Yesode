@@ -6,12 +6,15 @@ import { useAuth } from '@shared/context/AuthContext';
 
 interface AdminLayoutProps {
   children: React.ReactNode;
+  basePath?: '' | '/admin';
 }
 
-export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
+export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '/admin' }) => {
   const { t } = useTranslation();
   const { currentUser, logout } = useAuth();
   const navigate = useNavigate();
+  const monitoringPath = `${basePath}/monitoring`;
+  const meetingsPath = `${basePath}/meetings`;
 
   const handleLogout = async () => {
     await logout();
@@ -58,22 +61,31 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
           </div>
 
           <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-            <NavLink to="/admin" end style={linkStyle}>
-              <LayoutDashboard size={17} />
-              <span>{t('admin.nav.overview')}</span>
-            </NavLink>
-            <NavLink to="/admin/monitoring" style={linkStyle}>
+            {basePath === '/admin' && (
+              <NavLink to="/admin" end style={linkStyle}>
+                <LayoutDashboard size={17} />
+                <span>{t('admin.nav.overview')}</span>
+              </NavLink>
+            )}
+            <NavLink to={monitoringPath} style={linkStyle}>
               <Activity size={17} />
               <span>{t('admin.nav.observatory')}</span>
             </NavLink>
-            <NavLink to="/admin/meetings" style={linkStyle}>
+            <NavLink to={meetingsPath} style={linkStyle}>
               <Calendar size={17} />
               <span>{t('admin.nav.meetings')}</span>
             </NavLink>
-            <NavLink to="/" style={linkStyle}>
-              <ExternalLink size={17} />
-              <span>{t('admin.nav.publicSite')}</span>
-            </NavLink>
+            {basePath === '' ? (
+              <a href="https://yesode.com" style={linkStyle({ isActive: false })}>
+                <ExternalLink size={17} />
+                <span>{t('admin.nav.publicSite')}</span>
+              </a>
+            ) : (
+              <NavLink to="/" style={linkStyle}>
+                <ExternalLink size={17} />
+                <span>{t('admin.nav.publicSite')}</span>
+              </NavLink>
+            )}
           </nav>
         </div>
 

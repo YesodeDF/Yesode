@@ -104,12 +104,15 @@ test('Real Postgres (empty DB): ensureObservatorySchema bootstraps from 0 tables
       'wedding-photos',
       'wedding-web',
       'yesode',
+      'yesode-console',
       'yesode-labs',
     ]);
 
     const labsRow = services.rows.find((r) => r.slug === 'yesode-labs');
+    const consoleRow = services.rows.find((r) => r.slug === 'yesode-console');
     assert.equal(labsRow?.is_enabled, false);
-    assert.equal(cacheStore.get('schema_v5_ready'), true);
+    assert.equal(consoleRow?.is_enabled, false);
+    assert.equal(cacheStore.get('schema_v6_ready'), true);
   } finally {
     await db.close();
   }
@@ -175,10 +178,12 @@ test('Real Postgres (legacy DB): ensureObservatorySchema ignores schema_v4_ready
     const services = await db.query<{ slug: string; is_enabled: boolean }>(
       `SELECT slug, is_enabled FROM public.observatory_services ORDER BY slug`
     );
-    assert.equal(services.rows.length, 6);
+    assert.equal(services.rows.length, 7);
     const labsRow = services.rows.find((r) => r.slug === 'yesode-labs');
+    const consoleRow = services.rows.find((r) => r.slug === 'yesode-console');
     assert.equal(labsRow?.is_enabled, false);
-    assert.equal(cacheStore.get('schema_v5_ready'), true);
+    assert.equal(consoleRow?.is_enabled, false);
+    assert.equal(cacheStore.get('schema_v6_ready'), true);
   } finally {
     await db.close();
   }

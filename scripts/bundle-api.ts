@@ -7,16 +7,18 @@ interface ApiEntry {
   output: string;
 }
 
-type BundleTarget = 'root' | 'site';
+export type BundleTarget = 'root' | 'site' | 'labs' | 'console' | 'all';
 
 function resolveTarget(): BundleTarget {
   const arg = process.argv.find((a) => a.startsWith('--target='));
   const val = arg ? arg.split('=')[1] : 'root';
-  if (val === 'site') return 'site';
+  if (val === 'site' || val === 'labs' || val === 'console' || val === 'all') {
+    return val;
+  }
   return 'root';
 }
 
-const TARGET_ENTRIES: Record<BundleTarget, ApiEntry[]> = {
+export const TARGET_ENTRIES: Record<Exclude<BundleTarget, 'all'>, ApiEntry[]> = {
   root: [
     { input: 'src/modules/observatory/infrastructure/http/healthHandler.ts', output: 'api/health.js' },
     { input: 'src/modules/leads/infrastructure/http/leadsHandler.ts', output: 'api/leads.js' },
@@ -31,11 +33,32 @@ const TARGET_ENTRIES: Record<BundleTarget, ApiEntry[]> = {
     { input: 'src/modules/observatory/infrastructure/http/healthHandler.ts', output: 'apps/site/api/health.js' },
     { input: 'src/modules/leads/infrastructure/http/leadsHandler.ts', output: 'apps/site/api/leads.js' },
   ],
+  labs: [
+    { input: 'src/modules/observatory/infrastructure/http/healthHandler.ts', output: 'apps/labs/api/health.js' },
+    { input: 'src/modules/free-tools/media-downloader/infrastructure/http/mediaInfoHandler.ts', output: 'apps/labs/api/media-info.js' },
+    { input: 'src/modules/free-tools/media-downloader/infrastructure/http/mediaDownloadHandler.ts', output: 'apps/labs/api/media-download.js' },
+  ],
+  console: [
+    { input: 'src/modules/observatory/infrastructure/http/healthHandler.ts', output: 'apps/console/api/health.js' },
+    { input: 'src/modules/meetings/infrastructure/http/sendInviteHandler.ts', output: 'apps/console/api/send-invite.js' },
+    { input: 'src/modules/observatory/infrastructure/http/collectHandler.ts', output: 'apps/console/api/observatory/collect.js' },
+    { input: 'src/modules/observatory/infrastructure/http/eventsHandler.ts', output: 'apps/console/api/observatory/events.js' },
+    { input: 'src/modules/observatory/infrastructure/http/adminHandler.ts', output: 'apps/console/api/observatory/admin.js' },
+    { input: 'src/modules/observatory/infrastructure/http/cronHandler.ts', output: 'apps/console/api/observatory/cron.js' },
+  ],
 };
 
 async function main(): Promise<void> {
   const target = resolveTarget();
-  const entries = TARGET_ENTRIES[target];
+  const entries =
+    target === 'all'
+      ? [
+          ...TARGET_ENTRIES.root,
+          ...TARGET_ENTRIES.site,
+          ...TARGET_ENTRIES.labs,
+          ...TARGET_ENTRIES.console,
+        ]
+      : TARGET_ENTRIES[target];
   const rootDir = path.resolve(import.meta.dirname, '..');
 
   for (const entry of entries) {
@@ -61,7 +84,14 @@ async function main(): Promise<void> {
   console.log(`[bundle-api:${target}] Bundled ${entries.length} serverless endpoint(s).`);
 }
 
-main().catch((err) => {
-  console.error('[bundle-api] Failed:', err);
-  process.exit(1);
-});
+import { fileURLToPath } from 'url';
+
+const isDirectExecution =
+  process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isDirectExecution) {
+  main().catch((err) => {
+    console.error('[bundle-api] Failed:', err);
+    process.exit(1);
+  });
+}

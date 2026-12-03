@@ -112,12 +112,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   // 2. Signed deep operational check from Yesode Observatory
+  const surfaceService = process.env.YESODE_APP_SURFACE?.trim() || 'yesode';
+
   if (hasSignature) {
     const storage = tryGetObservatoryStorage();
     if (!storage) {
       return res.status(503).json({
         status: 'degraded',
-        service: 'yesode',
+        service: surfaceService,
         db: { status: 'error', latencyMs: 0, error: 'Database not configured' },
       });
     }
@@ -140,7 +142,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const dbPing = await storage.ping();
     return res.status(dbPing.ok ? 200 : 503).json({
       status: dbPing.ok ? 'online' : 'degraded',
-      service: 'yesode',
+      service: surfaceService,
       db: {
         status: dbPing.ok ? 'ok' : 'error',
         latencyMs: dbPing.latencyMs,
@@ -155,6 +157,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // 3. Minimal public liveness probe (never wakes Neon Free compute)
   return res.status(200).json({
     status: 'ok',
+    service: surfaceService,
     timestamp: new Date().toISOString(),
   });
 }

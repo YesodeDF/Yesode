@@ -1,0 +1,20 @@
+User-agent: *
+Allow: /
+Allow: /pt
+Allow: /en
+Allow: /es
+Allow: /pt/pix
+Allow: /en/pix
+Allow: /es/pix
+Allow: /pt/media
+Allow: /en/media
+Allow: /es/media
+Allow: /pt/sticker
+Allow: /en/sticker
+Allow: /es/sticker
+Allow: /pt/observatory
+Allow: /en/observatory
+Allow: /es/observatory
+Disallow: /api/*
+
+Sitemap: https://labs.yesode.com/sitemap.xml

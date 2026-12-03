@@ -73,7 +73,13 @@ function main(): void {
   const rootDir = path.resolve(import.meta.dirname, '..');
   const target = process.argv.find((a) => a.startsWith('--target='))?.split('=')[1] || 'root';
   const isSiteTarget = target === 'site';
-  const appDir = isSiteTarget ? path.resolve(rootDir, 'apps/site') : rootDir;
+  const isLabsTarget = target === 'labs';
+  const appDir = isSiteTarget
+    ? path.resolve(rootDir, 'apps/site')
+    : isLabsTarget
+      ? path.resolve(rootDir, 'apps/labs')
+      : rootDir;
+  const activeBaseUrl = isLabsTarget ? 'https://labs.yesode.com' : BASE_URL;
   const distDir = path.resolve(appDir, 'dist');
   const sitemapPath = path.resolve(appDir, 'public/sitemap.xml');
 
@@ -105,7 +111,7 @@ function main(): void {
     ) {
       errors.push(`[boundary] ${entry.loc} must not appear in apps/site sitemap`);
     }
-    const route = entry.loc.replace(BASE_URL, '').replace(/^\/+/, '');
+    const route = entry.loc.replace(activeBaseUrl, '').replace(/^\/+/, '');
     const htmlPath = path.join(distDir, route, 'index.html');
 
     if (!fs.existsSync(htmlPath)) {

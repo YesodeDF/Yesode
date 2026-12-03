@@ -1,8 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@shared/i18n';
-import '@/app/index.scss';
-import { initYesodeObservatoryClient } from '@shared/utils/observatoryClient';
+import '@yesode/shared/i18n';
+import '@yesode/shared/theme/styles.scss';
+import { initYesodeObservatoryClient } from '@yesode/shared/telemetry';
 import App from './App';
 
 initYesodeObservatoryClient({

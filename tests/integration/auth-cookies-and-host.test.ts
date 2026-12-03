@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { IncomingMessage } from 'http';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { AdminCookieSessionManager } from '../../src/modules/observatory/infrastructure/security/AdminCookieSessionManager.ts';
-import { AdminHostGuard } from '../../src/modules/security/infrastructure/AdminHostGuard.ts';
-import { InMemoryObservatoryStorageAdapter } from '../../src/modules/observatory/infrastructure/db/InMemoryObservatoryStorageAdapter.ts';
-import { InMemoryTelemetryBufferAdapter } from '../../src/modules/observatory/infrastructure/buffer/InMemoryTelemetryBufferAdapter.ts';
-import { PasswordHasher } from '../../src/modules/observatory/infrastructure/security/PasswordHasher.ts';
-import opsHandler from '../../src/modules/observatory/infrastructure/http/opsHandler.ts';
-import sendInviteHandler from '../../src/modules/meetings/infrastructure/http/sendInviteHandler.ts';
+import { AdminCookieSessionManager } from '../../apps/console/src/observatory/infrastructure/security/AdminCookieSessionManager.ts';
+import { AdminHostGuard } from '../../apps/console/src/security/AdminHostGuard.ts';
+import { InMemoryObservatoryStorageAdapter } from '../../apps/console/src/observatory/infrastructure/db/InMemoryObservatoryStorageAdapter.ts';
+import { InMemoryTelemetryBufferAdapter } from '../../apps/console/src/observatory/infrastructure/buffer/InMemoryTelemetryBufferAdapter.ts';
+import { PasswordHasher } from '../../apps/console/src/observatory/infrastructure/security/PasswordHasher.ts';
+import adminHandler from '../../apps/console/src/observatory/infrastructure/http/adminHandler.ts';
+import cronHandler from '../../apps/console/src/observatory/infrastructure/http/cronHandler.ts';
+import sendInviteHandler from '../../apps/console/src/meetings/infrastructure/http/sendInviteHandler.ts';
 
 function createMockRes() {
   const headers = new Map<string, string | string[]>();
@@ -188,7 +189,7 @@ test('Preview environment protection: blocks admin, cron, and invite endpoints b
 
   try {
     const adminRes = createMockRes();
-    await opsHandler(
+    await adminHandler(
       {
         method: 'GET',
         headers: { host: 'yesode-git-preview.vercel.app' },
@@ -199,7 +200,7 @@ test('Preview environment protection: blocks admin, cron, and invite endpoints b
     assert.equal(adminRes.getStatus(), 403);
 
     const cronRes = createMockRes();
-    await opsHandler(
+    await cronHandler(
       {
         method: 'POST',
         headers: { host: 'yesode-git-preview.vercel.app' },
@@ -271,9 +272,9 @@ test('AdminHostGuard: preserves transition admin hosts by default and enforces c
       false
     );
 
-    // 3. opsHandler blocks route=admin on yesode.com in strict mode
+    // 3. adminHandler blocks route=admin on yesode.com in strict mode
     const adminBlocked = createMockRes();
-    await opsHandler(
+    await adminHandler(
       {
         method: 'GET',
         headers: { host: 'yesode.com' },
@@ -283,9 +284,9 @@ test('AdminHostGuard: preserves transition admin hosts by default and enforces c
     );
     assert.equal(adminBlocked.getStatus(), 403);
 
-    // 4. opsHandler allows route=cron exception (checked by cron secret -> 401 without valid Bearer, never 403 host block)
+    // 4. cronHandler allows cron exception (checked by cron secret -> 401 without valid Bearer, never 403 host block)
     const cronCheck = createMockRes();
-    await opsHandler(
+    await cronHandler(
       {
         method: 'POST',
         headers: { host: 'yesode.com', authorization: 'Bearer wrong-secret' },

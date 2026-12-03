@@ -1,9 +1,9 @@
-import 'dotenv/config';
+﻿import 'dotenv/config';
 import { neon } from '@neondatabase/serverless';
 import {
   getObservatoryRuntime,
   resolveNeonDatabaseUrl,
-} from '../src/modules/observatory/application/ObservatoryContainer.ts';
+} from '../apps/console/src/observatory/application/ObservatoryContainer.ts';
 
 const CANDIDATE_ENV_KEYS = [
   'OBSERVATORY_DATABASE_URL',

@@ -1,0 +1,38 @@
+@use '../../styles/tokens' as *;
+
+/* Light Theme */
+:root:not(.dark-theme):not([data-theme="dark"]),
+[data-theme="light"],
+html[data-theme="light"],
+body[data-theme="light"] {
+  color-scheme: light;
+  --bg: #{$bg-light};
+  --bg-elev: #{$bg-light-elev};
+  --headings: #{$headings-light};
+  --text: #{$text-light};
+  --text-muted: #{$text-light-muted};
+  --cards: #{$cards-light};
+  --border: #{$border-light};
+  --border-strong: #{$border-light-strong};
+  --glass: #{$glass-light};
+  --gradient-headline: #{$gradient-headline-light};
+
+  /* Unified tokens for tools and workspaces */
+  --card-bg: #{$cards-light};
+  --bg-surface: #{$bg-light-elev};
+  --bg-base: #FFFFFF;
+  --bg-hover: rgba(196, 169, 98, 0.1);
+  --text-primary: #{$headings-light};
+  --text-secondary: #{$text-light};
+  --accent: #{$primary};
+  --accent-bright: #{$primary-bright};
+  --header-height: 76px;
+
+  /* Legacy & utility alias variables */
+  --bg-color: #{$bg-light};
+  --text-color: #{$headings-light};
+  --accent-color: #{$primary};
+
+  background-color: var(--bg);
+  color: var(--text);
+}

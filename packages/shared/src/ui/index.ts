@@ -1,0 +1,10 @@
+export { HeaderShell, type HeaderShellProps } from './Header/HeaderShell.tsx';
+export { Footer, type FooterProps } from './Footer/Footer.tsx';
+export { LanguageSwitcher } from './LanguageSwitcher/LanguageSwitcher.tsx';
+export { ThemeToggle } from './ThemeToggle/ThemeToggle.tsx';
+export {
+  SeoHead,
+  getBaseOrganizationSchema,
+  getBaseWebSiteSchema,
+  type SeoConfig,
+} from './SeoHead.tsx';

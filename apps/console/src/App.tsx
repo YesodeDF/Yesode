@@ -1,9 +1,9 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { ThemeProvider } from '@shared/context/ThemeContext';
-import { AuthProvider } from '@shared/context/AuthContext';
-import { ProtectedRoute } from '@shared/components/ProtectedRoute';
-import { AdminLoginPage } from '@modules/observatory/presentation/AdminLoginPage';
-import { AdminRoutes } from '@modules/observatory/presentation/AdminRoutes';
+import { ThemeProvider } from '@yesode/shared/theme';
+import { AuthProvider } from '@/auth/AuthContext';
+import { ProtectedRoute } from '@/auth/ProtectedRoute';
+import { AdminLoginPage } from '@/observatory/presentation/AdminLoginPage';
+import { AdminRoutes } from '@/observatory/presentation/AdminRoutes';
 
 export function App() {
   return (

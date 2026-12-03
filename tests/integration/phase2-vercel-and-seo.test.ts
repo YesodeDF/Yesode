@@ -80,4 +80,14 @@ test('Phase 2 Labs: media API rewrites and robots.txt sitemap are configured', (
 
   const robotsTxt = fs.readFileSync(path.join(ROOT, 'apps/labs/public/robots.txt'), 'utf8');
   assert.ok(robotsTxt.includes('Sitemap: https://labs.yesode.com/sitemap.xml'));
+
+  for (const rel of ['apps/site/vercel.json', 'apps/labs/vercel.json', 'apps/console/vercel.json']) {
+    const cfg = readJson<{
+      rewrites?: Array<{ source: string; destination: string }>;
+      redirects?: Array<{ source: string; destination: string }>;
+    }>(rel);
+    for (const rule of [...(cfg.rewrites || []), ...(cfg.redirects || [])]) {
+      assert.equal(/\/\?$/.test(rule.source), false, `${rel}: invalid trailing /? in ${rule.source}`);
+    }
+  }
 });

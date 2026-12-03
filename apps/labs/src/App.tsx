@@ -1,6 +1,6 @@
 import { BrowserRouter } from 'react-router-dom';
-import { ThemeProvider } from '@shared/context/ThemeContext';
-import { LabsRoutes } from './LabsRoutes';
+import { ThemeProvider } from '@yesode/shared/theme';
+import { LabsRoutes } from './catalog/LabsRoutes';
 
 export function App() {
   return (

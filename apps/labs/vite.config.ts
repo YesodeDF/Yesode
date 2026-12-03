@@ -3,15 +3,18 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
 
-const rootSrc = path.resolve(__dirname, '../../src');
-
 export default defineConfig({
   plugins: [tailwindcss(), react()],
   resolve: {
     alias: {
-      '@': rootSrc,
-      '@modules': path.resolve(rootSrc, 'modules'),
-      '@shared': path.resolve(rootSrc, 'shared'),
+      '@': path.resolve(__dirname, 'src'),
+    },
+  },
+  css: {
+    preprocessorOptions: {
+      scss: {
+        loadPaths: [path.resolve(__dirname, '../../packages/shared/src/theme/styles')],
+      },
     },
   },
   build: {

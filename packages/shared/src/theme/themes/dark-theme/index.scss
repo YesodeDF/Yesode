@@ -1,0 +1,39 @@
+@use '../../styles/tokens' as *;
+
+/* Dark Theme */
+html.dark-theme,
+body.dark-theme,
+[data-theme="dark"],
+html[data-theme="dark"],
+body[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #{$bg-dark};
+  --bg-elev: #{$bg-dark-elev};
+  --headings: #{$headings-dark};
+  --text: #{$text-dark};
+  --text-muted: #{$text-dark-muted};
+  --cards: #{$cards-dark};
+  --border: #{$border-dark};
+  --border-strong: #{$border-dark-strong};
+  --glass: #{$glass-dark};
+  --gradient-headline: #{$gradient-headline-dark};
+
+  /* Unified tokens for tools and workspaces */
+  --card-bg: #{$cards-dark};
+  --bg-surface: #{$bg-dark-elev};
+  --bg-base: #0B0D12;
+  --bg-hover: rgba(196, 169, 98, 0.12);
+  --text-primary: #{$headings-dark};
+  --text-secondary: #{$text-dark};
+  --accent: #{$primary};
+  --accent-bright: #{$primary-bright};
+  --header-height: 76px;
+
+  /* Legacy & utility alias variables */
+  --bg-color: #{$bg-dark};
+  --text-color: #{$headings-dark};
+  --accent-color: #{$primary};
+
+  background-color: var(--bg) !important;
+  color: var(--text);
+}

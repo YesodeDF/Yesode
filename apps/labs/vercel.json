@@ -30,8 +30,8 @@
     { "source": "/api/tools/media-info", "destination": "/api/media-info" },
     { "source": "/api/tools/media-download", "destination": "/api/media-download" },
     { "source": "/", "destination": "/pt/index.html" },
-    { "source": "/:lang(pt|en|es)/?", "destination": "/:lang/index.html" },
-    { "source": "/:lang(pt|en|es)/(pix|media|sticker|observatory)/?", "destination": "/:lang/$1/index.html" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/:lang(pt|en|es)", "destination": "/:lang/index.html" },
+    { "source": "/:lang(pt|en|es)/:tool(pix|media|sticker|observatory)", "destination": "/:lang/:tool/index.html" },
+    { "source": "/((?!api/|assets/|sitemap\\.xml|robots\\.txt|logo\\.svg|og-.*\\.png).*)", "destination": "/index.html" }
   ]
 }

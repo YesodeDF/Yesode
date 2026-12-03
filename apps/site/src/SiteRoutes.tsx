@@ -1,33 +1,33 @@
-import React from 'react';
+﻿import React from 'react';
 import { Routes, Route, Navigate, useLocation, useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { HeaderShell } from '@modules/marketing/presentation/components/Header/HeaderShell';
-import { Hero } from '@modules/marketing/presentation/components/Hero/Hero';
-import { CommercialJourneys } from '@modules/marketing/presentation/components/CommercialJourneys/CommercialJourneys';
-import { ProductsShowcase } from '@modules/marketing/presentation/components/ProductsShowcase/ProductsShowcase';
-import { ValuePillars } from '@modules/marketing/presentation/components/ValuePillars/ValuePillars';
-import { Cases } from '@modules/marketing/presentation/components/Cases/Cases';
-import { EngineeringApproach } from '@modules/marketing/presentation/components/EngineeringApproach/EngineeringApproach';
-import { Process } from '@modules/marketing/presentation/components/Process/Process';
-import { ProofOfEngineering } from '@modules/marketing/presentation/components/ProofOfEngineering/ProofOfEngineering';
-import { FAQ } from '@modules/marketing/presentation/components/FAQ/FAQ';
-import { LeadCaptureSection } from '@modules/leads/presentation/LeadCaptureSection';
-import { Footer } from '@modules/marketing/presentation/components/Footer/Footer';
-import { PrivacyPolicy } from '@modules/marketing/presentation/pages/Legal/PrivacyPolicy';
-import { TermsOfUse } from '@modules/marketing/presentation/pages/Legal/TermsOfUse';
-import { EnterprisePage } from '@modules/marketing/presentation/pages/Enterprise/EnterprisePage';
-import { BusinessPage } from '@modules/marketing/presentation/pages/Business/BusinessPage';
-import { CasesPage } from '@modules/marketing/presentation/pages/Cases/CasesPage';
-import { ServicePage } from '@modules/marketing/presentation/pages/Services/ServicePage';
-import { InsightsPage } from '@modules/marketing/presentation/pages/Insights/InsightsPage';
-import { SeoHead } from '@shared/components/SeoHead.tsx';
+import { HeaderShell } from '@yesode/shared/ui';
+import { Hero } from '@/marketing/presentation/components/Hero/Hero';
+import { CommercialJourneys } from '@/marketing/presentation/components/CommercialJourneys/CommercialJourneys';
+import { ProductsShowcase } from '@/marketing/presentation/components/ProductsShowcase/ProductsShowcase';
+import { ValuePillars } from '@/marketing/presentation/components/ValuePillars/ValuePillars';
+import { Cases } from '@/marketing/presentation/components/Cases/Cases';
+import { EngineeringApproach } from '@/marketing/presentation/components/EngineeringApproach/EngineeringApproach';
+import { Process } from '@/marketing/presentation/components/Process/Process';
+import { ProofOfEngineering } from '@/marketing/presentation/components/ProofOfEngineering/ProofOfEngineering';
+import { FAQ } from '@/marketing/presentation/components/FAQ/FAQ';
+import { LeadCaptureSection } from '@/leads/presentation/LeadCaptureSection';
+import { Footer } from '@yesode/shared/ui';
+import { PrivacyPolicy } from '@/marketing/presentation/pages/Legal/PrivacyPolicy';
+import { TermsOfUse } from '@/marketing/presentation/pages/Legal/TermsOfUse';
+import { EnterprisePage } from '@/marketing/presentation/pages/Enterprise/EnterprisePage';
+import { BusinessPage } from '@/marketing/presentation/pages/Business/BusinessPage';
+import { CasesPage } from '@/marketing/presentation/pages/Cases/CasesPage';
+import { ServicePage } from '@/marketing/presentation/pages/Services/ServicePage';
+import { InsightsPage } from '@/marketing/presentation/pages/Insights/InsightsPage';
+import { SeoHead } from '@yesode/shared/ui';
 import {
   BASE_URL,
   getHomeAlternates,
   getLocaleCode,
   normalizeLang,
-} from '@modules/marketing/domain/SiteRoutes.ts';
-import '@shared/styles/global.scss';
+} from '@yesode/shared/i18n/routes';
+import '@yesode/shared/theme/global.scss';
 
 const LABS_BASE_URL = (import.meta.env.VITE_LABS_URL || 'https://labs.yesode.com').trim();
 
@@ -65,7 +65,7 @@ const SiteHomePage: React.FC = () => {
               '@type': 'Offer',
               itemOffered: {
                 '@type': 'Service',
-                name: item.semantic ? `${item.title} — ${item.semantic}` : item.title,
+                name: item.semantic ? `${item.title} â€” ${item.semantic}` : item.title,
                 description: item.desc,
               },
             }))

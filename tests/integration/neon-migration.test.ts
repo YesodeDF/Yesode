@@ -1,14 +1,14 @@
-import test from 'node:test';
+﻿import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
-import type { ITelemetryBufferPort } from '../../src/modules/observatory/domain/ObservatoryPorts.ts';
+import type { ITelemetryBufferPort } from '../../apps/console/src/observatory/domain/ObservatoryPorts.ts';
 import {
   ensureObservatorySchema,
   resetSchemaCacheForTests,
   type SqlQueryRunner,
-} from '../../src/modules/observatory/infrastructure/db/ObservatorySchemaBootstrap.ts';
+} from '../../apps/console/src/observatory/infrastructure/db/ObservatorySchemaBootstrap.ts';
 
 function createFakeUpstashBuffer(initialCache: Record<string, unknown> = {}): {
   buffer: ITelemetryBufferPort;
@@ -132,7 +132,7 @@ test('Real Postgres (legacy DB): ensureObservatorySchema ignores schema_v4_ready
       '003_observatory_multi_admin.sql',
     ]) {
       const sqlContent = fs.readFileSync(
-        path.resolve(process.cwd(), 'database', 'migrations', file),
+        path.resolve(process.cwd(), 'apps', 'console', 'database', 'migrations', file),
         'utf8'
       );
       for (const stmt of splitSqlStatements(sqlContent)) {
@@ -202,7 +202,7 @@ test('Real Postgres (SQL file 004): executes cleanly and idempotently over 001+0
       '004_observatory_yesode_labs.sql', // run twice to assert idempotency
     ]) {
       const sqlContent = fs.readFileSync(
-        path.resolve(process.cwd(), 'database', 'migrations', file),
+        path.resolve(process.cwd(), 'apps', 'console', 'database', 'migrations', file),
         'utf8'
       );
       for (const stmt of splitSqlStatements(sqlContent)) {

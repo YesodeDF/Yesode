@@ -1,7 +1,7 @@
-import React from 'react';
+﻿import React from 'react';
 import { useLocation } from 'react-router-dom';
-import { checkAndTrackAiReferral } from '@shared/utils/analytics';
-import { initYesodeObservatoryClient, trackObservatoryPageview } from '@shared/utils/observatoryClient';
+import { checkAndTrackAiReferral } from '@yesode/shared/telemetry';
+import { initYesodeObservatoryClient, trackObservatoryPageview } from '@yesode/shared/telemetry';
 import { SiteRoutes } from './SiteRoutes';
 
 export const App: React.FC = () => {

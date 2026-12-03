@@ -1,4 +1,4 @@
-import fs from 'fs';
+﻿import fs from 'fs';
 import path from 'path';
 import {
   ALL_INSIGHT_SLUGS,
@@ -20,7 +20,7 @@ import {
   type AlternateLink,
   type StrategicPage,
   type ToolTab,
-} from '../src/modules/marketing/domain/SiteRoutes.ts';
+} from '../packages/shared/src/i18n/SiteRoutes.ts';
 
 interface SitemapEntry {
   loc: string;

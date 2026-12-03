@@ -1,4 +1,4 @@
-import fs from 'fs';
+﻿import fs from 'fs';
 import path from 'path';
 import { spawn } from 'child_process';
 import { chromium, type Browser } from '@playwright/test';
@@ -25,7 +25,7 @@ import {
   type StrategicPage,
   type SupportedLang,
   type ToolTab,
-} from '../src/modules/marketing/domain/SiteRoutes.ts';
+} from '../packages/shared/src/i18n/SiteRoutes.ts';
 
 const PORT = 4173;
 const ORIGIN = `http://127.0.0.1:${PORT}`;
@@ -129,7 +129,7 @@ function getFallbackMetaForRoute(route: string): {
   const lang = (['pt', 'en', 'es'].includes(parts[0]) ? parts[0] : 'pt') as SupportedLang;
   const localeCode = getLocaleCode(lang);
   const locale = JSON.parse(
-    fs.readFileSync(path.resolve(ROOT_DIR, `src/shared/i18n/locales/${lang}.json`), 'utf8')
+    fs.readFileSync(path.resolve(ROOT_DIR, `packages/shared/src/i18n/locales/${lang}.json`), 'utf8')
   );
 
   const slug = parts[1] || '';
@@ -145,7 +145,7 @@ function getFallbackMetaForRoute(route: string): {
     ];
     const labsMeta: Record<string, { title: string; description: string; ogImage: string }> = {
       '': {
-        title: `Yesode Labs (${lang.toUpperCase()}) — Ferramentas e Demos`,
+        title: `Yesode Labs (${lang.toUpperCase()}) â€” Ferramentas e Demos`,
         description: locale.tools.hero_desc,
         ogImage: `${LABS_BASE_URL}/og-cover.png`,
       },

@@ -1,10 +1,10 @@
-import dotenv from 'dotenv';
+﻿import dotenv from 'dotenv';
 import readline from 'node:readline/promises';
 import { stdin as input, stdout as output } from 'node:process';
-import { resolveNeonDatabaseUrl } from '../src/modules/observatory/application/ObservatoryContainer.ts';
-import { ensureObservatorySchema } from '../src/modules/observatory/infrastructure/db/ObservatorySchemaBootstrap.ts';
-import { NeonHttpPostgresAdapter } from '../src/modules/observatory/infrastructure/db/NeonHttpPostgresAdapter.ts';
-import { PasswordHasher } from '../src/modules/observatory/infrastructure/security/PasswordHasher.ts';
+import { resolveNeonDatabaseUrl } from '../apps/console/src/observatory/application/ObservatoryContainer.ts';
+import { ensureObservatorySchema } from '../apps/console/src/observatory/infrastructure/db/ObservatorySchemaBootstrap.ts';
+import { NeonHttpPostgresAdapter } from '../apps/console/src/observatory/infrastructure/db/NeonHttpPostgresAdapter.ts';
+import { PasswordHasher } from '../apps/console/src/observatory/infrastructure/security/PasswordHasher.ts';
 
 dotenv.config();
 
@@ -71,7 +71,7 @@ async function promptMaskedPassword(question: string): Promise<string> {
 async function main() {
   const dbUrl = resolveNeonDatabaseUrl();
   if (!dbUrl) {
-    throw new Error('DATABASE_URL (ou OBSERVATORY_DATABASE_URL) não encontrada no ambiente.');
+    throw new Error('DATABASE_URL (ou OBSERVATORY_DATABASE_URL) nÃ£o encontrada no ambiente.');
   }
 
   const emailRaw = await promptFlagOrAsk(
@@ -80,16 +80,16 @@ async function main() {
   );
   const email = emailRaw.toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    throw new Error('E-mail inválido.');
+    throw new Error('E-mail invÃ¡lido.');
   }
 
   const envPass = process.env.NEW_ADMIN_PASSWORD || '';
   const plainPassword =
-    envPass || (await promptMaskedPassword(`Nova senha para ${email} (mín. 10 chars): `));
+    envPass || (await promptMaskedPassword(`Nova senha para ${email} (mÃ­n. 10 chars): `));
 
   const strength = PasswordHasher.validatePasswordStrength(plainPassword);
   if (!strength.ok) {
-    throw new Error(strength.error || 'Senha inválida.');
+    throw new Error(strength.error || 'Senha invÃ¡lida.');
   }
 
   await ensureObservatorySchema(dbUrl);

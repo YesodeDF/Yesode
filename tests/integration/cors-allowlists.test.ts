@@ -1,11 +1,11 @@
-import test from 'node:test';
+﻿import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import collectHandler from '../../src/modules/observatory/infrastructure/http/collectHandler.ts';
-import leadsHandler from '../../src/modules/leads/infrastructure/http/leadsHandler.ts';
-import sendInviteHandler from '../../src/modules/meetings/infrastructure/http/sendInviteHandler.ts';
-import mediaInfoHandler from '../../src/modules/free-tools/media-downloader/infrastructure/http/mediaInfoHandler.ts';
-import mediaDownloadHandler from '../../src/modules/free-tools/media-downloader/infrastructure/http/mediaDownloadHandler.ts';
+import collectHandler from '../../apps/console/src/observatory/infrastructure/http/collectHandler.ts';
+import leadsHandler from '../../apps/site/src/leads/infrastructure/http/leadsHandler.ts';
+import sendInviteHandler from '../../apps/console/src/meetings/infrastructure/http/sendInviteHandler.ts';
+import mediaInfoHandler from '../../apps/labs/src/media-downloader/infrastructure/http/mediaInfoHandler.ts';
+import mediaDownloadHandler from '../../apps/labs/src/media-downloader/infrastructure/http/mediaDownloadHandler.ts';
 
 function createMockRes() {
   const headers = new Map<string, string | string[]>();

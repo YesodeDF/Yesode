@@ -1,23 +1,23 @@
-import test from 'node:test';
+﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import { InMemoryObservatoryStorageAdapter } from '../../src/modules/observatory/infrastructure/db/InMemoryObservatoryStorageAdapter.ts';
-import { InMemoryTelemetryBufferAdapter } from '../../src/modules/observatory/infrastructure/buffer/InMemoryTelemetryBufferAdapter.ts';
-import type { IAlertNotificationPort, SendAlertEmailInput, SendAlertEmailResult } from '../../src/modules/observatory/domain/ObservatoryPorts.ts';
-import { AlertDispatcherService } from '../../src/modules/observatory/application/AlertDispatcherService.ts';
-import { IngestBrowserTelemetryUseCase } from '../../src/modules/observatory/application/IngestBrowserTelemetryUseCase.ts';
-import { IngestServerEventUseCase } from '../../src/modules/observatory/application/IngestServerEventUseCase.ts';
-import { RunDailyRollupAndRetentionUseCase } from '../../src/modules/observatory/application/RunDailyRollupAndRetentionUseCase.ts';
-import { RunScheduledChecksUseCase } from '../../src/modules/observatory/application/RunScheduledChecksUseCase.ts';
-import { BudgetGuardService } from '../../src/modules/observatory/domain/services/BudgetGuardService.ts';
-import { IncidentPolicy } from '../../src/modules/observatory/domain/services/IncidentPolicy.ts';
-import { PrivacySanitizer } from '../../src/modules/observatory/domain/services/PrivacySanitizer.ts';
-import { HmacRequestVerifier } from '../../src/modules/observatory/infrastructure/security/HmacRequestVerifier.ts';
-import { CollectTokenManager } from '../../src/modules/observatory/infrastructure/security/CollectTokenManager.ts';
-import collectHandler from '../../src/modules/observatory/infrastructure/http/collectHandler.ts';
+import { InMemoryObservatoryStorageAdapter } from '../../apps/console/src/observatory/infrastructure/db/InMemoryObservatoryStorageAdapter.ts';
+import { InMemoryTelemetryBufferAdapter } from '../../apps/console/src/observatory/infrastructure/buffer/InMemoryTelemetryBufferAdapter.ts';
+import type { IAlertNotificationPort, SendAlertEmailInput, SendAlertEmailResult } from '../../apps/console/src/observatory/domain/ObservatoryPorts.ts';
+import { AlertDispatcherService } from '../../apps/console/src/observatory/application/AlertDispatcherService.ts';
+import { IngestBrowserTelemetryUseCase } from '../../apps/console/src/observatory/application/IngestBrowserTelemetryUseCase.ts';
+import { IngestServerEventUseCase } from '../../apps/console/src/observatory/application/IngestServerEventUseCase.ts';
+import { RunDailyRollupAndRetentionUseCase } from '../../apps/console/src/observatory/application/RunDailyRollupAndRetentionUseCase.ts';
+import { RunScheduledChecksUseCase } from '../../apps/console/src/observatory/application/RunScheduledChecksUseCase.ts';
+import { BudgetGuardService } from '../../apps/console/src/observatory/domain/services/BudgetGuardService.ts';
+import { IncidentPolicy } from '../../apps/console/src/observatory/domain/services/IncidentPolicy.ts';
+import { PrivacySanitizer } from '../../apps/console/src/observatory/domain/services/PrivacySanitizer.ts';
+import { HmacRequestVerifier } from '../../apps/console/src/observatory/infrastructure/security/HmacRequestVerifier.ts';
+import { CollectTokenManager } from '../../apps/console/src/observatory/infrastructure/security/CollectTokenManager.ts';
+import collectHandler from '../../apps/console/src/observatory/infrastructure/http/collectHandler.ts';
 
 process.env.OBSERVATORY_VISITOR_SECRET = process.env.OBSERVATORY_VISITOR_SECRET || 'test-visitor-secret-min-32-chars-ok';
-import { PasswordHasher } from '../../src/modules/observatory/infrastructure/security/PasswordHasher.ts';
-import { AdminCookieSessionManager } from '../../src/modules/observatory/infrastructure/security/AdminCookieSessionManager.ts';
+import { PasswordHasher } from '../../apps/console/src/observatory/infrastructure/security/PasswordHasher.ts';
+import { AdminCookieSessionManager } from '../../apps/console/src/observatory/infrastructure/security/AdminCookieSessionManager.ts';
 
 class MockEmailAdapter implements IAlertNotificationPort {
   public sent: SendAlertEmailInput[] = [];
@@ -191,7 +191,7 @@ test('Buffered browser ingestion writes to buffer (0 Neon wakeups), strips PII, 
       route: '/painel',
       error: {
         name: 'FakeCrash',
-        message: 'Forçando crítico com CPF 123.456.789-00 e email teste@exemplo.com',
+        message: 'ForÃ§ando crÃ­tico com CPF 123.456.789-00 e email teste@exemplo.com',
         severity: 'critical',
       },
     },
@@ -491,7 +491,7 @@ test('Security hardening: Basic Auth is rejected, unknown users take scrypt timi
 });
 
 test('Security hardening: setup-initial-admin rejects missing or invalid X-Setup-Token with 403', async () => {
-  const { default: opsHandler } = await import('../../src/modules/observatory/infrastructure/http/opsHandler.ts');
+  const { default: opsHandler } = await import('../../apps/console/src/observatory/infrastructure/http/adminHandler.ts');
   process.env.OBSERVATORY_SETUP_TOKEN = 'test-setup-secret-123456';
 
   let statusCode = 0;
@@ -812,7 +812,7 @@ test('Dual-token auth: JWT HS256 access + rotating refresh token + reuse detecti
 });
 
 test('MeetingInvitation.build escapes HTML/XSS payloads and sanitizes colors', async () => {
-  const { MeetingInvitation } = await import('../../src/modules/meetings/domain/MeetingInvitation.ts');
+  const { MeetingInvitation } = await import('../../apps/console/src/meetings/domain/MeetingInvitation.ts');
   const result = MeetingInvitation.build(
     {
       clientName: '<script>alert(1)</script>',

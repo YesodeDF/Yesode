@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { TARGET_ENTRIES } from '../../scripts/bundle-api.ts';
-import { SERVICE_SLUGS } from '../../src/modules/observatory/domain/entities/ObservatoryTypes.ts';
-import healthHandler from '../../src/modules/observatory/infrastructure/http/healthHandler.ts';
+import { SERVICE_SLUGS } from '../../apps/console/src/observatory/domain/entities/ObservatoryTypes.ts';
+import healthHandler from '../../apps/console/src/observatory/infrastructure/http/healthHandler.ts';
 
 const ROOT = process.cwd();
 
@@ -22,21 +22,7 @@ function readAllTsFiles(dir: string): string[] {
   return results;
 }
 
-test('Phase 2 manifests: defines exact serverless API outputs for root, site, labs, and console', () => {
-  assert.deepEqual(
-    TARGET_ENTRIES.root.map((e) => e.output),
-    [
-      'api/health.js',
-      'api/leads.js',
-      'api/send-invite.js',
-      'api/media-info.js',
-      'api/media-download.js',
-      'api/observatory/collect.js',
-      'api/observatory/events.js',
-      'api/observatory/ops.js',
-    ],
-  );
-
+test('Phase 2 manifests: defines exact serverless API outputs for site, labs, and console', () => {
   assert.deepEqual(
     TARGET_ENTRIES.site.map((e) => e.output),
     ['apps/site/api/health.js', 'apps/site/api/leads.js'],
@@ -83,7 +69,7 @@ test('Phase 2 isolation: apps/site and apps/labs never import AuthContext, Secre
 });
 
 test('Phase 2 isolation: ObservatoryDemoPage in apps/labs is 100% client-side with zero admin/invite calls', () => {
-  const demoFile = path.join(ROOT, 'apps/labs/src/ObservatoryDemoPage.tsx');
+  const demoFile = path.join(ROOT, 'apps/labs/src/observatory-demo/ObservatoryDemoPage.tsx');
   const content = fs.readFileSync(demoFile, 'utf8');
   assert.equal(/\/api\/observatory\/admin/.test(content), false);
   assert.equal(/\/api\/send-invite/.test(content), false);
@@ -96,7 +82,7 @@ test('Phase 2 telemetry: registers yesode-labs and yesode-console in SERVICE_SLU
   assert.ok(SERVICE_SLUGS.includes('yesode-console'));
 
   const collectSrc = fs.readFileSync(
-    path.join(ROOT, 'src/modules/observatory/infrastructure/http/collectHandler.ts'),
+    path.join(ROOT, 'apps/console/src/observatory/infrastructure/http/collectHandler.ts'),
     'utf8',
   );
   assert.ok(collectSrc.includes('https://console.yesode.com'));

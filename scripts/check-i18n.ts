@@ -1,4 +1,4 @@
-import fs from 'fs';
+﻿import fs from 'fs';
 import path from 'path';
 
 const langs = ['pt', 'en', 'es'] as const;
@@ -18,7 +18,7 @@ function collectKeys(obj: unknown, prefix = ''): string[] {
 const rootDir = path.resolve(import.meta.dirname, '..');
 const maps: Record<string, Set<string>> = {};
 for (const lang of langs) {
-  const filePath = path.resolve(rootDir, `src/shared/i18n/locales/${lang}.json`);
+  const filePath = path.resolve(rootDir, `packages/shared/src/i18n/locales/${lang}.json`);
   const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
   maps[lang] = new Set(collectKeys(parsed));
 }

@@ -1,0 +1,39 @@
+{
+  "name": "@yesode/shared",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    "./app-surface": "./src/app-surface/index.ts",
+    "./i18n": "./src/i18n/index.ts",
+    "./i18n/routes": "./src/i18n/SiteRoutes.ts",
+    "./i18n/locales/*": "./src/i18n/locales/*",
+    "./theme": "./src/theme/index.ts",
+    "./theme/styles.scss": "./src/theme/index.scss",
+    "./theme/global.scss": "./src/theme/styles/global.scss",
+    "./ui": "./src/ui/index.ts",
+    "./telemetry": "./src/telemetry/index.ts",
+    "./http-security": "./src/http-security/index.ts",
+    "./health": "./src/health/livenessHandler.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "i18next": "^26.3.0",
+    "i18next-browser-languagedetector": "^8.2.1",
+    "lucide-react": "^0.563.0",
+    "primereact": "^10.9.7",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-i18next": "^17.0.8",
+    "react-router-dom": "^7.13.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.12.0",
+    "@types/react": "^19.2.5",
+    "@types/react-dom": "^19.2.3",
+    "@vercel/node": "^5.6.10",
+    "typescript": "~5.9.3"
+  }
+}

@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Linkedin, Github, Mail, ArrowUpRight } from 'lucide-react';
 import {
+  getInsightPath,
   getLegalPath,
   getServicePath,
   getStrategicPath,
@@ -22,15 +23,19 @@ export const Footer: React.FC = () => {
       links: [
         { label: t('header.nav_enterprise'), href: getStrategicPath(lang, 'enterprise') },
         { label: t('header.nav_business'), href: getStrategicPath(lang, 'business') },
+        { label: t('service_pages.architecture.breadcrumb'), href: getServicePath(lang, 'architecture') },
+        { label: t('service_pages.custom_software.breadcrumb'), href: getServicePath(lang, 'custom_software') },
         { label: t('service_pages.modernization.breadcrumb'), href: getServicePath(lang, 'modernization') },
         { label: t('service_pages.integration.breadcrumb'), href: getServicePath(lang, 'integration') },
         { label: t('service_pages.automation.breadcrumb'), href: getServicePath(lang, 'automation') },
+        { label: t('service_pages.devops.breadcrumb'), href: getServicePath(lang, 'devops') },
       ],
     },
     {
       title: t('footer.col_company'),
       links: [
         { label: t('footer.link_cases'), href: getStrategicPath(lang, 'cases') },
+        { label: t('insights_page.breadcrumb'), href: getInsightPath(lang) },
         { label: t('footer.link_process'), href: `/${lang}#process` },
         { label: t('footer.link_architecture'), href: `/${lang}#proof` },
         { label: t('footer.link_faq'), href: `/${lang}#faq` },
@@ -83,7 +88,7 @@ export const Footer: React.FC = () => {
 
           {columns.map((col) => (
             <div key={col.title} className="ys-footer-col">
-              <h4 className="ys-footer-col-title">{col.title}</h4>
+              <p className="ys-footer-col-title">{col.title}</p>
               <ul>
                 {col.links.map((link) => (
                   <li key={link.label}>

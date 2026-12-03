@@ -435,8 +435,8 @@
     "es": "Español"
   },
   "seo": {
-    "title": "Yesode — Consultoria de Engenharia de Software, Arquitetura e Automação com IA",
-    "description": "Engenharia de software corporativa, arquitetura de sistemas críticos, modernização de legados, integração ERP/CRM e automação empresarial com IA alinhada ao P&L.",
+    "title": "Software Sob Medida para Operações Críticas | Yesode",
+    "description": "Engenharia de software sob medida, arquitetura de sistemas críticos e automação empresarial. Diagnóstico técnico com foco em segurança, escala e resultados.",
     "keywords": [
       "consultoria de engenharia de software",
       "empresa de desenvolvimento de software sob medida",
@@ -490,8 +490,8 @@
     }
   },
   "enterprise_page": {
-    "seo_title": "Engenharia de Software Enterprise e Arquitetura de Sistemas | Yesode",
-    "seo_desc": "Consultoria de arquitetura de software empresarial, modernização de sistemas legados, integração corporativa e engenharia de plataformas críticas alinhadas ao P&L.",
+    "seo_title": "Engenharia de Software Enterprise | Yesode",
+    "seo_desc": "Arquitetura de software empresarial, modernização de sistemas legados e integrações críticas para operações que exigem segurança e previsibilidade.",
     "seo_keywords": [
       "consultoria de engenharia de software",
       "arquitetura de software empresarial",
@@ -580,8 +580,8 @@
     "crosslink_cta": "Conhecer Yesode Business"
   },
   "business_page": {
-    "seo_title": "Automação de Processos Empresariais, IA e Sistemas sob Medida | Yesode",
-    "seo_desc": "Reduza custos operacionais e trabalho manual com automação empresarial, inteligência artificial aplicada, integração ERP/CRM e sistemas de gestão personalizados.",
+    "seo_title": "Automação Empresarial com IA | Yesode",
+    "seo_desc": "Automatize processos, integre ERP e CRM e aplique IA aos fluxos da empresa com governança, métricas e foco em reduzir trabalho manual.",
     "seo_keywords": [
       "automação de processos empresariais",
       "empresa de automação empresarial com IA",
@@ -670,8 +670,8 @@
     "crosslink_cta": "Conhecer Yesode Enterprise"
   },
   "cases_page": {
-    "seo_title": "Estudos de Caso de Engenharia de Software e Insights Técnicos | Yesode",
-    "seo_desc": "Conheça a metodologia, arquitetura e resultados auditados da Yesode: redução de 62% em lead time, 6,6x mais performance e 93% menos cancelamentos.",
+    "seo_title": "Cases de Engenharia de Software | Yesode",
+    "seo_desc": "Conheça projetos, decisões de arquitetura e métricas usadas para avaliar performance, lead time e eficiência operacional.",
     "seo_keywords": [
       "estudos de caso engenharia de software",
       "cases modernização de sistemas legados",
@@ -816,11 +816,38 @@
       "no_ads_title": "Sem Monetização Oculta",
       "no_ads_desc": "Sem banners do Google Ads, sem rastreadores abusivos e sem tempo de espera artificial."
     },
+    "hub_overview": {
+      "catalog_title": "Escolha uma ferramenta gratuita",
+      "catalog_desc": "Cada utilitário possui uma página dedicada, processamento privado no navegador e zero anúncios.",
+      "open_tool": "Abrir ferramenta",
+      "qr_card_desc": "Gere QR Codes Pix estáticos no padrão EMV® com validação CRC16, decodifique Pix Copia e Cola e crie QR Codes de links.",
+      "media_card_desc": "Extraia vídeos em MP4 compatível e áudios de YouTube, X, Instagram e Facebook sem pop-ups ou filas artificiais.",
+      "sticker_card_desc": "Converta vídeos curtos e GIFs em figurinhas WebP 512×512 para WhatsApp com recorte, zoom e metadados EXIF.",
+      "b2b_eyebrow": "Desenvolvido pela Yesode",
+      "b2b_title": "Precisa de engenharia de software ou automação para sua empresa?",
+      "b2b_desc": "A Yesode Labs demonstra nosso padrão técnico. Para arquitetura corporativa, modernização de legados ou automação com IA, conheça nossas frentes comerciais.",
+      "b2b_cta_enterprise": "Yesode Enterprise",
+      "b2b_cta_business": "Yesode Business"
+    },
+    "pages": {
+      "qr": {
+        "h1": "Gerador e Decodificador de QR Code Pix Grátis",
+        "subtitle": "Crie cobranças Pix estáticas oficiais no padrão EMV® com CRC16-CCITT, decodifique códigos Pix Copia e Cola e gere QR Codes para links 100% no navegador."
+      },
+      "media": {
+        "h1": "Downloader de Vídeos e Áudios de Redes Sociais",
+        "subtitle": "Baixe vídeos em MP4 de alta compatibilidade e faixas de áudio do YouTube, X, Instagram e Facebook sem anúncios, sem rastreadores e sem espera artificial."
+      },
+      "sticker": {
+        "h1": "Criador de Figurinhas para WhatsApp Online (WebP 512×512)",
+        "subtitle": "Transforme vídeos e GIFs em figurinhas estáticas ou animadas no formato oficial WebP 512×512 (<500 KB) com recorte livre e metadados EXIF."
+      }
+    },
     "seo": {
-      "hub_title": "Yesode Free Tools — Utilitários Gratuitos de Engenharia (Pix EMV, Vídeos e Stickers)",
-      "hub_desc": "Suíte gratuita, sem anúncios e 100% privada da Yesode Labs: Gerador e Decodificador QR Code Pix EMV®, Downloader de Vídeos e WhatsApp Sticker Studio.",
-      "qr_title": "Gerador de QR Code Pix e Links Grátis — Oficial EMV® e CRC16 | Yesode",
-      "qr_desc": "Crie QR Codes Pix estáticos oficiais com validação CRC16, decodificador Pix Copia e Cola e QR Codes para links. 100% grátis, sem cadastro e sem anúncios.",
+      "hub_title": "Ferramentas Online Grátis | Pix, Vídeos e Stickers",
+      "hub_desc": "Acesse ferramentas gratuitas da Yesode Labs: gerador de QR Code Pix, downloader de mídia e criador de figurinhas para WhatsApp.",
+      "qr_title": "Gerador de QR Code Pix Grátis | Yesode",
+      "qr_desc": "Crie QR Codes Pix com validação CRC16, decodifique Pix Copia e Cola e gere QR Codes para links. Grátis e sem cadastro.",
       "qr_keywords": [
         "gerador de qrcode pix",
         "pix copia e cola",
@@ -831,8 +858,8 @@
       ],
       "qr_schema_name": "Yesode Gerador de QR Code e Cobrança Pix Oficial",
       "qr_schema_desc": "Gerador normativo de pagamentos Pix padrão Banco Central e gerador de QR Code de links.",
-      "media_title": "Baixar Vídeos e Áudios do YouTube, X, Instagram e Facebook Grátis | Yesode",
-      "media_desc": "Baixe vídeos em MP4 compatível e áudios do YouTube, X/Twitter, Instagram Reels e Facebook sem anúncios, sem vírus e com alta velocidade.",
+      "media_title": "Baixar Vídeos do YouTube e Redes Sociais | Yesode",
+      "media_desc": "Baixe vídeos e áudios de YouTube, X, Instagram e Facebook em formatos compatíveis, com acesso online e sem anúncios.",
       "media_keywords": [
         "baixar video do youtube",
         "yt downloader gratis",
@@ -843,8 +870,8 @@
       ],
       "media_schema_name": "Yesode Downloader de Mídias e Redes Sociais",
       "media_schema_desc": "Extrator de vídeos em alta compatibilidade e áudios para YouTube, X, Instagram e Facebook.",
-      "sticker_title": "Criar Figurinhas WhatsApp de Vídeo e GIF Online (WebP 512x512) | Yesode",
-      "sticker_desc": "Transforme trechos de vídeos e GIFs em figurinhas para WhatsApp no padrão oficial 512x512 WebP com recorte livre e metadados EXIF. Rápido e gratuito.",
+      "sticker_title": "Criar Figurinhas para WhatsApp | Yesode",
+      "sticker_desc": "Transforme vídeos e GIFs em figurinhas WebP 512×512 para WhatsApp, com recorte e prévia no navegador.",
       "sticker_keywords": [
         "criar figurinha whatsapp",
         "video para sticker whatsapp",
@@ -1429,6 +1456,370 @@
         "agentes de IA empresarial",
         "automação empresarial"
       ]
+    },
+    "architecture": {
+      "breadcrumb": "Arquitetura de Software",
+      "badge": "Arquitetura Enterprise",
+      "service_type": "Consultoria de arquitetura de software empresarial",
+      "seo_title": "Arquitetura de Software Enterprise | Yesode",
+      "seo_desc": "Consultoria de arquitetura de software para sistemas críticos: DDD, arquitetura hexagonal, mensageria assíncrona, SLOs e ADRs.",
+      "h1": "Projete uma arquitetura de software preparada para escala e mudança.",
+      "subtitle": "Elimine acoplamento estrutural, defina fronteiras claras de domínio e garanta previsibilidade técnica sob carga crítica.",
+      "cta_primary": "Solicitar diagnóstico arquitetural",
+      "signals_title": "Sinais de que sua arquitetura está travando o negócio",
+      "signals": [
+        "Qualquer alteração simples exige mexer em múltiplos módulos e gera regressões",
+        "Banco de dados central virou gargalo único de contenção e travamento",
+        "Falta clareza de fronteiras entre times, serviços e contratos de API"
+      ],
+      "fit_for": [
+        "Empresas em crescimento acelerado ou plataformas críticas com múltiplos squads",
+        "CTOs e Heads de Engenharia buscando ADRs auditáveis e orçamento de SLO"
+      ],
+      "not_fit_for": [
+        "MVPs em fase de validação inicial sem fluxo transacional crítico",
+        "Projetos sem disposição de adotar padrões mínimos de testes e CI/CD"
+      ],
+      "approach_title": "Arquitetura orientada a domínio e evidência",
+      "steps": [
+        {
+          "title": "1. Topologia e Gargalos",
+          "desc": "Analisamos dependências de código, banco, latência e pontos únicos de falha."
+        },
+        {
+          "title": "2. Modelagem DDD e Contratos",
+          "desc": "Definimos contextos delimitados, arquitetura hexagonal e contratos de eventos/APIs."
+        },
+        {
+          "title": "3. ADRs e Transferência",
+          "desc": "Documentamos trade-offs em ADRs e acompanhamos o time interno na implementação."
+        }
+      ],
+      "deliverables": [
+        "Mapa de Contextos Delimitados (DDD) e topologia alvo",
+        "Architecture Decision Records (ADRs) com trade-offs explícitos",
+        "Definição de SLOs, SLIs e plano incremental de evolução"
+      ],
+      "tradeoffs": [
+        "Desacoplamento distribuído exige observabilidade madura e governança de contratos",
+        "Arquitetura modular evita sobre-engenharia de microsserviços onde um monólito modular basta"
+      ],
+      "faqs": [
+        {
+          "q": "Vocês recomendam microsserviços para todo projeto?",
+          "a": "Não. Muitas operações ganham mais velocidade e menor custo operacional com um monólito modular bem delimitado antes de distribuir serviços."
+        },
+        {
+          "q": "Como a arquitetura é transferida para nossa equipe?",
+          "a": "Entregamos ADRs versionados no repositório, diagramas vivos e sessões práticas de code review e pair programming."
+        }
+      ],
+      "keywords": [
+        "arquitetura de software enterprise",
+        "consultoria arquitetura de software",
+        "domain driven design"
+      ]
+    },
+    "custom_software": {
+      "breadcrumb": "Software Sob Medida",
+      "badge": "Engenharia Sob Medida",
+      "service_type": "Desenvolvimento de software sob medida",
+      "seo_title": "Desenvolvimento de Software Sob Medida | Yesode",
+      "seo_desc": "Sistemas corporativos, portais B2B e plataformas operacionais sob medida com 100% de propriedade intelectual e zero taxa por usuário.",
+      "h1": "Software sob medida para as regras que diferenciam sua operação.",
+      "subtitle": "Construa plataformas internas, portais B2B e motores operacionais com código 100% seu, sem limitações de SaaS engessado.",
+      "cta_primary": "Escopar sistema sob medida",
+      "signals_title": "Quando software de prateleira já não atende sua operação",
+      "signals": [
+        "Planilhas paralelas sustentam regras comerciais ou financeiras que o SaaS não suporta",
+        "Custos de licença por usuário crescem mais rápido que a margem operacional",
+        "Experiência do cliente ou fornecedor depende de portais e fluxos proprietários"
+      ],
+      "fit_for": [
+        "Empresas cujo diferencial competitivo está em fluxos operacionais próprios",
+        "Operações B2B que precisam unificar atendimento, faturamento e acompanhamento em um portal"
+      ],
+      "not_fit_for": [
+        "Funções comoditizadas como folha de pagamento ou contabilidade padrão",
+        "Escopos sem patrocínio interno para validação semanal das entregas"
+      ],
+      "approach_title": "Entrega incremental orientada a resultado",
+      "steps": [
+        {
+          "title": "1. Discovery de Fluxo e ROI",
+          "desc": "Mapeamos regras críticas, integrações necessárias e indicadores de retorno."
+        },
+        {
+          "title": "2. Arquitetura e Núcleo",
+          "desc": "Entregamos o núcleo transacional, autenticação e APIs com testes automatizados."
+        },
+        {
+          "title": "3. Implantação e IP Total",
+          "desc": "Publicação em nuvem própria com runbooks, treinamento e código 100% no seu repositório."
+        }
+      ],
+      "deliverables": [
+        "Aplicação Web/API em produção com repositório e infraestrutura sob sua titularidade",
+        "Suíte de testes automatizados e pipeline CI/CD configurado",
+        "Documentação técnica e operacional para autonomia do time"
+      ],
+      "tradeoffs": [
+        "Software próprio exige orçamento contínuo de evolução e manutenção",
+        "Escopo fechado por marcos protege contra inflação de funcionalidades sem valor"
+      ],
+      "faqs": [
+        {
+          "q": "O código-fonte e a propriedade intelectual ficam 100% com nossa empresa?",
+          "a": "Sim. Trabalhamos no modelo Zero Vendor Lock-in: todo código, infraestrutura e documentação pertencem integralmente à contratante."
+        },
+        {
+          "q": "Quanto tempo leva para colocar a primeira versão em produção?",
+          "a": "Focamos entregas incrementais funcionais em janelas de 4 a 8 semanas para o núcleo de maior impacto operacional."
+        }
+      ],
+      "keywords": [
+        "desenvolvimento de software sob medida",
+        "sistema de gestão personalizado",
+        "portal B2B sob medida"
+      ]
+    },
+    "devops": {
+      "breadcrumb": "DevOps e Observabilidade",
+      "badge": "Plataforma & Confiabilidade",
+      "service_type": "Consultoria DevOps, Cloud e Observabilidade",
+      "seo_title": "Consultoria DevOps e Observabilidade | Yesode",
+      "seo_desc": "Pipelines CI/CD determinísticos, Kubernetes, Terraform, métricas DORA, OpenTelemetry e otimização FinOps em nuvem.",
+      "h1": "Confiabilidade em produção, deploys previsíveis e observabilidade real.",
+      "subtitle": "Reduza lead time, elimine deploys manuais e ganhe visibilidade ponta a ponta com métricas DORA, OpenTelemetry e FinOps.",
+      "cta_primary": "Avaliar plataforma e cloud",
+      "signals_title": "Sinais de gargalo em plataforma e confiabilidade",
+      "signals": [
+        "Deploys dependem de janelas noturnas, checklists manuais e geram incidentes recorrentes",
+        "Falta rastreamento distribuído para identificar rapidamente a causa raiz de lentidão",
+        "Fatura de nuvem cresce sem visibilidade de custo por serviço ou ambiente"
+      ],
+      "fit_for": [
+        "Times de engenharia buscando acelerar frequência de deploy com baixo índice de falha",
+        "Operações críticas que exigem infraestrutura como código (IaC) e alertas acionáveis"
+      ],
+      "not_fit_for": [
+        "Sites estáticos simples sem pipelines ou serviços distribuídos",
+        "Ambientes sem acesso administrativo para automação de infraestrutura"
+      ],
+      "approach_title": "Engenharia de plataforma mensurável",
+      "steps": [
+        {
+          "title": "1. Linha de Base DORA & FinOps",
+          "desc": "Medimos frequência de deploy, lead time, MTTR e desperdício de recursos em nuvem."
+        },
+        {
+          "title": "2. IaC e Pipelines Blue/Green",
+          "desc": "Automatizamos provisionamento (Terraform/Kubernetes) e entregas com rollback automático."
+        },
+        {
+          "title": "3. Telemetria OpenTelemetry",
+          "desc": "Instrumentamos traces, métricas e logs estruturados ligados a alertas de SLO."
+        }
+      ],
+      "deliverables": [
+        "Infraestrutura como código versionada (Terraform / Kubernetes)",
+        "Pipelines CI/CD automatizados com estratégia Blue/Green ou Canary",
+        "Dashboards de métricas DORA, SLOs e plano de redução FinOps"
+      ],
+      "tradeoffs": [
+        "Padronização de pipelines exige disciplina de versionamento e revisão de PRs",
+        "Coleta excessiva de logs/traces sem amostragem pode elevar custos de observabilidade"
+      ],
+      "faqs": [
+        {
+          "q": "Vocês atuam em AWS, GCP, Azure ou ambientes híbridos?",
+          "a": "Sim. Trabalhamos com provedores cloud principais e clusters Kubernetes gerenciados ou próprios usando padrões abertos como Terraform e OpenTelemetry."
+        },
+        {
+          "q": "Como equilibram observabilidade com custo de nuvem?",
+          "a": "Definimos políticas de retenção, amostragem inteligente (tail-based sampling) e métricas orientadas a SLO para evitar ruído caro."
+        }
+      ],
+      "keywords": [
+        "consultoria devops",
+        "observabilidade opentelemetry",
+        "métricas DORA"
+      ]
+    }
+  },
+  "insights_page": {
+    "seo_title": "Insights Técnicos de Engenharia de Software | Yesode",
+    "seo_desc": "Guias técnicos aprofundados sobre arquitetura própria, modernização de legados (Strangler Fig), integração ERP/CRM, ROI de automação e IA aplicada.",
+    "badge": "Yesode Insights · Pesquisa Técnica",
+    "h1": "Guias técnicos de arquitetura, modernização e automação.",
+    "subtitle": "Análises práticas de engenharia para CTOs, Heads de Tecnologia e líderes de operação tomarem decisões com critérios verificáveis.",
+    "breadcrumb": "Insights Técnicos",
+    "read_article": "Ler guia completo",
+    "back_to_insights": "Voltar para Insights",
+    "related_service_title": "Serviço relacionado",
+    "labels": {
+      "context": "Contexto e Problema",
+      "criteria": "Critérios de Decisão",
+      "architecture": "Arquitetura e Trade-offs",
+      "checklist": "Checklist de Execução"
+    },
+    "articles": {
+      "custom-architecture": {
+        "category": "Enterprise · Arquitetura",
+        "readTime": "Leitura: 6 min",
+        "seo_title": "Arquitetura Própria vs SaaS: Quando Construir | Yesode",
+        "seo_desc": "Critérios técnicos e financeiros para decidir quando manter SaaS de prateleira e quando investir em arquitetura de software própria.",
+        "h1": "Quando sua empresa precisa de uma arquitetura de software própria?",
+        "subtitle": "Como separar processos comoditizados de fluxos que sustentam margem, velocidade operacional e diferenciação competitiva.",
+        "context": [
+          "Ferramentas SaaS de prateleira aceleram os primeiros anos da operação ao entregar fluxos padrão sem custo inicial de engenharia.",
+          "O ponto de ruptura acontece quando regras comerciais exclusivas precisam ser adaptadas à força ao software terceiro, multiplicando planilhas paralelas, integrações frágeis e taxas crescentes por usuário."
+        ],
+        "criteria": [
+          "O fluxo impacta diretamente margem bruta, conversão ou retenção de clientes?",
+          "O custo anual de licenças por assento já supera a amortização de uma plataforma própria em 12 a 18 meses?",
+          "Sua equipe gasta horas semanais conciliando dados manualmente entre sistemas desconectados?"
+        ],
+        "architecture": [
+          "Adote arquitetura modular (DDD e camadas hexagonais) para manter regras de negócio isoladas de frameworks e fornecedores externos.",
+          "Mantenha SaaS apenas para funções de suporte comoditizadas (contabilidade, folha, e-mail transacional) e integre-os via APIs idempotentes ao núcleo próprio."
+        ],
+        "checklist": [
+          "Mapear os 3 fluxos que mais geram retrabalho ou diferenciação comercial",
+          "Calcular TCO de 24 meses (licenças + retrabalho vs. desenvolvimento + manutenção)",
+          "Garantir propriedade integral do repositório e infraestrutura em nuvem própria"
+        ],
+        "related_service": "architecture",
+        "keywords": [
+          "arquitetura de software própria",
+          "software sob medida vs saas",
+          "arquitetura enterprise"
+        ]
+      },
+      "legacy-modernization": {
+        "category": "Enterprise · Modernização",
+        "readTime": "Leitura: 8 min",
+        "seo_title": "Modernização de Legados com Strangler Fig | Yesode",
+        "seo_desc": "Quando evoluir um sistema legado incrementalmente via Strangler Fig versus reconstruir do zero, com controle de risco e dados.",
+        "h1": "Modernização de sistemas legados: quando evoluir e quando reconstruir?",
+        "subtitle": "Por que reescritas big-bang falham com frequência e como extrair domínios críticos sem parar a operação.",
+        "context": [
+          "Monólitos antigos raramente falham por falta de recursos de linguagem; falham por acoplamento de banco de dados, ausência de testes de contrato e medo de deploy.",
+          "Congelar o produto por 12 a 18 meses para reescrever tudo do zero costuma duplicar o risco: o negócio muda antes da virada e os requisitos ocultos do legado reaparecem em produção."
+        ],
+        "criteria": [
+          "Evolua via Strangler Fig sempre que as regras de negócio atuais ainda gerarem receita e precisarem continuar rodando sem interrupção.",
+          "Reconstrua apenas módulos isolados cujo modelo de negócio mudou por completo ou cuja tecnologia perdeu suporte de segurança."
+        ],
+        "architecture": [
+          "Posicione um API Gateway ou camada de roteamento na frente do monólito para interceptar rotas específicas e direcionar gradualmente para novos serviços.",
+          "Use CDC (Change Data Capture) ou eventos assíncronos para manter os bancos sincronizados durante a coexistência, validando com shadow traffic antes da virada final."
+        ],
+        "checklist": [
+          "Instrumentar latência e taxa de erro do sistema atual antes de extrair qualquer módulo",
+          "Criar testes de contrato para as interfaces críticas do domínio selecionado",
+          "Definir plano explícito de rollback por feature flag e roteamento"
+        ],
+        "related_service": "modernization",
+        "keywords": [
+          "modernização de sistemas legados",
+          "strangler fig pattern",
+          "migração incremental"
+        ]
+      },
+      "automation-roi": {
+        "category": "Business · ROI",
+        "readTime": "Leitura: 5 min",
+        "seo_title": "Como Calcular o ROI da Automação Empresarial | Yesode",
+        "seo_desc": "Método objetivo para medir o custo real de processos manuais e priorizar automações empresariais com payback entre 3 e 8 meses.",
+        "h1": "Quanto custa automatizar processos e como calcular o ROI real?",
+        "subtitle": "Além das horas economizadas: como contabilizar erros de digitação, atraso de faturamento e velocidade comercial.",
+        "context": [
+          "Muitas empresas subestimam o custo de fluxos manuais porque olham apenas para o salário por hora de quem preenche a planilha.",
+          "Na prática, o prejuízo maior está em notas emitidas com atraso, pedidos cancelados por estoque desatualizado e leads que esfriam esperando triagem."
+        ],
+        "criteria": [
+          "Priorize fluxos executados mais de 50 vezes por semana envolvendo cópia manual entre dois ou mais sistemas.",
+          "Calcule ROI somando: (Horas economizadas × custo/hora) + (Redução de erros/multas) + (Ganho de velocidade de faturamento)."
+        ],
+        "architecture": [
+          "Separe regras determinísticas (cálculos fiscais, validações de schema, sincronização de estoque) em código previsível e testável.",
+          "Construa painéis de exceção para que a equipe opere apenas desvios reais em vez de conferir 100% dos lançamentos manualmente."
+        ],
+        "checklist": [
+          "Medir volume semanal, tempo médio por execução e taxa atual de retrabalho",
+          "Definir meta de payback (idealmente de 3 a 8 meses) antes de iniciar o código",
+          "Validar acesso a APIs dos sistemas envolvidos para evitar automações frágeis de tela"
+        ],
+        "related_service": "custom_software",
+        "keywords": [
+          "ROI automação de processos",
+          "automação empresarial",
+          "eficiência operacional"
+        ]
+      },
+      "erp-crm-integration": {
+        "category": "Integração · Arquitetura",
+        "readTime": "Leitura: 7 min",
+        "seo_title": "Integração ERP e CRM com Idempotência | Yesode",
+        "seo_desc": "Como integrar ERP, CRM e e-commerce usando chaves de idempotência, filas assíncronas, Dead Letter Queues e reconciliação.",
+        "h1": "Como integrar ERP, CRM e sistemas internos com segurança e consistência?",
+        "subtitle": "Padrões de engenharia para evitar pedidos duplicados, falhas silenciosas de webhook e divergência de estoque.",
+        "context": [
+          "Integrações ponto-a-ponto síncronas funcionam no ambiente de homologação, mas quebram em produção quando o ERP sofre lentidão ou limite de requisições (rate limit).",
+          "Sem fila de retentativa e controle de idempotência, um timeout simples gera duplicidade de pedido ou perda definitiva da atualização."
+        ],
+        "criteria": [
+          "Nunca acople o salvamento de uma venda ou atendimento à resposta síncrona de um ERP externo.",
+          "Exija chave determinística de idempotência em toda operação de criação ou baixa financeira."
+        ],
+        "architecture": [
+          "Adote middleware orientado a filas (RabbitMQ, SQS ou Kafka) com backoff exponencial e Dead Letter Queue (DLQ) inspecionável.",
+          "Implemente rotina diária de reconciliação comparando totais e estados entre fonte da verdade e sistemas consumidores."
+        ],
+        "checklist": [
+          "Documentar a fonte da verdade para cada entidade (cliente, produto, estoque, título)",
+          "Configurar alertas automáticos quando mensagens entrarem na Dead Letter Queue",
+          "Registrar correlation-id ponta a ponta para rastrear qualquer transação em segundos"
+        ],
+        "related_service": "integration",
+        "keywords": [
+          "integração ERP CRM",
+          "arquitetura idempotente",
+          "dead letter queue"
+        ]
+      },
+      "applied-ai-roi": {
+        "category": "IA Aplicada · Estratégia",
+        "readTime": "Leitura: 6 min",
+        "seo_title": "IA Aplicada em Empresas com Retorno Mensurável | Yesode",
+        "seo_desc": "Onde a inteligência artificial gera ROI real em operações B2B: RAG estruturado, extração documental e triagem com supervisão humana.",
+        "h1": "Inteligência artificial nas empresas: onde realmente existe retorno financeiro?",
+        "subtitle": "Como sair de protótipos genéricos e conectar modelos de IA a fluxos transacionais com governança e métricas.",
+        "context": [
+          "Chatbots desconectados dos sistemas internos raramente impactam o resultado financeiro da empresa.",
+          "O retorno consistente aparece quando a IA reduz tempo de triagem, estrutura dados não padronizados (PDFs, contratos, e-mails) e acelera decisões com base em dados reais da operação."
+        ],
+        "criteria": [
+          "Há volume alto de entradas não estruturadas que hoje exigem leitura manual?",
+          "É possível definir limiares de confiança e revisão humana para ações financeiras ou contratuais críticas?"
+        ],
+        "architecture": [
+          "Combine extração com schemas JSON estritos, busca semântica ancorada (RAG) em documentos internos e hooks diretos nas APIs de CRM/ERP.",
+          "Aplique sanitização de PII antes do envio ao modelo e registre métricas de precisão, latência e custo por execução."
+        ],
+        "checklist": [
+          "Criar conjunto de avaliação (evals) com casos reais históricos antes de ir para produção",
+          "Definir fallback determinístico e fila de aprovação humana para baixa confiança",
+          "Monitorar custo por transação e ganho real no tempo de ciclo operacional"
+        ],
+        "related_service": "automation",
+        "keywords": [
+          "inteligência artificial aplicada empresas",
+          "ROI IA corporativa",
+          "automação inteligente B2B"
+        ]
+      }
     }
   }
 }

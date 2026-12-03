@@ -1,7 +1,19 @@
 export type SupportedLang = 'pt' | 'en' | 'es';
 export type ToolTab = 'qr' | 'media' | 'sticker';
 export type StrategicPage = 'enterprise' | 'business' | 'cases';
-export type ServiceSlug = 'modernization' | 'integration' | 'automation';
+export type ServiceSlug =
+  | 'modernization'
+  | 'integration'
+  | 'automation'
+  | 'architecture'
+  | 'custom_software'
+  | 'devops';
+export type InsightSlug =
+  | 'custom-architecture'
+  | 'legacy-modernization'
+  | 'automation-roi'
+  | 'erp-crm-integration'
+  | 'applied-ai-roi';
 
 export const BASE_URL = 'https://yesode.com';
 export const DEFAULT_LANG: SupportedLang = 'pt';
@@ -84,7 +96,73 @@ export const SERVICE_SLUGS: Record<ServiceSlug, Record<SupportedLang, string>> =
     en: 'ai-process-automation',
     es: 'automatizacion-procesos-ia',
   },
+  architecture: {
+    pt: 'arquitetura-de-software',
+    en: 'software-architecture',
+    es: 'arquitectura-de-software',
+  },
+  custom_software: {
+    pt: 'software-sob-medida',
+    en: 'custom-software',
+    es: 'software-a-medida',
+  },
+  devops: {
+    pt: 'devops-observabilidade',
+    en: 'devops-observability',
+    es: 'devops-observabilidad',
+  },
 };
+
+export const ALL_SERVICE_SLUGS: ServiceSlug[] = [
+  'modernization',
+  'integration',
+  'automation',
+  'architecture',
+  'custom_software',
+  'devops',
+];
+
+export const INSIGHT_HUB_SEGMENTS: Record<SupportedLang, string> = {
+  pt: 'insights',
+  en: 'insights',
+  es: 'insights',
+};
+
+export const INSIGHT_SLUGS: Record<InsightSlug, Record<SupportedLang, string>> = {
+  'custom-architecture': {
+    pt: 'arquitetura-propria-vs-saas',
+    en: 'when-to-build-custom-architecture',
+    es: 'arquitectura-propia-vs-saas',
+  },
+  'legacy-modernization': {
+    pt: 'modernizacao-legado-strangler-fig',
+    en: 'legacy-modernization-strangler-fig',
+    es: 'modernizacion-legado-strangler-fig',
+  },
+  'automation-roi': {
+    pt: 'roi-automacao-processos-empresariais',
+    en: 'business-process-automation-roi',
+    es: 'roi-automatizacion-procesos',
+  },
+  'erp-crm-integration': {
+    pt: 'integracao-erp-crm-idempotencia',
+    en: 'resilient-erp-crm-integration',
+    es: 'integracion-erp-crm-idempotencia',
+  },
+  'applied-ai-roi': {
+    pt: 'ia-aplicada-empresas-roi-real',
+    en: 'applied-ai-enterprise-roi',
+    es: 'ia-aplicada-empresas-roi',
+  },
+};
+
+export const ALL_INSIGHT_SLUGS: InsightSlug[] = [
+  'custom-architecture',
+  'legacy-modernization',
+  'automation-roi',
+  'erp-crm-integration',
+  'applied-ai-roi',
+];
 
 export function normalizeLang(lang?: string): SupportedLang {
   if (lang === 'en' || lang === 'es' || lang === 'pt') return lang;
@@ -113,8 +191,24 @@ export function getServicePath(lang: SupportedLang, service: ServiceSlug): strin
 
 export function getServiceFromPathname(pathname: string): ServiceSlug | null {
   const normalized = pathname.toLowerCase();
-  for (const slug of ['modernization', 'integration', 'automation'] as ServiceSlug[]) {
+  for (const slug of ALL_SERVICE_SLUGS) {
     if (Object.values(SERVICE_SLUGS[slug]).some((seg) => normalized.includes(seg))) {
+      return slug;
+    }
+  }
+  return null;
+}
+
+export function getInsightPath(lang: SupportedLang, slug?: InsightSlug): string {
+  const hub = INSIGHT_HUB_SEGMENTS[lang];
+  if (!slug) return `/${lang}/${hub}`;
+  return `/${lang}/${hub}/${INSIGHT_SLUGS[slug][lang]}`;
+}
+
+export function getInsightFromPathname(pathname: string): InsightSlug | null {
+  const normalized = pathname.toLowerCase();
+  for (const slug of ALL_INSIGHT_SLUGS) {
+    if (Object.values(INSIGHT_SLUGS[slug]).some((seg) => normalized.includes(seg))) {
       return slug;
     }
   }
@@ -190,6 +284,10 @@ export function getServiceAlternates(service: ServiceSlug): AlternateLink[] {
   return withPtBrAndDefault((l) => getServicePath(l, service));
 }
 
+export function getInsightAlternates(slug?: InsightSlug): AlternateLink[] {
+  return withPtBrAndDefault((l) => getInsightPath(l, slug));
+}
+
 /**
  * Translates any localized route pathname to its equivalent in `targetLang`.
  */
@@ -224,6 +322,17 @@ export function translateRoutePath(pathname: string, targetLang: SupportedLang):
     const svc = getServiceFromPathname(clean);
     if (svc) {
       return getServicePath(targetLang, svc);
+    }
+  }
+
+  // Check Insights routes
+  if (Object.values(INSIGHT_HUB_SEGMENTS).includes(first)) {
+    if (rest.length === 1) {
+      return getInsightPath(targetLang);
+    }
+    const insight = getInsightFromPathname(clean);
+    if (insight) {
+      return getInsightPath(targetLang, insight);
     }
   }
 

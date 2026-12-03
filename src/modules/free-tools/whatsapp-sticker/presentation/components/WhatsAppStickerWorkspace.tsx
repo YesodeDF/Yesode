@@ -228,7 +228,7 @@ export const WhatsAppStickerWorkspace: React.FC<WhatsAppStickerWorkspaceProps> =
       <div className="ys-sticker-grid">
         <div className="ys-sticker-card ys-sticker-settings-card">
           <div className="ys-sticker-card-header">
-            <h3 className="ys-sticker-card-title">{t('tools.sticker.title')}</h3>
+            <h2 className="ys-sticker-card-title">{t('tools.sticker.title')}</h2>
             <p className="ys-sticker-card-subtitle">
               {t('tools.sticker.subtitle_prefix')} <strong>{t('tools.sticker.subtitle_bold')}</strong> {t('tools.sticker.subtitle_suffix')}
             </p>
@@ -506,7 +506,7 @@ export const WhatsAppStickerWorkspace: React.FC<WhatsAppStickerWorkspaceProps> =
 
         <div className="ys-sticker-card ys-sticker-preview-card">
           <div className="ys-preview-card-header">
-            <h4 className="ys-preview-title">{t('tools.sticker.preview_title')}</h4>
+            <h3 className="ys-preview-title">{t('tools.sticker.preview_title')}</h3>
             <span className="ys-preview-badge">512 × 512 px</span>
           </div>
 

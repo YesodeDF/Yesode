@@ -3,20 +3,25 @@ import path from 'path';
 import { spawn } from 'child_process';
 import { chromium, type Browser } from '@playwright/test';
 import {
+  ALL_INSIGHT_SLUGS,
+  ALL_SERVICE_SLUGS,
   BASE_URL,
   LEGAL_SLUGS,
   SUPPORTED_LANGS,
   getHomeAlternates,
+  getInsightAlternates,
+  getInsightFromPathname,
+  getInsightPath,
   getLegalAlternates,
   getLegalPath,
   getLocaleCode,
   getServiceAlternates,
+  getServiceFromPathname,
   getServicePath,
   getStrategicAlternates,
   getStrategicPath,
   getToolAlternates,
   getToolPath,
-  type ServiceSlug,
   type StrategicPage,
   type SupportedLang,
   type ToolTab,
@@ -30,15 +35,18 @@ function buildRoutesList(): string[] {
   const routes: string[] = [];
   const toolTabs: ToolTab[] = ['qr', 'media', 'sticker'];
   const strategicPages: StrategicPage[] = ['enterprise', 'business', 'cases'];
-  const servicePages: ServiceSlug[] = ['modernization', 'integration', 'automation'];
 
   for (const lang of SUPPORTED_LANGS) {
     routes.push(`/${lang}`);
     for (const page of strategicPages) {
       routes.push(getStrategicPath(lang, page));
     }
-    for (const svc of servicePages) {
+    for (const svc of ALL_SERVICE_SLUGS) {
       routes.push(getServicePath(lang, svc));
+    }
+    routes.push(getInsightPath(lang));
+    for (const insight of ALL_INSIGHT_SLUGS) {
+      routes.push(getInsightPath(lang, insight));
     }
     routes.push(getToolPath(lang));
     for (const tab of toolTabs) {
@@ -147,6 +155,48 @@ function getFallbackMetaForRoute(route: string): {
     };
   }
 
+  const serviceSlug = getServiceFromPathname(route);
+  if (serviceSlug) {
+    const svcLocale = locale.service_pages[serviceSlug];
+    return {
+      lang,
+      localeCode,
+      title: svcLocale.seo_title,
+      description: svcLocale.seo_desc,
+      canonical: `${BASE_URL}${getServicePath(lang, serviceSlug)}`,
+      ogImage: `${BASE_URL}/og-cover.png`,
+      alternates: getServiceAlternates(serviceSlug),
+      semanticSummary: `<h1>${escapeHtml(svcLocale.h1)}</h1><p>${escapeHtml(svcLocale.subtitle)}</p>`,
+    };
+  }
+
+  if (slug === 'insights') {
+    const insightSlug = getInsightFromPathname(route);
+    if (insightSlug) {
+      const article = locale.insights_page.articles[insightSlug];
+      return {
+        lang,
+        localeCode,
+        title: article.seo_title,
+        description: article.seo_desc,
+        canonical: `${BASE_URL}${getInsightPath(lang, insightSlug)}`,
+        ogImage: `${BASE_URL}/og-cover.png`,
+        alternates: getInsightAlternates(insightSlug),
+        semanticSummary: `<h1>${escapeHtml(article.h1)}</h1><p>${escapeHtml(article.subtitle)}</p>`,
+      };
+    }
+    return {
+      lang,
+      localeCode,
+      title: locale.insights_page.seo_title,
+      description: locale.insights_page.seo_desc,
+      canonical: `${BASE_URL}${getInsightPath(lang)}`,
+      ogImage: `${BASE_URL}/og-cover.png`,
+      alternates: getInsightAlternates(),
+      semanticSummary: `<h1>${escapeHtml(locale.insights_page.h1)}</h1><p>${escapeHtml(locale.insights_page.subtitle)}</p>`,
+    };
+  }
+
   if (Object.values(LEGAL_SLUGS.privacy).includes(slug)) {
     const title = `${locale.privacy.title}${locale.privacy.title_highlight} | Yesode`;
     return {
@@ -204,6 +254,16 @@ function getFallbackMetaForRoute(route: string): {
       .map((f: { q: string; a: string }) => `<dt>${escapeHtml(f.q)}</dt><dd>${escapeHtml(f.a)}</dd>`)
       .join('');
 
+    const toolPage = locale.tools.pages[tab];
+    const hubSummary = [
+      `<h1>${escapeHtml(locale.tools.hero_title_1)} ${escapeHtml(locale.tools.hero_title_2)}</h1>`,
+      `<p>${escapeHtml(locale.tools.hero_desc)}</p>`,
+      `<h2>${escapeHtml(locale.tools.hub_overview.catalog_title)}</h2>`,
+      `<ul><li><h3>${escapeHtml(locale.tools.tabs.qr_name)}</h3><p>${escapeHtml(locale.tools.hub_overview.qr_card_desc)}</p></li>`,
+      `<li><h3>${escapeHtml(locale.tools.tabs.media_name)}</h3><p>${escapeHtml(locale.tools.hub_overview.media_card_desc)}</p></li>`,
+      `<li><h3>${escapeHtml(locale.tools.tabs.sticker_name)}</h3><p>${escapeHtml(locale.tools.hub_overview.sticker_card_desc)}</p></li></ul>`,
+    ].join('');
+
     return {
       lang,
       localeCode,
@@ -212,7 +272,9 @@ function getFallbackMetaForRoute(route: string): {
       canonical: `${BASE_URL}${isHub ? getToolPath(lang) : getToolPath(lang, tab)}`,
       ogImage: isHub ? `${BASE_URL}/og-cover.png` : ogMap[tab],
       alternates: isHub ? getToolAlternates() : getToolAlternates(tab),
-      semanticSummary: `<h1>${escapeHtml(locale.tools.hero_title_1)} ${escapeHtml(locale.tools.hero_title_2)}</h1><p>${escapeHtml(locale.tools.hero_desc)}</p><ol>${steps}</ol><dl>${faqs}</dl>`,
+      semanticSummary: isHub
+        ? hubSummary
+        : `<h1>${escapeHtml(toolPage.h1)}</h1><p>${escapeHtml(toolPage.subtitle)}</p><ol>${steps}</ol><dl>${faqs}</dl>`,
     };
   }
 
@@ -237,7 +299,7 @@ function writeStaticFallbackHtml(routes: string[]): void {
       .map((a) => `<link rel="alternate" hreflang="${a.hreflang}" href="${a.href}" />`)
       .join('\n    ');
 
-    let html = baseHtml
+    const html = baseHtml
       .replace(/<html lang="[^"]*">/, `<html lang="${meta.lang}">`)
       .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(meta.title)}</title>`)
       .replace(/<meta name="title" content="[^"]*"\s*\/>/, `<meta name="title" content="${escapeHtml(meta.title)}" />`)

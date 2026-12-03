@@ -24,9 +24,12 @@ interface FaqItem {
 }
 
 const RELATED_SERVICES: Record<ServiceSlug, ServiceSlug[]> = {
-  modernization: ['integration', 'automation'],
-  integration: ['modernization', 'automation'],
-  automation: ['integration', 'modernization'],
+  modernization: ['architecture', 'integration', 'devops'],
+  integration: ['custom_software', 'automation', 'modernization'],
+  automation: ['integration', 'custom_software', 'architecture'],
+  architecture: ['modernization', 'devops', 'custom_software'],
+  custom_software: ['architecture', 'integration', 'automation'],
+  devops: ['architecture', 'modernization', 'integration'],
 };
 
 export const ServicePage: React.FC<{ serviceSlug?: ServiceSlug }> = ({ serviceSlug }) => {

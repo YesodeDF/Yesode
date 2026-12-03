@@ -154,7 +154,7 @@ export const QrGeneratorWorkspace: React.FC = () => {
             <>
               <div className="ys-qr-card-header">
                 <div>
-                  <h3 className="ys-qr-card-title">{t('tools.qr.pix_title')}</h3>
+                  <h2 className="ys-qr-card-title">{t('tools.qr.pix_title')}</h2>
                   <p className="ys-qr-card-subtitle">{t('tools.qr.pix_subtitle')}</p>
                 </div>
               </div>
@@ -246,7 +246,7 @@ export const QrGeneratorWorkspace: React.FC = () => {
             <>
               <div className="ys-qr-card-header">
                 <div>
-                  <h3 className="ys-qr-card-title">{t('tools.qr.link_title')}</h3>
+                  <h2 className="ys-qr-card-title">{t('tools.qr.link_title')}</h2>
                   <p className="ys-qr-card-subtitle">{t('tools.qr.link_subtitle')}</p>
                 </div>
               </div>
@@ -266,7 +266,7 @@ export const QrGeneratorWorkspace: React.FC = () => {
         </div>
 
         <div className="ys-qr-card ys-qr-preview-card">
-          <h4 className="ys-preview-title">{t('tools.qr.preview_title')}</h4>
+          <h3 className="ys-preview-title">{t('tools.qr.preview_title')}</h3>
 
           <div className="ys-qr-canvas-wrapper">
             {(activeTab === 'pix' ? pixQrDataUrl : linkQrDataUrl) ? (

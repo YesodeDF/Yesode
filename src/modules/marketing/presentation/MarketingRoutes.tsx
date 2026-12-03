@@ -19,6 +19,7 @@ import { EnterprisePage } from './pages/Enterprise/EnterprisePage';
 import { BusinessPage } from './pages/Business/BusinessPage';
 import { CasesPage } from './pages/Cases/CasesPage';
 import { ServicePage } from './pages/Services/ServicePage';
+import { InsightsPage } from './pages/Insights/InsightsPage';
 import { FreeToolsPage } from '@modules/free-tools/presentation/FreeToolsPage';
 import { SeoHead } from '@shared/components/SeoHead.tsx';
 import {
@@ -162,12 +163,39 @@ const LanguageLayout: React.FC = () => {
           <Route path="/servicos/modernizacao-de-sistemas" element={<ServicePage serviceSlug="modernization" />} />
           <Route path="/servicos/integracao-erp-crm" element={<ServicePage serviceSlug="integration" />} />
           <Route path="/servicos/automacao-processos-ia" element={<ServicePage serviceSlug="automation" />} />
+          <Route path="/servicos/arquitetura-de-software" element={<ServicePage serviceSlug="architecture" />} />
+          <Route path="/servicos/software-sob-medida" element={<ServicePage serviceSlug="custom_software" />} />
+          <Route path="/servicos/devops-observabilidade" element={<ServicePage serviceSlug="devops" />} />
           <Route path="/services/legacy-modernization" element={<ServicePage serviceSlug="modernization" />} />
           <Route path="/services/erp-crm-integration" element={<ServicePage serviceSlug="integration" />} />
           <Route path="/services/ai-process-automation" element={<ServicePage serviceSlug="automation" />} />
+          <Route path="/services/software-architecture" element={<ServicePage serviceSlug="architecture" />} />
+          <Route path="/services/custom-software" element={<ServicePage serviceSlug="custom_software" />} />
+          <Route path="/services/devops-observability" element={<ServicePage serviceSlug="devops" />} />
           <Route path="/servicios/modernizacion-de-sistemas" element={<ServicePage serviceSlug="modernization" />} />
           <Route path="/servicios/integracion-erp-crm" element={<ServicePage serviceSlug="integration" />} />
           <Route path="/servicios/automatizacion-procesos-ia" element={<ServicePage serviceSlug="automation" />} />
+          <Route path="/servicios/arquitectura-de-software" element={<ServicePage serviceSlug="architecture" />} />
+          <Route path="/servicios/software-a-medida" element={<ServicePage serviceSlug="custom_software" />} />
+          <Route path="/servicios/devops-observabilidad" element={<ServicePage serviceSlug="devops" />} />
+
+          {/* Technical Insights Hub & Articles */}
+          <Route path="/insights" element={<InsightsPage />} />
+          <Route path="/insights/arquitetura-propria-vs-saas" element={<InsightsPage insightSlug="custom-architecture" />} />
+          <Route path="/insights/when-to-build-custom-architecture" element={<InsightsPage insightSlug="custom-architecture" />} />
+          <Route path="/insights/arquitectura-propia-vs-saas" element={<InsightsPage insightSlug="custom-architecture" />} />
+          <Route path="/insights/modernizacao-legado-strangler-fig" element={<InsightsPage insightSlug="legacy-modernization" />} />
+          <Route path="/insights/legacy-modernization-strangler-fig" element={<InsightsPage insightSlug="legacy-modernization" />} />
+          <Route path="/insights/modernizacion-legado-strangler-fig" element={<InsightsPage insightSlug="legacy-modernization" />} />
+          <Route path="/insights/roi-automacao-processos-empresariais" element={<InsightsPage insightSlug="automation-roi" />} />
+          <Route path="/insights/business-process-automation-roi" element={<InsightsPage insightSlug="automation-roi" />} />
+          <Route path="/insights/roi-automatizacion-procesos" element={<InsightsPage insightSlug="automation-roi" />} />
+          <Route path="/insights/integracao-erp-crm-idempotencia" element={<InsightsPage insightSlug="erp-crm-integration" />} />
+          <Route path="/insights/resilient-erp-crm-integration" element={<InsightsPage insightSlug="erp-crm-integration" />} />
+          <Route path="/insights/integracion-erp-crm-idempotencia" element={<InsightsPage insightSlug="erp-crm-integration" />} />
+          <Route path="/insights/ia-aplicada-empresas-roi-real" element={<InsightsPage insightSlug="applied-ai-roi" />} />
+          <Route path="/insights/applied-ai-enterprise-roi" element={<InsightsPage insightSlug="applied-ai-roi" />} />
+          <Route path="/insights/ia-aplicada-empresas-roi" element={<InsightsPage insightSlug="applied-ai-roi" />} />
 
           {/* Portuguese tools routes */}
           <Route path="/ferramentas" element={<FreeToolsPage />} />

@@ -369,7 +369,7 @@ export const MediaDownloaderWorkspace: React.FC<MediaDownloaderWorkspaceProps> =
       <div className="ys-downloader-container">
         <div className="ys-downloader-card">
           <div className="ys-downloader-header">
-            <h3 className="ys-downloader-title">{t('tools.media.title')}</h3>
+            <h2 className="ys-downloader-title">{t('tools.media.title')}</h2>
             <p className="ys-downloader-subtitle">
               {t('tools.media.subtitle_prefix')} <strong>{t('tools.media.subtitle_bold')}</strong> {t('tools.media.subtitle_suffix')}
             </p>
@@ -420,7 +420,7 @@ export const MediaDownloaderWorkspace: React.FC<MediaDownloaderWorkspaceProps> =
             <div className="ys-queue-container">
               <div className="ys-queue-header">
                 <div className="ys-queue-title-wrap">
-                  <h4>{t('tools.media.queue_title')} ({queue.length})</h4>
+                  <h3>{t('tools.media.queue_title')} ({queue.length})</h3>
                   <span className="ys-queue-hint">{t('tools.media.queue_hint')}</span>
                 </div>
                 <Button

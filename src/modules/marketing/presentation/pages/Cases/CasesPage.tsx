@@ -7,7 +7,9 @@ import { LeadCaptureSection } from '@modules/leads/presentation/LeadCaptureSecti
 import { scrollToSection } from '@shared/utils/scrollToSection';
 import { trackEvent } from '@shared/utils/analytics';
 import {
+  ALL_INSIGHT_SLUGS,
   BASE_URL,
+  getInsightPath,
   getLocaleCode,
   getStrategicAlternates,
   getStrategicPath,
@@ -246,6 +248,17 @@ export const CasesPage: React.FC = () => {
                   <div className="ys-insight-takeaway">
                     <strong>{t('cases_page.labels.takeaway')}</strong> {item.takeaway}
                   </div>
+                  {ALL_INSIGHT_SLUGS[idx] && (
+                    <div style={{ marginTop: '0.85rem' }}>
+                      <Link
+                        to={getInsightPath(lang, ALL_INSIGHT_SLUGS[idx])}
+                        className="ys-strategic-btn-secondary"
+                      >
+                        <span>{t('insights_page.read_article')}</span>
+                        <ArrowRight size={14} />
+                      </Link>
+                    </div>
+                  )}
                 </article>
               ))}
           </div>

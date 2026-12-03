@@ -435,8 +435,8 @@
     "es": "Español"
   },
   "seo": {
-    "title": "Yesode — Enterprise Software Engineering, Architecture & AI Automation Consultancy",
-    "description": "Custom enterprise software development, mission-critical systems architecture, legacy modernization, ERP/CRM integration, and AI business automation aligned with P&L.",
+    "title": "Custom Software for Critical Operations | Yesode",
+    "description": "Custom software engineering, mission-critical architecture, and business automation. Senior-led diagnosis focused on security, scale, and outcomes.",
     "keywords": [
       "software engineering consultancy",
       "custom enterprise software development",
@@ -490,8 +490,8 @@
     }
   },
   "enterprise_page": {
-    "seo_title": "Enterprise Software Engineering & Systems Architecture Consultancy | Yesode",
-    "seo_desc": "Enterprise software architecture consulting, legacy monolith modernization, corporate system integration, and platform engineering aligned with P&L.",
+    "seo_title": "Enterprise Software Engineering | Yesode",
+    "seo_desc": "Enterprise software architecture, legacy modernization, and critical integrations for operations that demand security and predictability.",
     "seo_keywords": [
       "enterprise software engineering consultancy",
       "software architecture consulting",
@@ -580,8 +580,8 @@
     "crosslink_cta": "Explore Yesode Business"
   },
   "business_page": {
-    "seo_title": "Business Process Automation, Applied AI & Custom Systems | Yesode",
-    "seo_desc": "Reduce operational costs and manual work with business process automation, applied AI, ERP/CRM integration, and custom management software.",
+    "seo_title": "Business Process Automation & AI | Yesode",
+    "seo_desc": "Automate workflows, connect ERP and CRM systems, and apply AI with governance and measurable goals to reduce manual work.",
     "seo_keywords": [
       "business process automation",
       "AI automation agency",
@@ -670,8 +670,8 @@
     "crosslink_cta": "Explore Yesode Enterprise"
   },
   "cases_page": {
-    "seo_title": "Software Engineering Case Studies & Technical Insights | Yesode",
-    "seo_desc": "Explore Yesode's audited engineering case studies and methodology: 62% production lead time reduction, 6.6x faster p95 latency, and 93% fewer order cancellations.",
+    "seo_title": "Software Engineering Case Studies | Yesode",
+    "seo_desc": "Explore projects, architecture decisions, and the metrics used to assess performance, lead time, and operational efficiency.",
     "seo_keywords": [
       "software engineering case studies",
       "legacy modernization case study",
@@ -816,11 +816,38 @@
       "no_ads_title": "No Hidden Monetization",
       "no_ads_desc": "No ad banners, no invasive trackers, and no artificial countdown timers."
     },
+    "hub_overview": {
+      "catalog_title": "Choose a free utility",
+      "catalog_desc": "Each utility has its own dedicated page, runs with strict browser privacy, and contains zero ads.",
+      "open_tool": "Open utility",
+      "qr_card_desc": "Generate official Brazilian Pix EMV® static QR codes with CRC16 validation, decode Pix Copia e Cola, and create clean URL QR codes.",
+      "media_card_desc": "Extract compatible MP4 videos and audio tracks from YouTube, X, Instagram, and Facebook without pop-ups or artificial wait timers.",
+      "sticker_card_desc": "Convert short videos and GIFs into 512×512 WebP WhatsApp stickers with custom cropping, zoom, and EXIF metadata.",
+      "b2b_eyebrow": "Built by Yesode",
+      "b2b_title": "Need senior software engineering or automation for your company?",
+      "b2b_desc": "Yesode Labs showcases our engineering standards. For enterprise architecture, legacy modernization, or AI workflow automation, explore our commercial divisions.",
+      "b2b_cta_enterprise": "Yesode Enterprise",
+      "b2b_cta_business": "Yesode Business"
+    },
+    "pages": {
+      "qr": {
+        "h1": "Free Brazilian Pix & QR Code Generator",
+        "subtitle": "Create official EMV® static Pix payment codes with CRC16-CCITT validation, decode Pix Copia e Cola payloads, and generate URL QR codes directly in your browser."
+      },
+      "media": {
+        "h1": "Social Media Video & Audio Downloader",
+        "subtitle": "Download high-compatibility MP4 videos and audio from YouTube, X, Instagram, and Facebook with zero ads, zero trackers, and no artificial delays."
+      },
+      "sticker": {
+        "h1": "Online WhatsApp Sticker Maker (512×512 WebP)",
+        "subtitle": "Turn video clips and GIFs into static or animated 512×512 WebP WhatsApp stickers (<500 KB) with custom cropping and native EXIF metadata."
+      }
+    },
     "seo": {
-      "hub_title": "Yesode Free Tools — Ad-Free Engineering Utilities (Pix EMV, Video Downloader & Stickers)",
-      "hub_desc": "100% free, ad-free, privacy-first web utilities by Yesode Labs: Official Brazilian Pix EMV® QR Generator, Social Video Downloader, and WhatsApp Sticker Studio.",
-      "qr_title": "Free QR Code & Brazilian Pix EMV® Generator (CRC16) | Yesode",
-      "qr_desc": "Create official EMV® Pix QR codes with CRC16 validation, decode Pix Copia e Cola strings, and generate clean URL QR codes. 100% free and ad-free.",
+      "hub_title": "Free Online Tools | Pix QR, Video & Stickers | Yesode",
+      "hub_desc": "Free online tools from Yesode Labs: Brazilian Pix QR generator, social video downloader, and WhatsApp sticker maker. No ads.",
+      "qr_title": "Brazilian Pix QR Code Generator | Yesode",
+      "qr_desc": "Generate Pix QR codes with CRC16 validation, decode Pix Copia e Cola, and create URL QR codes. Free and ad-free.",
       "qr_keywords": [
         "qr code generator free",
         "pix qr code generator",
@@ -831,8 +858,8 @@
       ],
       "qr_schema_name": "Yesode Official QR Code & Pix EMV Generator",
       "qr_schema_desc": "Standards-compliant Brazilian Pix EMV® generator, reverse decoder, and clean URL QR code maker.",
-      "media_title": "Free YouTube, X, Instagram & Facebook Video Downloader | Yesode",
-      "media_desc": "Download compatible MP4 videos and audio from YouTube, X/Twitter, Instagram Reels, and Facebook with zero ads, zero pop-ups, and fast extraction.",
+      "media_title": "Social Media Video Downloader | Yesode",
+      "media_desc": "Download videos and audio from YouTube, X, Instagram, and Facebook with a simple, ad-free online tool.",
       "media_keywords": [
         "youtube video downloader free",
         "x twitter video download",
@@ -843,8 +870,8 @@
       ],
       "media_schema_name": "Yesode Social Media Video Downloader",
       "media_schema_desc": "High-compatibility MP4 and audio extractor for YouTube, X, Instagram, and Facebook.",
-      "sticker_title": "Online WhatsApp Sticker Maker from Video & GIF (512x512 WebP) | Yesode",
-      "sticker_desc": "Convert video clips and GIFs into official 512x512 WebP WhatsApp stickers under 500 KB with custom crop, zoom, and native EXIF metadata.",
+      "sticker_title": "WhatsApp Sticker Maker Online | Yesode",
+      "sticker_desc": "Turn video clips and GIFs into 512×512 WebP WhatsApp stickers with custom cropping and in-browser preview.",
       "sticker_keywords": [
         "whatsapp sticker maker online",
         "video to whatsapp sticker",
@@ -1429,6 +1456,370 @@
         "applied AI engineering",
         "enterprise workflow automation"
       ]
+    },
+    "architecture": {
+      "breadcrumb": "Software Architecture",
+      "badge": "Enterprise Architecture",
+      "service_type": "Enterprise software architecture consulting",
+      "seo_title": "Enterprise Software Architecture Consulting | Yesode",
+      "seo_desc": "Software architecture consulting for mission-critical systems: DDD, hexagonal architecture, event-driven messaging, SLOs, and ADRs.",
+      "h1": "Design software architecture built for scale and continuous change.",
+      "subtitle": "Eliminate structural coupling, define clear domain boundaries, and achieve predictable engineering delivery under peak load.",
+      "cta_primary": "Request architecture diagnosis",
+      "signals_title": "Signs your current architecture is slowing down the business",
+      "signals": [
+        "Simple feature changes require touching multiple modules and trigger regressions",
+        "A single shared database has become the primary contention and outage bottleneck",
+        "Unclear boundaries between squads, services, and API contracts"
+      ],
+      "fit_for": [
+        "Fast-growing companies or mission-critical platforms with multiple engineering squads",
+        "CTOs and VPs of Engineering seeking auditable ADRs and explicit SLO budgets"
+      ],
+      "not_fit_for": [
+        "Early validation prototypes without critical transactional workflows",
+        "Teams unwilling to adopt baseline automated testing and CI/CD standards"
+      ],
+      "approach_title": "Domain-driven and evidence-based architecture",
+      "steps": [
+        {
+          "title": "1. Topology & Bottleneck Audit",
+          "desc": "We map code dependencies, database contention, latency spikes, and single points of failure."
+        },
+        {
+          "title": "2. DDD & Contract Design",
+          "desc": "We define bounded contexts, hexagonal boundaries, and resilient API/event contracts."
+        },
+        {
+          "title": "3. ADRs & Team Handoff",
+          "desc": "We document trade-offs in versioned ADRs and pair with your engineers during rollout."
+        }
+      ],
+      "deliverables": [
+        "Bounded Context Map (DDD) and target system topology",
+        "Architecture Decision Records (ADRs) with explicit trade-offs",
+        "SLO/SLI definitions and incremental evolution roadmap"
+      ],
+      "tradeoffs": [
+        "Distributed decoupling requires mature observability and contract governance",
+        "Modular architecture avoids microservices over-engineering when a modular monolith fits better"
+      ],
+      "faqs": [
+        {
+          "q": "Do you recommend microservices for every system?",
+          "a": "No. Many organizations ship faster and spend less on operations with a well-bounded modular monolith before splitting services."
+        },
+        {
+          "q": "How is the architecture transferred to our internal team?",
+          "a": "Through versioned ADRs in your repository, living diagrams, and hands-on code reviews and pair programming."
+        }
+      ],
+      "keywords": [
+        "enterprise software architecture",
+        "software architecture consulting",
+        "domain driven design"
+      ]
+    },
+    "custom_software": {
+      "breadcrumb": "Custom Software",
+      "badge": "Custom Engineering",
+      "service_type": "Custom enterprise software development",
+      "seo_title": "Custom Software Development for Operations | Yesode",
+      "seo_desc": "Custom corporate platforms, B2B portals, and operational systems with 100% IP ownership and zero per-seat licensing fees.",
+      "h1": "Custom software built around the workflows that differentiate your margin.",
+      "subtitle": "Build internal platforms, B2B portals, and operational engines with 100% IP ownership and none of the limits of rigid off-the-shelf SaaS.",
+      "cta_primary": "Scope custom software",
+      "signals_title": "When off-the-shelf SaaS stops fitting your operation",
+      "signals": [
+        "Shadow spreadsheets carry core commercial or financial rules that SaaS tools cannot model",
+        "Per-seat licensing costs grow faster than operational margin",
+        "Customer or supplier experience depends on proprietary portals and workflows"
+      ],
+      "fit_for": [
+        "Companies whose competitive edge relies on proprietary operational workflows",
+        "B2B operations unifying service, billing, and tracking inside a dedicated portal"
+      ],
+      "not_fit_for": [
+        "Commoditized functions such as standard payroll or generic accounting",
+        "Scopes without internal sponsorship for weekly milestone validation"
+      ],
+      "approach_title": "Incremental outcome-driven delivery",
+      "steps": [
+        {
+          "title": "1. Workflow & ROI Discovery",
+          "desc": "We map critical rules, required integrations, and measurable payback targets."
+        },
+        {
+          "title": "2. Core Architecture & APIs",
+          "desc": "We build the transactional core, authentication, and APIs backed by automated tests."
+        },
+        {
+          "title": "3. Production & Full IP",
+          "desc": "Deployment to your cloud with runbooks, training, and 100% source code ownership."
+        }
+      ],
+      "deliverables": [
+        "Production Web/API application with repository and cloud infra under your ownership",
+        "Automated test suite and deterministic CI/CD pipeline",
+        "Technical and operational documentation for internal team autonomy"
+      ],
+      "tradeoffs": [
+        "Custom software requires an ongoing budget for evolution and maintenance",
+        "Milestone-based scoping protects against feature creep with low business value"
+      ],
+      "faqs": [
+        {
+          "q": "Does our company retain 100% of the source code and IP?",
+          "a": "Yes. We operate on a Zero Vendor Lock-in model: all source code, infrastructure, and docs belong entirely to your organization."
+        },
+        {
+          "q": "How long does it take to ship the first production release?",
+          "a": "We target functional incremental releases in 4-to-8 week windows focused on the highest-impact operational core."
+        }
+      ],
+      "keywords": [
+        "custom software development",
+        "custom B2B portal",
+        "tailored operational software"
+      ]
+    },
+    "devops": {
+      "breadcrumb": "DevOps & Observability",
+      "badge": "Platform & Reliability",
+      "service_type": "DevOps, Cloud Platform & Observability Consulting",
+      "seo_title": "DevOps & Observability Consulting | Yesode",
+      "seo_desc": "Deterministic CI/CD pipelines, Kubernetes, Terraform, DORA metrics, OpenTelemetry tracing, and cloud FinOps optimization.",
+      "h1": "Production reliability, predictable deployments, and end-to-end observability.",
+      "subtitle": "Cut deployment lead time, eliminate manual releases, and gain full telemetry visibility with DORA metrics, OpenTelemetry, and FinOps.",
+      "cta_primary": "Assess platform & cloud",
+      "signals_title": "Signs of platform and reliability bottlenecks",
+      "signals": [
+        "Deployments rely on late-night windows, manual checklists, and trigger frequent incidents",
+        "Missing distributed tracing makes root-cause analysis of latency spikes slow",
+        "Cloud bills climb without cost visibility per service or environment"
+      ],
+      "fit_for": [
+        "Engineering teams aiming to increase deployment frequency with low change-failure rates",
+        "Critical operations requiring Infrastructure as Code (IaC) and actionable SLO alerts"
+      ],
+      "not_fit_for": [
+        "Simple static websites without CI/CD pipelines or distributed workloads",
+        "Environments without administrative access for infrastructure automation"
+      ],
+      "approach_title": "Measurable platform engineering",
+      "steps": [
+        {
+          "title": "1. DORA & FinOps Baseline",
+          "desc": "We measure deployment frequency, lead time, MTTR, and cloud resource waste."
+        },
+        {
+          "title": "2. IaC & Blue/Green Pipelines",
+          "desc": "We automate provisioning (Terraform/Kubernetes) and releases with automated rollback."
+        },
+        {
+          "title": "3. OpenTelemetry Instrumentation",
+          "desc": "We wire traces, metrics, and structured logs directly to SLO-driven alerting."
+        }
+      ],
+      "deliverables": [
+        "Versioned Infrastructure as Code (Terraform / Kubernetes)",
+        "Automated CI/CD pipelines with Blue/Green or Canary strategies",
+        "DORA metrics dashboards, SLOs, and FinOps cost reduction plan"
+      ],
+      "tradeoffs": [
+        "Pipeline standardization requires disciplined branching and PR review hygiene",
+        "Unfiltered trace/log ingestion without sampling can inflate observability bills"
+      ],
+      "faqs": [
+        {
+          "q": "Do you work with AWS, GCP, Azure, or hybrid environments?",
+          "a": "Yes. We support major cloud providers and managed or self-hosted Kubernetes using open standards like Terraform and OpenTelemetry."
+        },
+        {
+          "q": "How do you balance deep observability with cloud cost?",
+          "a": "We configure retention policies, smart tail-based sampling, and SLO-focused metrics to eliminate expensive noise."
+        }
+      ],
+      "keywords": [
+        "devops consulting",
+        "opentelemetry observability",
+        "DORA metrics platform engineering"
+      ]
+    }
+  },
+  "insights_page": {
+    "seo_title": "Software Engineering Technical Insights | Yesode",
+    "seo_desc": "In-depth engineering guides on custom software architecture, Strangler Fig legacy modernization, ERP/CRM integration, automation ROI, and applied AI.",
+    "badge": "Yesode Insights · Engineering Research",
+    "h1": "Technical guides on architecture, modernization, and automation.",
+    "subtitle": "Practical engineering analyses helping CTOs, Engineering Leaders, and Operations Directors make verifiable investment decisions.",
+    "breadcrumb": "Technical Insights",
+    "read_article": "Read full guide",
+    "back_to_insights": "Back to Insights",
+    "related_service_title": "Related service",
+    "labels": {
+      "context": "Context & Problem",
+      "criteria": "Decision Criteria",
+      "architecture": "Architecture & Trade-offs",
+      "checklist": "Execution Checklist"
+    },
+    "articles": {
+      "custom-architecture": {
+        "category": "Enterprise · Architecture",
+        "readTime": "6 min read",
+        "seo_title": "Custom Architecture vs SaaS: When to Build | Yesode",
+        "seo_desc": "Technical and financial criteria to decide when to keep off-the-shelf SaaS and when to invest in custom software architecture.",
+        "h1": "When does your company need its own custom software architecture?",
+        "subtitle": "How to separate commoditized back-office workflows from processes that drive margin, speed, and competitive edge.",
+        "context": [
+          "Off-the-shelf SaaS accelerates early growth by providing standard workflows with zero upfront engineering cost.",
+          "The breaking point arrives when proprietary commercial rules have to bend around rigid tool limits, spawning shadow spreadsheets, brittle glue scripts, and exponential per-seat fees."
+        ],
+        "criteria": [
+          "Does the workflow directly impact gross margin, conversion, or customer retention?",
+          "Does annual per-seat licensing already exceed the 12-to-18 month amortization of a custom platform?",
+          "Does your team spend hours weekly reconciling data manually across disconnected tools?"
+        ],
+        "architecture": [
+          "Adopt modular architecture (DDD and hexagonal boundaries) so core business rules stay decoupled from external vendors and frameworks.",
+          "Keep SaaS only for commoditized support functions (payroll, accounting, transactional email) and integrate them via idempotent APIs."
+        ],
+        "checklist": [
+          "Map the top 3 workflows causing manual rework or commercial differentiation",
+          "Calculate 24-month TCO (licenses + rework vs. build + maintenance)",
+          "Ensure 100% ownership of source repositories and cloud infrastructure"
+        ],
+        "related_service": "architecture",
+        "keywords": [
+          "custom software architecture",
+          "build vs buy software",
+          "enterprise architecture"
+        ]
+      },
+      "legacy-modernization": {
+        "category": "Enterprise · Modernization",
+        "readTime": "8 min read",
+        "seo_title": "Legacy Modernization with Strangler Fig | Yesode",
+        "seo_desc": "When to evolve a legacy system incrementally using Strangler Fig versus rebuilding from scratch, with controlled data and release risk.",
+        "h1": "Legacy system modernization: when to evolve vs. when to rebuild?",
+        "subtitle": "Why big-bang rewrites frequently fail and how to extract critical domains without halting operations.",
+        "context": [
+          "Legacy monoliths rarely fail because of an older programming language; they fail from shared-database coupling, missing contract tests, and deployment fear.",
+          "Freezing feature delivery for 12 to 18 months for a full rewrite doubles execution risk: business needs shift before cutover and undocumented legacy rules resurface in production."
+        ],
+        "criteria": [
+          "Evolve incrementally via Strangler Fig whenever existing business rules actively generate revenue and cannot afford downtime.",
+          "Rebuild from scratch only isolated modules whose underlying business domain has fundamentally changed or lost security support."
+        ],
+        "architecture": [
+          "Place an API Gateway or routing layer in front of the monolith to intercept specific routes and shift traffic gradually to new services.",
+          "Use Change Data Capture (CDC) or asynchronous events to keep datastores synchronized during coexistence, validating with shadow traffic before cutover."
+        ],
+        "checklist": [
+          "Instrument baseline latency and error rates before extracting any module",
+          "Write contract tests around the critical interfaces of the target domain",
+          "Define an explicit rollback plan using feature flags and gateway routing"
+        ],
+        "related_service": "modernization",
+        "keywords": [
+          "legacy system modernization",
+          "strangler fig pattern",
+          "incremental migration"
+        ]
+      },
+      "automation-roi": {
+        "category": "Business · ROI",
+        "readTime": "5 min read",
+        "seo_title": "How to Calculate Business Automation ROI | Yesode",
+        "seo_desc": "An objective framework to measure the true cost of manual processes and prioritize business automation with a 3-to-8 month payback.",
+        "h1": "How much does business process automation cost and how do you calculate ROI?",
+        "subtitle": "Beyond saved hours: accounting for data entry errors, billing delays, and commercial response speed.",
+        "context": [
+          "Many companies underestimate the cost of manual workflows because they only count hourly payroll spent updating spreadsheets.",
+          "In practice, larger losses come from delayed invoicing, order cancellations from stale inventory, and leads cooling off while waiting for manual triage."
+        ],
+        "criteria": [
+          "Prioritize workflows executed more than 50 times per week that involve manual copy-pasting between two or more systems.",
+          "Calculate ROI by combining: (Saved hours × hourly cost) + (Avoided errors/penalties) + (Faster billing cycle)."
+        ],
+        "architecture": [
+          "Isolate deterministic rules (tax calculations, schema validation, inventory sync) in predictable, unit-tested code.",
+          "Build exception dashboards so staff handle only real anomalies instead of manually auditing 100% of routine entries."
+        ],
+        "checklist": [
+          "Measure weekly execution volume, average handling time, and rework rate",
+          "Set a payback target (ideally 3 to 8 months) before writing code",
+          "Verify API access across target systems to avoid brittle UI-scraping automations"
+        ],
+        "related_service": "custom_software",
+        "keywords": [
+          "business process automation ROI",
+          "workflow automation",
+          "operational efficiency"
+        ]
+      },
+      "erp-crm-integration": {
+        "category": "Integration · Architecture",
+        "readTime": "7 min read",
+        "seo_title": "Resilient ERP and CRM Integration Patterns | Yesode",
+        "seo_desc": "How to integrate ERP, CRM, and e-commerce using idempotency keys, asynchronous queues, Dead Letter Queues, and reconciliation.",
+        "h1": "How to integrate ERP, CRM, and internal systems with security and consistency?",
+        "subtitle": "Engineering patterns to prevent duplicate orders, silent webhook drops, and inventory drift.",
+        "context": [
+          "Synchronous point-to-point integrations work in staging but break in production when an ERP slows down or enforces strict rate limits.",
+          "Without retry queues and idempotency controls, a simple network timeout causes duplicate records or permanently lost state updates."
+        ],
+        "criteria": [
+          "Never couple customer checkout or order capture directly to a synchronous external ERP response.",
+          "Require deterministic idempotency keys on every write or financial posting operation."
+        ],
+        "architecture": [
+          "Use queue-backed middleware (RabbitMQ, SQS, or Kafka) with exponential backoff and an inspectable Dead Letter Queue (DLQ).",
+          "Run daily reconciliation jobs comparing totals and statuses between the source of truth and downstream consumers."
+        ],
+        "checklist": [
+          "Document the single source of truth for each entity (customer, SKU, stock, invoice)",
+          "Configure automated alerts whenever messages land in the Dead Letter Queue",
+          "Propagate end-to-end correlation IDs to trace any transaction in seconds"
+        ],
+        "related_service": "integration",
+        "keywords": [
+          "ERP CRM integration",
+          "idempotent architecture",
+          "dead letter queue"
+        ]
+      },
+      "applied-ai-roi": {
+        "category": "Applied AI · Strategy",
+        "readTime": "6 min read",
+        "seo_title": "Applied AI in Business with Measurable ROI | Yesode",
+        "seo_desc": "Where artificial intelligence delivers real B2B ROI: structured RAG, document extraction, and human-supervised triage workflows.",
+        "h1": "Artificial Intelligence in business: where is the real financial ROI?",
+        "subtitle": "Moving beyond generic chatbots to connect AI models to transactional workflows with governance and metrics.",
+        "context": [
+          "Standalone chatbots disconnected from internal systems rarely move the company P&L.",
+          "Consistent financial return comes when AI reduces triage time, structures messy inputs (PDFs, contracts, emails), and speeds up decisions grounded in real operational data."
+        ],
+        "criteria": [
+          "Is there high volume of unstructured inputs currently requiring manual human reading?",
+          "Can you define confidence thresholds and human approval gates for critical financial or legal writes?"
+        ],
+        "architecture": [
+          "Combine strict JSON schema extraction, grounded retrieval (RAG) over internal documents, and direct hooks into CRM/ERP APIs.",
+          "Apply PII sanitization before model calls and track accuracy, latency, and token cost per execution."
+        ],
+        "checklist": [
+          "Build an evaluation suite (evals) from historical production cases before launch",
+          "Define deterministic fallbacks and human review queues for low-confidence outputs",
+          "Track cost per transaction alongside measurable cycle-time reduction"
+        ],
+        "related_service": "automation",
+        "keywords": [
+          "applied AI for business",
+          "enterprise AI ROI",
+          "B2B intelligent automation"
+        ]
+      }
     }
   }
 }

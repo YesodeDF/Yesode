@@ -12,6 +12,12 @@ Allow: /es/business
 Allow: /pt/cases
 Allow: /en/case-studies
 Allow: /es/casos-de-estudio
+Allow: /pt/servicos/
+Allow: /en/services/
+Allow: /es/servicios/
+Allow: /pt/insights
+Allow: /en/insights
+Allow: /es/insights
 Allow: /pt/ferramentas/
 Allow: /en/tools/
 Allow: /es/herramientas/

@@ -1,11 +1,15 @@
 import fs from 'fs';
 import path from 'path';
 import {
+  ALL_INSIGHT_SLUGS,
+  ALL_SERVICE_SLUGS,
   BASE_URL,
   LEGAL_SLUGS,
   STRATEGIC_SLUGS,
   SUPPORTED_LANGS,
   getHomeAlternates,
+  getInsightAlternates,
+  getInsightPath,
   getLegalAlternates,
   getServiceAlternates,
   getServicePath,
@@ -14,7 +18,6 @@ import {
   getToolAlternates,
   getToolPath,
   type AlternateLink,
-  type ServiceSlug,
   type StrategicPage,
   type ToolTab,
 } from '../src/modules/marketing/domain/SiteRoutes.ts';
@@ -53,14 +56,33 @@ for (const page of strategicPages) {
 }
 
 // 2b. Dedicated B2B Service Pages
-const servicePages: ServiceSlug[] = ['modernization', 'integration', 'automation'];
-for (const svc of servicePages) {
+for (const svc of ALL_SERVICE_SLUGS) {
   for (const lang of SUPPORTED_LANGS) {
     entries.push({
       loc: `${BASE_URL}${getServicePath(lang, svc)}`,
       alternates: getServiceAlternates(svc),
       changefreq: 'weekly',
       priority: '0.9',
+    });
+  }
+}
+
+// 2c. Technical Insights Hub & Articles
+for (const lang of SUPPORTED_LANGS) {
+  entries.push({
+    loc: `${BASE_URL}${getInsightPath(lang)}`,
+    alternates: getInsightAlternates(),
+    changefreq: 'weekly',
+    priority: '0.85',
+  });
+}
+for (const insight of ALL_INSIGHT_SLUGS) {
+  for (const lang of SUPPORTED_LANGS) {
+    entries.push({
+      loc: `${BASE_URL}${getInsightPath(lang, insight)}`,
+      alternates: getInsightAlternates(insight),
+      changefreq: 'monthly',
+      priority: '0.8',
     });
   }
 }

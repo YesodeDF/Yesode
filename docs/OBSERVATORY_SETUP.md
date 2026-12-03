@@ -24,5 +24,10 @@
    - `HEALTHCHECKS_PING_URL`: URL de ping do Healthchecks.io.
 3. O workflow `.github/workflows/observatory-scheduler.yml` executa em `7,37 * * * *`.
 
-## 5. Monitores Externos (Uptime)
+## 5. Separação entre Production, Preview e Development (Vercel)
+- **Production:** recebe `DATABASE_URL`, `UPSTASH_REDIS_REST_*`, `OBSERVATORY_SESSION_SECRET`, `OBSERVATORY_CRON_SECRET`, `OBSERVATORY_SETUP_TOKEN` e `RESEND_API_KEY`.
+- **Preview:** **não** deve ter credenciais de produção nem segredos administrativos associados no painel da Vercel.
+- Por padrão, quando `VERCEL_ENV=preview`, as rotas administrativas (`opsHandler`, `sendInviteHandler`) e o cron retornam **HTTP 403** (`AdminHostGuard.isPreviewBlocked()`), impedindo que previews interajam com o painel ou banco administrativo — salvo se `ALLOW_PREVIEW_ADMIN=true` for definido explicitamente com um banco isolado de staging.
+
+## 6. Monitores Externos (Uptime)
 Provisionar monitores HTTP(s) no painel do provedor de uptime apontando para os endpoints `/api/health` e `/api/health?probe=watchdog` dos serviços ativos.

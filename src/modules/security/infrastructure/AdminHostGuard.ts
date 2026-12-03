@@ -35,7 +35,18 @@ export class AdminHostGuard {
     return process.env.OBSERVATORY_ENFORCE_CONSOLE_HOST === 'true';
   }
 
+  public static isPreviewBlocked(): boolean {
+    return (
+      process.env.VERCEL_ENV === 'preview' &&
+      process.env.ALLOW_PREVIEW_ADMIN !== 'true'
+    );
+  }
+
   public static isAllowed(req: IncomingMessage): boolean {
+    if (AdminHostGuard.isPreviewBlocked()) {
+      return false;
+    }
+
     if (process.env.VERCEL_ENV !== 'production') {
       return true;
     }

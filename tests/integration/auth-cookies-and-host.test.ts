@@ -4,6 +4,9 @@ import type { IncomingMessage } from 'http';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { AdminCookieSessionManager } from '../../src/modules/observatory/infrastructure/security/AdminCookieSessionManager.ts';
 import { AdminHostGuard } from '../../src/modules/security/infrastructure/AdminHostGuard.ts';
+import { InMemoryObservatoryStorageAdapter } from '../../src/modules/observatory/infrastructure/db/InMemoryObservatoryStorageAdapter.ts';
+import { InMemoryTelemetryBufferAdapter } from '../../src/modules/observatory/infrastructure/buffer/InMemoryTelemetryBufferAdapter.ts';
+import { PasswordHasher } from '../../src/modules/observatory/infrastructure/security/PasswordHasher.ts';
 import opsHandler from '../../src/modules/observatory/infrastructure/http/opsHandler.ts';
 import sendInviteHandler from '../../src/modules/meetings/infrastructure/http/sendInviteHandler.ts';
 
@@ -77,10 +80,19 @@ test('Auth cookies: __Host-yesode_access uses Path=/ and __Secure-yesode_refresh
 
     const cleared = AdminCookieSessionManager.buildClearAuthCookies();
     assert.ok(cleared.some((c) => c.startsWith('__Host-yesode_access=;') && c.includes('Max-Age=0')));
+    assert.ok(cleared.some((c) => c.startsWith('yesode_access=;') && c.includes('Max-Age=0')));
     assert.ok(
       cleared.some(
         (c) =>
           c.startsWith('__Secure-yesode_refresh=;') &&
+          c.includes('Path=/api/observatory/admin') &&
+          c.includes('Max-Age=0')
+      )
+    );
+    assert.ok(
+      cleared.some(
+        (c) =>
+          c.startsWith('yesode_refresh=;') &&
           c.includes('Path=/api/observatory/admin') &&
           c.includes('Max-Age=0')
       )
@@ -93,6 +105,16 @@ test('Auth cookies: __Host-yesode_access uses Path=/ and __Secure-yesode_refresh
           c.includes('Max-Age=0')
       )
     );
+    assert.ok(
+      cleared.some(
+        (c) =>
+          c.startsWith('__Host-yesode_refresh=;') &&
+          c.includes('Path=/api/observatory/admin') &&
+          c.includes('Max-Age=0')
+      )
+    );
+    assert.ok(cleared.some((c) => c.startsWith('__Host-yesode_admin_session=;') && c.includes('Max-Age=0')));
+    assert.ok(cleared.some((c) => c.startsWith('yesode_admin_session=;') && c.includes('Max-Age=0')));
 
     const req = {
       headers: { cookie: '__Secure-yesode_refresh=tok_123; __Host-yesode_access=acc_456' },
@@ -101,6 +123,108 @@ test('Auth cookies: __Host-yesode_access uses Path=/ and __Secure-yesode_refresh
   } finally {
     if (prevVercel === undefined) delete process.env.VERCEL;
     else process.env.VERCEL = prevVercel;
+  }
+});
+
+test('Refresh token rotation: rotates valid token, detects reuse, and revokes entire token family', async () => {
+  const prevSecret = process.env.OBSERVATORY_SESSION_SECRET;
+  process.env.OBSERVATORY_SESSION_SECRET = 'test-session-secret-min-32-chars-ok';
+
+  try {
+    const storage = new InMemoryObservatoryStorageAdapter();
+    const buffer = new InMemoryTelemetryBufferAdapter();
+    const admin = await storage.createAdminUser({
+      username: 'console_admin',
+      email: 'admin@yesode.com',
+      passwordHash: PasswordHasher.hashPassword('StrongAdminPass!2026'),
+    });
+
+    const pair1 = await AdminCookieSessionManager.createAuthSessionPair(admin, storage, buffer);
+    assert.ok(pair1.accessToken);
+    assert.ok(pair1.refreshToken);
+
+    // 1. Successful rotation
+    const rotated = await AdminCookieSessionManager.rotateRefreshSession(
+      pair1.refreshToken,
+      storage,
+      buffer
+    );
+    assert.equal(rotated.ok, true);
+    if (!rotated.ok) return;
+    assert.notEqual(rotated.refreshToken, pair1.refreshToken);
+
+    // 2. Reuse of old refresh token triggers reuse_detected and revokes family
+    const replay = await AdminCookieSessionManager.rotateRefreshSession(
+      pair1.refreshToken,
+      storage,
+      buffer
+    );
+    assert.equal(replay.ok, false);
+    if (!replay.ok) {
+      assert.equal(replay.reason, 'reuse_detected');
+    }
+
+    // 3. Even the newer token in the same family is now revoked
+    const afterRevoke = await AdminCookieSessionManager.rotateRefreshSession(
+      rotated.refreshToken,
+      storage,
+      buffer
+    );
+    assert.equal(afterRevoke.ok, false);
+    if (!afterRevoke.ok) {
+      assert.equal(afterRevoke.reason, 'revoked');
+    }
+  } finally {
+    if (prevSecret === undefined) delete process.env.OBSERVATORY_SESSION_SECRET;
+    else process.env.OBSERVATORY_SESSION_SECRET = prevSecret;
+  }
+});
+
+test('Preview environment protection: blocks admin, cron, and invite endpoints by default when VERCEL_ENV=preview', async () => {
+  const prevEnv = process.env.VERCEL_ENV;
+  const prevAllowPreview = process.env.ALLOW_PREVIEW_ADMIN;
+  process.env.VERCEL_ENV = 'preview';
+  delete process.env.ALLOW_PREVIEW_ADMIN;
+
+  try {
+    const adminRes = createMockRes();
+    await opsHandler(
+      {
+        method: 'GET',
+        headers: { host: 'yesode-git-preview.vercel.app' },
+        query: { route: 'admin', action: 'session' },
+      } as unknown as VercelRequest,
+      adminRes.res
+    );
+    assert.equal(adminRes.getStatus(), 403);
+
+    const cronRes = createMockRes();
+    await opsHandler(
+      {
+        method: 'POST',
+        headers: { host: 'yesode-git-preview.vercel.app' },
+        query: { route: 'cron' },
+      } as unknown as VercelRequest,
+      cronRes.res
+    );
+    assert.equal(cronRes.getStatus(), 403);
+
+    const inviteRes = createMockRes();
+    await sendInviteHandler(
+      {
+        method: 'POST',
+        headers: { host: 'yesode-git-preview.vercel.app', origin: 'https://yesode.com' },
+        body: {},
+        query: {},
+      } as unknown as VercelRequest,
+      inviteRes.res
+    );
+    assert.equal(inviteRes.getStatus(), 403);
+  } finally {
+    if (prevEnv === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = prevEnv;
+    if (prevAllowPreview === undefined) delete process.env.ALLOW_PREVIEW_ADMIN;
+    else process.env.ALLOW_PREVIEW_ADMIN = prevAllowPreview;
   }
 });
 

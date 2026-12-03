@@ -76,6 +76,11 @@ function parseJsonBody(req: VercelRequest): Record<string, unknown> {
 }
 
 async function handleCron(req: VercelRequest, res: VercelResponse) {
+  if (AdminHostGuard.isPreviewBlocked()) {
+    return res.status(403).json({
+      error: 'Cron execution is disabled in Preview environments.',
+    });
+  }
   if (req.method !== 'POST' && req.method !== 'GET') {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }

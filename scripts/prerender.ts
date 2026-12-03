@@ -1,4 +1,4 @@
-﻿import fs from 'fs';
+import fs from 'fs';
 import path from 'path';
 import { spawn } from 'child_process';
 import { chromium, type Browser } from '@playwright/test';
@@ -27,12 +27,12 @@ import {
   type ToolTab,
 } from '../packages/shared/src/i18n/SiteRoutes.ts';
 
-const PORT = 4173;
-const ORIGIN = `http://127.0.0.1:${PORT}`;
 const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 const TARGET = process.argv.find((a) => a.startsWith('--target='))?.split('=')[1] || 'root';
 const IS_SITE_TARGET = TARGET === 'site';
 const IS_LABS_TARGET = TARGET === 'labs';
+const PORT = IS_LABS_TARGET ? 4174 : 4173;
+const ORIGIN = `http://127.0.0.1:${PORT}`;
 const LABS_BASE_URL = 'https://labs.yesode.com';
 const APP_CWD = IS_SITE_TARGET
   ? path.resolve(ROOT_DIR, 'apps/site')

@@ -32,8 +32,15 @@ jobs:
             EXPECTED_AT="${HOUR_BASE}:37:00Z"
           fi
 
+          RESOLVED_BASE="${BASE_URL%/}"
+          if [ -z "$RESOLVED_BASE" ] || [ "$RESOLVED_BASE" = "https://yesode.com" ] || [ "$RESOLVED_BASE" = "https://www.yesode.com" ]; then
+            RESOLVED_BASE="https://console.yesode.com"
+          fi
+          TARGET_URL="${RESOLVED_BASE}/api/observatory/cron"
+          echo "Target: ${TARGET_URL}"
+
           HTTP_CODE=$(curl -sS -o /tmp/obs_resp.json -w "%{http_code}" \
-            -X POST "${BASE_URL%/}/api/observatory/cron" \
+            -X POST "${TARGET_URL}" \
             -H "Authorization: Bearer ${CRON_SECRET}" \
             -H "Content-Type: application/json" \
             -d "{\"expectedAt\":\"${EXPECTED_AT}\"}" \

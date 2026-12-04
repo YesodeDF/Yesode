@@ -133,6 +133,7 @@ test('Observatory endpoints: scheduler workflow and shared telemetry target cons
     'utf8'
   );
   assert.ok(workflow.includes('https://console.yesode.com'));
+  assert.ok(workflow.includes('Target: ${TARGET_URL}'));
   assert.equal(workflow.includes("|| 'https://yesode.com'"), false);
 
   const client = fs.readFileSync(

@@ -1,4 +1,4 @@
-﻿import crypto from 'crypto';
+import crypto from 'crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { z } from 'zod';
 import {
@@ -12,6 +12,7 @@ import { getObservatoryRuntime, tryGetObservatoryStorage } from '../../applicati
 import { AdminCookieSessionManager } from '../../infrastructure/security/AdminCookieSessionManager.ts';
 import { AdminHostGuard } from '../../../security/AdminHostGuard.ts';
 import { PasswordHasher } from '../../infrastructure/security/PasswordHasher.ts';
+import { TotpService } from '../../infrastructure/security/TotpService.ts';
 import { handleObservatoryHttpError, parseJsonBody } from './httpUtils.ts';
 
 const settingsUpdateSchema = z.object({
@@ -57,7 +58,7 @@ export async function handleAdmin(req: VercelRequest, res: VercelResponse) {
   const action = String(req.query.action || 'overview');
   const body = parseJsonBody(req);
 
-  if (!AdminCookieSessionManager.verifyOriginForMutation(req)) {
+  if (!AdminCookieSessionManager.verifyOriginForMutation(req) || !AdminHostGuard.isCsrfSafe(req)) {
     return res.status(403).json({ error: 'Invalid request origin (CSRF protection).' });
   }
 
@@ -88,11 +89,15 @@ export async function handleAdmin(req: VercelRequest, res: VercelResponse) {
       runtime.buffer
     );
     if (auth.authenticated) {
+      const activeUser = auth.adminId
+        ? await runtime.storage.getActiveAdminById(auth.adminId)
+        : null;
       return res.status(200).json({
         authenticated: true,
         setupRequired: false,
         username: auth.username,
         email: auth.email,
+        totpEnabled: Boolean(activeUser?.totpEnabled),
       });
     }
 
@@ -332,6 +337,25 @@ export async function handleAdmin(req: VercelRequest, res: VercelResponse) {
       return res.status(401).json({ ok: false, error: 'Invalid email or password.' });
     }
 
+    if (verification.admin.totpEnabled && verification.admin.totpSecretEncrypted) {
+      const totpCode = String(body?.totpCode || '').trim();
+      if (!totpCode) {
+        return res.status(200).json({
+          ok: false,
+          authenticated: false,
+          totpRequired: true,
+        });
+      }
+      const plainSecret = TotpService.decryptSecret(verification.admin.totpSecretEncrypted);
+      if (!TotpService.verifyCode(plainSecret, totpCode)) {
+        return res.status(401).json({
+          ok: false,
+          totpRequired: true,
+          error: 'Invalid 2FA verification code.',
+        });
+      }
+    }
+
     await storage.recordAdminLoginSuccess(verification.admin.id);
     const session = await AdminCookieSessionManager.createAuthSessionPair(
       verification.admin,
@@ -352,6 +376,7 @@ export async function handleAdmin(req: VercelRequest, res: VercelResponse) {
       expiresAt: session.accessExpiresAt,
       username: verification.admin.username,
       email: verification.admin.email,
+      totpEnabled: Boolean(verification.admin.totpEnabled),
     });
   }
 
@@ -365,6 +390,46 @@ export async function handleAdmin(req: VercelRequest, res: VercelResponse) {
       code: 'TOKEN_EXPIRED',
       error: 'Unauthorized. Please sign in to the internal portal.',
     });
+  }
+
+  if (action === 'setup-2fa' && req.method === 'POST') {
+    const adminUser = await storage.getActiveAdminById(authCheck.adminId);
+    if (!adminUser) {
+      return res.status(404).json({ ok: false, error: 'Admin user not found.' });
+    }
+    const secret = TotpService.generateSecret();
+    const encrypted = TotpService.encryptSecret(secret);
+    await storage.updateAdminTotp(adminUser.id, encrypted, false);
+    const otpauthUri = TotpService.buildOtpAuthUri(adminUser.email || adminUser.username, secret);
+    return res.status(200).json({ ok: true, secret, otpauthUri });
+  }
+
+  if (action === 'verify-2fa' && req.method === 'POST') {
+    const adminUser = await storage.getActiveAdminById(authCheck.adminId);
+    if (!adminUser || !adminUser.totpSecretEncrypted) {
+      return res.status(400).json({ ok: false, error: '2FA setup has not been initiated.' });
+    }
+    const totpCode = String(body?.totpCode || '').trim();
+    const plainSecret = TotpService.decryptSecret(adminUser.totpSecretEncrypted);
+    if (!TotpService.verifyCode(plainSecret, totpCode)) {
+      return res.status(401).json({ ok: false, error: 'Invalid 2FA verification code.' });
+    }
+    await storage.updateAdminTotp(adminUser.id, adminUser.totpSecretEncrypted, true);
+    return res.status(200).json({ ok: true, totpEnabled: true });
+  }
+
+  if (action === 'disable-2fa' && req.method === 'POST') {
+    const adminUser = await storage.getActiveAdminById(authCheck.adminId);
+    if (!adminUser || !adminUser.totpEnabled || !adminUser.totpSecretEncrypted) {
+      return res.status(400).json({ ok: false, error: '2FA is not currently enabled.' });
+    }
+    const totpCode = String(body?.totpCode || '').trim();
+    const plainSecret = TotpService.decryptSecret(adminUser.totpSecretEncrypted);
+    if (!TotpService.verifyCode(plainSecret, totpCode)) {
+      return res.status(401).json({ ok: false, error: 'Invalid 2FA verification code.' });
+    }
+    await storage.updateAdminTotp(adminUser.id, null, false);
+    return res.status(200).json({ ok: true, totpEnabled: false });
   }
 
   if (action === 'admin-users' && req.method === 'GET') {
@@ -702,7 +767,8 @@ export async function handleAdmin(req: VercelRequest, res: VercelResponse) {
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader('Pragma', 'no-cache');
   res.setHeader('X-Content-Type-Options', 'nosniff');
 
   try {

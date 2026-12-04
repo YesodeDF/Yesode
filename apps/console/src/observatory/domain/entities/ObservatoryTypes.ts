@@ -325,12 +325,14 @@ export interface AdminUserRecord {
   passwordHash: string;
   sessionVersion: number;
   isActive: boolean;
+  totpSecretEncrypted?: string | null;
+  totpEnabled?: boolean;
   lastLoginAt: string | null;
   passwordUpdatedAt: string;
   createdAt: string;
 }
 
-export type AdminUserPublicSummary = Omit<AdminUserRecord, 'passwordHash'>;
+export type AdminUserPublicSummary = Omit<AdminUserRecord, 'passwordHash' | 'totpSecretEncrypted'>;
 
 export interface RefreshTokenRecord {
   id: number;

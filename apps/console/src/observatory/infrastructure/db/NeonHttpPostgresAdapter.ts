@@ -1465,6 +1465,8 @@ export class NeonHttpPostgresAdapter implements IObservatoryStoragePort {
       passwordHash: String(row.password_hash),
       sessionVersion: Number(row.session_version || 1),
       isActive: Boolean(row.is_active),
+      totpSecretEncrypted: row.totp_secret_encrypted ? String(row.totp_secret_encrypted) : null,
+      totpEnabled: Boolean(row.totp_enabled),
       lastLoginAt: toNullableIso(row.last_login_at),
       passwordUpdatedAt: toIso(row.password_updated_at),
       createdAt: toIso(row.created_at),
@@ -1531,6 +1533,8 @@ export class NeonHttpPostgresAdapter implements IObservatoryStoragePort {
       email: String(row.email),
       sessionVersion: Number(row.session_version || 1),
       isActive: Boolean(row.is_active),
+      totpSecretEncrypted: row.totp_secret_encrypted ? String(row.totp_secret_encrypted) : null,
+      totpEnabled: Boolean(row.totp_enabled),
       lastLoginAt: toNullableIso(row.last_login_at),
       passwordUpdatedAt: toIso(row.password_updated_at),
       createdAt: toIso(row.created_at),
@@ -1640,6 +1644,19 @@ export class NeonHttpPostgresAdapter implements IObservatoryStoragePort {
     await this.sql.query(
       `UPDATE observatory_admin_users SET last_login_at = NOW() WHERE id = $1`,
       [id]
+    );
+  }
+
+  public async updateAdminTotp(
+    id: number,
+    totpSecretEncrypted: string | null,
+    totpEnabled: boolean
+  ): Promise<void> {
+    await this.sql.query(
+      `UPDATE observatory_admin_users
+       SET totp_secret_encrypted = $2, totp_enabled = $3
+       WHERE id = $1`,
+      [id, totpSecretEncrypted, totpEnabled]
     );
   }
 

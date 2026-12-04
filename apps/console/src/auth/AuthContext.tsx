@@ -1,4 +1,4 @@
-﻿import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { adminFetch } from '@/auth/adminFetch';
 
 export interface AuthActionResult {
@@ -6,11 +6,13 @@ export interface AuthActionResult {
   error?: string;
   message?: string;
   setupRequired?: boolean;
+  totpRequired?: boolean;
 }
 
 export interface AdminSessionUser {
   username?: string;
   email: string;
+  totpEnabled?: boolean;
 }
 
 interface AuthContextType {
@@ -19,7 +21,7 @@ interface AuthContextType {
   setupRequired: boolean;
   sessionError: string | null;
   currentUser: AdminSessionUser | null;
-  login: (email: string, pass: string) => Promise<AuthActionResult>;
+  login: (email: string, pass: string, totpCode?: string) => Promise<AuthActionResult>;
   setupInitialAdmins: (
     users: Array<{ email: string; password: string }>,
     setupToken?: string
@@ -74,7 +76,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setSetupRequired(Boolean(data?.setupRequired));
       setCurrentUser(
         authed && data?.email
-          ? { email: String(data.email), username: data?.username ? String(data.username) : undefined }
+          ? {
+              email: String(data.email),
+              username: data?.username ? String(data.username) : undefined,
+              totpEnabled: Boolean(data?.totpEnabled),
+            }
           : null
       );
     } catch {
@@ -91,8 +97,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     refreshSession();
   }, [refreshSession]);
 
-  const login = useCallback(async (email: string, pass: string): Promise<AuthActionResult> => {
-    const trimmedEmail = (email || '').trim().toLowerCase();
+  const login = useCallback(
+    async (email: string, pass: string, totpCode?: string): Promise<AuthActionResult> => {
+      const trimmedEmail = (email || '').trim().toLowerCase();
     const rawPass = pass || '';
     if (!trimmedEmail || !rawPass) {
       return { ok: false, error: 'Please provide both email and password.' };
@@ -106,20 +113,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           'Content-Type': 'application/json',
           'X-Requested-With': 'yesode-admin',
         },
-        body: JSON.stringify({ email: trimmedEmail, password: rawPass }),
+        body: JSON.stringify({
+          email: trimmedEmail,
+          password: rawPass,
+          ...(totpCode ? { totpCode: totpCode.trim() } : {}),
+        }),
       });
       const data = await res.json().catch(() => ({}));
 
-      if (res.ok) {
+      if (res.ok && data?.authenticated) {
         setIsAuthenticated(true);
         setSetupRequired(false);
         setSessionError(null);
         setCurrentUser({
           email: String(data?.email || trimmedEmail),
           username: data?.username ? String(data.username) : trimmedEmail,
+          totpEnabled: Boolean(data?.totpEnabled),
         });
         setIsLoginModalOpen(false);
         return { ok: true };
+      }
+
+      if (data?.totpRequired) {
+        return {
+          ok: false,
+          totpRequired: true,
+          error: data?.error ? String(data.error) : undefined,
+        };
       }
 
       if (data?.setupRequired) {

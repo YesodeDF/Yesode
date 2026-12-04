@@ -935,6 +935,18 @@ export class InMemoryObservatoryStorageAdapter implements IObservatoryStoragePor
     if (user) user.lastLoginAt = new Date().toISOString();
   }
 
+  public async updateAdminTotp(
+    id: number,
+    totpSecretEncrypted: string | null,
+    totpEnabled: boolean
+  ): Promise<void> {
+    const user = this.adminUsers.find((u) => u.id === id);
+    if (user) {
+      user.totpSecretEncrypted = totpSecretEncrypted;
+      user.totpEnabled = totpEnabled;
+    }
+  }
+
   public async getOrCreateSecuritySecret(
     keyName: string,
     generator: () => string

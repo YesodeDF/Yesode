@@ -8,8 +8,6 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt"/>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
   </url>
   <url>
     <loc>https://labs.yesode.com/en</loc>
@@ -19,8 +17,6 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt"/>
-    <changefreq>weekly</changefreq>
-    <priority>0.95</priority>
   </url>
   <url>
     <loc>https://labs.yesode.com/es</loc>
@@ -30,8 +26,6 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt"/>
-    <changefreq>weekly</changefreq>
-    <priority>0.95</priority>
   </url>
   <url>
     <loc>https://labs.yesode.com/pt/pix</loc>
@@ -41,8 +35,6 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en/pix"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/pix"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/pix"/>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://labs.yesode.com/en/pix</loc>
@@ -52,8 +44,6 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en/pix"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/pix"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/pix"/>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://labs.yesode.com/es/pix</loc>
@@ -63,8 +53,6 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en/pix"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/pix"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/pix"/>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://labs.yesode.com/pt/media</loc>
@@ -74,8 +62,6 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en/media"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/media"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/media"/>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://labs.yesode.com/en/media</loc>
@@ -85,8 +71,6 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en/media"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/media"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/media"/>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://labs.yesode.com/es/media</loc>
@@ -96,8 +80,6 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en/media"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/media"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/media"/>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://labs.yesode.com/pt/sticker</loc>
@@ -107,8 +89,6 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en/sticker"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/sticker"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/sticker"/>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://labs.yesode.com/en/sticker</loc>
@@ -118,8 +98,6 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en/sticker"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/sticker"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/sticker"/>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://labs.yesode.com/es/sticker</loc>
@@ -129,8 +107,6 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en/sticker"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/sticker"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/sticker"/>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://labs.yesode.com/pt/observatory</loc>
@@ -140,8 +116,6 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en/observatory"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/observatory"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/observatory"/>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://labs.yesode.com/en/observatory</loc>
@@ -151,8 +125,6 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en/observatory"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/observatory"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/observatory"/>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://labs.yesode.com/es/observatory</loc>
@@ -162,7 +134,5 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en/observatory"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/observatory"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/observatory"/>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
   </url>
 </urlset>

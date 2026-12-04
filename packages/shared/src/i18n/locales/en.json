@@ -22,11 +22,11 @@
   },
   "hero": {
     "status": "System Online — Yesode V1.0.0",
-    "title_1": "We build architecture,",
-    "title_2": "not templates.",
-    "subtitle": "We design bespoke software for mission-critical corporate operations. We bring cutting-edge engineering stability to your business.",
-    "cta_primary": "Schedule Free Consultation",
-    "cta_secondary": "View Cases →",
+    "title_1": "Software engineering for operations ",
+    "title_2": "that cannot stop.",
+    "subtitle": "We design, modernize, and integrate enterprise systems with explicit architecture, security, and operational metrics. From technical decision to production, every choice has a rationale and an owner.",
+    "cta_primary": "Schedule technical diagnosis",
+    "cta_secondary": "Explore engineering architectures",
     "trustline_label": "Stack",
     "metric_1_val": "Audited KPIs",
     "metric_1_label": "Business metrics before and after",
@@ -88,40 +88,40 @@
   },
   "cases": {
     "aria_label": "Audited engineering case studies and results",
-    "eyebrow": "Results",
+    "eyebrow": "Reference Architectures",
     "title": "KPIs moved. ",
     "title_highlight": "Not just code delivered.",
-    "subtitle": "NDA-anonymized cases with verifiable methodology. Every engagement starts with a measured baseline and ends with an audited production target.",
+    "subtitle": "Illustrative examples of the engineering patterns we apply to mission-critical operations. Every engagement defines a measured baseline before rollout.",
     "before": "Before",
     "after": "After",
     "read_full_case": "View case methodology & architecture",
     "items": [
       {
-        "industry": "Fintech LATAM",
+        "industry": "Illustrative Scenario · Financial Systems",
         "title": "Legacy monolith migration to service mesh",
-        "before": "Deploy 1× per week · 14-day lead time",
-        "after": "Deploy 32× per day · 3h lead time",
+        "before": "High coupling and manual release risk",
+        "after": "Isolated domains and predictable rollback",
         "kpiLabel": "production lead time",
         "badge": "Platform",
-        "methodology": "Measured via DORA telemetry in GitHub Actions + ArgoCD across a 16-week window."
+        "methodology": "Evaluation criteria: DORA deployment frequency, lead time, and change failure rate."
       },
       {
-        "industry": "Healthtech BR",
+        "industry": "Illustrative Scenario · Critical Operations",
         "title": "National-scale medical records orchestration",
-        "before": "p95 of 1.2s · 4 incidents/month",
-        "after": "p95 of 180ms · 0 incidents in 6 months",
+        "before": "Slow queries without distributed tracing",
+        "after": "Structured telemetry and clear SLOs",
         "kpiLabel": "faster in production",
         "badge": "Performance",
-        "methodology": "Verified via OpenTelemetry + Prometheus across 12M+ daily production requests."
+        "methodology": "Evaluation criteria: p95 latency, error budget, and actionable OpenTelemetry alerts."
       },
       {
-        "industry": "Retail Omnichannel",
+        "industry": "Illustrative Scenario · ERP & CRM Integration",
         "title": "Unified OMS with real-time ERP integration",
-        "before": "Misaligned inventory · 3% canceled orders",
-        "after": "Sub-second sync · 0.2% cancellations",
+        "before": "Manual reprocessing and data drift",
+        "after": "Outbox pattern, idempotency, and reconciliation",
         "kpiLabel": "cancellations from misalignment",
         "badge": "Integration",
-        "methodology": "Audited via Kafka event reconciliation across SAP ERP, e-commerce, and 140+ stores."
+        "methodology": "Evaluation criteria: automated event reconciliation and zero duplicate billing."
       }
     ]
   },
@@ -328,7 +328,7 @@
     "title_highlight": "Policy",
     "meta_updated": "Last updated: June 1, 2026",
     "meta_compliance": "In compliance with LGPD (Law No. 13,709/18)",
-    "intro": "YESODE CONSULTORIA E SERVIÇOS DE TECNOLOGIA LTDA (\"Yesode\"), registered under CNPJ/MF No. 53.649.336/0001-38, takes privacy and information security extremely seriously. This Privacy Policy clearly and transparently describes how we process personal data collected through our official website and service channels, in full compliance with Brazil's General Data Protection Law (LGPD) — Federal Law No. 13,709/2018.",
+    "intro": "Yesode takes privacy and information security seriously. This Privacy Policy describes clearly and transparently how we handle personal data collected through our official website and service channels.",
     "s1_title": "1. B2B Scope and Principles",
     "s1_p1": "Yesode operates exclusively in the B2B (Business-to-Business) model. Our services are designed for mission-critical corporate organizations, and all our communication aims to establish strictly professional relationships. For this reason, all data collected has the strict purpose of commercial qualification of companies and their respective technological demands.",
     "s1_p2": "As a result, we proactively block personal/generic email domains (such as @gmail.com, @hotmail.com, @outlook.com, @yahoo.com, and @icloud.com) in our lead capture form, requiring corporate email addresses.",
@@ -365,7 +365,7 @@
     "title_highlight": "Use",
     "meta_updated": "Last updated: June 1, 2026",
     "meta_compliance": "Confidentiality and Intellectual Property Assured",
-    "intro_1": "Welcome to the portal of YESODE CONSULTORIA E SERVIÇOS DE TECNOLOGIA LTDA (\"Yesode\"). These Terms of Use govern the conditions of navigation and use of our official website and interaction with our commercial channel and prospecting gateway.",
+    "intro_1": "Welcome to the Yesode website. These Terms of Use govern browsing and use of our official website and commercial contact channels.",
     "intro_2": "By using our site or submitting data through the consultation form, you declare that you fully understand and agree with the conditions described in this document. If you disagree, we ask that you do not proceed with navigation or data submission.",
     "s1_title": "1. Purpose and Nature of the Site",
     "s1_p1": "This site aims to present the corporate portfolio, the software engineering manifesto, the process FAQ, and serve as an initial prospecting and engagement channel for Yesode with potential B2B clients. The published information is strategic and seeks to honestly reflect our operational principles and conceptual architecture.",
@@ -435,8 +435,8 @@
     "es": "Español"
   },
   "seo": {
-    "title": "Custom Software for Critical Operations | Yesode",
-    "description": "Custom software engineering, mission-critical architecture, and business automation. Senior-led diagnosis focused on security, scale, and outcomes.",
+    "title": "Software Engineering & Architecture Consultancy | Yesode",
+    "description": "Software architecture, legacy system modernization, and enterprise platform integration for mission-critical operations. Documented decisions and operational metrics.",
     "keywords": [
       "software engineering consultancy",
       "custom enterprise software development",

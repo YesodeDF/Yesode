@@ -155,6 +155,8 @@ for (const type of ['privacy', 'terms'] as const) {
 // Validate that STRATEGIC_SLUGS is referenced
 void STRATEGIC_SLUGS;
 
+const CONTENT_LASTMOD = '2026-12-04';
+
 const xml = [
   '<?xml version="1.0" encoding="UTF-8"?>',
   '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
@@ -168,10 +170,8 @@ const xml = [
     return [
       '  <url>',
       `    <loc>${entry.loc}</loc>`,
-      `    <lastmod>${today}</lastmod>`,
+      `    <lastmod>${CONTENT_LASTMOD}</lastmod>`,
       links,
-      `    <changefreq>${entry.changefreq}</changefreq>`,
-      `    <priority>${entry.priority}</priority>`,
       '  </url>',
     ].join('\n');
   }),

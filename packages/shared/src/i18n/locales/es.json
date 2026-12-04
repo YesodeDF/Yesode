@@ -22,11 +22,11 @@
   },
   "hero": {
     "status": "System Online — Yesode V1.0.0",
-    "title_1": "Construimos arquitectura,",
-    "title_2": "no plantillas.",
-    "subtitle": "Diseñamos software a medida para operaciones corporativas críticas. Traemos la estabilidad de la ingeniería de vanguardia a su negocio.",
-    "cta_primary": "Agendar Consultoría Gratuita",
-    "cta_secondary": "Ver Casos →",
+    "title_1": "Ingeniería de software para operaciones ",
+    "title_2": "que no pueden detenerse.",
+    "subtitle": "Diseñamos, modernizamos e integramos sistemas empresariales con arquitectura explícita, seguridad y métricas operacionales. De la decisión técnica a producción, cada elección tiene una justificación y un responsable.",
+    "cta_primary": "Agendar diagnóstico técnico",
+    "cta_secondary": "Conocer arquitecturas y decisiones",
     "trustline_label": "Stack",
     "metric_1_val": "KPIs Auditados",
     "metric_1_label": "Métricas de negocio antes y después",
@@ -88,40 +88,40 @@
   },
   "cases": {
     "aria_label": "Casos de estudio y resultados de ingeniería auditados",
-    "eyebrow": "Resultados",
+    "eyebrow": "Arquitecturas de Referencia",
     "title": "KPIs movidos. ",
     "title_highlight": "No solo código entregado.",
-    "subtitle": "Casos anonimizados bajo NDA con metodología verificable. Cada compromiso comienza con un número base medido y termina con un objetivo auditado en producción.",
+    "subtitle": "Ejemplos ilustrativos de los patrones de ingeniería que aplicamos en operaciones críticas. Cada proyecto define una línea base medida antes del despliegue.",
     "before": "Antes",
     "after": "Después",
     "read_full_case": "Ver metodología y arquitectura del caso",
     "items": [
       {
-        "industry": "Fintech LATAM",
+        "industry": "Escenario Ilustrativo · Sistemas Financieros",
         "title": "Migración de monolito legado a malla de servicios",
-        "before": "Deploy 1× por semana · lead time 14 días",
-        "after": "Deploy 32× por día · lead time 3h",
+        "before": "Alto acoplamiento y riesgo en despliegues",
+        "after": "Dominios aislados y rollback predecible",
         "kpiLabel": "lead time de producción",
         "badge": "Plataforma",
-        "methodology": "Medido vía telemetría DORA en GitHub Actions + ArgoCD durante 16 semanas."
+        "methodology": "Criterio de evaluación: frecuencia de despliegue, lead time y tasa de fallos con DORA."
       },
       {
-        "industry": "Healthtech BR",
+        "industry": "Escenario Ilustrativo · Operaciones Críticas",
         "title": "Orquestación de historiales clínicos a escala nacional",
-        "before": "p95 de 1.2s · 4 incidentes/mes",
-        "after": "p95 de 180ms · 0 incidentes en 6 meses",
+        "before": "Consultas lentas sin trazabilidad distribuida",
+        "after": "Telemetría estructurada y SLOs claros",
         "kpiLabel": "más rápido en producción",
         "badge": "Rendimiento",
-        "methodology": "Verificado vía OpenTelemetry + Prometheus en más de 12M de solicitudes diarias."
+        "methodology": "Criterio de evaluación: latencia p95, error budget y alertas accionables con OpenTelemetry."
       },
       {
-        "industry": "Retail Omnichannel",
+        "industry": "Escenario Ilustrativo · Integración ERP y CRM",
         "title": "OMS unificado con integración ERP en tiempo real",
-        "before": "Inventario desalineado · 3% pedidos cancelados",
-        "after": "Sincronización sub-segundo · 0.2% cancelaciones",
+        "before": "Reprocesamiento manual y desincronización",
+        "after": "Patrón Outbox, idempotencia y reconciliación",
         "kpiLabel": "cancelaciones por desalineación",
         "badge": "Integración",
-        "methodology": "Auditado vía conciliación de eventos Kafka entre ERP SAP, e-commerce y 140+ tiendas."
+        "methodology": "Criterio de evaluación: conciliación automática de eventos y cero duplicidad."
       }
     ]
   },
@@ -328,7 +328,7 @@
     "title_highlight": "Privacidad",
     "meta_updated": "Última actualización: 1 de junio de 2026",
     "meta_compliance": "En conformidad con la LGPD (Ley N° 13.709/18)",
-    "intro": "YESODE CONSULTORIA E SERVIÇOS DE TECNOLOGIA LTDA (\"Yesode\"), inscrita bajo el CNPJ/MF N° 53.649.336/0001-38, toma la privacidad y la seguridad de la información extremadamente en serio. Esta Política de Privacidad describe de forma clara y transparente cómo tratamos los datos personales recolectados a través de nuestro sitio oficial y canales de atención, en total conformidad con la Ley General de Protección de Datos Pessoales de Brasil (LGPD) — Ley Federal N° 13.709/2018.",
+    "intro": "Yesode se toma muy en serio la privacidad y la seguridad de la información. Esta Política de Privacidad describe de forma clara cómo tratamos los datos personales recopilados a través de nuestro sitio oficial y canales de atención.",
     "s1_title": "1. Alcance y Principios B2B",
     "s1_p1": "Yesode opera exclusivamente en el modelo B2B (Business-to-Business). Nuestros servicios están diseñados para organizaciones corporativas críticas, y toda nuestra comunicación busca establecer relaciones estrictamente profesionales. Por esta razón, todos los datos recolectados tienen la finalidad estricta de calificación comercial de empresas y sus respectivas demandas tecnológicas.",
     "s1_p2": "Como consecuencia, bloqueamos proactivamente la entrada de dominios de correo electrónico personales/genéricos (como @gmail.com, @hotmail.com, @outlook.com, @yahoo.com e @icloud.com) en nuestro formulario de captura de leads, exigiendo la inserción de correos corporativos.",
@@ -365,7 +365,7 @@
     "title_highlight": "Uso",
     "meta_updated": "Última actualización: 1 de junio de 2026",
     "meta_compliance": "Confidencialidad y Propiedad Intelectual Aseguradas",
-    "intro_1": "Bienvenido al portal de YESODE CONSULTORIA E SERVIÇOS DE TECNOLOGIA LTDA (\"Yesode\"). Estos Términos de Uso regulan las condiciones de navegación y utilización de nuestro sitio oficial y la interacción con nuestro canal comercial y gateway de prospección.",
+    "intro_1": "Bienvenido al sitio web de Yesode. Estos Términos de Uso regulan las condiciones de navegación y uso de nuestro sitio oficial y canales comerciales.",
     "intro_2": "Al utilizar nuestro sitio o enviar datos a través del formulario de consultoría, usted declara que comprende y acepta integralmente las condiciones descritas en este documento. Si no está de acuerdo, le solicitamos que no continúe con la navegación o el envío de datos.",
     "s1_title": "1. Objeto y Naturaleza del Sitio",
     "s1_p1": "Este sitio tiene como finalidad presentar el portafolio corporativo, el manifiesto de ingeniería de software, el FAQ de procesos y servir como canal inicial de prospección y compromiso de Yesode con potenciales clientes B2B. La información publicada es estratégica y busca reflejar de forma honesta nuestros principios operativos y arquitectura conceptual.",
@@ -435,8 +435,8 @@
     "es": "Español"
   },
   "seo": {
-    "title": "Software a Medida para Operaciones Críticas | Yesode",
-    "description": "Desarrollo de software a medida, arquitectura de sistemas críticos y automatización empresarial. Diagnóstico técnico centrado en seguridad y resultados.",
+    "title": "Consultoría de Ingeniería de Software para Empresas | Yesode",
+    "description": "Arquitectura de software, modernización de sistemas legados e integración de plataformas para operaciones críticas. Decisiones documentadas y métricas operacionales.",
     "keywords": [
       "consultoría de ingeniería de software",
       "desarrollo de software a medida",

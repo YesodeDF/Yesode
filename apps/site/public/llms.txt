@@ -1,53 +1,41 @@
-# Yesode — Engineering Business Forward
+# Yesode — Software Engineering & Systems Architecture Consultancy
 
-> Yesode (YESODE CONSULTORIA E SERVIÇOS DE TECNOLOGIA LTDA, CNPJ 53.649.336/0001-38) is a Brazilian enterprise-first software engineering, systems architecture, and AI automation consultancy operating across two commercial divisions: **Yesode Enterprise** (for mid-market and large corporations) and **Yesode Business** (for growing SMBs), alongside **Yesode Labs** (100% free, ad-free engineering utilities).
+> Yesode is a software engineering and systems architecture consultancy focused on mission-critical business operations. We help organizations modernize legacy systems, integrate enterprise platforms (ERP, CRM, billing), and build custom operational software with explicit architecture, observability, and measurable production criteria.
 
 - Official Domain: https://yesode.com ([Português](https://yesode.com/pt) | [English](https://yesode.com/en) | [Español](https://yesode.com/es))
-- Full AI & Technical Reference: [llms-full.txt](https://yesode.com/llms-full.txt)
+- Full Technical Reference: [llms-full.txt](https://yesode.com/llms-full.txt)
 - Sitemap: [sitemap.xml](https://yesode.com/sitemap.xml)
+- Yesode Labs (Public Utilities): https://labs.yesode.com
 - GitHub: https://github.com/YesodeDF
-- LinkedIn: https://www.linkedin.com/company/yesode
-- Contact: contato@yesode.com | dpo@yesode.com.br
+- Contact: contato@yesode.com
 
-## 1. Yesode Enterprise — Corporate Software Engineering & Critical Architecture
+## 1. Commercial Journeys
 
-- [Enterprise (PT)](https://yesode.com/pt/enterprise): Consultoria de engenharia de software corporativa, arquitetura de sistemas críticos (DDD, Hexagonal, Event-Driven), modernização de sistemas legados (Strangler Fig), integração de alta vazão (SAP, Oracle, TOTVS) e engenharia de plataforma Cloud/Kubernetes com métricas DORA.
-- [Enterprise (EN)](https://yesode.com/en/enterprise): Enterprise software engineering consultancy, mission-critical systems architecture, legacy monolith modernization, high-throughput ERP/CRM orchestration, and Cloud/Kubernetes platform engineering.
-- [Enterprise (ES)](https://yesode.com/es/enterprise): Consultoría de ingeniería de software corporativa, arquitectura de sistemas críticos, modernización de legados e integración empresarial.
+- [Yesode Enterprise (PT)](https://yesode.com/pt/enterprise) | [EN](https://yesode.com/en/enterprise) | [ES](https://yesode.com/es/enterprise): Corporate software engineering, critical systems architecture (DDD, Hexagonal, Modular Monolith, Event-Driven), incremental legacy modernization (Strangler Fig), and platform reliability.
+- [Yesode Business (PT)](https://yesode.com/pt/business) | [EN](https://yesode.com/en/business) | [ES](https://yesode.com/es/business): Operational process automation, ERP/CRM integration, custom business platforms, and applied AI with human-in-the-loop governance.
 
-## 2. Yesode Business — SMB Process Automation, Applied AI & Custom Systems
-
-- [Business (PT)](https://yesode.com/pt/business): Automação de processos empresariais, inteligência artificial aplicada com ROI, integração entre ERP e CRM e desenvolvimento de sistemas de gestão personalizados sem mensalidade por usuário.
-- [Business (EN)](https://yesode.com/en/business): Business process automation, ROI-driven applied AI agents, bidirectional ERP/CRM integration, and custom business management systems.
-- [Business (ES)](https://yesode.com/es/business): Automatización de procesos empresariales, inteligencia artificial aplicada, integración ERP/CRM y sistemas de gestión a medida.
-
-## 3. Dedicated B2B Service Pages
+## 2. Core Services
 
 - Software Architecture: [PT](https://yesode.com/pt/servicos/arquitetura-de-software) | [EN](https://yesode.com/en/services/software-architecture) | [ES](https://yesode.com/es/servicios/arquitectura-de-software)
-- Custom Software: [PT](https://yesode.com/pt/servicos/software-sob-medida) | [EN](https://yesode.com/en/services/custom-software) | [ES](https://yesode.com/es/servicios/software-a-medida)
 - Legacy Modernization: [PT](https://yesode.com/pt/servicos/modernizacao-de-sistemas) | [EN](https://yesode.com/en/services/legacy-modernization) | [ES](https://yesode.com/es/servicios/modernizacion-de-sistemas)
 - ERP & CRM Integration: [PT](https://yesode.com/pt/servicos/integracao-erp-crm) | [EN](https://yesode.com/en/services/erp-crm-integration) | [ES](https://yesode.com/es/servicios/integracion-erp-crm)
+- Custom Software: [PT](https://yesode.com/pt/servicos/software-sob-medida) | [EN](https://yesode.com/en/services/custom-software) | [ES](https://yesode.com/es/servicios/software-a-medida)
 - AI Process Automation: [PT](https://yesode.com/pt/servicos/automacao-processos-ia) | [EN](https://yesode.com/en/services/ai-process-automation) | [ES](https://yesode.com/es/servicios/automatizacion-procesos-ia)
 - DevOps & Observability: [PT](https://yesode.com/pt/servicos/devops-observabilidade) | [EN](https://yesode.com/en/services/devops-observability) | [ES](https://yesode.com/es/servicios/devops-observabilidad)
 
-## 4. Technical Insights & Decision Guides
+## 3. Technical Insights & Reference Architectures
 
 - Insights Hub: [PT](https://yesode.com/pt/insights) | [EN](https://yesode.com/en/insights) | [ES](https://yesode.com/es/insights)
+- Reference Architectures: [PT](https://yesode.com/pt/cases) | [EN](https://yesode.com/en/case-studies) | [ES](https://yesode.com/es/casos-de-estudio)
 
-## 5. Audited Case Studies & Technical Insights
+## 4. Yesode Labs (Public Engineering Utilities)
 
-- [Estudos de Caso & Insights (PT)](https://yesode.com/pt/cases): Metodologia verificável dos cases (-62% lead time em Fintech LATAM, 6,6x mais velocidade em Healthtech BR, -93% cancelamentos em Retail Omnichannel) e guias técnicos de decisão.
-- [Case Studies & Insights (EN)](https://yesode.com/en/case-studies): Documented engineering case studies with baseline/after telemetry and architectural decision guides.
-- [Casos de Estudio e Insights (ES)](https://yesode.com/es/casos-de-estudio): Casos de estudio documentados con telemetría antes/después y guías de arquitectura.
+- [Yesode Labs (PT)](https://labs.yesode.com/pt) | [EN](https://labs.yesode.com/en) | [ES](https://labs.yesode.com/es)
+- [Pix EMV QR Code Generator](https://labs.yesode.com/pt/pix)
+- [Media Downloader](https://labs.yesode.com/pt/media)
+- [WhatsApp Sticker Studio](https://labs.yesode.com/pt/sticker)
 
-## 5. Yesode Labs — Free Engineering Utilities (No Ads, 100% Client-Side Privacy)
-
-- [Tools Hub (PT)](https://yesode.com/pt/ferramentas) | [EN](https://yesode.com/en/tools) | [ES](https://yesode.com/es/herramientas)
-- [QR Code & Official Pix EMV Generator](https://yesode.com/pt/ferramentas/gerador-qr-code-pix) | [EN](https://yesode.com/en/tools/qr-code-pix-generator) | [ES](https://yesode.com/es/herramientas/generador-codigo-qr-pix)
-- [YouTube & Social Media Video Downloader](https://yesode.com/pt/ferramentas/baixar-videos-youtube-redes-sociais) | [EN](https://yesode.com/en/tools/youtube-social-video-downloader) | [ES](https://yesode.com/es/herramientas/descargar-videos-youtube-redes-sociales)
-- [WhatsApp Sticker Studio (512x512 WebP)](https://yesode.com/pt/ferramentas/criar-figurinha-whatsapp) | [EN](https://yesode.com/en/tools/whatsapp-sticker-maker) | [ES](https://yesode.com/es/herramientas/crear-stickers-whatsapp)
-
-## 6. Legal & Governance (LGPD)
+## 5. Legal & Privacy
 
 - [Privacy Policy (PT)](https://yesode.com/pt/politica-de-privacidade) | [EN](https://yesode.com/en/privacy-policy) | [ES](https://yesode.com/es/politica-de-privacidad)
 - [Terms of Use (PT)](https://yesode.com/pt/termos-de-uso) | [EN](https://yesode.com/en/terms-of-use) | [ES](https://yesode.com/es/terminos-de-uso)

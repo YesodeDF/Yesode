@@ -25,8 +25,6 @@ export function getBaseOrganizationSchema(lang: string = 'pt'): Record<string, a
     '@type': 'Organization',
     '@id': `${BASE_URL}/#organization`,
     name: 'Yesode',
-    legalName: 'YESODE CONSULTORIA E SERVIÇOS DE TECNOLOGIA LTDA',
-    taxID: '53.649.336/0001-38',
     url: `${BASE_URL}/`,
     logo: {
       '@type': 'ImageObject',
@@ -112,9 +110,8 @@ export const SeoHead: React.FC<SeoConfig> = ({
 
     upsertMeta('name', 'title', title);
     upsertMeta('name', 'description', description);
-    if (keywords && keywords.length > 0) {
-      upsertMeta('name', 'keywords', keywords.join(', '));
-    }
+    document.querySelector('meta[name="keywords"]')?.remove();
+    void keywords;
 
     let canonical = document.querySelector('link[rel="canonical"]');
     if (!canonical) {

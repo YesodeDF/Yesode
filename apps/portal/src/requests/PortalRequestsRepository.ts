@@ -266,7 +266,7 @@ export class PortalRequestsRepository {
     }>
   > {
     const rows = await this.sql.query(
-      `SELECT r.id, r.company_id, c.trade_name, c.legal_name, r.project_id,
+      `SELECT r.id, r.company_id, c.name AS company_name, c.legal_name, r.project_id,
               r.category, r.title, r.external_status, r.internal_priority,
               r.linked_task_id, r.created_by_email, r.updated_at
        FROM client_portal.requests r
@@ -277,7 +277,7 @@ export class PortalRequestsRepository {
     return rows.map((r) => ({
       id: Number(r.id),
       companyId: Number(r.company_id),
-      companyName: String(r.trade_name || r.legal_name),
+      companyName: String(r.company_name || r.legal_name),
       projectId: r.project_id != null ? Number(r.project_id) : null,
       category: String(r.category),
       title: String(r.title),

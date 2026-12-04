@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
-import { ensureObservatorySchema } from '../../apps/console/src/observatory/infrastructure/db/ObservatorySchemaBootstrap.ts';
-import { ensureInternalOsSchema } from '../../apps/console/src/internal-os/InternalOsSchemaBootstrap.ts';
+import {
+  ensureInternalOsSchema,
+  resetInternalOsSchemaCacheForTests,
+} from '../../apps/console/src/internal-os/InternalOsSchemaBootstrap.ts';
 import { ensurePortalSchema } from '../../apps/portal/src/db/PortalSchemaBootstrap.ts';
 import type { PortalSqlRunner } from '../../apps/portal/src/db/PortalDb.ts';
 import { PortalAuthService } from '../../apps/portal/src/auth/PortalAuthService.ts';
@@ -18,14 +22,24 @@ import {
 import { verifyPortalAccessJwt } from '../../apps/portal/src/security/PortalAuthGuard.ts';
 
 async function setupPortalTestDb(): Promise<{ db: PGlite; sql: PortalSqlRunner }> {
+  resetInternalOsSchemaCacheForTests();
   const db = new PGlite();
+  const root = process.cwd();
+  await db.exec(
+    fs.readFileSync(path.join(root, 'apps/console/database/migrations/001_observatory_init.sql'), 'utf8')
+  );
+  await db.exec(
+    fs.readFileSync(path.join(root, 'apps/console/database/migrations/002_observatory_admin_users.sql'), 'utf8')
+  );
+  await db.exec(
+    fs.readFileSync(path.join(root, 'apps/console/database/migrations/003_observatory_multi_admin.sql'), 'utf8')
+  );
   const sql: PortalSqlRunner = {
     async query(sqlText: string, params: unknown[] = []) {
       const res = await db.query(sqlText, params);
       return (res.rows || []) as Record<string, unknown>[];
     },
   };
-  await ensureObservatorySchema(sql as never);
   await ensureInternalOsSchema(sql);
   await ensurePortalSchema(sql);
   return { db, sql };
@@ -38,10 +52,10 @@ test('Phase 4 Portal: Invite, Magic Link, IDOR/BOLA isolation (Org A vs Org B), 
   try {
     // Seed Org A and Org B in internal_os
     const compARows = await sql.query(
-      `INSERT INTO internal_os.companies (legal_name, trade_name, lifecycle_stage) VALUES ('Org A Ltda', 'Org A', 'client') RETURNING id`
+      `INSERT INTO internal_os.companies (name, legal_name, lifecycle_stage) VALUES ('Org A', 'Org A Ltda', 'client') RETURNING id`
     );
     const compBRows = await sql.query(
-      `INSERT INTO internal_os.companies (legal_name, trade_name, lifecycle_stage) VALUES ('Org B Ltda', 'Org B', 'client') RETURNING id`
+      `INSERT INTO internal_os.companies (name, legal_name, lifecycle_stage) VALUES ('Org B', 'Org B Ltda', 'client') RETURNING id`
     );
     const orgA = Number(compARows[0].id);
     const orgB = Number(compBRows[0].id);

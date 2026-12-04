@@ -3,8 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 interface PortalQueueRequest {
   id: number;
   company_id: number;
-  companyName?: string;
-  trade_name?: string;
+  company_name?: string;
   legal_name?: string;
   category: string;
   title: string;
@@ -225,7 +224,7 @@ export const PortalOpsPage: React.FC = () => {
                     #{r.id} — {r.title}
                   </div>
                   <div className="text-xs text-slate-400">
-                    {r.trade_name || r.legal_name} • {r.category} • Status: {r.external_status}
+                    {r.company_name || r.legal_name} • {r.category} • Status: {r.external_status}
                   </div>
                 </div>
                 {r.linked_task_id ? (

@@ -421,7 +421,7 @@ export class PortalAuthService {
   ): Promise<PortalAuthTokens> {
     const rows = await this.sql.query(
       `SELECT u.id, u.email, u.full_name, u.session_version, u.is_active,
-              m.role, m.status AS membership_status, c.trade_name, c.legal_name
+              m.role, m.status AS membership_status, c.name AS company_name, c.legal_name
        FROM client_portal.users u
        INNER JOIN client_portal.memberships m ON m.user_id = u.id
        INNER JOIN internal_os.companies c ON c.id = m.company_id
@@ -455,7 +455,7 @@ export class PortalAuthService {
         email: String(row.email),
         fullName: String(row.full_name || ''),
         companyId,
-        companyName: String(row.trade_name || row.legal_name || ''),
+        companyName: String(row.company_name || row.legal_name || ''),
         role,
       },
     };

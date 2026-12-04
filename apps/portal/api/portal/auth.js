@@ -14321,7 +14321,7 @@ async function authenticatePortalRequest(sql, cookieHeader) {
   const rows = await sql.query(
     `SELECT u.id, u.email, u.full_name, u.session_version, u.is_active,
             m.company_id, m.role, m.status AS membership_status,
-            c.trade_name, c.legal_name
+            c.name AS company_name, c.legal_name
      FROM client_portal.users u
      INNER JOIN client_portal.memberships m ON m.user_id = u.id
      INNER JOIN internal_os.companies c ON c.id = m.company_id
@@ -14338,7 +14338,7 @@ async function authenticatePortalRequest(sql, cookieHeader) {
     email: String(row.email),
     fullName: String(row.full_name || ""),
     companyId: Number(row.company_id),
-    companyName: String(row.trade_name || row.legal_name || ""),
+    companyName: String(row.company_name || row.legal_name || ""),
     role: String(row.role),
     sessionVersion: Number(row.session_version)
   };
@@ -14667,7 +14667,7 @@ var PortalAuthService = class {
   async issueTokensForUser(userId, companyId, existingFamilyId) {
     const rows = await this.sql.query(
       `SELECT u.id, u.email, u.full_name, u.session_version, u.is_active,
-              m.role, m.status AS membership_status, c.trade_name, c.legal_name
+              m.role, m.status AS membership_status, c.name AS company_name, c.legal_name
        FROM client_portal.users u
        INNER JOIN client_portal.memberships m ON m.user_id = u.id
        INNER JOIN internal_os.companies c ON c.id = m.company_id
@@ -14698,7 +14698,7 @@ var PortalAuthService = class {
         email: String(row.email),
         fullName: String(row.full_name || ""),
         companyId,
-        companyName: String(row.trade_name || row.legal_name || ""),
+        companyName: String(row.company_name || row.legal_name || ""),
         role
       }
     };

@@ -295,7 +295,7 @@ export class PortalBridgeService {
   public async listClientRequestsQueue() {
     await this.ensurePortalTables();
     return this.sql.query(
-      `SELECT r.id, r.company_id, c.trade_name, c.legal_name, r.project_id,
+      `SELECT r.id, r.company_id, c.name AS company_name, c.legal_name, r.project_id,
               r.category, r.title, r.external_status, r.internal_priority,
               r.linked_task_id, r.created_by_email, r.updated_at
        FROM client_portal.requests r

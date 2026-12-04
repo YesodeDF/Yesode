@@ -9,6 +9,7 @@ import { ClientsPage } from '@/clients/ClientsPage';
 import { ProjectsPage } from '@/projects/ProjectsPage';
 import { MeetingsPage } from '@/meetings/presentation/MeetingsPage';
 import { FinancePage } from '@/finance/FinancePage';
+import { PortalOpsPage } from '@/portal-ops/PortalOpsPage';
 import { SettingsPage } from '@/settings/SettingsPage';
 
 export interface AdminRoutesProps {
@@ -30,6 +31,7 @@ export const AdminRoutes: React.FC<AdminRoutesProps> = ({ basePath = '/admin' })
         <Route path="projects" element={<ProjectsPage />} />
         <Route path="meetings" element={<MeetingsPage />} />
         <Route path="finance" element={<FinancePage />} />
+        <Route path="portal" element={<PortalOpsPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to={defaultTarget} replace />} />
       </Routes>

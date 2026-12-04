@@ -86,9 +86,9 @@ const MIGRATION_005_YESODE_CONSOLE_STATEMENTS: string[] = [
   `INSERT INTO public.observatory_services (
     slug, display_name, base_url, health_url, has_remote_db, has_cloud_storage, is_enabled
   )
-  VALUES (
-    'yesode-console', 'Yesode Console', 'https://console.yesode.com', 'https://console.yesode.com/api/health', FALSE, FALSE, FALSE
-  )
+  VALUES
+    ('yesode-console', 'Yesode Console', 'https://console.yesode.com', 'https://console.yesode.com/api/health', FALSE, FALSE, FALSE),
+    ('yesode-portal', 'Yesode Portal', 'https://portal.yesode.com', 'https://portal.yesode.com/api/health', TRUE, TRUE, FALSE)
   ON CONFLICT (slug) DO NOTHING`,
 ];
 

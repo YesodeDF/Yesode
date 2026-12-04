@@ -22333,6 +22333,7 @@ var SERVICE_SLUGS = [
   "yesode",
   "yesode-labs",
   "yesode-console",
+  "yesode-portal",
   "moven",
   "see-you",
   "wedding-web",
@@ -36448,9 +36449,9 @@ var MIGRATION_005_YESODE_CONSOLE_STATEMENTS = [
   `INSERT INTO public.observatory_services (
     slug, display_name, base_url, health_url, has_remote_db, has_cloud_storage, is_enabled
   )
-  VALUES (
-    'yesode-console', 'Yesode Console', 'https://console.yesode.com', 'https://console.yesode.com/api/health', FALSE, FALSE, FALSE
-  )
+  VALUES
+    ('yesode-console', 'Yesode Console', 'https://console.yesode.com', 'https://console.yesode.com/api/health', FALSE, FALSE, FALSE),
+    ('yesode-portal', 'Yesode Portal', 'https://portal.yesode.com', 'https://portal.yesode.com/api/health', TRUE, TRUE, FALSE)
   ON CONFLICT (slug) DO NOTHING`
 ];
 var OBSERVATORY_DDL_STATEMENTS = [
@@ -42814,6 +42815,7 @@ var SERVICE_ORIGINS = {
   yesode: ["https://yesode.com", "https://yesode.com.br"],
   "yesode-labs": ["https://labs.yesode.com"],
   "yesode-console": ["https://console.yesode.com"],
+  "yesode-portal": ["https://portal.yesode.com"],
   moven: ["https://moven-two.vercel.app"],
   "see-you": ["https://see-you-woad.vercel.app"],
   "wedding-web": ["https://wedding-kohl-omega.vercel.app"],
@@ -42825,6 +42827,7 @@ function getAllowedOriginsForService(service) {
     yesode: process.env.YESODE_BASE_URL,
     "yesode-labs": process.env.LABS_BASE_URL,
     "yesode-console": process.env.CONSOLE_BASE_URL,
+    "yesode-portal": process.env.PORTAL_BASE_URL,
     moven: process.env.MOVEN_BASE_URL,
     "see-you": process.env.SEE_YOU_BASE_URL,
     "wedding-web": process.env.WEDDING_BASE_URL,

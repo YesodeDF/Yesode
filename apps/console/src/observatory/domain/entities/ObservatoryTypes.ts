@@ -2,6 +2,7 @@ export const SERVICE_SLUGS = [
   'yesode',
   'yesode-labs',
   'yesode-console',
+  'yesode-portal',
   'moven',
   'see-you',
   'wedding-web',

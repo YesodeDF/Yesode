@@ -1,0 +1,463 @@
+import crypto from 'node:crypto';
+import type { PortalSqlRunner } from '../db/PortalDb.ts';
+import { PortalAuditService } from '../db/PortalDb.ts';
+import {
+  generateOpaqueToken,
+  hashToken,
+  PORTAL_REFRESH_TTL_SECONDS,
+  signPortalAccessJwt,
+  type PortalRole,
+} from '../security/PortalAuthGuard.ts';
+
+export interface PortalAuthTokens {
+  accessToken: string;
+  refreshToken: string;
+  user: {
+    id: number;
+    email: string;
+    fullName: string;
+    companyId: number;
+    companyName: string;
+    role: PortalRole;
+  };
+}
+
+export class PortalAuthService {
+  constructor(private readonly sql: PortalSqlRunner) {}
+
+  public async createInvitation(
+    input: {
+      companyId: number;
+      email: string;
+      fullName?: string;
+      role: PortalRole;
+      projectIds?: number[];
+      expiresHours?: number;
+    },
+    actor: { id: number; email: string }
+  ): Promise<{ invitationId: number; rawToken: string; expiresAt: string }> {
+    const email = input.email.trim().toLowerCase();
+    if (!email.includes('@')) throw new Error('Valid email is required.');
+
+    const rawToken = generateOpaqueToken(32);
+    const tokenHash = hashToken(rawToken);
+    const expiresAt = new Date(Date.now() + (input.expiresHours ?? 72) * 3600_000).toISOString();
+
+    const rows = await this.sql.query(
+      `INSERT INTO client_portal.invitations (
+         company_id, email, full_name, role, project_ids, token_hash, status,
+         invited_by_user_id, invited_by_email, expires_at
+       ) VALUES ($1, $2, $3, $4, $5::jsonb, $6, 'pending', $7, $8, $9::timestamptz)
+       RETURNING id, expires_at`,
+      [
+        input.companyId,
+        email,
+        (input.fullName || '').trim(),
+        input.role,
+        JSON.stringify(input.projectIds ?? []),
+        tokenHash,
+        actor.id,
+        actor.email,
+        expiresAt,
+      ]
+    );
+
+    const invitationId = Number(rows[0].id);
+    await PortalAuditService.record(this.sql, {
+      companyId: input.companyId,
+      actorType: 'console_user',
+      actorId: actor.id,
+      actorEmail: actor.email,
+      entityType: 'invitation',
+      entityId: invitationId,
+      action: 'create',
+      summary: { email, role: input.role },
+    });
+
+    return { invitationId, rawToken, expiresAt };
+  }
+
+  public async revokeInvitation(
+    invitationId: number,
+    actor: { id: number; email: string }
+  ): Promise<void> {
+    const rows = await this.sql.query(
+      `UPDATE client_portal.invitations
+       SET status = 'revoked', revoked_at = NOW()
+       WHERE id = $1 AND status = 'pending'
+       RETURNING company_id, email`,
+      [invitationId]
+    );
+    if (rows[0]) {
+      await PortalAuditService.record(this.sql, {
+        companyId: Number(rows[0].company_id),
+        actorType: 'console_user',
+        actorId: actor.id,
+        actorEmail: actor.email,
+        entityType: 'invitation',
+        entityId: invitationId,
+        action: 'revoke',
+        summary: { email: String(rows[0].email) },
+      });
+    }
+  }
+
+  public async acceptInvitation(
+    rawToken: string,
+    fullNameOverride?: string
+  ): Promise<PortalAuthTokens> {
+    const tokenHash = hashToken(rawToken.trim());
+    const invRows = await this.sql.query(
+      `UPDATE client_portal.invitations
+       SET status = 'accepted', used_at = NOW()
+       WHERE token_hash = $1
+         AND status = 'pending'
+         AND used_at IS NULL
+         AND expires_at > NOW()
+       RETURNING id, company_id, email, full_name, role`,
+      [tokenHash]
+    );
+    const inv = invRows[0];
+    if (!inv) {
+      throw new Error('Invitation is invalid, expired, revoked, or already used.');
+    }
+
+    const email = String(inv.email).toLowerCase();
+    const companyId = Number(inv.company_id);
+    const role = String(inv.role) as PortalRole;
+    const displayName = (fullNameOverride || String(inv.full_name || '')).trim();
+
+    const userRows = await this.sql.query(
+      `INSERT INTO client_portal.users (email, full_name, is_active, last_login_at)
+       VALUES ($1, $2, TRUE, NOW())
+       ON CONFLICT (email) DO UPDATE
+         SET full_name = CASE WHEN EXCLUDED.full_name != '' THEN EXCLUDED.full_name ELSE client_portal.users.full_name END,
+             is_active = TRUE,
+             last_login_at = NOW(),
+             updated_at = NOW()
+       RETURNING id, email, full_name, session_version`,
+      [email, displayName]
+    );
+    const user = userRows[0];
+    const userId = Number(user.id);
+
+    await this.sql.query(
+      `INSERT INTO client_portal.memberships (user_id, company_id, role, status)
+       VALUES ($1, $2, $3, 'active')
+       ON CONFLICT (user_id, company_id) DO UPDATE
+         SET role = EXCLUDED.role,
+             status = 'active',
+             updated_at = NOW()`,
+      [userId, companyId, role]
+    );
+
+    await PortalAuditService.record(this.sql, {
+      companyId,
+      actorType: 'portal_user',
+      actorId: userId,
+      actorEmail: email,
+      entityType: 'invitation',
+      entityId: Number(inv.id),
+      action: 'accept',
+      summary: { role },
+    });
+
+    return this.issueTokensForUser(userId, companyId);
+  }
+
+  public async requestMagicLink(rawEmail: string): Promise<{
+    sent: boolean;
+    rawToken?: string;
+    companyId?: number;
+    email?: string;
+  }> {
+    const email = rawEmail.trim().toLowerCase();
+    const rows = await this.sql.query(
+      `SELECT u.id AS user_id, m.company_id
+       FROM client_portal.users u
+       INNER JOIN client_portal.memberships m ON m.user_id = u.id
+       WHERE u.email = $1 AND u.is_active = TRUE AND m.status = 'active'
+       ORDER BY m.id ASC
+       LIMIT 1`,
+      [email]
+    );
+    if (!rows[0]) {
+      return { sent: false };
+    }
+
+    const userId = Number(rows[0].user_id);
+    const companyId = Number(rows[0].company_id);
+    const rawToken = generateOpaqueToken(32);
+    const tokenHash = hashToken(rawToken);
+    const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
+
+    await this.sql.query(
+      `INSERT INTO client_portal.magic_links (user_id, company_id, token_hash, expires_at)
+       VALUES ($1, $2, $3, $4::timestamptz)`,
+      [userId, companyId, tokenHash, expiresAt]
+    );
+
+    return { sent: true, rawToken, companyId, email };
+  }
+
+  public async verifyMagicLink(rawToken: string): Promise<PortalAuthTokens> {
+    const tokenHash = hashToken(rawToken.trim());
+    const rows = await this.sql.query(
+      `UPDATE client_portal.magic_links
+       SET used_at = NOW()
+       WHERE token_hash = $1 AND used_at IS NULL AND expires_at > NOW()
+       RETURNING user_id, company_id`,
+      [tokenHash]
+    );
+    if (!rows[0]) {
+      throw new Error('Magic link is invalid or expired.');
+    }
+
+    const userId = Number(rows[0].user_id);
+    const companyId = Number(rows[0].company_id);
+
+    await this.sql.query(
+      `UPDATE client_portal.users SET last_login_at = NOW(), updated_at = NOW() WHERE id = $1`,
+      [userId]
+    );
+
+    await PortalAuditService.record(this.sql, {
+      companyId,
+      actorType: 'portal_user',
+      actorId: userId,
+      entityType: 'session',
+      entityId: userId,
+      action: 'login_magic_link',
+    });
+
+    return this.issueTokensForUser(userId, companyId);
+  }
+
+  public async rotateRefreshToken(rawRefreshToken: string): Promise<PortalAuthTokens> {
+    const tokenHash = hashToken(rawRefreshToken.trim());
+    const rows = await this.sql.query(
+      `SELECT id, user_id, company_id, family_id, expires_at, revoked_at, replaced_by_hash
+       FROM client_portal.refresh_tokens
+       WHERE token_hash = $1
+       LIMIT 1`,
+      [tokenHash]
+    );
+    const row = rows[0];
+    if (!row) {
+      throw new Error('Refresh token invalid.');
+    }
+    if (row.revoked_at || row.replaced_by_hash) {
+      await this.sql.query(
+        `UPDATE client_portal.refresh_tokens SET revoked_at = NOW() WHERE family_id = $1 AND revoked_at IS NULL`,
+        [String(row.family_id)]
+      );
+      throw new Error('Refresh token reuse detected. Session family revoked.');
+    }
+    if (new Date(String(row.expires_at)).getTime() <= Date.now()) {
+      throw new Error('Refresh token expired.');
+    }
+
+    const userId = Number(row.user_id);
+    const companyId = Number(row.company_id);
+    const tokens = await this.issueTokensForUser(userId, companyId, String(row.family_id));
+    await this.sql.query(
+      `UPDATE client_portal.refresh_tokens
+       SET revoked_at = NOW(), replaced_by_hash = $2
+       WHERE id = $1`,
+      [Number(row.id), hashToken(tokens.refreshToken)]
+    );
+    return tokens;
+  }
+
+  public async logout(userId: number, companyId: number, rawRefreshToken?: string): Promise<void> {
+    if (rawRefreshToken) {
+      const tokenHash = hashToken(rawRefreshToken);
+      const fam = await this.sql.query(
+        `SELECT family_id FROM client_portal.refresh_tokens WHERE token_hash = $1 LIMIT 1`,
+        [tokenHash]
+      );
+      if (fam[0]) {
+        await this.sql.query(
+          `UPDATE client_portal.refresh_tokens SET revoked_at = NOW() WHERE family_id = $1 AND revoked_at IS NULL`,
+          [String(fam[0].family_id)]
+        );
+      }
+    }
+    await this.sql.query(
+      `UPDATE client_portal.users SET session_version = session_version + 1, updated_at = NOW() WHERE id = $1`,
+      [userId]
+    );
+    await PortalAuditService.record(this.sql, {
+      companyId,
+      actorType: 'portal_user',
+      actorId: userId,
+      entityType: 'session',
+      entityId: userId,
+      action: 'logout',
+    });
+  }
+
+  public async setMembershipStatus(
+    membershipId: number,
+    status: 'active' | 'suspended' | 'revoked',
+    actor: { id: number; email: string }
+  ): Promise<void> {
+    const rows = await this.sql.query(
+      `UPDATE client_portal.memberships
+       SET status = $2, updated_at = NOW()
+       WHERE id = $1
+       RETURNING user_id, company_id`,
+      [membershipId, status]
+    );
+    if (rows[0]) {
+      const userId = Number(rows[0].user_id);
+      const companyId = Number(rows[0].company_id);
+      if (status !== 'active') {
+        await this.sql.query(
+          `UPDATE client_portal.users SET session_version = session_version + 1, updated_at = NOW() WHERE id = $1`,
+          [userId]
+        );
+        await this.sql.query(
+          `UPDATE client_portal.refresh_tokens SET revoked_at = NOW() WHERE user_id = $1 AND company_id = $2 AND revoked_at IS NULL`,
+          [userId, companyId]
+        );
+      }
+      await PortalAuditService.record(this.sql, {
+        companyId,
+        actorType: 'console_user',
+        actorId: actor.id,
+        actorEmail: actor.email,
+        entityType: 'membership',
+        entityId: membershipId,
+        action: `status_${status}`,
+      });
+    }
+  }
+
+  public async listCompanyAccessForConsole(companyId: number): Promise<{
+    members: Array<{
+      id: number;
+      userId: number;
+      email: string;
+      fullName: string;
+      role: PortalRole;
+      status: string;
+      lastLoginAt: string | null;
+    }>;
+    invitations: Array<{
+      id: number;
+      email: string;
+      fullName: string;
+      role: PortalRole;
+      status: string;
+      expiresAt: string;
+    }>;
+  }> {
+    const [mRows, iRows] = await Promise.all([
+      this.sql.query(
+        `SELECT m.id, m.user_id, u.email, u.full_name, m.role, m.status, u.last_login_at
+         FROM client_portal.memberships m
+         INNER JOIN client_portal.users u ON u.id = m.user_id
+         WHERE m.company_id = $1
+         ORDER BY m.id DESC`,
+        [companyId]
+      ),
+      this.sql.query(
+        `SELECT id, email, full_name, role, status, expires_at
+         FROM client_portal.invitations
+         WHERE company_id = $1
+         ORDER BY id DESC
+         LIMIT 50`,
+        [companyId]
+      ),
+    ]);
+
+    return {
+      members: mRows.map((r) => ({
+        id: Number(r.id),
+        userId: Number(r.user_id),
+        email: String(r.email),
+        fullName: String(r.full_name || ''),
+        role: String(r.role) as PortalRole,
+        status: String(r.status),
+        lastLoginAt: r.last_login_at ? String(r.last_login_at) : null,
+      })),
+      invitations: iRows.map((r) => ({
+        id: Number(r.id),
+        email: String(r.email),
+        fullName: String(r.full_name || ''),
+        role: String(r.role) as PortalRole,
+        status: String(r.status),
+        expiresAt: String(r.expires_at),
+      })),
+    };
+  }
+
+  public async updateProfile(
+    userId: number,
+    companyId: number,
+    input: { fullName: string; phone?: string; jobTitle?: string }
+  ): Promise<void> {
+    await this.sql.query(
+      `UPDATE client_portal.users
+       SET full_name = $2, phone = $3, job_title = $4, updated_at = NOW()
+       WHERE id = $1`,
+      [userId, input.fullName.trim(), (input.phone || '').trim(), (input.jobTitle || '').trim()]
+    );
+    await PortalAuditService.record(this.sql, {
+      companyId,
+      actorType: 'portal_user',
+      actorId: userId,
+      entityType: 'user_profile',
+      entityId: userId,
+      action: 'update',
+    });
+  }
+
+  private async issueTokensForUser(
+    userId: number,
+    companyId: number,
+    existingFamilyId?: string
+  ): Promise<PortalAuthTokens> {
+    const rows = await this.sql.query(
+      `SELECT u.id, u.email, u.full_name, u.session_version, u.is_active,
+              m.role, m.status AS membership_status, c.trade_name, c.legal_name
+       FROM client_portal.users u
+       INNER JOIN client_portal.memberships m ON m.user_id = u.id
+       INNER JOIN internal_os.companies c ON c.id = m.company_id
+       WHERE u.id = $1 AND m.company_id = $2
+       LIMIT 1`,
+      [userId, companyId]
+    );
+    const row = rows[0];
+    if (!row || !row.is_active || String(row.membership_status) !== 'active') {
+      throw new Error('Membership is suspended or inactive.');
+    }
+
+    const role = String(row.role) as PortalRole;
+    const sv = Number(row.session_version);
+    const accessToken = signPortalAccessJwt({ sub: userId, cid: companyId, role, sv });
+    const refreshToken = generateOpaqueToken(40);
+    const familyId = existingFamilyId || crypto.randomUUID();
+    const refreshExpiresAt = new Date(Date.now() + PORTAL_REFRESH_TTL_SECONDS * 1000).toISOString();
+
+    await this.sql.query(
+      `INSERT INTO client_portal.refresh_tokens (user_id, company_id, family_id, token_hash, expires_at)
+       VALUES ($1, $2, $3, $4, $5::timestamptz)`,
+      [userId, companyId, familyId, hashToken(refreshToken), refreshExpiresAt]
+    );
+
+    return {
+      accessToken,
+      refreshToken,
+      user: {
+        id: userId,
+        email: String(row.email),
+        fullName: String(row.full_name || ''),
+        companyId,
+        companyName: String(row.trade_name || row.legal_name || ''),
+        role,
+      },
+    };
+  }
+}

@@ -140,6 +140,12 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
               <span>{t('admin.nav.observatory')}</span>
             </NavLink>
             {basePath === '' && (
+              <NavLink to="/portal" style={linkStyle}>
+                <ShieldCheck size={17} />
+                <span>Portal do Cliente</span>
+              </NavLink>
+            )}
+            {basePath === '' && (
               <NavLink to="/settings" style={linkStyle}>
                 <Settings size={17} />
                 <span>Configurações</span>

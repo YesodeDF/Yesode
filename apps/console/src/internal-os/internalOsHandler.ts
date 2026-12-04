@@ -12,6 +12,7 @@ import { ProjectsRepository, type ProjectStatus, type TaskStatus } from '../proj
 import { MeetingsRepository } from '../meetings/MeetingsRepository.ts';
 import { FinanceRepository } from '../finance/FinanceRepository.ts';
 import { OverviewRepository } from '../overview/OverviewRepository.ts';
+import { PortalBridgeService } from './PortalBridgeService.ts';
 import { createNeonSqlRunner, type InternalSqlRunner } from './InternalOsDb.ts';
 import { ensureInternalOsSchema } from './InternalOsSchemaBootstrap.ts';
 
@@ -500,6 +501,86 @@ export async function handleInternalOsRequest(
     if (action === 'audit-logs' && req.method === 'GET') {
       await AuthorizationGuard.requireRole(sql, actor.id, 'admin');
       return res.status(200).json({ items: await AuditLogService.listRecent(sql, 100) });
+    }
+
+    const portalBridge = new PortalBridgeService(sql);
+    if (action === 'portal-access' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      const companyId = Number(req.query.companyId);
+      if (!Number.isFinite(companyId)) return res.status(400).json({ error: 'Invalid companyId.' });
+      return res.status(200).json({ ok: true, ...(await portalBridge.listCompanyPortalAccess(companyId)) });
+    }
+    if (action === 'portal-invite' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'admin');
+      const created = await portalBridge.createInvitation(
+        {
+          companyId: Number(body.companyId),
+          email: String(body.email || ''),
+          fullName: body.fullName ? String(body.fullName) : undefined,
+          role: String(body.role || 'client_member'),
+        },
+        actor
+      );
+      return res.status(201).json({ ok: true, ...created });
+    }
+    if (action === 'portal-membership-status' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'admin');
+      await portalBridge.setMembershipStatus(
+        Number(body.membershipId),
+        String(body.status) as 'active' | 'suspended' | 'revoked',
+        actor
+      );
+      return res.status(200).json({ ok: true });
+    }
+    if (action === 'portal-project-access' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      await portalBridge.upsertProjectAccess(
+        {
+          projectId: Number(body.projectId),
+          isEnabled: Boolean(body.isEnabled),
+          publicName: body.publicName ? String(body.publicName) : undefined,
+          publicSummary: body.publicSummary ? String(body.publicSummary) : undefined,
+          externalStatus: body.externalStatus ? String(body.externalStatus) : undefined,
+          nextSteps: body.nextSteps ? String(body.nextSteps) : undefined,
+        },
+        actor
+      );
+      return res.status(200).json({ ok: true });
+    }
+    if (action === 'portal-project-update' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      const created = await portalBridge.publishProjectUpdate(
+        {
+          projectId: Number(body.projectId),
+          title: String(body.title || ''),
+          body: String(body.body || ''),
+          nextSteps: body.nextSteps ? String(body.nextSteps) : undefined,
+        },
+        actor
+      );
+      return res.status(201).json({ ok: true, ...created });
+    }
+    if (action === 'portal-requests' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      return res.status(200).json({ ok: true, items: await portalBridge.listClientRequestsQueue() });
+    }
+    if (action === 'portal-request-reply' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      await portalBridge.replyClientRequest(
+        {
+          requestId: Number(body.requestId),
+          body: String(body.body || ''),
+          visibility: String(body.visibility || 'external') as 'external' | 'internal',
+          externalStatus: body.externalStatus ? String(body.externalStatus) : undefined,
+        },
+        actor
+      );
+      return res.status(201).json({ ok: true });
+    }
+    if (action === 'portal-request-task' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      const converted = await portalBridge.convertRequestToTask(Number(body.requestId), actor);
+      return res.status(201).json({ ok: true, ...converted });
     }
 
     return res.status(400).json({ error: 'Unknown Internal OS action.' });

@@ -22139,6 +22139,7 @@ var SERVICE_SLUGS = [
   "yesode",
   "yesode-labs",
   "yesode-console",
+  "yesode-portal",
   "moven",
   "see-you",
   "wedding-web",
@@ -22218,9 +22219,9 @@ var MIGRATION_005_YESODE_CONSOLE_STATEMENTS = [
   `INSERT INTO public.observatory_services (
     slug, display_name, base_url, health_url, has_remote_db, has_cloud_storage, is_enabled
   )
-  VALUES (
-    'yesode-console', 'Yesode Console', 'https://console.yesode.com', 'https://console.yesode.com/api/health', FALSE, FALSE, FALSE
-  )
+  VALUES
+    ('yesode-console', 'Yesode Console', 'https://console.yesode.com', 'https://console.yesode.com/api/health', FALSE, FALSE, FALSE),
+    ('yesode-portal', 'Yesode Portal', 'https://portal.yesode.com', 'https://portal.yesode.com/api/health', TRUE, TRUE, FALSE)
   ON CONFLICT (slug) DO NOTHING`
 ];
 var OBSERVATORY_DDL_STATEMENTS = [
@@ -31362,6 +31363,335 @@ var OverviewRepository = class {
   }
 };
 
+// src/internal-os/PortalBridgeService.ts
+import crypto11 from "node:crypto";
+function hashToken(raw) {
+  return crypto11.createHash("sha256").update(raw).digest("hex");
+}
+var PortalBridgeService = class {
+  constructor(sql) {
+    this.sql = sql;
+  }
+  sql;
+  async ensurePortalTables() {
+    await this.sql.query(`CREATE SCHEMA IF NOT EXISTS client_portal`);
+    await this.sql.query(`
+      CREATE TABLE IF NOT EXISTS client_portal.users (
+        id BIGSERIAL PRIMARY KEY,
+        email TEXT NOT NULL UNIQUE,
+        full_name TEXT NOT NULL DEFAULT '',
+        phone TEXT NOT NULL DEFAULT '',
+        job_title TEXT NOT NULL DEFAULT '',
+        session_version INTEGER NOT NULL DEFAULT 1,
+        is_active BOOLEAN NOT NULL DEFAULT TRUE,
+        last_login_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await this.sql.query(`
+      CREATE TABLE IF NOT EXISTS client_portal.memberships (
+        id BIGSERIAL PRIMARY KEY,
+        user_id BIGINT NOT NULL REFERENCES client_portal.users(id) ON DELETE CASCADE,
+        company_id BIGINT NOT NULL REFERENCES internal_os.companies(id) ON DELETE CASCADE,
+        role TEXT NOT NULL CHECK (role IN ('client_owner', 'client_member', 'client_viewer')),
+        status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'revoked')),
+        invited_by_user_id INTEGER,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE (user_id, company_id)
+      )
+    `);
+    await this.sql.query(`
+      CREATE TABLE IF NOT EXISTS client_portal.invitations (
+        id BIGSERIAL PRIMARY KEY,
+        company_id BIGINT NOT NULL REFERENCES internal_os.companies(id) ON DELETE CASCADE,
+        email TEXT NOT NULL,
+        full_name TEXT NOT NULL DEFAULT '',
+        role TEXT NOT NULL CHECK (role IN ('client_owner', 'client_member', 'client_viewer')),
+        project_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+        token_hash TEXT NOT NULL UNIQUE,
+        status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'revoked', 'expired')),
+        invited_by_user_id INTEGER,
+        invited_by_email TEXT,
+        expires_at TIMESTAMPTZ NOT NULL,
+        used_at TIMESTAMPTZ,
+        revoked_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await this.sql.query(`
+      CREATE TABLE IF NOT EXISTS client_portal.project_access (
+        id BIGSERIAL PRIMARY KEY,
+        company_id BIGINT NOT NULL REFERENCES internal_os.companies(id) ON DELETE CASCADE,
+        project_id BIGINT NOT NULL REFERENCES internal_os.projects(id) ON DELETE CASCADE,
+        is_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+        public_name TEXT NOT NULL DEFAULT '',
+        public_summary TEXT NOT NULL DEFAULT '',
+        external_status TEXT NOT NULL DEFAULT 'in_progress',
+        next_steps TEXT NOT NULL DEFAULT '',
+        updated_by_email TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE (project_id)
+      )
+    `);
+    await this.sql.query(`
+      CREATE TABLE IF NOT EXISTS client_portal.project_updates (
+        id BIGSERIAL PRIMARY KEY,
+        company_id BIGINT NOT NULL REFERENCES internal_os.companies(id) ON DELETE CASCADE,
+        project_id BIGINT NOT NULL REFERENCES internal_os.projects(id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        next_steps TEXT NOT NULL DEFAULT '',
+        publish_status TEXT NOT NULL DEFAULT 'draft',
+        author_email TEXT,
+        approved_by_email TEXT,
+        approved_at TIMESTAMPTZ,
+        published_by_email TEXT,
+        published_at TIMESTAMPTZ,
+        withdrawn_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await this.sql.query(`
+      CREATE TABLE IF NOT EXISTS client_portal.requests (
+        id BIGSERIAL PRIMARY KEY,
+        company_id BIGINT NOT NULL REFERENCES internal_os.companies(id) ON DELETE CASCADE,
+        project_id BIGINT REFERENCES internal_os.projects(id) ON DELETE SET NULL,
+        created_by_user_id BIGINT,
+        created_by_email TEXT NOT NULL,
+        category TEXT NOT NULL,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL,
+        external_status TEXT NOT NULL DEFAULT 'received',
+        internal_priority TEXT NOT NULL DEFAULT 'medium',
+        assigned_to_user_id INTEGER,
+        linked_task_id BIGINT REFERENCES internal_os.tasks(id) ON DELETE SET NULL,
+        idempotency_key TEXT UNIQUE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await this.sql.query(`
+      CREATE TABLE IF NOT EXISTS client_portal.request_messages (
+        id BIGSERIAL PRIMARY KEY,
+        request_id BIGINT NOT NULL REFERENCES client_portal.requests(id) ON DELETE CASCADE,
+        company_id BIGINT NOT NULL REFERENCES internal_os.companies(id) ON DELETE CASCADE,
+        author_type TEXT NOT NULL,
+        author_email TEXT NOT NULL,
+        visibility TEXT NOT NULL DEFAULT 'external',
+        body TEXT NOT NULL,
+        idempotency_key TEXT UNIQUE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await this.sql.query(`
+      ALTER TABLE internal_os.meetings
+        ADD COLUMN IF NOT EXISTS is_client_visible BOOLEAN NOT NULL DEFAULT FALSE,
+        ADD COLUMN IF NOT EXISTS client_summary TEXT NOT NULL DEFAULT ''
+    `);
+    await this.sql.query(`
+      ALTER TABLE internal_os.receivables
+        ADD COLUMN IF NOT EXISTS is_client_visible BOOLEAN NOT NULL DEFAULT FALSE,
+        ADD COLUMN IF NOT EXISTS client_notes TEXT NOT NULL DEFAULT ''
+    `);
+  }
+  async listCompanyPortalAccess(companyId) {
+    await this.ensurePortalTables();
+    const [members, invitations] = await Promise.all([
+      this.sql.query(
+        `SELECT m.id, u.email, u.full_name, m.role, m.status, u.last_login_at
+         FROM client_portal.memberships m
+         INNER JOIN client_portal.users u ON u.id = m.user_id
+         WHERE m.company_id = $1
+         ORDER BY m.id DESC`,
+        [companyId]
+      ),
+      this.sql.query(
+        `SELECT id, email, full_name, role, status, expires_at
+         FROM client_portal.invitations
+         WHERE company_id = $1
+         ORDER BY id DESC LIMIT 30`,
+        [companyId]
+      )
+    ]);
+    return { members, invitations };
+  }
+  async createInvitation(input, actor) {
+    await this.ensurePortalTables();
+    const rawToken = crypto11.randomBytes(32).toString("base64url");
+    const expiresAt = new Date(Date.now() + 72 * 36e5).toISOString();
+    const rows = await this.sql.query(
+      `INSERT INTO client_portal.invitations (
+         company_id, email, full_name, role, token_hash, status, invited_by_user_id, invited_by_email, expires_at
+       ) VALUES ($1, $2, $3, $4, $5, 'pending', $6, $7, $8::timestamptz)
+       RETURNING id, expires_at`,
+      [
+        input.companyId,
+        input.email.trim().toLowerCase(),
+        (input.fullName || "").trim(),
+        input.role || "client_member",
+        hashToken(rawToken),
+        actor.id,
+        actor.email,
+        expiresAt
+      ]
+    );
+    await AuditLogService.record(this.sql, {
+      actorUserId: actor.id,
+      actorEmail: actor.email,
+      entityType: "portal_invitation",
+      entityId: Number(rows[0].id),
+      action: "create",
+      summary: { companyId: input.companyId, email: input.email }
+    });
+    const portalUrl = process.env.PORTAL_PUBLIC_URL?.trim() || "https://portal.yesode.com";
+    return {
+      invitationId: Number(rows[0].id),
+      inviteUrl: `${portalUrl}/invite/${rawToken}`,
+      expiresAt
+    };
+  }
+  async setMembershipStatus(membershipId, status, actor) {
+    await this.ensurePortalTables();
+    const rows = await this.sql.query(
+      `UPDATE client_portal.memberships SET status = $2, updated_at = NOW() WHERE id = $1 RETURNING user_id`,
+      [membershipId, status]
+    );
+    if (rows[0] && status !== "active") {
+      await this.sql.query(
+        `UPDATE client_portal.users SET session_version = session_version + 1 WHERE id = $1`,
+        [Number(rows[0].user_id)]
+      );
+    }
+    await AuditLogService.record(this.sql, {
+      actorUserId: actor.id,
+      actorEmail: actor.email,
+      entityType: "portal_membership",
+      entityId: membershipId,
+      action: `status_${status}`
+    });
+  }
+  async upsertProjectAccess(input, actor) {
+    await this.ensurePortalTables();
+    const proj = await this.sql.query(
+      `SELECT company_id, name FROM internal_os.projects WHERE id = $1 LIMIT 1`,
+      [input.projectId]
+    );
+    if (!proj[0]) throw new Error("Project not found.");
+    const companyId = Number(proj[0].company_id);
+    await this.sql.query(
+      `INSERT INTO client_portal.project_access (
+         company_id, project_id, is_enabled, public_name, public_summary, external_status, next_steps, updated_by_email
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       ON CONFLICT (project_id) DO UPDATE
+         SET is_enabled = EXCLUDED.is_enabled,
+             public_name = EXCLUDED.public_name,
+             public_summary = EXCLUDED.public_summary,
+             external_status = EXCLUDED.external_status,
+             next_steps = EXCLUDED.next_steps,
+             updated_by_email = EXCLUDED.updated_by_email,
+             updated_at = NOW()`,
+      [
+        companyId,
+        input.projectId,
+        input.isEnabled,
+        (input.publicName ?? String(proj[0].name)).trim(),
+        (input.publicSummary ?? "").trim(),
+        input.externalStatus || "in_progress",
+        (input.nextSteps ?? "").trim(),
+        actor.email
+      ]
+    );
+  }
+  async publishProjectUpdate(input, actor) {
+    await this.ensurePortalTables();
+    const proj = await this.sql.query(
+      `SELECT company_id FROM internal_os.projects WHERE id = $1 LIMIT 1`,
+      [input.projectId]
+    );
+    if (!proj[0]) throw new Error("Project not found.");
+    const rows = await this.sql.query(
+      `INSERT INTO client_portal.project_updates (
+         company_id, project_id, title, body, next_steps, publish_status,
+         author_email, approved_by_email, approved_at, published_by_email, published_at
+       ) VALUES ($1, $2, $3, $4, $5, 'published', $6, $6, NOW(), $6, NOW())
+       RETURNING id`,
+      [
+        Number(proj[0].company_id),
+        input.projectId,
+        input.title.trim(),
+        input.body.trim(),
+        (input.nextSteps || "").trim(),
+        actor.email
+      ]
+    );
+    return { id: Number(rows[0].id) };
+  }
+  async listClientRequestsQueue() {
+    await this.ensurePortalTables();
+    return this.sql.query(
+      `SELECT r.id, r.company_id, c.trade_name, c.legal_name, r.project_id,
+              r.category, r.title, r.external_status, r.internal_priority,
+              r.linked_task_id, r.created_by_email, r.updated_at
+       FROM client_portal.requests r
+       INNER JOIN internal_os.companies c ON c.id = r.company_id
+       ORDER BY r.updated_at DESC, r.id DESC
+       LIMIT 100`
+    );
+  }
+  async replyClientRequest(input, actor) {
+    await this.ensurePortalTables();
+    const rRows = await this.sql.query(
+      `SELECT company_id FROM client_portal.requests WHERE id = $1 LIMIT 1`,
+      [input.requestId]
+    );
+    if (!rRows[0]) throw new Error("Request not found.");
+    await this.sql.query(
+      `INSERT INTO client_portal.request_messages (
+         request_id, company_id, author_type, author_email, visibility, body
+       ) VALUES ($1, $2, 'team', $3, $4, $5)`,
+      [input.requestId, Number(rRows[0].company_id), actor.email, input.visibility, input.body.trim()]
+    );
+    if (input.externalStatus) {
+      await this.sql.query(
+        `UPDATE client_portal.requests SET external_status = $2, updated_at = NOW() WHERE id = $1`,
+        [input.requestId, input.externalStatus]
+      );
+    }
+  }
+  async convertRequestToTask(requestId, actor) {
+    await this.ensurePortalTables();
+    const rRows = await this.sql.query(
+      `SELECT id, project_id, title, description, internal_priority, linked_task_id
+       FROM client_portal.requests WHERE id = $1 LIMIT 1`,
+      [requestId]
+    );
+    if (!rRows[0]) throw new Error("Request not found.");
+    const req = rRows[0];
+    if (req.linked_task_id != null) return { taskId: Number(req.linked_task_id) };
+    const tRows = await this.sql.query(
+      `INSERT INTO internal_os.tasks (project_id, title, description, priority, status, created_by)
+       VALUES ($1, $2, $3, $4, 'todo', $5) RETURNING id`,
+      [
+        req.project_id ?? null,
+        `[Portal #${requestId}] ${String(req.title)}`,
+        String(req.description),
+        String(req.internal_priority || "medium"),
+        actor.id
+      ]
+    );
+    const taskId = Number(tRows[0].id);
+    await this.sql.query(
+      `UPDATE client_portal.requests SET linked_task_id = $2, external_status = 'in_progress', updated_at = NOW() WHERE id = $1`,
+      [requestId, taskId]
+    );
+    return { taskId };
+  }
+};
+
 // src/internal-os/InternalOsSchemaBootstrap.ts
 var internalSchemaVerified = false;
 var inFlightInternalSchema = null;
@@ -32194,6 +32524,85 @@ async function handleInternalOsRequest(req, res, injectedSql, injectedActor) {
     if (action === "audit-logs" && req.method === "GET") {
       await AuthorizationGuard.requireRole(sql, actor.id, "admin");
       return res.status(200).json({ items: await AuditLogService.listRecent(sql, 100) });
+    }
+    const portalBridge = new PortalBridgeService(sql);
+    if (action === "portal-access" && req.method === "GET") {
+      await AuthorizationGuard.requireRole(sql, actor.id, "member");
+      const companyId = Number(req.query.companyId);
+      if (!Number.isFinite(companyId)) return res.status(400).json({ error: "Invalid companyId." });
+      return res.status(200).json({ ok: true, ...await portalBridge.listCompanyPortalAccess(companyId) });
+    }
+    if (action === "portal-invite" && req.method === "POST") {
+      await AuthorizationGuard.requireRole(sql, actor.id, "admin");
+      const created = await portalBridge.createInvitation(
+        {
+          companyId: Number(body.companyId),
+          email: String(body.email || ""),
+          fullName: body.fullName ? String(body.fullName) : void 0,
+          role: String(body.role || "client_member")
+        },
+        actor
+      );
+      return res.status(201).json({ ok: true, ...created });
+    }
+    if (action === "portal-membership-status" && req.method === "POST") {
+      await AuthorizationGuard.requireRole(sql, actor.id, "admin");
+      await portalBridge.setMembershipStatus(
+        Number(body.membershipId),
+        String(body.status),
+        actor
+      );
+      return res.status(200).json({ ok: true });
+    }
+    if (action === "portal-project-access" && req.method === "POST") {
+      await AuthorizationGuard.requireRole(sql, actor.id, "member");
+      await portalBridge.upsertProjectAccess(
+        {
+          projectId: Number(body.projectId),
+          isEnabled: Boolean(body.isEnabled),
+          publicName: body.publicName ? String(body.publicName) : void 0,
+          publicSummary: body.publicSummary ? String(body.publicSummary) : void 0,
+          externalStatus: body.externalStatus ? String(body.externalStatus) : void 0,
+          nextSteps: body.nextSteps ? String(body.nextSteps) : void 0
+        },
+        actor
+      );
+      return res.status(200).json({ ok: true });
+    }
+    if (action === "portal-project-update" && req.method === "POST") {
+      await AuthorizationGuard.requireRole(sql, actor.id, "member");
+      const created = await portalBridge.publishProjectUpdate(
+        {
+          projectId: Number(body.projectId),
+          title: String(body.title || ""),
+          body: String(body.body || ""),
+          nextSteps: body.nextSteps ? String(body.nextSteps) : void 0
+        },
+        actor
+      );
+      return res.status(201).json({ ok: true, ...created });
+    }
+    if (action === "portal-requests" && req.method === "GET") {
+      await AuthorizationGuard.requireRole(sql, actor.id, "member");
+      return res.status(200).json({ ok: true, items: await portalBridge.listClientRequestsQueue() });
+    }
+    if (action === "portal-request-reply" && req.method === "POST") {
+      await AuthorizationGuard.requireRole(sql, actor.id, "member");
+      await portalBridge.replyClientRequest(
+        {
+          requestId: Number(body.requestId),
+          body: String(body.body || ""),
+          visibility: String(body.visibility || "external"),
+          externalStatus: body.externalStatus ? String(body.externalStatus) : void 0
+        },
+        actor
+      );
+      return res.status(201).json({ ok: true });
+    }
+    if (action === "portal-request-task" && req.method === "POST") {
+      await AuthorizationGuard.requireRole(sql, actor.id, "member");
+      const converted = await portalBridge.convertRequestToTask(Number(body.requestId), actor);
+      return res.status(201).json({ ok: true, ...converted });
     }
     return res.status(400).json({ error: "Unknown Internal OS action." });
   } catch (err) {

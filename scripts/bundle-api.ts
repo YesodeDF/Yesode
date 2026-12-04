@@ -8,12 +8,12 @@ interface ApiEntry {
   output: string;
 }
 
-export type BundleTarget = 'site' | 'labs' | 'console' | 'all';
+export type BundleTarget = 'site' | 'labs' | 'console' | 'portal' | 'all';
 
 function resolveTarget(): BundleTarget {
   const arg = process.argv.find((a) => a.startsWith('--target='));
   const val = arg ? arg.split('=')[1] : 'all';
-  if (val === 'site' || val === 'labs' || val === 'console' || val === 'all') {
+  if (val === 'site' || val === 'labs' || val === 'console' || val === 'portal' || val === 'all') {
     return val;
   }
   return 'all';
@@ -39,13 +39,18 @@ export const TARGET_ENTRIES: Record<Exclude<BundleTarget, 'all'>, ApiEntry[]> = 
     { input: 'apps/console/src/internal-os/internalOsHandler.ts', output: 'apps/console/api/internal/os.js' },
     { input: 'apps/console/src/crm/leadIngestHandler.ts', output: 'apps/console/api/crm/ingest-lead.js' },
   ],
+  portal: [
+    { input: 'apps/portal/src/http/healthHandler.ts', output: 'apps/portal/api/health.js' },
+    { input: 'apps/portal/src/http/portalAuthHandler.ts', output: 'apps/portal/api/portal/auth.js' },
+    { input: 'apps/portal/src/http/portalApiHandler.ts', output: 'apps/portal/api/portal/index.js' },
+  ],
 };
 
 async function main(): Promise<void> {
   const target = resolveTarget();
   const entries =
     target === 'all'
-      ? [...TARGET_ENTRIES.site, ...TARGET_ENTRIES.labs, ...TARGET_ENTRIES.console]
+      ? [...TARGET_ENTRIES.site, ...TARGET_ENTRIES.labs, ...TARGET_ENTRIES.console, ...TARGET_ENTRIES.portal]
       : TARGET_ENTRIES[target];
   const rootDir = path.resolve(import.meta.dirname, '..');
 

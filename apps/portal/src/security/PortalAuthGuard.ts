@@ -1,0 +1,204 @@
+import crypto from 'node:crypto';
+import type { PortalSqlRunner } from '../db/PortalDb.ts';
+
+export type PortalRole = 'client_owner' | 'client_member' | 'client_viewer';
+
+export interface PortalSessionContext {
+  userId: number;
+  email: string;
+  fullName: string;
+  companyId: number;
+  companyName: string;
+  role: PortalRole;
+  sessionVersion: number;
+}
+
+export const PORTAL_ACCESS_COOKIE = '__Host-yesode_portal_access';
+export const PORTAL_REFRESH_COOKIE = '__Secure-yesode_portal_refresh';
+export const PORTAL_ACCESS_TTL_SECONDS = 900; // 15 minutes
+export const PORTAL_REFRESH_TTL_SECONDS = 604800; // 7 days
+
+export function resolvePortalSessionSecret(): string {
+  const configured = process.env.PORTAL_SESSION_SECRET?.trim();
+  if (configured && configured.length >= 16) return configured;
+  if (process.env.VERCEL_ENV === 'production' || process.env.NODE_ENV === 'production') {
+    throw new Error('PORTAL_SESSION_SECRET must be configured in production.');
+  }
+  return 'yesode-portal-dev-only-session-secret-change-me';
+}
+
+export function hashToken(rawToken: string): string {
+  return crypto.createHash('sha256').update(rawToken).digest('hex');
+}
+
+export function generateOpaqueToken(bytes = 32): string {
+  return crypto.randomBytes(bytes).toString('base64url');
+}
+
+function base64UrlEncode(input: string | Buffer): string {
+  return Buffer.from(input).toString('base64url');
+}
+
+function base64UrlDecode(input: string): string {
+  return Buffer.from(input, 'base64url').toString('utf8');
+}
+
+export interface PortalJwtPayload {
+  sub: number;
+  cid: number;
+  role: PortalRole;
+  sv: number;
+  iss: 'yesode-portal';
+  aud: 'portal.yesode.com';
+  iat: number;
+  exp: number;
+}
+
+export function signPortalAccessJwt(
+  payload: Omit<PortalJwtPayload, 'iss' | 'aud' | 'iat' | 'exp'>,
+  secret = resolvePortalSessionSecret()
+): string {
+  const now = Math.floor(Date.now() / 1000);
+  const fullPayload: PortalJwtPayload = {
+    ...payload,
+    iss: 'yesode-portal',
+    aud: 'portal.yesode.com',
+    iat: now,
+    exp: now + PORTAL_ACCESS_TTL_SECONDS,
+  };
+  const header = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const body = base64UrlEncode(JSON.stringify(fullPayload));
+  const sig = crypto
+    .createHmac('sha256', secret)
+    .update(`${header}.${body}`)
+    .digest('base64url');
+  return `${header}.${body}.${sig}`;
+}
+
+export function verifyPortalAccessJwt(
+  token: string,
+  secret = resolvePortalSessionSecret()
+): PortalJwtPayload | null {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const [header, body, sig] = parts;
+    const expectedSig = crypto
+      .createHmac('sha256', secret)
+      .update(`${header}.${body}`)
+      .digest('base64url');
+    const sigBuf = Buffer.from(sig);
+    const expBuf = Buffer.from(expectedSig);
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      return null;
+    }
+    const decoded = JSON.parse(base64UrlDecode(body)) as PortalJwtPayload;
+    if (
+      decoded.iss !== 'yesode-portal' ||
+      decoded.aud !== 'portal.yesode.com' ||
+      typeof decoded.sub !== 'number' ||
+      typeof decoded.cid !== 'number' ||
+      typeof decoded.sv !== 'number' ||
+      decoded.exp < Math.floor(Date.now() / 1000)
+    ) {
+      return null;
+    }
+    return decoded;
+  } catch {
+    return null;
+  }
+}
+
+export function parseCookieHeader(cookieHeader: string | undefined): Record<string, string> {
+  if (!cookieHeader) return {};
+  const result: Record<string, string> = {};
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (key) result[key] = decodeURIComponent(val);
+  }
+  return result;
+}
+
+export function buildPortalAuthCookies(accessToken: string, refreshToken: string): string[] {
+  const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
+  const secureFlag = isProd ? '; Secure' : '';
+  return [
+    `${PORTAL_ACCESS_COOKIE}=${encodeURIComponent(accessToken)}; Path=/; HttpOnly${secureFlag}; SameSite=Lax; Max-Age=${PORTAL_ACCESS_TTL_SECONDS}`,
+    `${PORTAL_REFRESH_COOKIE}=${encodeURIComponent(refreshToken)}; Path=/api/portal/auth; HttpOnly${secureFlag}; SameSite=Lax; Max-Age=${PORTAL_REFRESH_TTL_SECONDS}`,
+  ];
+}
+
+export function buildPortalClearCookies(): string[] {
+  const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
+  const secureFlag = isProd ? '; Secure' : '';
+  return [
+    `${PORTAL_ACCESS_COOKIE}=; Path=/; HttpOnly${secureFlag}; SameSite=Lax; Max-Age=0`,
+    `${PORTAL_REFRESH_COOKIE}=; Path=/api/portal/auth; HttpOnly${secureFlag}; SameSite=Lax; Max-Age=0`,
+  ];
+}
+
+export function isPortalCsrfSafe(headers: Record<string, string | string[] | undefined>): boolean {
+  const host = String(headers.host || '').split(':')[0].toLowerCase();
+  const origin = typeof headers.origin === 'string' ? headers.origin : '';
+  const referer = typeof headers.referer === 'string' ? headers.referer : '';
+  const source = origin || referer;
+  if (!source) return true; // non-browser / server-to-server or same-origin without header
+  try {
+    const url = new URL(source);
+    const sourceHost = url.hostname.toLowerCase();
+    if (host && sourceHost === host) return true;
+    return (
+      sourceHost === 'portal.yesode.com' ||
+      sourceHost.endsWith('.vercel.app') ||
+      sourceHost === 'localhost' ||
+      sourceHost === '127.0.0.1'
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function authenticatePortalRequest(
+  sql: PortalSqlRunner,
+  cookieHeader: string | undefined
+): Promise<PortalSessionContext | null> {
+  const cookies = parseCookieHeader(cookieHeader);
+  const rawAccess = cookies[PORTAL_ACCESS_COOKIE];
+  if (!rawAccess) return null;
+  const payload = verifyPortalAccessJwt(rawAccess);
+  if (!payload) return null;
+
+  const rows = await sql.query(
+    `SELECT u.id, u.email, u.full_name, u.session_version, u.is_active,
+            m.company_id, m.role, m.status AS membership_status,
+            c.trade_name, c.legal_name
+     FROM client_portal.users u
+     INNER JOIN client_portal.memberships m ON m.user_id = u.id
+     INNER JOIN internal_os.companies c ON c.id = m.company_id
+     WHERE u.id = $1 AND m.company_id = $2
+     LIMIT 1`,
+    [payload.sub, payload.cid]
+  );
+
+  const row = rows[0];
+  if (!row) return null;
+  if (!row.is_active || String(row.membership_status) !== 'active') return null;
+  if (Number(row.session_version) !== payload.sv) return null;
+
+  return {
+    userId: Number(row.id),
+    email: String(row.email),
+    fullName: String(row.full_name || ''),
+    companyId: Number(row.company_id),
+    companyName: String(row.trade_name || row.legal_name || ''),
+    role: String(row.role) as PortalRole,
+    sessionVersion: Number(row.session_version),
+  };
+}
+
+export function canPortalUserWrite(role: PortalRole): boolean {
+  return role === 'client_owner' || role === 'client_member';
+}

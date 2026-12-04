@@ -1,4 +1,4 @@
-﻿import type {
+import type {
   HealthCheckInsert,
   IncidentKind,
   IncidentRecord,
@@ -226,7 +226,7 @@ export class IncidentPolicy {
           </div>
           <hr style="border:none;border-top:1px solid rgba(255,255,255,0.08);margin:24px 0 14px 0;" />
           <div style="font-size:11px;color:#6B7280;">
-            Yesode Monitor â€¢ alerts@yesode.com â€¢ Zero-Budget Observability Infrastructure
+            Yesode Monitor • alerts@yesode.com • Zero-Budget Observability Infrastructure
           </div>
         </div>
       </div>

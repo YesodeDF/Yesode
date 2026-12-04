@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Activity, Calendar, ExternalLink, LayoutDashboard, LogOut, ShieldCheck } from 'lucide-react';
+import QRCode from 'qrcode';
 import { useAuth } from '@/auth/AuthContext';
 import { adminFetch } from '@/auth/adminFetch';
 
@@ -16,7 +17,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
   const navigate = useNavigate();
   const monitoringPath = `${basePath}/monitoring`;
   const meetingsPath = `${basePath}/meetings`;
-  const [totpSetup, setTotpSetup] = useState<{ secret: string; otpauthUri: string } | null>(null);
+  const [totpSetup, setTotpSetup] = useState<{ secret: string; otpauthUri: string; qrDataUrl: string } | null>(null);
   const [totpCode, setTotpCode] = useState('');
   const [totpFeedback, setTotpFeedback] = useState<string | null>(null);
 
@@ -24,8 +25,17 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
     setTotpFeedback(null);
     const res = await adminFetch('/api/observatory/admin?action=setup-2fa', { method: 'POST' });
     const data = await res.json().catch(() => ({}));
-    if (res.ok && data?.secret) {
-      setTotpSetup({ secret: String(data.secret), otpauthUri: String(data.otpauthUri || '') });
+    if (res.ok && data?.secret && data?.otpauthUri) {
+      const qrDataUrl = await QRCode.toDataURL(String(data.otpauthUri), {
+        width: 184,
+        margin: 2,
+        color: { dark: '#0f172a', light: '#ffffff' },
+      });
+      setTotpSetup({
+        secret: String(data.secret),
+        otpauthUri: String(data.otpauthUri || ''),
+        qrDataUrl,
+      });
     } else {
       setTotpFeedback(data?.error || 'Erro ao iniciar 2FA.');
     }
@@ -187,10 +197,29 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
                   border: '1px solid #334155',
                 }}
               >
-                <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Chave Authenticator:</div>
-                <code style={{ fontSize: '0.72rem', color: '#38bdf8', wordBreak: 'break-all' }}>
-                  {totpSetup.secret}
-                </code>
+                <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>
+                  Escaneie no Authenticator (Google / 1Password / Authy):
+                </div>
+                <img
+                  src={totpSetup.qrDataUrl}
+                  alt="QR Code 2FA"
+                  style={{
+                    width: '168px',
+                    height: '168px',
+                    borderRadius: '8px',
+                    background: '#ffffff',
+                    padding: '4px',
+                    alignSelf: 'center',
+                  }}
+                />
+                <details>
+                  <summary style={{ fontSize: '0.7rem', color: '#94a3b8', cursor: 'pointer' }}>
+                    Ou digite a chave manualmente
+                  </summary>
+                  <code style={{ fontSize: '0.7rem', color: '#38bdf8', wordBreak: 'break-all' }}>
+                    {totpSetup.secret}
+                  </code>
+                </details>
                 <input
                   type="text"
                   inputMode="numeric"
@@ -207,21 +236,42 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
                     fontSize: '0.8rem',
                   }}
                 />
-                <button
-                  type="submit"
-                  style={{
-                    padding: '0.4rem',
-                    borderRadius: '6px',
-                    border: 'none',
-                    background: '#0284c7',
-                    color: '#fff',
-                    fontSize: '0.76rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Confirmar 2FA
-                </button>
+                <div style={{ display: 'flex', gap: '0.4rem' }}>
+                  <button
+                    type="submit"
+                    style={{
+                      flex: 1,
+                      padding: '0.4rem',
+                      borderRadius: '6px',
+                      border: 'none',
+                      background: '#0284c7',
+                      color: '#fff',
+                      fontSize: '0.76rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Confirmar 2FA
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTotpSetup(null);
+                      setTotpCode('');
+                    }}
+                    style={{
+                      padding: '0.4rem 0.6rem',
+                      borderRadius: '6px',
+                      border: '1px solid #334155',
+                      background: 'transparent',
+                      color: '#94a3b8',
+                      fontSize: '0.76rem',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Cancelar
+                  </button>
+                </div>
               </form>
             )}
             {totpFeedback && (

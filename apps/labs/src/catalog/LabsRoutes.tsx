@@ -1,4 +1,4 @@
-﻿import React, { useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { Routes, Route, Navigate, Link, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Activity, ArrowRight, ArrowUpRight, QrCode, Smile, Video } from 'lucide-react';
@@ -27,9 +27,9 @@ const LABS_CARDS: Array<{
       es: 'Generador de QR Code Pix',
     },
     descriptions: {
-      pt: 'Gere QR Codes Pix estÃ¡ticos no padrÃ£o EMV BACEN em segundos, 100% no navegador.',
+      pt: 'Gere QR Codes Pix estáticos no padrão EMV BACEN em segundos, 100% no navegador.',
       en: 'Generate EMV BACEN Pix QR codes in seconds, 100% client-side.',
-      es: 'Genera cÃ³digos QR Pix EMV BACEN en segundos, 100% en el navegador.',
+      es: 'Genera códigos QR Pix EMV BACEN en segundos, 100% en el navegador.',
     },
   },
   {
@@ -41,9 +41,9 @@ const LABS_CARDS: Array<{
       es: 'Descargador de Medios',
     },
     descriptions: {
-      pt: 'Extraia metadados e baixe vÃ­deos ou Ã¡udios pÃºblicos em alta qualidade.',
+      pt: 'Extraia metadados e baixe vídeos ou áudios públicos em alta qualidade.',
       en: 'Inspect metadata and download public video or audio streams.',
-      es: 'Extrae metadatos y descarga videos o audios pÃºblicos en alta calidad.',
+      es: 'Extrae metadatos y descarga videos o audios públicos en alta calidad.',
     },
   },
   {
@@ -57,7 +57,7 @@ const LABS_CARDS: Array<{
     descriptions: {
       pt: 'Converta imagens em figurinhas WebP 512x512 prontas para o WhatsApp.',
       en: 'Convert images into 512x512 WebP stickers ready for WhatsApp.',
-      es: 'Convierte imÃ¡genes en stickers WebP 512x512 listos para WhatsApp.',
+      es: 'Convierte imágenes en stickers WebP 512x512 listos para WhatsApp.',
     },
   },
   {
@@ -69,9 +69,9 @@ const LABS_CARDS: Array<{
       es: 'Observatory Live Demo',
     },
     descriptions: {
-      pt: 'Explore uma simulaÃ§Ã£o interativa de telemetria, latÃªncia p95 e resposta a incidentes.',
+      pt: 'Explore uma simulação interativa de telemetria, latência p95 e resposta a incidentes.',
       en: 'Explore an interactive simulation of telemetry, p95 latency, and incident response.',
-      es: 'Explora una simulaciÃ³n interactiva de telemetrÃ­a, latencia p95 y respuesta a incidentes.',
+      es: 'Explora una simulación interactiva de telemetría, latencia p95 y respuesta a incidentes.',
     },
   },
 ];
@@ -97,19 +97,19 @@ const LabsCatalogPage: React.FC = () => {
 
   const headings: Record<SupportedLang, { title: string; subtitle: string; ctaSite: string }> = {
     pt: {
-      title: 'Yesode Labs â€” Ferramentas PÃºblicas e Demos Interativas',
-      subtitle: 'UtilitÃ¡rios de alta performance e demonstraÃ§Ãµes tÃ©cnicas mantidos pela engenharia da Yesode.',
+      title: 'Yesode Labs — Ferramentas Públicas e Demos Interativas',
+      subtitle: 'Utilitários de alta performance e demonstrações técnicas mantidos pela engenharia da Yesode.',
       ctaSite: 'Conhecer a consultoria Yesode',
     },
     en: {
-      title: 'Yesode Labs â€” Public Tools & Interactive Demos',
+      title: 'Yesode Labs — Public Tools & Interactive Demos',
       subtitle: 'High-performance utilities and technical demonstrations engineered by Yesode.',
       ctaSite: 'Visit Yesode Consulting',
     },
     es: {
-      title: 'Yesode Labs â€” Herramientas PÃºblicas y Demos Interactivas',
-      subtitle: 'Utilidades de alto rendimiento y demostraciones tÃ©cnicas creadas por Yesode.',
-      ctaSite: 'Visitar Yesode ConsultorÃ­a',
+      title: 'Yesode Labs — Herramientas Públicas y Demos Interactivas',
+      subtitle: 'Utilidades de alto rendimiento y demostraciones técnicas creadas por Yesode.',
+      ctaSite: 'Visitar Yesode Consultoría',
     },
   };
 
@@ -210,9 +210,9 @@ const ToolShellPage: React.FC<{ tool: 'pix' | 'media' | 'sticker' }> = ({ tool }
         es: 'Generador de QR Code Pix Gratis | Yesode Labs',
       },
       descriptions: {
-        pt: 'Crie QR Codes Pix estÃ¡ticos compatÃ­veis com todos os bancos brasileiros sem cadastro.',
+        pt: 'Crie QR Codes Pix estáticos compatíveis com todos os bancos brasileiros sem cadastro.',
         en: 'Create EMV-compliant Brazilian Pix QR codes directly in your browser.',
-        es: 'Crea cÃ³digos QR Pix estÃ¡ticos compatibles con bancos brasileÃ±os sin registro.',
+        es: 'Crea códigos QR Pix estáticos compatibles con bancos brasileños sin registro.',
       },
     },
     media: {
@@ -228,9 +228,9 @@ const ToolShellPage: React.FC<{ tool: 'pix' | 'media' | 'sticker' }> = ({ tool }
         es: 'Descargador de Medios Online | Yesode Labs',
       },
       descriptions: {
-        pt: 'Analise e baixe vÃ­deos ou Ã¡udios pÃºblicos em MP4 ou MP3 com rapidez.',
+        pt: 'Analise e baixe vídeos ou áudios públicos em MP4 ou MP3 com rapidez.',
         en: 'Inspect and download public video or audio streams cleanly.',
-        es: 'Analiza y descarga videos o audios pÃºblicos en MP4 o MP3.',
+        es: 'Analiza y descarga videos o audios públicos en MP4 o MP3.',
       },
     },
     sticker: {
@@ -248,7 +248,7 @@ const ToolShellPage: React.FC<{ tool: 'pix' | 'media' | 'sticker' }> = ({ tool }
       descriptions: {
         pt: 'Transforme fotos e PNGs em figurinhas WebP 512x512 direto no navegador.',
         en: 'Convert images into 512x512 WebP WhatsApp stickers in your browser.',
-        es: 'Convierte imÃ¡genes en stickers WebP 512x512 directo en tu navegador.',
+        es: 'Convierte imágenes en stickers WebP 512x512 directo en tu navegador.',
       },
     },
   };
@@ -280,7 +280,7 @@ const ToolShellPage: React.FC<{ tool: 'pix' | 'media' | 'sticker' }> = ({ tool }
             to={`/${lang}`}
             className="text-sm font-medium text-[var(--accent-gold)] hover:underline"
           >
-            â† Yesode Labs
+            ← Yesode Labs
           </Link>
           <h1 className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight">{meta.h1s[lang]}</h1>
         </div>

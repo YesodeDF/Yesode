@@ -1,4 +1,4 @@
-﻿import dotenv from 'dotenv';
+import dotenv from 'dotenv';
 import { SERVICE_SLUGS, type ServiceSlug } from '../apps/console/src/observatory/domain/entities/ObservatoryTypes.ts';
 import { HmacRequestVerifier } from '../apps/console/src/observatory/infrastructure/security/HmacRequestVerifier.ts';
 
@@ -73,7 +73,7 @@ async function probeOne(target: TargetService): Promise<{ ok: boolean }> {
 
 async function main(): Promise<void> {
   const targets = resolveTargets();
-  console.log(`Verificando handshake HMAC de ${SERVICE_SLUGS.length} serviÃ§os...\n`);
+  console.log(`Verificando handshake HMAC de ${SERVICE_SLUGS.length} serviços...\n`);
   const results = await Promise.all(targets.map(probeOne));
 
   const movenSecret = HmacRequestVerifier.getServiceSecret('moven');
@@ -92,7 +92,7 @@ async function main(): Promise<void> {
   }
 
   const okCount = results.filter((r) => r.ok).length;
-  console.log(`\nResumo: ${okCount}/${targets.length} serviÃ§os autenticados com sucesso.`);
+  console.log(`\nResumo: ${okCount}/${targets.length} serviços autenticados com sucesso.`);
   if (okCount < targets.length) {
     process.exitCode = 1;
   }

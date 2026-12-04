@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2 } from 'lucide-react';
@@ -221,7 +221,7 @@ export const InsightsPage: React.FC<{ insightSlug?: InsightSlug }> = ({ insightS
         <header className="ys-strategic-hero">
           <div className="ys-strategic-badge">
             <BookOpen size={14} />
-            <span>{`${t(`${keyPrefix}.category`)} Â· ${t(`${keyPrefix}.readTime`)}`}</span>
+            <span>{`${t(`${keyPrefix}.category`)} · ${t(`${keyPrefix}.readTime`)}`}</span>
           </div>
           <h1 className="ys-strategic-title">{t(`${keyPrefix}.h1`)}</h1>
           <p className="ys-strategic-subtitle">{t(`${keyPrefix}.subtitle`)}</p>

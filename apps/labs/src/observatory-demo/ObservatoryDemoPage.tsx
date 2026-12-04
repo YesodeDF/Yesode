@@ -1,4 +1,4 @@
-﻿import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Activity, AlertTriangle, CheckCircle2, RefreshCw, ShieldCheck, Zap } from 'lucide-react';
 import { HeaderShell } from '@yesode/shared/ui';
@@ -38,24 +38,24 @@ const COPY: Record<SupportedLang, {
   sandboxNotice: string;
 }> = {
   pt: {
-    title: 'Observatory Demo â€” Telemetria e SaÃºde de ServiÃ§os | Yesode Labs',
-    description: 'DemonstraÃ§Ã£o interativa e 100% client-side do Yesode Observatory com mÃ©tricas simuladas, latÃªncia p95 e simulaÃ§Ã£o de incidentes.',
-    badge: 'Sandbox Client-Side (Dados SintÃ©ticos)',
-    heading: 'Yesode Observatory â€” Demo Interativa de Telemetria',
-    subtitle: 'Simulador interativo de saÃºde de serviÃ§os, latÃªncia p95 e resposta a incidentes. Nenhum dado real ou credencial administrativa Ã© acessado.',
-    triggerBtn: 'Simular DegradaÃ§Ã£o',
+    title: 'Observatory Demo — Telemetria e Saúde de Serviços | Yesode Labs',
+    description: 'Demonstração interativa e 100% client-side do Yesode Observatory com métricas simuladas, latência p95 e simulação de incidentes.',
+    badge: 'Sandbox Client-Side (Dados Sintéticos)',
+    heading: 'Yesode Observatory — Demo Interativa de Telemetria',
+    subtitle: 'Simulador interativo de saúde de serviços, latência p95 e resposta a incidentes. Nenhum dado real ou credencial administrativa é acessado.',
+    triggerBtn: 'Simular Degradação',
     resolveBtn: 'Resolver Incidente',
     resetBtn: 'Resetar Demo',
     backLabs: 'Voltar ao Yesode Labs',
     statusOk: 'Operacional',
     statusWarn: 'Degradado',
-    sandboxNotice: 'Modo demonstraÃ§Ã£o isolado: todas as mÃ©tricas e eventos abaixo sÃ£o gerados localmente no navegador.',
+    sandboxNotice: 'Modo demonstração isolado: todas as métricas e eventos abaixo são gerados localmente no navegador.',
   },
   en: {
-    title: 'Observatory Demo â€” Service Health & Telemetry | Yesode Labs',
+    title: 'Observatory Demo — Service Health & Telemetry | Yesode Labs',
     description: 'Interactive 100% client-side Yesode Observatory demonstration with synthetic metrics, p95 latency, and incident simulation.',
     badge: 'Client-Side Sandbox (Synthetic Data)',
-    heading: 'Yesode Observatory â€” Interactive Telemetry Demo',
+    heading: 'Yesode Observatory — Interactive Telemetry Demo',
     subtitle: 'Interactive simulator for service health, p95 latency, and incident response. No real production data or admin credentials are accessed.',
     triggerBtn: 'Simulate Degradation',
     resolveBtn: 'Resolve Incident',
@@ -66,18 +66,18 @@ const COPY: Record<SupportedLang, {
     sandboxNotice: 'Isolated demo mode: all metrics and events below are generated locally in your browser.',
   },
   es: {
-    title: 'Observatory Demo â€” TelemetrÃ­a y Salud de Servicios | Yesode Labs',
-    description: 'DemostraciÃ³n interactiva 100% client-side de Yesode Observatory con mÃ©tricas sintÃ©ticas, latencia p95 y simulaciÃ³n de incidentes.',
-    badge: 'Sandbox Client-Side (Datos SintÃ©ticos)',
-    heading: 'Yesode Observatory â€” Demo Interactiva de TelemetrÃ­a',
+    title: 'Observatory Demo — Telemetría y Salud de Servicios | Yesode Labs',
+    description: 'Demostración interactiva 100% client-side de Yesode Observatory con métricas sintéticas, latencia p95 y simulación de incidentes.',
+    badge: 'Sandbox Client-Side (Datos Sintéticos)',
+    heading: 'Yesode Observatory — Demo Interactiva de Telemetría',
     subtitle: 'Simulador interactivo de salud de servicios, latencia p95 y respuesta a incidentes. No se accede a datos reales ni credenciales administrativas.',
-    triggerBtn: 'Simular DegradaciÃ³n',
+    triggerBtn: 'Simular Degradación',
     resolveBtn: 'Resolver Incidente',
     resetBtn: 'Reiniciar Demo',
     backLabs: 'Volver a Yesode Labs',
     statusOk: 'Operacional',
     statusWarn: 'Degradado',
-    sandboxNotice: 'Modo demostraciÃ³n aislado: todas las mÃ©tricas y eventos se generan localmente en el navegador.',
+    sandboxNotice: 'Modo demostración aislado: todas las métricas y eventos se generan localmente en el navegador.',
   },
 };
 
@@ -145,7 +145,7 @@ export const ObservatoryDemoPage: React.FC = () => {
             to={`/${lang}`}
             className="text-sm font-medium text-[var(--accent-gold)] hover:underline"
           >
-            â† {tCopy.backLabs}
+            ← {tCopy.backLabs}
           </Link>
         </div>
 
@@ -201,14 +201,14 @@ export const ObservatoryDemoPage: React.FC = () => {
             </div>
           </div>
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-4">
-            <div className="text-xs font-mono uppercase text-[var(--text-secondary)]">LatÃªncia P95 MÃ©dia</div>
+            <div className="text-xs font-mono uppercase text-[var(--text-secondary)]">Latência P95 Média</div>
             <div className="mt-2 flex items-center gap-2 text-xl font-bold">
               <Zap className="w-5 h-5 text-[var(--accent-gold)]" />
               <span>{avgP95} ms</span>
             </div>
           </div>
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-4">
-            <div className="text-xs font-mono uppercase text-[var(--text-secondary)]">ServiÃ§os Monitorados</div>
+            <div className="text-xs font-mono uppercase text-[var(--text-secondary)]">Serviços Monitorados</div>
             <div className="mt-2 text-xl font-bold">{services.length} / {services.length}</div>
           </div>
         </div>
@@ -222,7 +222,7 @@ export const ObservatoryDemoPage: React.FC = () => {
               <div>
                 <div className="font-mono text-sm font-semibold">{svc.name}</div>
                 <div className="text-xs text-[var(--text-secondary)] mt-1">
-                  region: {svc.region} Â· {svc.rpm} req/min Â· uptime {svc.uptimePct}%
+                  region: {svc.region} · {svc.rpm} req/min · uptime {svc.uptimePct}%
                 </div>
               </div>
               <div className="text-right">

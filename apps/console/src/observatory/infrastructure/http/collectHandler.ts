@@ -1,4 +1,4 @@
-﻿import type { VercelRequest, VercelResponse } from '@vercel/node';
+import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { z } from 'zod';
 import { SERVICE_SLUGS, type ServiceSlug } from '../../domain/entities/ObservatoryTypes.ts';
 import { IngestBrowserTelemetryUseCase } from '../../application/IngestBrowserTelemetryUseCase.ts';
@@ -164,12 +164,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === 'GET') {
     const svcRaw = String(req.query?.service || '').trim();
     if (!(SERVICE_SLUGS as readonly string[]).includes(svcRaw)) {
-      return res.status(400).json({ error: 'ServiÃ§o invÃ¡lido.' });
+      return res.status(400).json({ error: 'Serviço inválido.' });
     }
     const serviceSlug = svcRaw as ServiceSlug;
     const serviceOrigins = getAllowedOriginsForService(serviceSlug);
     if (!effectiveOrigin || !serviceOrigins.has(effectiveOrigin)) {
-      return res.status(403).json({ error: 'Origem nÃ£o autorizada para este serviÃ§o.' });
+      return res.status(403).json({ error: 'Origem não autorizada para este serviço.' });
     }
 
     try {
@@ -215,7 +215,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     try {
       parsedBody = JSON.parse(parsedBody);
     } catch {
-      return res.status(400).json({ error: 'JSON invÃ¡lido.' });
+      return res.status(400).json({ error: 'JSON inválido.' });
     }
   } else if (parsedBody) {
     bodyByteSize = Buffer.byteLength(JSON.stringify(parsedBody), 'utf8');
@@ -226,7 +226,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const validation = collectSchema.safeParse(parsedBody);
   if (!validation.success) {
-    return res.status(400).json({ error: 'Payload de telemetria invÃ¡lido.' });
+    return res.status(400).json({ error: 'Payload de telemetria inválido.' });
   }
 
   if (validation.data.kind === 'pageview' && bodyByteSize > MAX_PAGEVIEW_BYTES) {

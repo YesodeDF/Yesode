@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { Bug, Check, EyeOff, Search } from 'lucide-react';
 import { SERVICE_SLUGS } from '@/observatory/domain/entities/ObservatoryTypes';
 import {
@@ -36,10 +36,10 @@ export const BugsTab: React.FC<BugsTabProps> = ({
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
         <div>
           <h2 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, color: '#FFFFFF' }}>
-            Bugs, ExceÃ§Ãµes & DiagnÃ³stico Sanitizado
+            Bugs, Exceções & Diagnóstico Sanitizado
           </h2>
           <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.84rem', color: '#9CA3AF' }}>
-            Erros agrupados por fingerprint (Frontend + Backend HMAC), com classificaÃ§Ã£o contextual de cÃ¢mera/IndexedDB.
+            Erros agrupados por fingerprint (Frontend + Backend HMAC), com classificação contextual de câmera/IndexedDB.
           </p>
         </div>
 
@@ -49,7 +49,7 @@ export const BugsTab: React.FC<BugsTabProps> = ({
             onChange={(e) => onFilterChange({ service: e.target.value as ServiceSlug | 'all' })}
             style={filterSelect}
           >
-            <option value="all">Todos serviÃ§os</option>
+            <option value="all">Todos serviços</option>
             {SERVICE_SLUGS.map((s) => (
               <option key={s} value={s}>{s}</option>
             ))}
@@ -121,8 +121,8 @@ export const BugsTab: React.FC<BugsTabProps> = ({
                     {grp.errorName}: {grp.normalizedMessage}
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', color: '#6B7280' }}>
-                    <span>Rota: {grp.primaryRoute || '/'} â€¢ Status: {grp.investigationStatus}</span>
-                    <span>Ãšltimo: {formatDateTimeBr(grp.lastSeenAt)}</span>
+                    <span>Rota: {grp.primaryRoute || '/'} • Status: {grp.investigationStatus}</span>
+                    <span>Último: {formatDateTimeBr(grp.lastSeenAt)}</span>
                   </div>
                 </div>
               );
@@ -152,14 +152,14 @@ export const BugsTab: React.FC<BugsTabProps> = ({
             </div>
 
             <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#FFFFFF' }}>
-              Ãšltimas Amostras ({selectedDetail.occurrences.length})
+              Últimas Amostras ({selectedDetail.occurrences.length})
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', maxHeight: '420px', overflowY: 'auto' }}>
               {selectedDetail.occurrences.map((occ) => (
                 <div key={occ.id} style={{ backgroundColor: '#0B0D12', borderRadius: '10px', padding: '0.8rem', border: '1px solid rgba(255,255,255,0.06)', fontSize: '0.78rem' }}>
                   <div style={{ color: '#9CA3AF', marginBottom: '0.35rem' }}>
-                    {formatDateTimeBr(occ.occurredAt)} â€¢ {occ.browserAgentSummary || 'N/A'} â€¢ Release: {occ.releaseVersion || 'â€”'}
+                    {formatDateTimeBr(occ.occurredAt)} • {occ.browserAgentSummary || 'N/A'} • Release: {occ.releaseVersion || '—'}
                   </div>
                   <div style={{ color: '#F3F4F6', marginBottom: '0.4rem' }}>{occ.sanitizedMessage}</div>
                   {occ.sanitizedStack && (

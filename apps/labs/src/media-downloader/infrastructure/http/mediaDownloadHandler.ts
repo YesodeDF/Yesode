@@ -1,4 +1,4 @@
-﻿import type { VercelRequest, VercelResponse } from '@vercel/node';
+import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { InMemoryRateLimiter } from '@yesode/shared/http-security';
 import { resolveClientIp } from '@yesode/shared/http-security';
 import { RateLimitExceededError } from '@yesode/shared/http-security';

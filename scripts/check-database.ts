@@ -1,4 +1,4 @@
-﻿import 'dotenv/config';
+import 'dotenv/config';
 import { neon } from '@neondatabase/serverless';
 import {
   getObservatoryRuntime,

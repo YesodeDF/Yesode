@@ -1,4 +1,4 @@
-﻿import crypto from 'crypto';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { BASE_URL } from '../packages/shared/src/i18n/SiteRoutes.ts';

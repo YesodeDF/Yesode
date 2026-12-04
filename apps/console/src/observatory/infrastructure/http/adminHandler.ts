@@ -122,6 +122,7 @@ export async function handleAdmin(req: VercelRequest, res: VercelResponse) {
           setupRequired: false,
           username: rotated.admin.username,
           email: rotated.admin.email,
+          totpEnabled: Boolean(rotated.admin.totpEnabled),
         });
       }
       res.setHeader('Set-Cookie', AdminCookieSessionManager.buildClearAuthCookies());
@@ -179,6 +180,7 @@ export async function handleAdmin(req: VercelRequest, res: VercelResponse) {
       expiresAt: rotated.accessExpiresAt,
       username: rotated.admin.username,
       email: rotated.admin.email,
+      totpEnabled: Boolean(rotated.admin.totpEnabled),
     });
   }
 

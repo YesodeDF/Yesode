@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { useLocation } from 'react-router-dom';
 import { checkAndTrackAiReferral } from '@yesode/shared/telemetry';
 import { initYesodeObservatoryClient, trackObservatoryPageview } from '@yesode/shared/telemetry';

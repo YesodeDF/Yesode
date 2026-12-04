@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { Routes, Route, Navigate, useLocation, useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { HeaderShell } from '@yesode/shared/ui';
@@ -65,7 +65,7 @@ const SiteHomePage: React.FC = () => {
               '@type': 'Offer',
               itemOffered: {
                 '@type': 'Service',
-                name: item.semantic ? `${item.title} â€” ${item.semantic}` : item.title,
+                name: item.semantic ? `${item.title} — ${item.semantic}` : item.title,
                 description: item.desc,
               },
             }))

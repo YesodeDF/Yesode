@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { BarChart3, ExternalLink, Globe, MousePointerClick, Smartphone, Users } from 'lucide-react';
 import { SERVICE_SLUGS } from '@/observatory/domain/entities/ObservatoryTypes';
 import { formatDateTimeBr, type AnalyticsSummaryResponse, type ServiceSlug } from '../MonitoringTypes';
@@ -56,10 +56,10 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
         <div>
           <h2 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, color: '#FFFFFF' }}>
-            Analytics & TrÃ¡fego Consolidado (LGPD)
+            Analytics & Tráfego Consolidado (LGPD)
           </h2>
           <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.84rem', color: '#9CA3AF' }}>
-            PseudonimizaÃ§Ã£o diÃ¡ria via HMAC sem IP puro + histÃ³rico perpÃ©tuo em rollups + sync somente-leitura do Moven.
+            Pseudonimização diária via HMAC sem IP puro + histórico perpétuo em rollups + sync somente-leitura do Moven.
           </p>
         </div>
         <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
@@ -68,7 +68,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
             onChange={(e) => onChangeService(e.target.value as ServiceSlug | 'all')}
             style={selectStyle}
           >
-            <option value="all">Todas as aplicaÃ§Ãµes</option>
+            <option value="all">Todas as aplicações</option>
             {SERVICE_SLUGS.map((s) => (
               <option key={s} value={s}>{s}</option>
             ))}
@@ -96,18 +96,18 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       </div>
 
       {isLoading || !analytics ? (
-        <div style={{ padding: '2rem', textAlign: 'center', color: '#9CA3AF' }}>Carregando mÃ©tricas de trÃ¡fego...</div>
+        <div style={{ padding: '2rem', textAlign: 'center', color: '#9CA3AF' }}>Carregando métricas de tráfego...</div>
       ) : (
         <>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem' }}>
-            <StatBox icon={<Users size={18} color="#C4A962" />} label="Visitantes Ãšnicos" value={analytics.totalUniqueVisitors.toLocaleString('pt-BR')} />
+            <StatBox icon={<Users size={18} color="#C4A962" />} label="Visitantes Únicos" value={analytics.totalUniqueVisitors.toLocaleString('pt-BR')} />
             <StatBox
               icon={<BarChart3 size={18} color="#38BDF8" />}
               label="Pageviews"
               value={
                 analytics.totalPageviews !== null
                   ? analytics.totalPageviews.toLocaleString('pt-BR') + (analytics.hasLegacyUnavailablePageviews ? ' *' : '')
-                  : 'IndisponÃ­vel (legado)'
+                  : 'Indisponível (legado)'
               }
             />
             <StatBox icon={<MousePointerClick size={18} color="#34D399" />} label="Interesses (Moven)" value={analytics.totalEngagedInterests.toLocaleString('pt-BR')} />
@@ -117,24 +117,24 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
               value={
                 hasDevices
                   ? `${Math.round(((analytics.deviceBreakdown.mobile || 0) / totalDevices) * 100)}% / ${Math.round(((analytics.deviceBreakdown.desktop || 0) / totalDevices) * 100)}%`
-                  : 'IndisponÃ­vel (legado)'
+                  : 'Indisponível (legado)'
               }
             />
           </div>
 
           {analytics.hasLegacyUnavailablePageviews && (
             <div style={{ padding: '0.65rem 0.9rem', borderRadius: '10px', backgroundColor: 'rgba(56, 189, 248, 0.08)', border: '1px solid rgba(56, 189, 248, 0.25)', color: '#BAE6FD', fontSize: '0.78rem' }}>
-              * Nota de fidelidade: O histÃ³rico legado do Moven (<code>site_analytics</code>) registra apenas primeiras visitas Ãºnicas e interesses, sem total de pageviews ou dispositivos. Dias legados aparecem como indisponÃ­veis atÃ© a coleta nativa do Observatory.
+              * Nota de fidelidade: O histórico legado do Moven (<code>site_analytics</code>) registra apenas primeiras visitas únicas e interesses, sem total de pageviews ou dispositivos. Dias legados aparecem como indisponíveis até a coleta nativa do Observatory.
             </div>
           )}
 
           {/* Daily Evolution Chart */}
           <div style={{ backgroundColor: '#12141A', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '16px', padding: '1.25rem' }}>
             <h3 style={{ margin: '0 0 1rem 0', fontSize: '0.98rem', fontWeight: 700, color: '#FFFFFF' }}>
-              EvoluÃ§Ã£o DiÃ¡ria (Pageviews vs Ãšnicos)
+              Evolução Diária (Pageviews vs Únicos)
             </h3>
             {dailyByDate.length === 0 ? (
-              <p style={{ color: '#9CA3AF', fontSize: '0.85rem' }}>Sem visitas registradas neste perÃ­odo.</p>
+              <p style={{ color: '#9CA3AF', fontSize: '0.85rem' }}>Sem visitas registradas neste período.</p>
             ) : (
               <div style={{ display: 'flex', alignItems: 'flex-end', gap: '6px', height: '160px', paddingTop: '1rem', overflowX: 'auto' }}>
                 {dailyByDate.map((day) => {
@@ -143,7 +143,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                   return (
                     <div
                       key={day.date}
-                      title={`${day.date}: ${day.hasOnlyLegacy ? 'Pageviews indisponÃ­veis (legado)' : `${day.pageviews} pageviews`} / ${day.uniqueVisitors} Ãºnicos`}
+                      title={`${day.date}: ${day.hasOnlyLegacy ? 'Pageviews indisponíveis (legado)' : `${day.pageviews} pageviews`} / ${day.uniqueVisitors} únicos`}
                       style={{ flex: '1 1 20px', minWidth: '18px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', height: '100%', justifyContent: 'flex-end' }}
                     >
                       <div style={{ width: '100%', maxWidth: '28px', height: `${pct}%`, background: day.hasOnlyLegacy ? 'linear-gradient(180deg, #38BDF8 0%, rgba(56,189,248,0.3) 100%)' : 'linear-gradient(180deg, #C4A962 0%, rgba(196,169,98,0.35) 100%)', borderRadius: '4px 4px 0 0' }} />
@@ -167,13 +167,13 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                 </p>
               </div>
               <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#C4A962', padding: '0.25rem 0.65rem', borderRadius: '999px', backgroundColor: 'rgba(196, 169, 98, 0.14)', border: '1px solid rgba(196, 169, 98, 0.3)' }}>
-                {(analytics.poweredByBreakdown || []).reduce((acc, item) => acc + item.uniqueVisitors, 0)} Ãºnicos / {(analytics.poweredByBreakdown || []).reduce((acc, item) => acc + item.clicks, 0)} visualizaÃ§Ãµes
+                {(analytics.poweredByBreakdown || []).reduce((acc, item) => acc + item.uniqueVisitors, 0)} únicos / {(analytics.poweredByBreakdown || []).reduce((acc, item) => acc + item.clicks, 0)} visualizações
               </span>
             </div>
 
             {!analytics.poweredByBreakdown || analytics.poweredByBreakdown.length === 0 ? (
               <p style={{ color: '#9CA3AF', fontSize: '0.84rem', margin: 0 }}>
-                Nenhum clique vindo dos selos Powered by Yesode registrado neste perÃ­odo.
+                Nenhum clique vindo dos selos Powered by Yesode registrado neste período.
               </p>
             ) : (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.9rem' }}>
@@ -182,11 +182,11 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
                       <strong style={{ color: '#FFFFFF', fontSize: '0.92rem' }}>{origin.originService}</strong>
                       <span style={{ fontSize: '0.74rem', color: '#34D399', fontWeight: 700 }}>
-                        {origin.uniqueVisitors} Ãºnicos Â· {origin.clicks} views
+                        {origin.uniqueVisitors} únicos · {origin.clicks} views
                       </span>
                     </div>
                     <div style={{ fontSize: '0.74rem', color: '#9CA3AF', marginBottom: '0.55rem' }}>
-                      Ãšltimo clique: {formatDateTimeBr(origin.lastClickAt)}
+                      Último clique: {formatDateTimeBr(origin.lastClickAt)}
                     </div>
                     {origin.discoveredRoutes.length > 0 && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '0.5rem' }}>
@@ -206,9 +206,9 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
 
           {/* Breakdowns */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
-            <TopListCard title="AplicaÃ§Ãµes no PerÃ­odo" items={analytics.byService.map((s) => ({ label: `${s.serviceSlug} (${s.uniqueVisitors} Ãºnicos${s.pageviews === null ? ' â€¢ pvs legado indisp.' : ''})`, count: s.pageviews ?? s.uniqueVisitors }))} />
-            <TopListCard title="PÃ¡ginas Mais Acessadas" items={analytics.topRoutes} />
-            <TopListCard title="Origens de TrÃ¡fego" items={analytics.topSources} icon={<Globe size={15} color="#C4A962" />} />
+            <TopListCard title="Aplicações no Período" items={analytics.byService.map((s) => ({ label: `${s.serviceSlug} (${s.uniqueVisitors} únicos${s.pageviews === null ? ' • pvs legado indisp.' : ''})`, count: s.pageviews ?? s.uniqueVisitors }))} />
+            <TopListCard title="Páginas Mais Acessadas" items={analytics.topRoutes} />
+            <TopListCard title="Origens de Tráfego" items={analytics.topSources} icon={<Globe size={15} color="#C4A962" />} />
             <TopListCard title="Campanhas & QR Codes" items={analytics.topCampaigns} />
           </div>
         </>

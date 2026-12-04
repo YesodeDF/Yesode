@@ -1,4 +1,4 @@
-﻿import type {
+import type {
   AdminUserPublicSummary,
   AnalyticsSummaryResponse,
   ErrorGroupRecord,
@@ -42,7 +42,7 @@ export const STATUS_COLORS: Record<string, { text: string; bg: string; border: s
 };
 
 export function formatDateTimeBr(iso: string | null | undefined): string {
-  if (!iso) return 'â€”';
+  if (!iso) return '—';
   try {
     return new Date(iso).toLocaleString('en-US', {
       timeZone: 'America/Sao_Paulo',

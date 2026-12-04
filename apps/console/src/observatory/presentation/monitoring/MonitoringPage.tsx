@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -67,7 +67,7 @@ export const MonitoringPage: React.FC = () => {
       }
       setOverview(data);
     } catch (err: unknown) {
-      setLoadError(err instanceof Error ? err.message : 'NÃ£o foi possÃ­vel carregar o Observatory.');
+      setLoadError(err instanceof Error ? err.message : 'Não foi possível carregar o Observatory.');
     } finally {
       setIsLoading(false);
     }
@@ -219,9 +219,9 @@ export const MonitoringPage: React.FC = () => {
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
       await fetchAdminUsers();
-      return { ok: true, message: `UsuÃ¡rio ${email} criado no Neon.` };
+      return { ok: true, message: `Usuário ${email} criado no Neon.` };
     }
-    return { ok: false, error: data?.error || 'Falha ao criar usuÃ¡rio.' };
+    return { ok: false, error: data?.error || 'Falha ao criar usuário.' };
   };
 
   const handleResetAdminPassword = async (adminId: number, newPassword: string) => {
@@ -251,16 +251,16 @@ export const MonitoringPage: React.FC = () => {
       await fetchAdminUsers();
       return { ok: true };
     }
-    return { ok: false, error: data?.error || 'Falha ao atualizar status do usuÃ¡rio.' };
+    return { ok: false, error: data?.error || 'Falha ao atualizar status do usuário.' };
   };
 
   const tabs: Array<{ id: MonitoringTabId; label: string; icon: React.ReactNode }> = [
-    { id: 'overview', label: 'VisÃ£o Geral', icon: <LayoutDashboard size={15} /> },
-    { id: 'health', label: 'SaÃºde & Bancos', icon: <Server size={15} /> },
+    { id: 'overview', label: 'Visão Geral', icon: <LayoutDashboard size={15} /> },
+    { id: 'health', label: 'Saúde & Bancos', icon: <Server size={15} /> },
     { id: 'analytics', label: 'Analytics', icon: <BarChart3 size={15} /> },
     { id: 'bugs', label: 'Bugs', icon: <Bug size={15} /> },
     { id: 'incidents', label: 'Incidentes & E-mails', icon: <AlertTriangle size={15} /> },
-    { id: 'settings', label: 'ConfiguraÃ§Ãµes', icon: <Settings size={15} /> },
+    { id: 'settings', label: 'Configurações', icon: <Settings size={15} /> },
   ];
 
   return (
@@ -269,7 +269,7 @@ export const MonitoringPage: React.FC = () => {
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', marginBottom: '1.5rem' }}>
         <div>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.25rem 0.7rem', borderRadius: '999px', backgroundColor: 'rgba(196, 169, 98, 0.16)', border: '1px solid rgba(196, 169, 98, 0.35)', color: '#C4A962', fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: '0.5rem' }}>
-            <Activity size={13} /> Yesode Observatory Â· R$ 0,00/mÃªs
+            <Activity size={13} /> Yesode Observatory · R$ 0,00/mês
           </div>
           <h1 style={{ margin: 0, fontSize: '1.85rem', fontWeight: 800, color: '#FFFFFF', letterSpacing: '-0.03em' }}>
             Central de Observabilidade do Ecossistema
@@ -355,7 +355,7 @@ export const MonitoringPage: React.FC = () => {
         <div style={{ padding: '1.5rem', borderRadius: '14px', backgroundColor: 'rgba(248, 113, 113, 0.1)', border: '1px solid rgba(248, 113, 113, 0.3)', color: '#FCA5A5' }}>
           <strong>Erro ao conectar ao Observatory:</strong> {loadError}
           <div style={{ fontSize: '0.82rem', color: '#D1D5DB', marginTop: '0.4rem' }}>
-            Certifique-se de configurar <code>DATABASE_URL</code> (ou <code>OBSERVATORY_DATABASE_URL</code>) no ambiente. As tabelas do Observatory sÃ£o criadas automaticamente na primeira conexÃ£o.
+            Certifique-se de configurar <code>DATABASE_URL</code> (ou <code>OBSERVATORY_DATABASE_URL</code>) no ambiente. As tabelas do Observatory são criadas automaticamente na primeira conexão.
           </div>
         </div>
       ) : overview ? (

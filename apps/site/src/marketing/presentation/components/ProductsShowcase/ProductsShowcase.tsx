@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'primereact/button';
 import { CheckCircle2, ExternalLink, Sparkles, Layers, ArrowUpRight, Wrench, QrCode, Video, Smile } from 'lucide-react';

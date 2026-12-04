@@ -1,4 +1,4 @@
-﻿import dotenv from 'dotenv';
+import dotenv from 'dotenv';
 import readline from 'node:readline/promises';
 import { stdin as input, stdout as output } from 'node:process';
 import { resolveNeonDatabaseUrl } from '../apps/console/src/observatory/application/ObservatoryContainer.ts';
@@ -71,7 +71,7 @@ async function promptMaskedPassword(question: string): Promise<string> {
 async function main() {
   const dbUrl = resolveNeonDatabaseUrl();
   if (!dbUrl) {
-    throw new Error('DATABASE_URL (ou OBSERVATORY_DATABASE_URL) nÃ£o encontrada no ambiente.');
+    throw new Error('DATABASE_URL (ou OBSERVATORY_DATABASE_URL) não encontrada no ambiente.');
   }
 
   const emailRaw = await promptFlagOrAsk(
@@ -80,16 +80,16 @@ async function main() {
   );
   const email = emailRaw.toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    throw new Error('E-mail invÃ¡lido.');
+    throw new Error('E-mail inválido.');
   }
 
   const envPass = process.env.NEW_ADMIN_PASSWORD || '';
   const plainPassword =
-    envPass || (await promptMaskedPassword(`Nova senha para ${email} (mÃ­n. 10 chars): `));
+    envPass || (await promptMaskedPassword(`Nova senha para ${email} (mín. 10 chars): `));
 
   const strength = PasswordHasher.validatePasswordStrength(plainPassword);
   if (!strength.ok) {
-    throw new Error(strength.error || 'Senha invÃ¡lida.');
+    throw new Error(strength.error || 'Senha inválida.');
   }
 
   await ensureObservatorySchema(dbUrl);

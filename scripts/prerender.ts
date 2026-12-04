@@ -145,7 +145,7 @@ function getFallbackMetaForRoute(route: string): {
     ];
     const labsMeta: Record<string, { title: string; description: string; ogImage: string }> = {
       '': {
-        title: `Yesode Labs (${lang.toUpperCase()}) â€” Ferramentas e Demos`,
+        title: `Yesode Labs (${lang.toUpperCase()}) — Ferramentas e Demos`,
         description: locale.tools.hero_desc,
         ogImage: `${LABS_BASE_URL}/og-cover.png`,
       },

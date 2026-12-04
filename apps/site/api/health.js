@@ -2,7 +2,7 @@
 import { createRequire as __yesodeCreateRequire } from 'module';
 const require = __yesodeCreateRequire(import.meta.url);
 
-// packages/shared/src/health/livenessHandler.ts
+// ../../packages/shared/src/health/livenessHandler.ts
 async function livenessHandler(req, res) {
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
   res.setHeader("X-Content-Type-Options", "nosniff");

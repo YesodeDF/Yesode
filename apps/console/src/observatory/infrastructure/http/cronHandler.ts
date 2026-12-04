@@ -1,4 +1,4 @@
-﻿import crypto from 'crypto';
+import crypto from 'crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getObservatoryRuntime } from '../../application/ObservatoryContainer.ts';
 import { AdminHostGuard } from '../../../security/AdminHostGuard.ts';

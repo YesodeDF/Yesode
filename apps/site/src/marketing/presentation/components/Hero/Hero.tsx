@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { Button } from 'primereact/button';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, Activity } from 'lucide-react';
@@ -63,11 +63,11 @@ export const Hero: React.FC = () => {
         <div className="ys-hero-trustline">
           <span className="ys-trustline-label">{t('hero.trustline_label')}</span>
           <span className="ys-trustline-items">
-            <span>TypeScript</span><span>Â·</span>
-            <span>Go</span><span>Â·</span>
-            <span>Rust</span><span>Â·</span>
-            <span>Kubernetes</span><span>Â·</span>
-            <span>PostgreSQL</span><span>Â·</span>
+            <span>TypeScript</span><span>·</span>
+            <span>Go</span><span>·</span>
+            <span>Rust</span><span>·</span>
+            <span>Kubernetes</span><span>·</span>
+            <span>PostgreSQL</span><span>·</span>
             <span>AWS</span>
           </span>
         </div>

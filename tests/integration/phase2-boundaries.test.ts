@@ -115,3 +115,12 @@ test('Phase 2 healthHandler: reports YESODE_APP_SURFACE from liveness probe', as
     else process.env.YESODE_APP_SURFACE = prev;
   }
 });
+
+test('Phase 2 bundled APIs: contain zero unbundled @yesode/shared runtime imports', () => {
+  for (const entry of [...TARGET_ENTRIES.site, ...TARGET_ENTRIES.labs, ...TARGET_ENTRIES.console]) {
+    const outFile = path.join(ROOT, entry.output);
+    assert.ok(fs.existsSync(outFile), `Expected bundled API file ${entry.output}`);
+    const content = fs.readFileSync(outFile, 'utf8');
+    assert.equal(/@yesode\/shared/.test(content), false, `${entry.output} must not have unbundled @yesode/shared imports`);
+  }
+});

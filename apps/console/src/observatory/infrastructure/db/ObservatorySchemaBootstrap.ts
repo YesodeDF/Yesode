@@ -3,7 +3,7 @@ import type { ITelemetryBufferPort } from '../../domain/ObservatoryPorts.ts';
 import { SERVICE_SLUGS } from '../../domain/entities/ObservatoryTypes.ts';
 
 const SERVICE_SLUGS_SQL = SERVICE_SLUGS.map((slug) => `'${slug}'`).join(', ');
-const SCHEMA_CACHE_KEY = 'schema_v6_ready';
+const SCHEMA_CACHE_KEY = 'schema_v7_ready';
 let schemaVerifiedInMemory = false;
 let inFlightSchemaPromise: Promise<void> | null = null;
 
@@ -15,6 +15,13 @@ export function resetSchemaCacheForTests(): void {
   schemaVerifiedInMemory = false;
   inFlightSchemaPromise = null;
 }
+
+const MIGRATION_006_ADMIN_TOTP_STATEMENTS: string[] = [
+  `ALTER TABLE public.observatory_admin_users
+   ADD COLUMN IF NOT EXISTS totp_secret_encrypted TEXT`,
+  `ALTER TABLE public.observatory_admin_users
+   ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN NOT NULL DEFAULT FALSE`,
+];
 
 const MIGRATION_004_YESODE_LABS_STATEMENTS: string[] = [
   `DO $$
@@ -378,7 +385,13 @@ export async function ensureObservatorySchema(
                      AND pg_get_constraintdef(c.oid) LIKE '%slug%'
                    LIMIT 1),
                   FALSE
-                ) AS console_constraint_ready`
+                ) AS console_constraint_ready,
+                EXISTS (
+                  SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = 'public'
+                    AND table_name = 'observatory_admin_users'
+                    AND column_name = 'totp_enabled'
+                ) AS totp_col_ready`
       );
       const migrationRow = migrationCheck[0] || {};
       if (!migrationRow.labs_seeded || !migrationRow.labs_constraint_ready) {
@@ -388,6 +401,11 @@ export async function ensureObservatorySchema(
       }
       if (!migrationRow.console_seeded || !migrationRow.console_constraint_ready) {
         for (const stmt of MIGRATION_005_YESODE_CONSOLE_STATEMENTS) {
+          await sql.query(stmt);
+        }
+      }
+      if (!migrationRow.totp_col_ready) {
+        for (const stmt of MIGRATION_006_ADMIN_TOTP_STATEMENTS) {
           await sql.query(stmt);
         }
       }
@@ -405,6 +423,9 @@ export async function ensureObservatorySchema(
       await sql.query(stmt);
     }
     for (const stmt of MIGRATION_005_YESODE_CONSOLE_STATEMENTS) {
+      await sql.query(stmt);
+    }
+    for (const stmt of MIGRATION_006_ADMIN_TOTP_STATEMENTS) {
       await sql.query(stmt);
     }
 

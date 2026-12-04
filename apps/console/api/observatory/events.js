@@ -1588,6 +1588,8 @@ var NeonHttpPostgresAdapter = class {
       passwordHash: String(row.password_hash),
       sessionVersion: Number(row.session_version || 1),
       isActive: Boolean(row.is_active),
+      totpSecretEncrypted: row.totp_secret_encrypted ? String(row.totp_secret_encrypted) : null,
+      totpEnabled: Boolean(row.totp_enabled),
       lastLoginAt: toNullableIso(row.last_login_at),
       passwordUpdatedAt: toIso(row.password_updated_at),
       createdAt: toIso(row.created_at)
@@ -1648,6 +1650,8 @@ var NeonHttpPostgresAdapter = class {
       email: String(row.email),
       sessionVersion: Number(row.session_version || 1),
       isActive: Boolean(row.is_active),
+      totpSecretEncrypted: row.totp_secret_encrypted ? String(row.totp_secret_encrypted) : null,
+      totpEnabled: Boolean(row.totp_enabled),
       lastLoginAt: toNullableIso(row.last_login_at),
       passwordUpdatedAt: toIso(row.password_updated_at),
       createdAt: toIso(row.created_at)
@@ -1733,6 +1737,14 @@ var NeonHttpPostgresAdapter = class {
     await this.sql.query(
       `UPDATE observatory_admin_users SET last_login_at = NOW() WHERE id = $1`,
       [id]
+    );
+  }
+  async updateAdminTotp(id, totpSecretEncrypted, totpEnabled) {
+    await this.sql.query(
+      `UPDATE observatory_admin_users
+       SET totp_secret_encrypted = $2, totp_enabled = $3
+       WHERE id = $1`,
+      [id, totpSecretEncrypted, totpEnabled]
     );
   }
   async getOrCreateSecuritySecret(keyName, generator) {
@@ -1840,9 +1852,15 @@ var NeonHttpPostgresAdapter = class {
 // src/observatory/infrastructure/db/ObservatorySchemaBootstrap.ts
 import { neon as neon2 } from "@neondatabase/serverless";
 var SERVICE_SLUGS_SQL = SERVICE_SLUGS.map((slug) => `'${slug}'`).join(", ");
-var SCHEMA_CACHE_KEY = "schema_v6_ready";
+var SCHEMA_CACHE_KEY = "schema_v7_ready";
 var schemaVerifiedInMemory = false;
 var inFlightSchemaPromise = null;
+var MIGRATION_006_ADMIN_TOTP_STATEMENTS = [
+  `ALTER TABLE public.observatory_admin_users
+   ADD COLUMN IF NOT EXISTS totp_secret_encrypted TEXT`,
+  `ALTER TABLE public.observatory_admin_users
+   ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN NOT NULL DEFAULT FALSE`
+];
 var MIGRATION_004_YESODE_LABS_STATEMENTS = [
   `DO $$
 DECLARE
@@ -2186,7 +2204,13 @@ async function ensureObservatorySchema(databaseUrl, buffer, customSqlRunner) {
                      AND pg_get_constraintdef(c.oid) LIKE '%slug%'
                    LIMIT 1),
                   FALSE
-                ) AS console_constraint_ready`
+                ) AS console_constraint_ready,
+                EXISTS (
+                  SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = 'public'
+                    AND table_name = 'observatory_admin_users'
+                    AND column_name = 'totp_enabled'
+                ) AS totp_col_ready`
       );
       const migrationRow = migrationCheck[0] || {};
       if (!migrationRow.labs_seeded || !migrationRow.labs_constraint_ready) {
@@ -2196,6 +2220,11 @@ async function ensureObservatorySchema(databaseUrl, buffer, customSqlRunner) {
       }
       if (!migrationRow.console_seeded || !migrationRow.console_constraint_ready) {
         for (const stmt of MIGRATION_005_YESODE_CONSOLE_STATEMENTS) {
+          await sql.query(stmt);
+        }
+      }
+      if (!migrationRow.totp_col_ready) {
+        for (const stmt of MIGRATION_006_ADMIN_TOTP_STATEMENTS) {
           await sql.query(stmt);
         }
       }
@@ -2213,6 +2242,9 @@ async function ensureObservatorySchema(databaseUrl, buffer, customSqlRunner) {
       await sql.query(stmt);
     }
     for (const stmt of MIGRATION_005_YESODE_CONSOLE_STATEMENTS) {
+      await sql.query(stmt);
+    }
+    for (const stmt of MIGRATION_006_ADMIN_TOTP_STATEMENTS) {
       await sql.query(stmt);
     }
     schemaVerifiedInMemory = true;
@@ -2391,8 +2423,38 @@ var MovenSignedAnalyticsAdapter = class {
   }
 };
 
+// ../../packages/shared/src/http-security/HtmlSanitizer.ts
+var HtmlSanitizer = class _HtmlSanitizer {
+  static ESCAPE_MAP = {
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#x27;",
+    "/": "&#x2F;"
+  };
+  static escape(input) {
+    if (input === null || input === void 0) return "";
+    const str = String(input);
+    return str.replace(/[&<>"'/]/g, (char) => _HtmlSanitizer.ESCAPE_MAP[char] || char);
+  }
+  static sanitizeObject(obj) {
+    const result = Array.isArray(obj) ? [] : {};
+    for (const key of Object.keys(obj)) {
+      const val = obj[key];
+      if (typeof val === "string") {
+        result[key] = _HtmlSanitizer.escape(val);
+      } else if (typeof val === "object" && val !== null) {
+        result[key] = _HtmlSanitizer.sanitizeObject(val);
+      } else {
+        result[key] = val;
+      }
+    }
+    return result;
+  }
+};
+
 // src/observatory/domain/services/IncidentPolicy.ts
-import { HtmlSanitizer } from "@yesode/shared/http-security";
 var IncidentPolicy = class _IncidentPolicy {
   static isWithinCooldown(cooldownUntilIso, now = /* @__PURE__ */ new Date()) {
     if (!cooldownUntilIso) return false;

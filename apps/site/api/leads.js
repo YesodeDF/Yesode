@@ -118,16 +118,166 @@ var Lead = class _Lead {
   }
 };
 
+// ../../packages/shared/src/http-security/SecurityErrors.ts
+var SecurityError = class extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "SecurityError";
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
+};
+var RateLimitExceededError = class extends SecurityError {
+  retryAfterSeconds;
+  constructor(retryAfterSeconds = 60, message = "Too many requests in a short period. Please wait a moment and try again.") {
+    super(message);
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+};
+var BotDetectedError = class extends SecurityError {
+  constructor(message = "Automated bot behavior detected. Access denied.") {
+    super(message);
+  }
+};
+
+// ../../packages/shared/src/http-security/BotTrapValidator.ts
+var BotTrapValidator = class _BotTrapValidator {
+  static MIN_FILL_TIME_MS = 1800;
+  // Humans take at least 1.8s to fill name, email, and company
+  static validate(payload) {
+    if (payload.honeypot && payload.honeypot.trim().length > 0) {
+      throw new BotDetectedError("Bot signature match (honeypot trap triggered).");
+    }
+    if (payload.submitTimeDeltaMs !== void 0 && payload.submitTimeDeltaMs < _BotTrapValidator.MIN_FILL_TIME_MS) {
+      throw new BotDetectedError("Bot signature match (sub-second form fill).");
+    }
+  }
+};
+
+// ../../packages/shared/src/http-security/CorsPolicy.ts
+var PUBLIC_PROD_ORIGINS = [
+  "https://yesode.com",
+  "https://yesode.com.br",
+  "https://labs.yesode.com"
+];
+var DEV_ORIGINS = [
+  "http://localhost:5173",
+  "http://localhost:5174",
+  "http://localhost:5175",
+  "http://localhost:3000",
+  "http://localhost:3001",
+  "http://labs.localhost:5173",
+  "http://console.localhost:5173"
+];
+function resolveAllowedPublicOrigins() {
+  const allowed = new Set(PUBLIC_PROD_ORIGINS);
+  for (const extra of [process.env.YESODE_BASE_URL, process.env.LABS_BASE_URL]) {
+    const clean = (extra || "").trim().replace(/\/+$/, "");
+    if (clean) allowed.add(clean);
+  }
+  if (process.env.VERCEL_ENV !== "production") {
+    for (const dev of DEV_ORIGINS) allowed.add(dev);
+  }
+  return allowed;
+}
+function applyPublicCors(req, res, methods, headers = "Content-Type, X-Client-Timestamp, X-Requested-With") {
+  const origin = String(req.headers.origin || "").trim().replace(/\/+$/, "");
+  const allowed = resolveAllowedPublicOrigins();
+  const originAllowed = !origin || allowed.has(origin);
+  res.setHeader("Vary", "Origin");
+  if (origin && allowed.has(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Access-Control-Allow-Credentials", "true");
+  }
+  res.setHeader("Access-Control-Allow-Methods", methods);
+  res.setHeader("Access-Control-Allow-Headers", headers);
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  return { origin, originAllowed };
+}
+
+// ../../packages/shared/src/http-security/InMemoryRateLimiter.ts
+var InMemoryRateLimiter = class _InMemoryRateLimiter {
+  static instance;
+  hits = /* @__PURE__ */ new Map();
+  constructor() {
+    const timer = setInterval(() => {
+      const now = Date.now();
+      for (const [key, record] of this.hits.entries()) {
+        const valid = record.timestamps.filter((t) => now - t < 36e5);
+        if (valid.length === 0) {
+          this.hits.delete(key);
+        } else {
+          record.timestamps = valid;
+        }
+      }
+    }, 3e5);
+    timer.unref?.();
+  }
+  static getInstance() {
+    if (!_InMemoryRateLimiter.instance) {
+      _InMemoryRateLimiter.instance = new _InMemoryRateLimiter();
+    }
+    return _InMemoryRateLimiter.instance;
+  }
+  check(ip, action, maxRequests, windowSeconds) {
+    const key = `${action}:${ip || "unknown"}`;
+    const now = Date.now();
+    const windowMs = windowSeconds * 1e3;
+    let record = this.hits.get(key);
+    if (!record) {
+      record = { timestamps: [] };
+      this.hits.set(key, record);
+    }
+    record.timestamps = record.timestamps.filter((t) => now - t < windowMs);
+    if (record.timestamps.length >= maxRequests) {
+      const oldestInWindow = record.timestamps[0];
+      const retryAfterSeconds = Math.max(1, Math.ceil((oldestInWindow + windowMs - now) / 1e3));
+      throw new RateLimitExceededError(retryAfterSeconds);
+    }
+    record.timestamps.push(now);
+  }
+};
+
+// ../../packages/shared/src/http-security/ClientIpResolver.ts
+function resolveClientIp(req) {
+  const realIp = req.headers["x-real-ip"]?.trim();
+  const vercelIp = req.headers["x-vercel-forwarded-for"]?.split(",")[0]?.trim();
+  const fwdIp = req.headers["x-forwarded-for"]?.split(",")[0]?.trim();
+  return realIp || vercelIp || fwdIp || req.socket?.remoteAddress || "127.0.0.1";
+}
+
+// ../../packages/shared/src/http-security/HtmlSanitizer.ts
+var HtmlSanitizer = class _HtmlSanitizer {
+  static ESCAPE_MAP = {
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#x27;",
+    "/": "&#x2F;"
+  };
+  static escape(input) {
+    if (input === null || input === void 0) return "";
+    const str = String(input);
+    return str.replace(/[&<>"'/]/g, (char) => _HtmlSanitizer.ESCAPE_MAP[char] || char);
+  }
+  static sanitizeObject(obj) {
+    const result = Array.isArray(obj) ? [] : {};
+    for (const key of Object.keys(obj)) {
+      const val = obj[key];
+      if (typeof val === "string") {
+        result[key] = _HtmlSanitizer.escape(val);
+      } else if (typeof val === "object" && val !== null) {
+        result[key] = _HtmlSanitizer.sanitizeObject(val);
+      } else {
+        result[key] = val;
+      }
+    }
+    return result;
+  }
+};
+
 // src/leads/infrastructure/http/leadsHandler.ts
-import {
-  applyPublicCors,
-  BotTrapValidator,
-  HtmlSanitizer,
-  InMemoryRateLimiter,
-  RateLimitExceededError,
-  resolveClientIp,
-  SecurityError
-} from "@yesode/shared/http-security";
 dotenv.config();
 var rateLimiter = InMemoryRateLimiter.getInstance();
 async function handler(req, res) {

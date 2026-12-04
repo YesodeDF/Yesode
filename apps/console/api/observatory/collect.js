@@ -2050,6 +2050,8 @@ var NeonHttpPostgresAdapter = class {
       passwordHash: String(row.password_hash),
       sessionVersion: Number(row.session_version || 1),
       isActive: Boolean(row.is_active),
+      totpSecretEncrypted: row.totp_secret_encrypted ? String(row.totp_secret_encrypted) : null,
+      totpEnabled: Boolean(row.totp_enabled),
       lastLoginAt: toNullableIso(row.last_login_at),
       passwordUpdatedAt: toIso(row.password_updated_at),
       createdAt: toIso(row.created_at)
@@ -2110,6 +2112,8 @@ var NeonHttpPostgresAdapter = class {
       email: String(row.email),
       sessionVersion: Number(row.session_version || 1),
       isActive: Boolean(row.is_active),
+      totpSecretEncrypted: row.totp_secret_encrypted ? String(row.totp_secret_encrypted) : null,
+      totpEnabled: Boolean(row.totp_enabled),
       lastLoginAt: toNullableIso(row.last_login_at),
       passwordUpdatedAt: toIso(row.password_updated_at),
       createdAt: toIso(row.created_at)
@@ -2195,6 +2199,14 @@ var NeonHttpPostgresAdapter = class {
     await this.sql.query(
       `UPDATE observatory_admin_users SET last_login_at = NOW() WHERE id = $1`,
       [id]
+    );
+  }
+  async updateAdminTotp(id, totpSecretEncrypted, totpEnabled) {
+    await this.sql.query(
+      `UPDATE observatory_admin_users
+       SET totp_secret_encrypted = $2, totp_enabled = $3
+       WHERE id = $1`,
+      [id, totpSecretEncrypted, totpEnabled]
     );
   }
   async getOrCreateSecuritySecret(keyName, generator) {
@@ -2302,9 +2314,15 @@ var NeonHttpPostgresAdapter = class {
 // src/observatory/infrastructure/db/ObservatorySchemaBootstrap.ts
 import { neon as neon2 } from "@neondatabase/serverless";
 var SERVICE_SLUGS_SQL = SERVICE_SLUGS.map((slug) => `'${slug}'`).join(", ");
-var SCHEMA_CACHE_KEY = "schema_v6_ready";
+var SCHEMA_CACHE_KEY = "schema_v7_ready";
 var schemaVerifiedInMemory = false;
 var inFlightSchemaPromise = null;
+var MIGRATION_006_ADMIN_TOTP_STATEMENTS = [
+  `ALTER TABLE public.observatory_admin_users
+   ADD COLUMN IF NOT EXISTS totp_secret_encrypted TEXT`,
+  `ALTER TABLE public.observatory_admin_users
+   ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN NOT NULL DEFAULT FALSE`
+];
 var MIGRATION_004_YESODE_LABS_STATEMENTS = [
   `DO $$
 DECLARE
@@ -2648,7 +2666,13 @@ async function ensureObservatorySchema(databaseUrl, buffer, customSqlRunner) {
                      AND pg_get_constraintdef(c.oid) LIKE '%slug%'
                    LIMIT 1),
                   FALSE
-                ) AS console_constraint_ready`
+                ) AS console_constraint_ready,
+                EXISTS (
+                  SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = 'public'
+                    AND table_name = 'observatory_admin_users'
+                    AND column_name = 'totp_enabled'
+                ) AS totp_col_ready`
       );
       const migrationRow = migrationCheck[0] || {};
       if (!migrationRow.labs_seeded || !migrationRow.labs_constraint_ready) {
@@ -2658,6 +2682,11 @@ async function ensureObservatorySchema(databaseUrl, buffer, customSqlRunner) {
       }
       if (!migrationRow.console_seeded || !migrationRow.console_constraint_ready) {
         for (const stmt of MIGRATION_005_YESODE_CONSOLE_STATEMENTS) {
+          await sql.query(stmt);
+        }
+      }
+      if (!migrationRow.totp_col_ready) {
+        for (const stmt of MIGRATION_006_ADMIN_TOTP_STATEMENTS) {
           await sql.query(stmt);
         }
       }
@@ -2675,6 +2704,9 @@ async function ensureObservatorySchema(databaseUrl, buffer, customSqlRunner) {
       await sql.query(stmt);
     }
     for (const stmt of MIGRATION_005_YESODE_CONSOLE_STATEMENTS) {
+      await sql.query(stmt);
+    }
+    for (const stmt of MIGRATION_006_ADMIN_TOTP_STATEMENTS) {
       await sql.query(stmt);
     }
     schemaVerifiedInMemory = true;
@@ -2853,8 +2885,97 @@ var MovenSignedAnalyticsAdapter = class {
   }
 };
 
+// ../../packages/shared/src/http-security/SecurityErrors.ts
+var SecurityError = class extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "SecurityError";
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
+};
+var RateLimitExceededError = class extends SecurityError {
+  retryAfterSeconds;
+  constructor(retryAfterSeconds = 60, message = "Too many requests in a short period. Please wait a moment and try again.") {
+    super(message);
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+};
+
+// ../../packages/shared/src/http-security/InMemoryRateLimiter.ts
+var InMemoryRateLimiter = class _InMemoryRateLimiter {
+  static instance;
+  hits = /* @__PURE__ */ new Map();
+  constructor() {
+    const timer = setInterval(() => {
+      const now = Date.now();
+      for (const [key, record] of this.hits.entries()) {
+        const valid = record.timestamps.filter((t) => now - t < 36e5);
+        if (valid.length === 0) {
+          this.hits.delete(key);
+        } else {
+          record.timestamps = valid;
+        }
+      }
+    }, 3e5);
+    timer.unref?.();
+  }
+  static getInstance() {
+    if (!_InMemoryRateLimiter.instance) {
+      _InMemoryRateLimiter.instance = new _InMemoryRateLimiter();
+    }
+    return _InMemoryRateLimiter.instance;
+  }
+  check(ip, action, maxRequests, windowSeconds) {
+    const key = `${action}:${ip || "unknown"}`;
+    const now = Date.now();
+    const windowMs = windowSeconds * 1e3;
+    let record = this.hits.get(key);
+    if (!record) {
+      record = { timestamps: [] };
+      this.hits.set(key, record);
+    }
+    record.timestamps = record.timestamps.filter((t) => now - t < windowMs);
+    if (record.timestamps.length >= maxRequests) {
+      const oldestInWindow = record.timestamps[0];
+      const retryAfterSeconds = Math.max(1, Math.ceil((oldestInWindow + windowMs - now) / 1e3));
+      throw new RateLimitExceededError(retryAfterSeconds);
+    }
+    record.timestamps.push(now);
+  }
+};
+
+// ../../packages/shared/src/http-security/HtmlSanitizer.ts
+var HtmlSanitizer = class _HtmlSanitizer {
+  static ESCAPE_MAP = {
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#x27;",
+    "/": "&#x2F;"
+  };
+  static escape(input) {
+    if (input === null || input === void 0) return "";
+    const str = String(input);
+    return str.replace(/[&<>"'/]/g, (char) => _HtmlSanitizer.ESCAPE_MAP[char] || char);
+  }
+  static sanitizeObject(obj) {
+    const result = Array.isArray(obj) ? [] : {};
+    for (const key of Object.keys(obj)) {
+      const val = obj[key];
+      if (typeof val === "string") {
+        result[key] = _HtmlSanitizer.escape(val);
+      } else if (typeof val === "object" && val !== null) {
+        result[key] = _HtmlSanitizer.sanitizeObject(val);
+      } else {
+        result[key] = val;
+      }
+    }
+    return result;
+  }
+};
+
 // src/observatory/domain/services/IncidentPolicy.ts
-import { HtmlSanitizer } from "@yesode/shared/http-security";
 var IncidentPolicy = class _IncidentPolicy {
   static isWithinCooldown(cooldownUntilIso, now = /* @__PURE__ */ new Date()) {
     if (!cooldownUntilIso) return false;
@@ -3842,7 +3963,6 @@ var CollectTokenManager = class _CollectTokenManager {
 };
 
 // src/observatory/infrastructure/http/collectHandler.ts
-import { InMemoryRateLimiter } from "@yesode/shared/http-security";
 var MAX_BODY_BYTES = 6144;
 var MAX_PAGEVIEW_BYTES = 4096;
 var PROD_ALLOWED_ORIGINS = /* @__PURE__ */ new Set([

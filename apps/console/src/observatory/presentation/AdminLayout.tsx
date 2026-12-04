@@ -1,8 +1,9 @@
-﻿import React from 'react';
+import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Activity, Calendar, ExternalLink, LayoutDashboard, LogOut } from 'lucide-react';
+import { Activity, Calendar, ExternalLink, LayoutDashboard, LogOut, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
+import { adminFetch } from '@/auth/adminFetch';
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -11,10 +12,43 @@ interface AdminLayoutProps {
 
 export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '/admin' }) => {
   const { t } = useTranslation();
-  const { currentUser, logout } = useAuth();
+  const { currentUser, logout, refreshSession } = useAuth();
   const navigate = useNavigate();
   const monitoringPath = `${basePath}/monitoring`;
   const meetingsPath = `${basePath}/meetings`;
+  const [totpSetup, setTotpSetup] = useState<{ secret: string; otpauthUri: string } | null>(null);
+  const [totpCode, setTotpCode] = useState('');
+  const [totpFeedback, setTotpFeedback] = useState<string | null>(null);
+
+  const handleSetup2fa = async () => {
+    setTotpFeedback(null);
+    const res = await adminFetch('/api/observatory/admin?action=setup-2fa', { method: 'POST' });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data?.secret) {
+      setTotpSetup({ secret: String(data.secret), otpauthUri: String(data.otpauthUri || '') });
+    } else {
+      setTotpFeedback(data?.error || 'Erro ao iniciar 2FA.');
+    }
+  };
+
+  const handleVerify2fa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTotpFeedback(null);
+    const res = await adminFetch('/api/observatory/admin?action=verify-2fa', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ totpCode }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      setTotpSetup(null);
+      setTotpCode('');
+      setTotpFeedback('2FA ativado.');
+      await refreshSession();
+    } else {
+      setTotpFeedback(data?.error || 'Código 2FA inválido.');
+    }
+  };
 
   const handleLogout = async () => {
     await logout();
@@ -95,7 +129,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
               style={{
                 fontSize: '0.75rem',
                 color: '#94a3b8',
-                marginBottom: '0.75rem',
+                marginBottom: '0.5rem',
                 padding: '0 0.5rem',
                 wordBreak: 'break-all',
               }}
@@ -103,6 +137,99 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
               {currentUser.email}
             </div>
           )}
+          <div style={{ marginBottom: '0.75rem' }}>
+            {currentUser?.totpEnabled ? (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                  fontSize: '0.75rem',
+                  color: '#34d399',
+                  padding: '0.35rem 0.5rem',
+                }}
+              >
+                <ShieldCheck size={14} />
+                <span>2FA Ativo</span>
+              </div>
+            ) : !totpSetup ? (
+              <button
+                type="button"
+                onClick={handleSetup2fa}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  padding: '0.5rem 0.75rem',
+                  borderRadius: '8px',
+                  border: '1px solid rgba(56, 189, 248, 0.3)',
+                  background: 'rgba(56, 189, 248, 0.08)',
+                  color: '#38bdf8',
+                  fontSize: '0.78rem',
+                  fontWeight: 500,
+                  cursor: 'pointer',
+                }}
+              >
+                <ShieldCheck size={14} />
+                <span>Ativar 2FA (TOTP)</span>
+              </button>
+            ) : (
+              <form
+                onSubmit={handleVerify2fa}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.45rem',
+                  padding: '0.6rem',
+                  borderRadius: '8px',
+                  background: '#0b1120',
+                  border: '1px solid #334155',
+                }}
+              >
+                <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Chave Authenticator:</div>
+                <code style={{ fontSize: '0.72rem', color: '#38bdf8', wordBreak: 'break-all' }}>
+                  {totpSetup.secret}
+                </code>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="Código 6 dígitos"
+                  value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value)}
+                  style={{
+                    padding: '0.4rem 0.5rem',
+                    borderRadius: '6px',
+                    border: '1px solid #334155',
+                    background: '#0f172a',
+                    color: '#f8fafc',
+                    fontSize: '0.8rem',
+                  }}
+                />
+                <button
+                  type="submit"
+                  style={{
+                    padding: '0.4rem',
+                    borderRadius: '6px',
+                    border: 'none',
+                    background: '#0284c7',
+                    color: '#fff',
+                    fontSize: '0.76rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Confirmar 2FA
+                </button>
+              </form>
+            )}
+            {totpFeedback && (
+              <div style={{ fontSize: '0.72rem', color: '#cbd5e1', marginTop: '0.35rem', padding: '0 0.5rem' }}>
+                {totpFeedback}
+              </div>
+            )}
+          </div>
           <button
             type="button"
             onClick={handleLogout}

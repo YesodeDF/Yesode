@@ -1,4 +1,4 @@
-﻿import test from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -112,7 +112,7 @@ test('Real Postgres (empty DB): ensureObservatorySchema bootstraps from 0 tables
     const consoleRow = services.rows.find((r) => r.slug === 'yesode-console');
     assert.equal(labsRow?.is_enabled, false);
     assert.equal(consoleRow?.is_enabled, false);
-    assert.equal(cacheStore.get('schema_v6_ready'), true);
+    assert.equal(cacheStore.get('schema_v7_ready'), true);
   } finally {
     await db.close();
   }
@@ -183,7 +183,7 @@ test('Real Postgres (legacy DB): ensureObservatorySchema ignores schema_v4_ready
     const consoleRow = services.rows.find((r) => r.slug === 'yesode-console');
     assert.equal(labsRow?.is_enabled, false);
     assert.equal(consoleRow?.is_enabled, false);
-    assert.equal(cacheStore.get('schema_v6_ready'), true);
+    assert.equal(cacheStore.get('schema_v7_ready'), true);
   } finally {
     await db.close();
   }

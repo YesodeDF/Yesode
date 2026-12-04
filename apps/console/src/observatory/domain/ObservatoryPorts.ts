@@ -178,6 +178,11 @@ export interface IObservatoryStoragePort {
     passwordHash: string;
   }): Promise<AdminUserRecord>;
   recordAdminLoginSuccess(id: number): Promise<void>;
+  updateAdminTotp(
+    id: number,
+    totpSecretEncrypted: string | null,
+    totpEnabled: boolean
+  ): Promise<void>;
   getOrCreateSecuritySecret(keyName: string, generator: () => string): Promise<string>;
   createRefreshToken(input: {
     adminId: number;

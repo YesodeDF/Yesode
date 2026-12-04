@@ -67,4 +67,37 @@ export class AdminHostGuard {
 
     return TRANSITION_ALLOWED_HOSTS.has(host);
   }
+
+  public static isCsrfSafe(req: IncomingMessage & { method?: string }): boolean {
+    const method = String(req.method || 'GET').toUpperCase();
+    if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {
+      return true;
+    }
+
+    const fetchSite = String(req.headers['sec-fetch-site'] || '').trim().toLowerCase();
+    if (fetchSite === 'cross-site') {
+      return false;
+    }
+
+    const originHeader = String(req.headers.origin || '').trim();
+    if (originHeader) {
+      try {
+        const originHost = normalizeHost(new URL(originHeader).host);
+        const requestHost = AdminHostGuard.extractHost(req);
+        if (requestHost && originHost !== requestHost) {
+          return false;
+        }
+        if (process.env.VERCEL_ENV === 'production' && !TRANSITION_ALLOWED_HOSTS.has(originHost)) {
+          const extra = getExtraAllowedHosts();
+          if (!extra.includes(originHost)) {
+            return false;
+          }
+        }
+      } catch {
+        return false;
+      }
+    }
+
+    return true;
+  }
 }

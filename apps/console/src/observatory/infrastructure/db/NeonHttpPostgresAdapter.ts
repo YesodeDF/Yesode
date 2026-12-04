@@ -88,6 +88,9 @@ function mapService(row: Row): ObservatoryServiceRecord {
   } else if (slug === 'yesode-console' && process.env.CONSOLE_BASE_URL?.trim()) {
     baseUrl = process.env.CONSOLE_BASE_URL.trim().replace(/\/+$/, '');
     healthUrl = `${baseUrl}/api/health`;
+  } else if (slug === 'yesode-portal' && process.env.PORTAL_BASE_URL?.trim()) {
+    baseUrl = process.env.PORTAL_BASE_URL.trim().replace(/\/+$/, '');
+    healthUrl = `${baseUrl}/api/health`;
   }
 
   return {

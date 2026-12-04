@@ -15,7 +15,7 @@ export interface YesodeReferralContext {
   landedAt: string;
 }
 
-export type ObservatoryTelemetryService = 'yesode' | 'yesode-labs';
+export type ObservatoryTelemetryService = 'yesode' | 'yesode-labs' | 'yesode-portal';
 
 export interface ObservatoryClientOptions {
   service?: ObservatoryTelemetryService;
@@ -23,7 +23,8 @@ export interface ObservatoryClientOptions {
 }
 
 const DEFAULT_COLLECT_URL =
-  import.meta.env.VITE_OBSERVATORY_COLLECT_URL || '/api/observatory/collect';
+  import.meta.env.VITE_OBSERVATORY_COLLECT_URL ||
+  'https://console.yesode.com/api/observatory/collect';
 const ENABLED = import.meta.env.VITE_OBSERVATORY_ENABLED !== 'false';
 const REFERRAL_STORAGE_KEY = 'yesode_referral_ctx';
 

@@ -23,10 +23,10 @@ export class AlertDispatcherService {
   }
 
   private getDashboardUrl(): string {
-    const base = (process.env.YESODE_BASE_URL || 'https://yesode.com')
+    const base = (process.env.CONSOLE_BASE_URL || 'https://console.yesode.com')
       .trim()
       .replace(/\/+$/, '');
-    return `${base}/admin/monitoring`;
+    return `${base}/monitoring`;
   }
 
   public async notifyIncidentOpenedOrConfirmed(params: {

@@ -126,3 +126,18 @@ test('Phase 2 bundled APIs: contain zero unbundled @yesode/shared runtime import
     assert.equal(/@yesode\/shared/.test(content), false, `${entry.output} must not have unbundled @yesode/shared imports`);
   }
 });
+
+test('Observatory endpoints: scheduler workflow and shared telemetry target console.yesode.com', () => {
+  const workflow = fs.readFileSync(
+    path.join(ROOT, '.github/workflows/observatory-scheduler.yml'),
+    'utf8'
+  );
+  assert.ok(workflow.includes('https://console.yesode.com'));
+  assert.equal(workflow.includes("|| 'https://yesode.com'"), false);
+
+  const client = fs.readFileSync(
+    path.join(ROOT, 'packages/shared/src/telemetry/observatoryClient.ts'),
+    'utf8'
+  );
+  assert.ok(client.includes('https://console.yesode.com/api/observatory/collect'));
+});

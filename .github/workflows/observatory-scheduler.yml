@@ -15,7 +15,7 @@ jobs:
       - name: Trigger Yesode Observatory Checks, Batch Drain & Watchdog
         env:
           CRON_SECRET: ${{ secrets.OBSERVATORY_CRON_SECRET }}
-          BASE_URL: ${{ vars.YESODE_BASE_URL || 'https://yesode.com' }}
+          BASE_URL: ${{ vars.CONSOLE_BASE_URL || 'https://console.yesode.com' }}
           HC_PING_URL: ${{ secrets.HEALTHCHECKS_PING_URL }}
         run: |
           if [ -z "$CRON_SECRET" ]; then

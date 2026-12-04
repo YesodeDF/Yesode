@@ -12,12 +12,18 @@ interface TargetService {
 
 function resolveTargets(): TargetService[] {
   const yesodeBase = (process.env.YESODE_BASE_URL || 'https://yesode.com').trim().replace(/\/+$/, '');
+  const labsBase = (process.env.LABS_BASE_URL || 'https://labs.yesode.com').trim().replace(/\/+$/, '');
+  const consoleBase = (process.env.CONSOLE_BASE_URL || 'https://console.yesode.com').trim().replace(/\/+$/, '');
+  const portalBase = (process.env.PORTAL_BASE_URL || 'https://portal.yesode.com').trim().replace(/\/+$/, '');
   const movenBase = (process.env.MOVEN_BASE_URL || 'https://moven-two.vercel.app').trim().replace(/\/+$/, '');
   const seeYouBase = (process.env.SEE_YOU_BASE_URL || 'https://see-you-woad.vercel.app').trim().replace(/\/+$/, '');
   const weddingBase = (process.env.WEDDING_BASE_URL || 'https://wedding-kohl-omega.vercel.app').trim().replace(/\/+$/, '');
 
   return [
     { slug: 'yesode', healthUrl: `${yesodeBase}/api/health`, vercelSecretEnvName: 'OBSERVATORY_HMAC_KEYS_JSON' },
+    { slug: 'yesode-labs', healthUrl: `${labsBase}/api/health`, vercelSecretEnvName: 'OBSERVATORY_HMAC_KEYS_JSON' },
+    { slug: 'yesode-console', healthUrl: `${consoleBase}/api/health`, vercelSecretEnvName: 'OBSERVATORY_HMAC_KEYS_JSON' },
+    { slug: 'yesode-portal', healthUrl: `${portalBase}/api/health`, vercelSecretEnvName: 'OBSERVATORY_HMAC_KEYS_JSON' },
     { slug: 'moven', healthUrl: `${movenBase}/api/health`, vercelSecretEnvName: 'OBSERVATORY_SERVICE_SECRET' },
     { slug: 'see-you', healthUrl: `${seeYouBase}/api/health`, vercelSecretEnvName: 'OBSERVATORY_SERVICE_SECRET' },
     { slug: 'wedding-web', healthUrl: `${weddingBase}/api/health`, vercelSecretEnvName: 'OBSERVATORY_SERVICE_SECRET_WEB' },

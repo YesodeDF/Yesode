@@ -20667,6 +20667,9 @@ function mapService(row) {
   } else if (slug === "yesode-console" && process.env.CONSOLE_BASE_URL?.trim()) {
     baseUrl2 = process.env.CONSOLE_BASE_URL.trim().replace(/\/+$/, "");
     healthUrl = `${baseUrl2}/api/health`;
+  } else if (slug === "yesode-portal" && process.env.PORTAL_BASE_URL?.trim()) {
+    baseUrl2 = process.env.PORTAL_BASE_URL.trim().replace(/\/+$/, "");
+    healthUrl = `${baseUrl2}/api/health`;
   }
   return {
     slug,
@@ -27701,8 +27704,8 @@ var AlertDispatcherService = class {
     return process.env.OBSERVATORY_ALERT_FROM?.trim() || "Yesode Monitor <alerts@yesode.com>";
   }
   getDashboardUrl() {
-    const base = (process.env.YESODE_BASE_URL || "https://yesode.com").trim().replace(/\/+$/, "");
-    return `${base}/admin/monitoring`;
+    const base = (process.env.CONSOLE_BASE_URL || "https://console.yesode.com").trim().replace(/\/+$/, "");
+    return `${base}/monitoring`;
   }
   async notifyIncidentOpenedOrConfirmed(params) {
     const settings = await this.storage.getSettings();

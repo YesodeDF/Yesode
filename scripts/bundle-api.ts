@@ -47,6 +47,27 @@ async function main(): Promise<void> {
       : TARGET_ENTRIES[target];
   const rootDir = path.resolve(import.meta.dirname, '..');
 
+  const bundleSharedPlugin = {
+    name: 'bundle-yesode-shared',
+    setup(pluginBuild: {
+      onResolve: (
+        opts: { filter: RegExp },
+        cb: (args: { path: string }) => { path: string } | undefined,
+      ) => void;
+    }) {
+      const sharedMap: Record<string, string> = {
+        '@yesode/shared/http-security': path.resolve(rootDir, 'packages/shared/src/http-security/index.ts'),
+        '@yesode/shared/app-surface': path.resolve(rootDir, 'packages/shared/src/app-surface/index.ts'),
+        '@yesode/shared/health': path.resolve(rootDir, 'packages/shared/src/health/livenessHandler.ts'),
+        '@yesode/shared/i18n/routes': path.resolve(rootDir, 'packages/shared/src/i18n/SiteRoutes.ts'),
+      };
+      pluginBuild.onResolve({ filter: /^@yesode\/shared(\/.*)?$/ }, (args) => {
+        const resolved = sharedMap[args.path];
+        return resolved ? { path: resolved } : undefined;
+      });
+    },
+  };
+
   for (const entry of entries) {
     const outPath = path.resolve(rootDir, entry.output);
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
@@ -59,6 +80,7 @@ async function main(): Promise<void> {
       format: 'esm',
       target: 'node20',
       packages: 'external',
+      plugins: [bundleSharedPlugin],
       sourcemap: false,
       logLevel: 'silent',
       banner: {

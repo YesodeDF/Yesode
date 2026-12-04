@@ -1,0 +1,516 @@
+import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { getObservatoryRuntime } from '../observatory/application/ObservatoryContainer.ts';
+import { AdminCookieSessionManager } from '../observatory/infrastructure/security/AdminCookieSessionManager.ts';
+import { handleObservatoryHttpError, parseJsonBody } from '../observatory/infrastructure/http/httpUtils.ts';
+import { AdminHostGuard } from '../security/AdminHostGuard.ts';
+import { AuthorizationGuard, ForbiddenRoleError, type InternalRole } from '../security/AuthorizationGuard.ts';
+import { AuditLogService } from '../audit/AuditLogService.ts';
+import { SettingsRepository } from '../settings/SettingsRepository.ts';
+import { CrmRepository, type LeadStatus } from '../crm/CrmRepository.ts';
+import { ClientsRepository } from '../clients/ClientsRepository.ts';
+import { ProjectsRepository, type ProjectStatus, type TaskStatus } from '../projects/ProjectsRepository.ts';
+import { MeetingsRepository } from '../meetings/MeetingsRepository.ts';
+import { FinanceRepository } from '../finance/FinanceRepository.ts';
+import { OverviewRepository } from '../overview/OverviewRepository.ts';
+import { createNeonSqlRunner, type InternalSqlRunner } from './InternalOsDb.ts';
+import { ensureInternalOsSchema } from './InternalOsSchemaBootstrap.ts';
+
+export async function handleInternalOsRequest(
+  req: VercelRequest,
+  res: VercelResponse,
+  injectedSql?: InternalSqlRunner,
+  injectedActor?: { id: number; email: string }
+) {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+
+  if (!AdminHostGuard.isAllowed(req)) {
+    return res.status(403).json({ error: 'Administrative endpoint restricted to Console host.' });
+  }
+  if (!AdminCookieSessionManager.verifyOriginForMutation(req) || !AdminHostGuard.isCsrfSafe(req)) {
+    return res.status(403).json({ error: 'Invalid request origin (CSRF protection).' });
+  }
+
+  let actor = injectedActor;
+  if (!actor) {
+    const runtime = getObservatoryRuntime();
+    await runtime.ensureSchemaReady();
+    const authCheck = await AdminCookieSessionManager.isAuthenticatedRequest(
+      req,
+      runtime.storage,
+      runtime.buffer
+    );
+    if (!authCheck.authenticated || !authCheck.adminId) {
+      return res.status(401).json({ code: 'TOKEN_EXPIRED', error: 'Unauthorized.' });
+    }
+    actor = {
+      id: authCheck.adminId,
+      email: authCheck.email || authCheck.username || 'admin@yesode.com',
+    };
+  }
+
+  const sql = injectedSql || createNeonSqlRunner();
+  await ensureInternalOsSchema(sql);
+
+  const action = String(req.query.action || 'overview');
+  const body = parseJsonBody(req);
+
+  try {
+    const role = await AuthorizationGuard.resolveUserRole(sql, actor.id);
+
+    if (action === 'overview' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');
+      const data = await new OverviewRepository(sql).getExecutiveOverview();
+      return res.status(200).json({ ok: true, role, ...data });
+    }
+
+    if (action === 'notification-read' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      await new OverviewRepository(sql).markNotificationRead(Number(body.id));
+      return res.status(200).json({ ok: true });
+    }
+
+    const crm = new CrmRepository(sql);
+    if (action === 'crm-companies' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');
+      return res.status(200).json(
+        await crm.listCompanies({
+          search: String(req.query.search || ''),
+          stage: String(req.query.stage || ''),
+          page: req.query.page,
+          pageSize: req.query.pageSize,
+        })
+      );
+    }
+    if (action === 'crm-company-create' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      const created = await crm.createCompany(
+        {
+          name: String(body.name || ''),
+          legalName: body.legalName ? String(body.legalName) : undefined,
+          domain: body.domain ? String(body.domain) : undefined,
+          segment: body.segment ? String(body.segment) : undefined,
+          origin: body.origin ? String(body.origin) : undefined,
+          notes: body.notes ? String(body.notes) : undefined,
+        },
+        actor
+      );
+      return res.status(201).json({ ok: true, item: created });
+    }
+
+    if (action === 'crm-contacts' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');
+      return res.status(200).json(
+        await crm.listContacts({
+          companyId: req.query.companyId ? Number(req.query.companyId) : undefined,
+          search: String(req.query.search || ''),
+          page: req.query.page,
+          pageSize: req.query.pageSize,
+        })
+      );
+    }
+    if (action === 'crm-contact-create' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      const created = await crm.createContact(
+        {
+          companyId: body.companyId ? Number(body.companyId) : null,
+          name: String(body.name || ''),
+          email: body.email ? String(body.email) : undefined,
+          phone: body.phone ? String(body.phone) : undefined,
+          roleTitle: body.roleTitle ? String(body.roleTitle) : undefined,
+        },
+        actor
+      );
+      return res.status(201).json({ ok: true, item: created });
+    }
+
+    if (action === 'crm-leads' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');
+      return res.status(200).json(
+        await crm.listLeads({
+          status: String(req.query.status || ''),
+          search: String(req.query.search || ''),
+          page: req.query.page,
+          pageSize: req.query.pageSize,
+        })
+      );
+    }
+    if (action === 'crm-lead-triage' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      const updated = await crm.triageLead(Number(body.id), String(body.status) as LeadStatus, actor);
+      return res.status(updated ? 200 : 404).json({ ok: Boolean(updated), item: updated });
+    }
+
+    if (action === 'crm-stages' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');
+      return res.status(200).json({ items: await crm.listPipelineStages() });
+    }
+    if (action === 'crm-opportunities' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');
+      return res.status(200).json(
+        await crm.listOpportunities({
+          stage: String(req.query.stage || ''),
+          search: String(req.query.search || ''),
+          onlyStalled: req.query.onlyStalled === 'true',
+          page: req.query.page,
+          pageSize: req.query.pageSize,
+        })
+      );
+    }
+    if (action === 'crm-opportunity-create' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      const created = await crm.createOpportunity(
+        {
+          companyId: Number(body.companyId),
+          primaryContactId: body.primaryContactId ? Number(body.primaryContactId) : null,
+          sourceLeadId: body.sourceLeadId ? Number(body.sourceLeadId) : null,
+          title: String(body.title || ''),
+          estimatedValue: body.estimatedValue ? String(body.estimatedValue) : '0.00',
+          currency: body.currency ? String(body.currency) : 'BRL',
+          stageSlug: body.stageSlug ? String(body.stageSlug) : 'qualified',
+          nextAction: body.nextAction ? String(body.nextAction) : '',
+        },
+        actor
+      );
+      return res.status(201).json({ ok: true, item: created });
+    }
+    if (action === 'crm-opportunity-stage' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      const updated = await crm.moveOpportunityStage(
+        Number(body.id),
+        {
+          toStage: String(body.toStage || ''),
+          note: body.note ? String(body.note) : undefined,
+          lossReason: body.lossReason ? String(body.lossReason) : undefined,
+          nextAction: body.nextAction !== undefined ? String(body.nextAction) : undefined,
+        },
+        actor
+      );
+      return res.status(updated ? 200 : 404).json({ ok: Boolean(updated), item: updated });
+    }
+    if (action === 'crm-opportunity-history' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');
+      return res.status(200).json({ items: await crm.getOpportunityHistory(Number(req.query.id)) });
+    }
+
+    if (action === 'crm-activities' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');
+      return res.status(200).json({
+        items: await crm.listActivities(String(req.query.entityType || ''), Number(req.query.entityId)),
+      });
+    }
+    if (action === 'crm-activity-create' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      const created = await crm.createActivity(
+        {
+          entityType: String(body.entityType || 'company'),
+          entityId: Number(body.entityId),
+          kind: String(body.kind || 'note'),
+          title: String(body.title || ''),
+          body: body.body ? String(body.body) : '',
+        },
+        actor
+      );
+      return res.status(201).json({ ok: true, item: created });
+    }
+
+    const clients = new ClientsRepository(sql);
+    if (action === 'clients' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');
+      return res.status(200).json(
+        await clients.listClients({
+          search: String(req.query.search || ''),
+          page: req.query.page,
+          pageSize: req.query.pageSize,
+        })
+      );
+    }
+    if (action === 'client-detail' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');
+      const detail = await clients.getClientDetail(Number(req.query.id));
+      return res.status(detail ? 200 : 404).json(detail || { error: 'Client not found.' });
+    }
+    if (action === 'client-convert' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'admin');
+      const converted = await clients.convertWonOpportunityToClient(
+        {
+          opportunityId: Number(body.opportunityId),
+          contractTitle: body.contractTitle ? String(body.contractTitle) : undefined,
+          scopeSummary: body.scopeSummary ? String(body.scopeSummary) : undefined,
+          createProject: Boolean(body.createProject),
+          projectName: body.projectName ? String(body.projectName) : undefined,
+        },
+        actor
+      );
+      return res.status(200).json({ ok: true, ...converted });
+    }
+
+    const projects = new ProjectsRepository(sql);
+    if (action === 'projects' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');
+      return res.status(200).json(
+        await projects.listProjects({
+          status: String(req.query.status || ''),
+          page: req.query.page,
+          pageSize: req.query.pageSize,
+        })
+      );
+    }
+    if (action === 'project-create' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      const created = await projects.createProject(
+        {
+          companyId: Number(body.companyId),
+          opportunityId: body.opportunityId ? Number(body.opportunityId) : null,
+          name: String(body.name || ''),
+          scopeSummary: body.scopeSummary ? String(body.scopeSummary) : '',
+          status: (body.status ? String(body.status) : 'planned') as ProjectStatus,
+          targetEndDate: body.targetEndDate ? String(body.targetEndDate) : null,
+        },
+        actor
+      );
+      return res.status(201).json({ ok: true, item: created });
+    }
+    if (action === 'project-update' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      await projects.recordProjectUpdate(
+        Number(body.projectId),
+        {
+          status: body.status ? (String(body.status) as ProjectStatus) : undefined,
+          scopeSummary: body.scopeSummary !== undefined ? String(body.scopeSummary) : undefined,
+          kind: (String(body.kind || 'status') as 'status' | 'blocker' | 'scope_change'),
+          summary: String(body.summary || ''),
+        },
+        actor
+      );
+      return res.status(200).json({ ok: true });
+    }
+    if (action === 'tasks' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');
+      return res.status(200).json(
+        await projects.listTasks({
+          projectId: req.query.projectId ? Number(req.query.projectId) : undefined,
+          onlyOverdue: req.query.onlyOverdue === 'true',
+          page: req.query.page,
+          pageSize: req.query.pageSize,
+        })
+      );
+    }
+    if (action === 'task-create' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      const created = await projects.createTask(
+        {
+          projectId: body.projectId ? Number(body.projectId) : null,
+          title: String(body.title || ''),
+          description: body.description ? String(body.description) : '',
+          dueDate: body.dueDate ? String(body.dueDate) : null,
+        },
+        actor
+      );
+      return res.status(201).json({ ok: true, item: created });
+    }
+    if (action === 'task-status' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      await projects.updateTaskStatus(
+        Number(body.taskId),
+        String(body.status || 'todo') as TaskStatus,
+        body.blockedReason ? String(body.blockedReason) : null,
+        actor
+      );
+      return res.status(200).json({ ok: true });
+    }
+
+    const meetings = new MeetingsRepository(sql);
+    if (action === 'meetings' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');
+      return res.status(200).json(
+        await meetings.listMeetings({
+          companyId: req.query.companyId ? Number(req.query.companyId) : undefined,
+          opportunityId: req.query.opportunityId ? Number(req.query.opportunityId) : undefined,
+          projectId: req.query.projectId ? Number(req.query.projectId) : undefined,
+          page: req.query.page,
+          pageSize: req.query.pageSize,
+        })
+      );
+    }
+    if (action === 'meeting-create' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      const created = await meetings.createMeeting(
+        {
+          title: String(body.title || ''),
+          scheduledAt: String(body.scheduledAt || new Date().toISOString()),
+          timezone: body.timezone ? String(body.timezone) : 'America/Sao_Paulo',
+          locationOrLink: body.locationOrLink ? String(body.locationOrLink) : undefined,
+          participants: Array.isArray(body.participants) ? body.participants.map(String) : [],
+          agenda: body.agenda ? String(body.agenda) : '',
+          companyId: body.companyId ? Number(body.companyId) : null,
+          opportunityId: body.opportunityId ? Number(body.opportunityId) : null,
+          projectId: body.projectId ? Number(body.projectId) : null,
+        },
+        actor
+      );
+      return res.status(201).json({ ok: true, item: created });
+    }
+    if (action === 'meeting-outcome' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      await meetings.updateMeetingOutcome(
+        Number(body.meetingId),
+        {
+          notes: body.notes !== undefined ? String(body.notes) : undefined,
+          decisions: body.decisions !== undefined ? String(body.decisions) : undefined,
+          status: body.status ? (String(body.status) as 'scheduled' | 'completed' | 'cancelled') : undefined,
+        },
+        actor
+      );
+      return res.status(200).json({ ok: true });
+    }
+    if (action === 'meeting-followup-task' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      const resTask = await meetings.convertFollowupToTask(
+        Number(body.meetingId),
+        {
+          title: String(body.title || ''),
+          dueDate: body.dueDate ? String(body.dueDate) : null,
+        },
+        actor
+      );
+      return res.status(201).json({ ok: true, ...resTask });
+    }
+
+    const finance = new FinanceRepository(sql);
+    if (action === 'finance-meta' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');
+      return res.status(200).json(await finance.listAccountsAndCategories());
+    }
+    if (action === 'finance-summary' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');
+      return res.status(200).json(await finance.getCashflowSummary(String(req.query.currency || 'BRL')));
+    }
+    if (action === 'receivables' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');
+      return res.status(200).json(
+        await finance.listReceivables({
+          status: String(req.query.status || ''),
+          page: req.query.page,
+          pageSize: req.query.pageSize,
+        })
+      );
+    }
+    if (action === 'receivable-create' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'admin');
+      const created = await finance.createReceivable(
+        {
+          companyId: Number(body.companyId),
+          projectId: body.projectId ? Number(body.projectId) : null,
+          description: String(body.description || ''),
+          expectedAmount: String(body.expectedAmount || '0.00'),
+          dueDate: String(body.dueDate || new Date().toISOString().slice(0, 10)),
+          invoiceRef: body.invoiceRef ? String(body.invoiceRef) : undefined,
+        },
+        actor
+      );
+      return res.status(201).json({ ok: true, item: created });
+    }
+    if (action === 'receivable-settle' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'admin');
+      const settled = await finance.settleReceivable(
+        Number(body.receivableId),
+        {
+          accountId: Number(body.accountId || 1),
+          amount: String(body.amount || '0.00'),
+          description: body.description ? String(body.description) : undefined,
+        },
+        actor
+      );
+      return res.status(200).json({ ok: true, ...settled });
+    }
+    if (action === 'payables' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');
+      return res.status(200).json(
+        await finance.listPayables({
+          status: String(req.query.status || ''),
+          page: req.query.page,
+          pageSize: req.query.pageSize,
+        })
+      );
+    }
+    if (action === 'payable-create' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'admin');
+      const created = await finance.createPayable(
+        {
+          vendorName: String(body.vendorName || ''),
+          projectId: body.projectId ? Number(body.projectId) : null,
+          description: String(body.description || ''),
+          expectedAmount: String(body.expectedAmount || '0.00'),
+          dueDate: String(body.dueDate || new Date().toISOString().slice(0, 10)),
+        },
+        actor
+      );
+      return res.status(201).json({ ok: true, item: created });
+    }
+    if (action === 'transaction-reverse' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'admin');
+      const rev = await finance.reverseTransaction(
+        Number(body.transactionId),
+        String(body.reason || ''),
+        actor
+      );
+      return res.status(200).json({ ok: true, ...rev });
+    }
+    if (action === 'finance-csv' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'admin');
+      const csv = await finance.exportTransactionsCsv();
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      return res.status(200).send(csv);
+    }
+
+    const settingsRepo = new SettingsRepository(sql);
+    if (action === 'settings' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');
+      const [company, users] = await Promise.all([
+        settingsRepo.getCompanySettings(),
+        AuthorizationGuard.hasMinimumRole(role, 'admin')
+          ? settingsRepo.listUsersWithRoles()
+          : Promise.resolve([]),
+      ]);
+      return res.status(200).json({ ok: true, role, company, users });
+    }
+    if (action === 'settings-company' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'owner');
+      const updated = await settingsRepo.updateCompanySettings(
+        {
+          companyName: body.companyName ? String(body.companyName) : undefined,
+          legalName: body.legalName ? String(body.legalName) : undefined,
+          taxId: body.taxId ? String(body.taxId) : undefined,
+        },
+        actor
+      );
+      return res.status(200).json({ ok: true, company: updated });
+    }
+    if (action === 'settings-role' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'owner');
+      await settingsRepo.assignRole(
+        Number(body.adminUserId),
+        String(body.role) as InternalRole,
+        actor
+      );
+      return res.status(200).json({ ok: true });
+    }
+    if (action === 'audit-logs' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'admin');
+      return res.status(200).json({ items: await AuditLogService.listRecent(sql, 100) });
+    }
+
+    return res.status(400).json({ error: 'Unknown Internal OS action.' });
+  } catch (err: unknown) {
+    if (err instanceof ForbiddenRoleError) {
+      return res.status(403).json({ error: err.message });
+    }
+    return handleObservatoryHttpError(res, err);
+  }
+}
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  return handleInternalOsRequest(req, res);
+}

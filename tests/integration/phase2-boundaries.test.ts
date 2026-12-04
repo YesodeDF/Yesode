@@ -42,6 +42,8 @@ test('Phase 2 manifests: defines exact serverless API outputs for site, labs, an
       'apps/console/api/observatory/events.js',
       'apps/console/api/observatory/admin.js',
       'apps/console/api/observatory/cron.js',
+      'apps/console/api/internal/os.js',
+      'apps/console/api/crm/ingest-lead.js',
     ],
   );
 });

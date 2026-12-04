@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { ThemeProvider } from '@yesode/shared/theme';
 import { AuthProvider } from '@/auth/AuthContext';
 import { ProtectedRoute } from '@/auth/ProtectedRoute';
@@ -11,8 +11,7 @@ export function App() {
       <ThemeProvider>
         <BrowserRouter>
           <Routes>
-            <Route path="/login" element={<AdminLoginPage redirectTo="/monitoring" />} />
-            <Route path="/" element={<Navigate to="/monitoring" replace />} />
+            <Route path="/login" element={<AdminLoginPage redirectTo="/" />} />
             <Route
               path="/*"
               element={

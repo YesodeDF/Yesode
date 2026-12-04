@@ -8640,7 +8640,7 @@ var require_main = __commonJS({
     var fs = __require("fs");
     var path = __require("path");
     var os = __require("os");
-    var crypto5 = __require("crypto");
+    var crypto6 = __require("crypto");
     var packageJson = require_package();
     var version3 = packageJson.version;
     var TIPS = [
@@ -8891,7 +8891,7 @@ var require_main = __commonJS({
       const authTag = ciphertext.subarray(-16);
       ciphertext = ciphertext.subarray(12, -16);
       try {
-        const aesgcm = crypto5.createDecipheriv("aes-256-gcm", key, nonce);
+        const aesgcm = crypto6.createDecipheriv("aes-256-gcm", key, nonce);
         aesgcm.setAuthTag(authTag);
         return `${aesgcm.update(ciphertext)}${aesgcm.final()}`;
       } catch (error) {
@@ -8959,6 +8959,9 @@ var require_main = __commonJS({
     module.exports = DotenvModule;
   }
 });
+
+// src/leads/infrastructure/http/leadsHandler.ts
+import crypto5 from "crypto";
 
 // ../../node_modules/.pnpm/postal-mime@2.7.3/node_modules/postal-mime/src/decode-strings.js
 var textEncoder = new TextEncoder();
@@ -14041,36 +14044,88 @@ async function handler(req, res) {
     const attrRaw = req.body?.attribution;
     const safeAttribution = attrRaw && typeof attrRaw === "object" && typeof attrRaw.source === "string" ? `${HtmlSanitizer.escape(String(attrRaw.source).slice(0, 60))} \xB7 ${HtmlSanitizer.escape(String(attrRaw.campaign || "footer").slice(0, 60))}` : null;
     const timestamp = (/* @__PURE__ */ new Date()).toLocaleString("en-US", { timeZone: "America/Sao_Paulo" });
+    const ingestSecret = (process.env.INTERNAL_LEAD_INGEST_SECRET || process.env.OBSERVATORY_CRON_SECRET || "").trim();
+    const ingestUrl = (process.env.CONSOLE_LEAD_INGEST_URL || "https://console.yesode.com/api/crm/ingest-lead").trim();
+    const rawIdem = String(req.headers["x-idempotency-key"] || "").trim();
+    const hourBucket = (/* @__PURE__ */ new Date()).toISOString().slice(0, 13);
+    const idempotencyKey = rawIdem.length >= 8 ? rawIdem.slice(0, 160) : crypto5.createHash("sha256").update(`${lead.email.value}:${lead.company}:${hourBucket}`).digest("hex");
+    let persistedLeadId = null;
+    if (ingestSecret && ingestUrl) {
+      const ingestRes = await fetch(ingestUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-lead-ingest-secret": ingestSecret
+        },
+        body: JSON.stringify({
+          idempotencyKey,
+          name: lead.name,
+          email: lead.email.value,
+          companyName: lead.company,
+          source: attrRaw?.source ? String(attrRaw.source).slice(0, 80) : "site_form",
+          utmSource: attrRaw?.source ? String(attrRaw.source).slice(0, 120) : void 0,
+          utmCampaign: attrRaw?.campaign ? String(attrRaw.campaign).slice(0, 120) : void 0
+        })
+      }).catch(() => null);
+      if (ingestRes && ingestRes.ok) {
+        const ingestJson = await ingestRes.json().catch(() => ({}));
+        if (typeof ingestJson.leadId === "number") {
+          persistedLeadId = ingestJson.leadId;
+        }
+      }
+    }
     const resendApiKey = (process.env.RESEND_API_KEY || "").trim();
     if (!resendApiKey) {
+      if (persistedLeadId !== null) {
+        await fetch(ingestUrl, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "x-lead-ingest-secret": ingestSecret
+          },
+          body: JSON.stringify({
+            leadId: persistedLeadId,
+            emailDeliveryStatus: "failed",
+            emailDeliveryError: "RESEND_API_KEY not configured"
+          })
+        }).catch(() => {
+        });
+        return res.status(200).json({
+          success: true,
+          persisted: true,
+          emailSent: false,
+          message: "Lead persisted in CRM."
+        });
+      }
       return res.status(503).json({
         success: false,
         message: "Email delivery service is not configured on the server."
       });
     }
     const resend = new Resend(resendApiKey);
-    await Promise.all([
-      resend.emails.send({
-        from: "Yesode Gateway <leads@yesode.com>",
-        to: ["filipe@yesode.com", "davi@yesode.com"],
-        subject: `[YESODE B2B] New High-Ticket Lead: ${safeCompany}`,
-        html: `
-          <div style="font-family: monospace; font-size: 14px; max-width: 600px;">
-            <strong style="color: #C4A962;">[ New Lead Detected ]</strong><br/><br/>
-            Name:&emsp;&emsp;${safeName}<br/>
-            Email:&emsp;&nbsp;${safeEmail}<br/>
-            Company:&nbsp;${safeCompany}<br/>
-            ${safeAttribution ? `Origin:&emsp;&nbsp;Powered by Yesode (${safeAttribution})<br/>` : ""}
-            Time:&emsp;&emsp;${timestamp}<br/><br/>
-            <em>Via Protected API Gateway</em>
-          </div>
-        `
-      }),
-      resend.emails.send({
-        from: "Yesode Engineering <hello@yesode.com>",
-        to: lead.email.value,
-        subject: "Mapping your corporate software architecture",
-        text: `Hello ${lead.name},
+    try {
+      await Promise.all([
+        resend.emails.send({
+          from: "Yesode Gateway <leads@yesode.com>",
+          to: ["filipe@yesode.com", "davi@yesode.com"],
+          subject: `[YESODE B2B] New High-Ticket Lead: ${safeCompany}`,
+          html: `
+            <div style="font-family: monospace; font-size: 14px; max-width: 600px;">
+              <strong style="color: #C4A962;">[ New Lead Detected ]</strong><br/><br/>
+              Name:&emsp;&emsp;${safeName}<br/>
+              Email:&emsp;&nbsp;${safeEmail}<br/>
+              Company:&nbsp;${safeCompany}<br/>
+              ${safeAttribution ? `Origin:&emsp;&nbsp;Powered by Yesode (${safeAttribution})<br/>` : ""}
+              Time:&emsp;&emsp;${timestamp}<br/><br/>
+              <em>Via Protected API Gateway</em>
+            </div>
+          `
+        }),
+        resend.emails.send({
+          from: "Yesode Engineering <hello@yesode.com>",
+          to: lead.email.value,
+          subject: "Mapping your corporate software architecture",
+          text: `Hello ${lead.name},
 
 We have received your strategic consultation request for ${lead.company}.
 
@@ -14080,9 +14135,50 @@ Best regards,
 
 Yesode Engineering Team
 yesode.com`
-      })
-    ]);
-    return res.status(200).json({ success: true, message: "Lead routing completed." });
+        })
+      ]);
+      if (persistedLeadId !== null && ingestSecret) {
+        await fetch(ingestUrl, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "x-lead-ingest-secret": ingestSecret
+          },
+          body: JSON.stringify({ leadId: persistedLeadId, emailDeliveryStatus: "sent" })
+        }).catch(() => {
+        });
+      }
+      return res.status(200).json({
+        success: true,
+        persisted: persistedLeadId !== null,
+        emailSent: true,
+        message: "Lead routing completed."
+      });
+    } catch (emailErr) {
+      if (persistedLeadId !== null && ingestSecret) {
+        const errText = emailErr instanceof Error ? emailErr.message : String(emailErr);
+        await fetch(ingestUrl, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "x-lead-ingest-secret": ingestSecret
+          },
+          body: JSON.stringify({
+            leadId: persistedLeadId,
+            emailDeliveryStatus: "failed",
+            emailDeliveryError: errText.slice(0, 280)
+          })
+        }).catch(() => {
+        });
+        return res.status(200).json({
+          success: true,
+          persisted: true,
+          emailSent: false,
+          message: "Lead persisted in CRM; email notification queued for retry."
+        });
+      }
+      throw emailErr;
+    }
   } catch (error) {
     if (error instanceof RateLimitExceededError) {
       res.setHeader("Retry-After", error.retryAfterSeconds);

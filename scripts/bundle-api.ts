@@ -36,6 +36,8 @@ export const TARGET_ENTRIES: Record<Exclude<BundleTarget, 'all'>, ApiEntry[]> = 
     { input: 'apps/console/src/observatory/infrastructure/http/eventsHandler.ts', output: 'apps/console/api/observatory/events.js' },
     { input: 'apps/console/src/observatory/infrastructure/http/adminHandler.ts', output: 'apps/console/api/observatory/admin.js' },
     { input: 'apps/console/src/observatory/infrastructure/http/cronHandler.ts', output: 'apps/console/api/observatory/cron.js' },
+    { input: 'apps/console/src/internal-os/internalOsHandler.ts', output: 'apps/console/api/internal/os.js' },
+    { input: 'apps/console/src/crm/leadIngestHandler.ts', output: 'apps/console/api/crm/ingest-lead.js' },
   ],
 };
 

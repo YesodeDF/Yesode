@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Activity, Calendar, ExternalLink, LayoutDashboard, LogOut, ShieldCheck } from 'lucide-react';
+import { Activity, Briefcase, Building2, Calendar, DollarSign, ExternalLink, LayoutDashboard, LogOut, Settings, ShieldCheck, Users } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useAuth } from '@/auth/AuthContext';
 import { adminFetch } from '@/auth/adminFetch';
@@ -104,21 +104,47 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
             </div>
           </div>
 
-          <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-            {basePath === '/admin' && (
-              <NavLink to="/admin" end style={linkStyle}>
-                <LayoutDashboard size={17} />
-                <span>{t('admin.nav.overview')}</span>
+          <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+            <NavLink to={basePath === '' ? '/' : '/admin'} end style={linkStyle}>
+              <LayoutDashboard size={17} />
+              <span>{t('admin.nav.overview')}</span>
+            </NavLink>
+            {basePath === '' && (
+              <>
+                <NavLink to="/crm" style={linkStyle}>
+                  <Users size={17} />
+                  <span>CRM</span>
+                </NavLink>
+                <NavLink to="/clients" style={linkStyle}>
+                  <Building2 size={17} />
+                  <span>Clientes</span>
+                </NavLink>
+                <NavLink to="/projects" style={linkStyle}>
+                  <Briefcase size={17} />
+                  <span>Projetos</span>
+                </NavLink>
+              </>
+            )}
+            <NavLink to={meetingsPath} style={linkStyle}>
+              <Calendar size={17} />
+              <span>{t('admin.nav.meetings')}</span>
+            </NavLink>
+            {basePath === '' && (
+              <NavLink to="/finance" style={linkStyle}>
+                <DollarSign size={17} />
+                <span>Financeiro</span>
               </NavLink>
             )}
             <NavLink to={monitoringPath} style={linkStyle}>
               <Activity size={17} />
               <span>{t('admin.nav.observatory')}</span>
             </NavLink>
-            <NavLink to={meetingsPath} style={linkStyle}>
-              <Calendar size={17} />
-              <span>{t('admin.nav.meetings')}</span>
-            </NavLink>
+            {basePath === '' && (
+              <NavLink to="/settings" style={linkStyle}>
+                <Settings size={17} />
+                <span>Configurações</span>
+              </NavLink>
+            )}
             {basePath === '' ? (
               <a href="https://yesode.com" style={linkStyle({ isActive: false })}>
                 <ExternalLink size={17} />

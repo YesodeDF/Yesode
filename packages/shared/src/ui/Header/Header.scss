@@ -6,7 +6,7 @@
   left: 50%;
   transform: translateX(-50%);
   width: calc(100% - 2rem);
-  max-width: 1180px;
+  max-width: 1220px;
   z-index: $z-header;
   transition: $transition-smooth;
 
@@ -42,6 +42,8 @@
     letter-spacing: -0.04em;
     user-select: none;
     padding: 0 0.25rem;
+    white-space: nowrap;
+    flex-shrink: 0;
 
     .ys-logo-mark {
       filter: drop-shadow(0 0 6px rgba($primary, 0.35));
@@ -60,10 +62,14 @@
     display: flex;
     align-items: center;
     gap: 0.25rem;
+    min-width: 0;
 
-    @media (max-width: 960px) { display: none; }
+    @media (max-width: 1024px) { display: none; }
 
     .ys-nav-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
       background: none;
       border: none;
       cursor: pointer;
@@ -71,14 +77,21 @@
       font-size: 0.875rem;
       font-weight: 500;
       color: var(--text);
-      padding: 0.5rem 0.875rem;
+      padding: 0.5rem 0.85rem;
       border-radius: $radius-full;
       transition: $transition-fast;
       letter-spacing: -0.01em;
+      white-space: nowrap;
+      flex-shrink: 0;
 
       &:hover {
         color: var(--headings);
         background: rgba(127, 127, 127, 0.08);
+      }
+
+      &--accent {
+        color: $primary;
+        font-weight: 600;
       }
     }
   }
@@ -88,14 +101,17 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
+    flex-shrink: 0;
 
     .ys-cta-btn {
       height: 40px;
-      padding: 0 1.125rem !important;
+      padding: 0 1.25rem !important;
       font-size: 0.8125rem !important;
       font-weight: 600 !important;
       border-radius: $radius-full !important;
       letter-spacing: -0.01em;
+      white-space: nowrap !important;
+      flex-shrink: 0;
 
       @media (max-width: 540px) {
         display: none;
@@ -135,7 +151,7 @@
       span:nth-child(3) { transform: rotate(-45deg); }
     }
 
-    @media (max-width: 960px) { display: inline-flex; }
+    @media (max-width: 1024px) { display: inline-flex; }
   }
 
   // Mobile panel

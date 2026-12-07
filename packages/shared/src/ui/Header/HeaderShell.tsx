@@ -1,16 +1,17 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation, Link, useParams } from 'react-router-dom';
-import { getStrategicPath, getToolPath, normalizeLang, type ToolTab } from '../../i18n/SiteRoutes.ts';
+import { getStrategicPath, normalizeLang } from '../../i18n/SiteRoutes.ts';
 import { Button } from 'primereact/button';
 import { useTranslation } from 'react-i18next';
 import { ThemeToggle } from '../ThemeToggle/ThemeToggle';
 import { LanguageSwitcher } from '../LanguageSwitcher/LanguageSwitcher';
 import { scrollToSection } from '../../telemetry/scrollToSection.ts';
 import { trackEvent } from '../../telemetry/analytics.ts';
-import { ChevronDown, Wrench, QrCode, Video, Smile } from 'lucide-react';
+import { ArrowUpRight, FlaskConical } from 'lucide-react';
 import './Header.scss';
 
 export interface HeaderShellProps {
+  surface?: 'site' | 'labs';
   labsBaseUrl?: string;
   logoTo?: string;
   logoTitle?: string;
@@ -20,7 +21,8 @@ export interface HeaderShellProps {
 }
 
 export const HeaderShell: React.FC<HeaderShellProps> = ({
-  labsBaseUrl,
+  surface = 'site',
+  labsBaseUrl = 'https://labs.yesode.com',
   logoTo,
   logoTitle = 'Yesode',
   onLogoClick,
@@ -31,56 +33,28 @@ export const HeaderShell: React.FC<HeaderShellProps> = ({
   const { lang = 'pt' } = useParams<{ lang: string }>();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [toolsDropdownOpen, setToolsDropdownOpen] = useState(false);
-  const dropdownCloseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
 
-  const handleToolsMouseEnter = () => {
-    if (dropdownCloseTimeoutRef.current) {
-      clearTimeout(dropdownCloseTimeoutRef.current);
-      dropdownCloseTimeoutRef.current = null;
-    }
-    setToolsDropdownOpen(true);
-  };
-
-  const handleToolsMouseLeave = () => {
-    if (dropdownCloseTimeoutRef.current) {
-      clearTimeout(dropdownCloseTimeoutRef.current);
-    }
-    dropdownCloseTimeoutRef.current = setTimeout(() => {
-      setToolsDropdownOpen(false);
-    }, 450);
-  };
-
-  const handleToolsClick = () => {
-    setToolsDropdownOpen((prev) => !prev);
-  };
-
   const normalizedLang = normalizeLang(lang);
   const isHome = location.pathname === `/${lang}` || location.pathname === `/${lang}/`;
+  const cleanLabsBase = labsBaseUrl.replace(/\/+$/, '');
+  const labsHref = `${cleanLabsBase}/${normalizedLang}`;
+  const siteHref = `https://yesode.com/${normalizedLang}`;
 
-  const routeLinks = [
+  const siteRouteLinks = [
     { to: getStrategicPath(normalizedLang, 'enterprise'), label: t('header.nav_enterprise') },
     { to: getStrategicPath(normalizedLang, 'business'), label: t('header.nav_business') },
     { to: getStrategicPath(normalizedLang, 'cases'), label: t('header.nav_cases') },
   ];
 
-  const navLinks = [
-    { id: 'products', label: t('header.nav_products') },
-    { id: 'pillars', label: t('header.nav_capabilities') },
-    { id: 'faq', label: t('header.nav_faq') },
-    { id: 'contact', label: t('header.nav_contact') },
+  const labsRouteLinks = [
+    { to: `/${normalizedLang}`, label: 'Hub' },
+    { to: `/${normalizedLang}/pix`, label: 'Pix' },
+    { to: `/${normalizedLang}/media`, label: 'Media' },
+    { to: `/${normalizedLang}/sticker`, label: 'Sticker' },
+    { to: `/${normalizedLang}/observatory`, label: 'Observatory' },
   ];
-
-  const buildToolHref = (tab?: ToolTab): { external: boolean; href: string } => {
-    if (labsBaseUrl) {
-      const cleanBase = labsBaseUrl.replace(/\/+$/, '');
-      const path = tab ? `/${normalizedLang}/${tab}` : `/${normalizedLang}`;
-      return { external: true, href: `${cleanBase}${path}` };
-    }
-    return { external: false, href: getToolPath(normalizedLang, tab) };
-  };
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 16);
@@ -102,32 +76,15 @@ export const HeaderShell: React.FC<HeaderShellProps> = ({
   const handleHeaderCta = () => {
     trackEvent('cta_header_click');
     setMobileOpen(false);
+    if (surface === 'labs') {
+      window.location.assign(`${siteHref}#contact`);
+      return;
+    }
     if (!isHome) {
       navigate(`/${normalizedLang}#contact`);
     } else {
       scrollToSection('contact');
     }
-  };
-
-  const renderToolLink = (
-    tab: ToolTab | undefined,
-    className: string,
-    onClick: () => void,
-    children: React.ReactNode
-  ) => {
-    const target = buildToolHref(tab);
-    if (target.external) {
-      return (
-        <a href={target.href} className={className} onClick={onClick}>
-          {children}
-        </a>
-      );
-    }
-    return (
-      <Link to={target.href} className={className} onClick={onClick}>
-        {children}
-      </Link>
-    );
   };
 
   return (
@@ -137,7 +94,7 @@ export const HeaderShell: React.FC<HeaderShellProps> = ({
           className="ys-logo"
           to={logoTo || `/${normalizedLang}`}
           onClick={onLogoClick}
-          aria-label="Yesode"
+          aria-label={logoTitle}
           title={logoTitle}
         >
           <svg className="ys-logo-mark" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
@@ -150,87 +107,44 @@ export const HeaderShell: React.FC<HeaderShellProps> = ({
             <path d="M4 6 L14 14 L24 6 L24 10 L14 18 L4 10 Z" fill="url(#ys-logo-grad)" />
             <rect x="12" y="16" width="4" height="8" rx="1" fill="url(#ys-logo-grad)" />
           </svg>
-          <span className="ys-logo-text">Yesode</span>
+          <span className="ys-logo-text">{surface === 'labs' ? 'Yesode Labs' : 'Yesode'}</span>
           <span className="ys-logo-dot">.</span>
         </Link>
 
         <nav className="ys-nav" aria-label={t('header.nav_aria')}>
-          {routeLinks.map((item) => (
-            <Link key={item.to} to={item.to} className="ys-nav-link">
-              {item.label}
-            </Link>
-          ))}
-          {navLinks.map((link) => (
-            <button
-              key={link.id}
-              type="button"
-              className="ys-nav-link"
-              onClick={() => handleNav(link.id)}
-            >
-              {link.label}
-            </button>
-          ))}
-
-          <div
-            className="ys-tools-nav-menu"
-            onMouseEnter={handleToolsMouseEnter}
-            onMouseLeave={handleToolsMouseLeave}
-          >
-            <button
-              type="button"
-              className="ys-nav-link ys-tools-trigger"
-              onClick={handleToolsClick}
-            >
-              <Wrench size={14} />
-              <span>{t('header.tools')}</span>
-              <ChevronDown size={13} className={`ys-chevron ${toolsDropdownOpen ? 'is-open' : ''}`} />
-            </button>
-
-            {toolsDropdownOpen && (
-              <div
-                className="ys-tools-dropdown"
-                onMouseEnter={handleToolsMouseEnter}
-                onMouseLeave={handleToolsMouseLeave}
+          {surface === 'labs' ? (
+            <>
+              {labsRouteLinks.map((item) => (
+                <Link key={item.to} to={item.to} className="ys-nav-link">
+                  {item.label}
+                </Link>
+              ))}
+              <a href={siteHref} className="ys-nav-link ys-nav-link--accent">
+                <span>Site Yesode</span>
+                <ArrowUpRight size={14} />
+              </a>
+            </>
+          ) : (
+            <>
+              {siteRouteLinks.map((item) => (
+                <Link key={item.to} to={item.to} className="ys-nav-link">
+                  {item.label}
+                </Link>
+              ))}
+              <button
+                type="button"
+                className="ys-nav-link"
+                onClick={() => handleNav('pillars')}
               >
-                {renderToolLink(
-                  'qr',
-                  'ys-tools-dropdown-item',
-                  () => setToolsDropdownOpen(false),
-                  <>
-                    <QrCode size={15} />
-                    <div>
-                      <strong>{t('header.tools_qr_title')}</strong>
-                      <small>{t('header.tools_qr_sub')}</small>
-                    </div>
-                  </>
-                )}
-                {renderToolLink(
-                  'media',
-                  'ys-tools-dropdown-item',
-                  () => setToolsDropdownOpen(false),
-                  <>
-                    <Video size={15} />
-                    <div>
-                      <strong>{t('header.tools_media_title')}</strong>
-                      <small>{t('header.tools_media_sub')}</small>
-                    </div>
-                  </>
-                )}
-                {renderToolLink(
-                  'sticker',
-                  'ys-tools-dropdown-item',
-                  () => setToolsDropdownOpen(false),
-                  <>
-                    <Smile size={15} />
-                    <div>
-                      <strong>{t('header.tools_sticker_title')}</strong>
-                      <small>{t('header.tools_sticker_sub')}</small>
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
+                {t('header.nav_capabilities')}
+              </button>
+              <a href={labsHref} className="ys-nav-link ys-nav-link--accent">
+                <FlaskConical size={14} />
+                <span>Labs</span>
+                <ArrowUpRight size={13} />
+              </a>
+            </>
+          )}
 
           {desktopAdminSlot}
         </nav>
@@ -258,63 +172,54 @@ export const HeaderShell: React.FC<HeaderShellProps> = ({
       </div>
 
       <div className={`ys-mobile-panel ${mobileOpen ? 'is-open' : ''}`}>
-        {routeLinks.map((item) => (
-          <Link
-            key={item.to}
-            to={item.to}
-            className="ys-mobile-link"
-            onClick={() => setMobileOpen(false)}
-          >
-            {item.label}
-          </Link>
-        ))}
-        {navLinks.map((link) => (
-          <button
-            key={link.id}
-            type="button"
-            className="ys-mobile-link"
-            onClick={() => handleNav(link.id)}
-          >
-            {link.label}
-          </button>
-        ))}
-
-        <div className="ys-mobile-tools-section">
-          {renderToolLink(
-            undefined,
-            'ys-mobile-link ys-mobile-tools-header',
-            () => setMobileOpen(false),
-            <>
-              <Wrench size={16} /> <span>{t('header.tools_free')}</span>
-            </>
-          )}
-          <div className="ys-mobile-tools-sublinks">
-            {renderToolLink(
-              'qr',
-              'ys-mobile-sublink',
-              () => setMobileOpen(false),
-              <>
-                <QrCode size={14} /> <span>{t('header.tools_qr_title')}</span>
-              </>
-            )}
-            {renderToolLink(
-              'media',
-              'ys-mobile-sublink',
-              () => setMobileOpen(false),
-              <>
-                <Video size={14} /> <span>{t('header.tools_media_title')}</span>
-              </>
-            )}
-            {renderToolLink(
-              'sticker',
-              'ys-mobile-sublink',
-              () => setMobileOpen(false),
-              <>
-                <Smile size={14} /> <span>{t('header.tools_sticker_title')}</span>
-              </>
-            )}
-          </div>
-        </div>
+        {surface === 'labs' ? (
+          <>
+            {labsRouteLinks.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                className="ys-mobile-link"
+                onClick={() => setMobileOpen(false)}
+              >
+                {item.label}
+              </Link>
+            ))}
+            <a
+              href={siteHref}
+              className="ys-mobile-link"
+              onClick={() => setMobileOpen(false)}
+            >
+              Site Yesode ↗
+            </a>
+          </>
+        ) : (
+          <>
+            {siteRouteLinks.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                className="ys-mobile-link"
+                onClick={() => setMobileOpen(false)}
+              >
+                {item.label}
+              </Link>
+            ))}
+            <button
+              type="button"
+              className="ys-mobile-link"
+              onClick={() => handleNav('pillars')}
+            >
+              {t('header.nav_capabilities')}
+            </button>
+            <a
+              href={labsHref}
+              className="ys-mobile-link"
+              onClick={() => setMobileOpen(false)}
+            >
+              Yesode Labs ↗
+            </a>
+          </>
+        )}
 
         <div className="ys-mobile-cta-row">
           <Button

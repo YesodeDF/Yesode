@@ -2,9 +2,8 @@ import React, { useEffect } from 'react';
 import { Routes, Route, Navigate, Link, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Activity, ArrowRight, ArrowUpRight, QrCode, Smile, Video } from 'lucide-react';
-import { HeaderShell } from '@yesode/shared/ui';
-import { Footer } from '@yesode/shared/ui';
-import { SeoHead } from '@yesode/shared/ui';
+import { HeaderShell, Footer, SeoHead } from '@yesode/shared/ui';
+import { AuroraBackground, BlurText, ShinyText, SpotlightCard } from '@yesode/shared/reactbits';
 import { QrGeneratorWorkspace } from '@/qr-pix/presentation/components/QrGeneratorWorkspace';
 import { MediaDownloaderWorkspace } from '@/media-downloader/presentation/components/MediaDownloaderWorkspace';
 import { WhatsAppStickerWorkspace } from '@/whatsapp-sticker/presentation/components/WhatsAppStickerWorkspace';
@@ -132,14 +131,17 @@ const LabsCatalogPage: React.FC = () => {
           { hreflang: 'x-default', href: 'https://labs.yesode.com/pt' },
         ]}
       />
-      <HeaderShell logoTo={`/${lang}`} logoTitle="Yesode Labs" />
+      <HeaderShell surface="labs" logoTo={`/${lang}`} logoTitle="Yesode Labs" />
 
-      <main id="main" className="flex-1 pt-28 pb-20 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto w-full">
+      <AuroraBackground className="flex-1">
+      <main id="main" className="pt-32 pb-20 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto w-full">
         <div className="mb-12">
           <span className="inline-block px-3 py-1 rounded-full text-xs font-mono uppercase tracking-wider bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[var(--accent-gold)] mb-4">
-            Yesode Labs
+            <ShinyText>Yesode Labs</ShinyText>
           </span>
-          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight max-w-3xl">{copy.title}</h1>
+          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight max-w-3xl">
+            <BlurText text={copy.title} />
+          </h1>
           <p className="mt-4 text-base sm:text-lg text-[var(--text-secondary)] max-w-2xl">
             {copy.subtitle}
           </p>
@@ -158,29 +160,34 @@ const LabsCatalogPage: React.FC = () => {
           {LABS_CARDS.map((card) => {
             const Icon = card.icon;
             return (
-              <Link
+              <SpotlightCard
                 key={card.slug}
-                to={`/${lang}/${card.slug}`}
-                className="group rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-6 hover:border-[var(--accent-gold)] transition-colors flex flex-col justify-between"
+                className="group rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-6 hover:border-[var(--accent-gold)] transition-colors"
               >
-                <div>
-                  <div className="w-11 h-11 rounded-xl bg-[var(--bg-secondary)] flex items-center justify-center text-[var(--accent-gold)] mb-4">
-                    <Icon className="w-5 h-5" />
+                <Link
+                  to={`/${lang}/${card.slug}`}
+                  className="flex flex-col justify-between h-full"
+                >
+                  <div>
+                    <div className="w-11 h-11 rounded-xl bg-[var(--bg-secondary)] flex items-center justify-center text-[var(--accent-gold)] mb-4">
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <h2 className="text-xl font-semibold group-hover:text-[var(--accent-gold)] transition-colors">
+                      {card.titles[lang]}
+                    </h2>
+                    <p className="mt-2 text-sm text-[var(--text-secondary)]">{card.descriptions[lang]}</p>
                   </div>
-                  <h2 className="text-xl font-semibold group-hover:text-[var(--accent-gold)] transition-colors">
-                    {card.titles[lang]}
-                  </h2>
-                  <p className="mt-2 text-sm text-[var(--text-secondary)]">{card.descriptions[lang]}</p>
-                </div>
-                <div className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--accent-gold)]">
-                  <span>/{lang}/{card.slug}</span>
-                  <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-                </div>
-              </Link>
+                  <div className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--accent-gold)]">
+                    <span>/{lang}/{card.slug}</span>
+                    <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                  </div>
+                </Link>
+              </SpotlightCard>
             );
           })}
         </div>
       </main>
+      </AuroraBackground>
 
       <Footer />
     </div>
@@ -272,7 +279,7 @@ const ToolShellPage: React.FC<{ tool: 'pix' | 'media' | 'sticker' }> = ({ tool }
           { hreflang: 'x-default', href: `https://labs.yesode.com/pt/${tool}` },
         ]}
       />
-      <HeaderShell logoTo={`/${lang}`} logoTitle="Yesode Labs" />
+      <HeaderShell surface="labs" logoTo={`/${lang}`} logoTitle="Yesode Labs" />
 
       <main id="main" className="flex-1 pt-28 pb-16 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto w-full">
         <div className="mb-6">

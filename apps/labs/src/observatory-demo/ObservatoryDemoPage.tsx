@@ -127,7 +127,7 @@ export const ObservatoryDemoPage: React.FC = () => {
           { hreflang: 'x-default', href: 'https://labs.yesode.com/pt/observatory' },
         ]}
       />
-      <HeaderShell logoTo={`/${lang}`} logoTitle="Yesode Labs" />
+      <HeaderShell surface="labs" logoTo={`/${lang}`} logoTitle="Yesode Labs" />
 
       <main id="main" className="flex-1 pt-28 pb-16 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto w-full">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">

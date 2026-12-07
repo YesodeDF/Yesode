@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FileCode2, ArrowRight, ArrowLeft } from 'lucide-react';
 import { SeoHead } from '@yesode/shared/ui';
+import { AuroraBackground, BlurText, ShinyText } from '@yesode/shared/reactbits';
 import { LeadCaptureSection } from '@/leads/presentation/LeadCaptureSection.tsx';
 import { scrollToSection } from '@yesode/shared/telemetry';
 import { trackEvent } from '@yesode/shared/telemetry';
@@ -143,13 +144,14 @@ export const CasesPage: React.FC = () => {
           <span className="ys-breadcrumb-current">{t('header.nav_cases')}</span>
         </nav>
 
+        <AuroraBackground>
         <header className="ys-strategic-hero">
           <div className="ys-strategic-badge">
             <FileCode2 size={14} />
-            <span>{t('cases_page.badge')}</span>
+            <ShinyText>{t('cases_page.badge')}</ShinyText>
           </div>
           <h1 className="ys-strategic-title">
-            {t('cases_page.title_1')}{' '}
+            <BlurText text={t('cases_page.title_1')} />{' '}
             <span className="gradient-text-gold">{t('cases_page.title_highlight')}</span>
           </h1>
           <p className="ys-strategic-subtitle">{t('cases_page.subtitle')}</p>
@@ -173,6 +175,7 @@ export const CasesPage: React.FC = () => {
             </Link>
           </div>
         </header>
+        </AuroraBackground>
 
         <section className="ys-strategic-section">
           <div className="ys-strategic-section-head">

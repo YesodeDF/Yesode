@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { PortalLayout, type PortalUserSummary } from './ui/PortalLayout';
-import { PortalInviteAcceptPage, PortalLoginPage } from './ui/PortalAuthPages';
+import { PortalLoginPage } from './ui/PortalAuthPages';
 import { PortalOverviewPage } from './ui/PortalOverviewPage';
 import {
   PortalDeliverablesPage,
@@ -52,7 +52,8 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<PortalLoginPage onAuthenticated={setUser} />} />
-        <Route path="/invite/:token" element={<PortalInviteAcceptPage onAuthenticated={setUser} />} />
+        <Route path="/activate" element={<PortalLoginPage onAuthenticated={setUser} initialMode="activate" />} />
+        <Route path="/invite/:token" element={<PortalLoginPage onAuthenticated={setUser} initialMode="activate" />} />
         {user ? (
           <Route element={<PortalLayout user={user} onLogout={handleLogout} />}>
             <Route path="/" element={<PortalOverviewPage />} />

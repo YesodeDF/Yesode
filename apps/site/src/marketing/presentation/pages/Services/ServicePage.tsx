@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, ArrowRight, CheckCircle2, Layers, ShieldAlert } from 'lucide-react';
 import { SeoHead } from '@yesode/shared/ui';
+import { AuroraBackground, BlurText, ShinyText } from '@yesode/shared/reactbits';
 import { LeadCaptureSection } from '@/leads/presentation/LeadCaptureSection.tsx';
 import { scrollToSection } from '@yesode/shared/telemetry';
 import { trackEvent } from '@yesode/shared/telemetry';
@@ -116,12 +117,13 @@ export const ServicePage: React.FC<{ serviceSlug?: ServiceSlug }> = ({ serviceSl
           <span className="ys-breadcrumb-current">{t(`${keyPrefix}.breadcrumb`)}</span>
         </nav>
 
+        <AuroraBackground>
         <header className="ys-strategic-hero">
           <div className="ys-strategic-badge">
             <Layers size={14} />
-            <span>{t(`${keyPrefix}.badge`)}</span>
+            <ShinyText>{t(`${keyPrefix}.badge`)}</ShinyText>
           </div>
-          <h1 className="ys-strategic-title">{t(`${keyPrefix}.h1`)}</h1>
+          <h1 className="ys-strategic-title"><BlurText text={t(`${keyPrefix}.h1`)} /></h1>
           <p className="ys-strategic-subtitle">{t(`${keyPrefix}.subtitle`)}</p>
 
           <div className="ys-strategic-actions">
@@ -147,6 +149,7 @@ export const ServicePage: React.FC<{ serviceSlug?: ServiceSlug }> = ({ serviceSl
             </Link>
           </div>
         </header>
+        </AuroraBackground>
 
         <section className="ys-strategic-section">
           <div className="ys-strategic-section-head">

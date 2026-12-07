@@ -51,7 +51,7 @@ export const PortalOpsPage: React.FC = () => {
     });
     const data = await res.json();
     if (res.ok) {
-      setInviteResult(`Convite gerado: ${data.inviteUrl}`);
+      setInviteResult(`Codigo de Ativacao: ${data.activationCode} | Link: ${data.inviteUrl}`);
       setInviteEmail('');
     } else {
       setInviteResult(data.error || 'Erro ao gerar convite.');

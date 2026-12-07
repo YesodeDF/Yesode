@@ -5,6 +5,7 @@ import { CheckCircle2, ExternalLink, Sparkles, Layers, ArrowUpRight, Wrench, QrC
 import { useNavigate, useParams } from 'react-router-dom';
 import { getServicePath, getToolPath, normalizeLang } from '@yesode/shared/i18n/routes';
 import { trackEvent } from '@yesode/shared/telemetry';
+import { ShinyText, SpotlightCard } from '@yesode/shared/reactbits';
 import './ProductsShowcase.scss';
 
 export interface ProductsShowcaseProps {
@@ -35,7 +36,7 @@ export const ProductsShowcase: React.FC<ProductsShowcaseProps> = ({ labsBaseUrl 
     <section className="ys-products ys-section" id="products" aria-label={t('products.eyebrow')}>
       <div className="container">
         <div className="ys-products-head">
-          <span className="ys-eyebrow">{t('products.eyebrow')}</span>
+          <span className="ys-eyebrow"><ShinyText>{t('products.eyebrow')}</ShinyText></span>
           <h2 className="ys-section-title">
             {t('products.title')}
             <span className="gradient-text-gold">{t('products.title_highlight')}</span>
@@ -48,7 +49,7 @@ export const ProductsShowcase: React.FC<ProductsShowcaseProps> = ({ labsBaseUrl 
 
         <div className="ys-products-grid">
           {/* Main Product Card */}
-          <article className="ys-product-card">
+          <SpotlightCard className="ys-product-card">
             <div className="ys-product-body">
               <div className="ys-product-header">
                 <div className="ys-product-badge">
@@ -91,10 +92,10 @@ export const ProductsShowcase: React.FC<ProductsShowcaseProps> = ({ labsBaseUrl 
                 <ExternalLink size={15} strokeWidth={2.25} />
               </Button>
             </div>
-          </article>
+          </SpotlightCard>
 
           {/* Coming Soon / Roadmap Card */}
-          <article className="ys-product-card--coming-soon">
+          <SpotlightCard className="ys-product-card--coming-soon">
             <div>
               <div className="ys-product-header">
                 <div className="ys-product-badge-coming">
@@ -122,10 +123,10 @@ export const ProductsShowcase: React.FC<ProductsShowcaseProps> = ({ labsBaseUrl 
                 <ArrowUpRight size={14} strokeWidth={2} />
               </Button>
             </div>
-          </article>
+          </SpotlightCard>
 
           {/* New Free Tools Spotlight Card */}
-          <article className="ys-product-card" style={{ borderColor: 'rgba(196, 169, 98, 0.4)' }}>
+          <SpotlightCard className="ys-product-card">
             <div className="ys-product-body">
               <div className="ys-product-header">
                 <div className="ys-product-badge" style={{ background: 'rgba(196, 169, 98, 0.15)', color: '#C4A962' }}>
@@ -166,7 +167,7 @@ export const ProductsShowcase: React.FC<ProductsShowcaseProps> = ({ labsBaseUrl 
                 <ArrowUpRight size={15} strokeWidth={2.25} />
               </Button>
             </div>
-          </article>
+          </SpotlightCard>
         </div>
       </div>
     </section>

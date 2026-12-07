@@ -12,6 +12,7 @@
     "./theme/styles.scss": "./src/theme/index.scss",
     "./theme/global.scss": "./src/theme/styles/global.scss",
     "./ui": "./src/ui/index.ts",
+    "./reactbits": "./src/ui/reactbits/index.tsx",
     "./telemetry": "./src/telemetry/index.ts",
     "./http-security": "./src/http-security/index.ts",
     "./health": "./src/health/livenessHandler.ts"

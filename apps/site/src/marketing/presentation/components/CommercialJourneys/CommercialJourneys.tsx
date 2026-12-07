@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Building2, Cpu, ArrowRight, CheckCircle2, FileCode2 } from 'lucide-react';
 import { getStrategicPath, normalizeLang } from '@yesode/shared/i18n/routes';
+import { ShinyText, SpotlightCard } from '@yesode/shared/reactbits';
 import './CommercialJourneys.scss';
 
 export const CommercialJourneys: React.FC = () => {
@@ -17,7 +18,7 @@ export const CommercialJourneys: React.FC = () => {
     <section className="ys-journeys ys-section" id="solutions" aria-label={t('journeys.aria_label')}>
       <div className="container">
         <div className="ys-journeys-head">
-          <span className="ys-eyebrow">{t('journeys.eyebrow')}</span>
+          <span className="ys-eyebrow"><ShinyText>{t('journeys.eyebrow')}</ShinyText></span>
           <h2 className="ys-section-title">
             {t('journeys.title')}
             <span className="gradient-text-gold">{t('journeys.title_highlight')}</span>
@@ -28,7 +29,7 @@ export const CommercialJourneys: React.FC = () => {
 
         <div className="ys-journeys-grid">
           {/* Enterprise Card */}
-          <article className="ys-journey-card ys-journey-card--enterprise">
+          <SpotlightCard className="ys-journey-card ys-journey-card--enterprise">
             <div className="ys-journey-top">
               <div className="ys-journey-badge ys-journey-badge--gold">
                 <Building2 size={14} strokeWidth={2.25} />
@@ -57,10 +58,10 @@ export const CommercialJourneys: React.FC = () => {
                 <ArrowRight size={16} strokeWidth={2.25} />
               </Link>
             </div>
-          </article>
+          </SpotlightCard>
 
           {/* Business / SMB Card */}
-          <article className="ys-journey-card ys-journey-card--business">
+          <SpotlightCard className="ys-journey-card ys-journey-card--business">
             <div className="ys-journey-top">
               <div className="ys-journey-badge ys-journey-badge--violet">
                 <Cpu size={14} strokeWidth={2.25} />
@@ -89,7 +90,7 @@ export const CommercialJourneys: React.FC = () => {
                 <ArrowRight size={16} strokeWidth={2.25} />
               </Link>
             </div>
-          </article>
+          </SpotlightCard>
         </div>
 
         <div className="ys-journeys-evidence-bar">

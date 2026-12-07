@@ -86,3 +86,13 @@ test('Phase 4 bundled APIs: apps/portal/api/* exist without unbundled @yesode/sh
     );
   }
 });
+
+test('Phase 4 Portal UI security & CSS: uncontrolled passwordRef and local Tailwind @source scan', () => {
+  const authPages = readText('apps/portal/src/ui/PortalAuthPages.tsx');
+  assert.ok(authPages.includes('passwordRef'));
+  assert.equal(/value=\{password\}/.test(authPages), false);
+
+  const portalCss = readText('apps/portal/src/portal.css');
+  assert.ok(portalCss.includes('@import "tailwindcss"'));
+  assert.ok(portalCss.includes('@source "./"'));
+});

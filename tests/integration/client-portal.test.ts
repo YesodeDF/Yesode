@@ -99,21 +99,41 @@ test('Phase 4 Portal: Invite, Magic Link, IDOR/BOLA isolation (Org A vs Org B), 
       consoleActor
     );
 
-    const authA = await authService.acceptInvitation(invA.rawToken);
-    const authViewer = await authService.acceptInvitation(invViewer.rawToken);
+    const authA = await authService.activateWithCode({
+      email: 'cliente.a@orga.com',
+      activationCode: invA.activationCode,
+      password: 'ClientStrongPassword#2026',
+      fullName: 'Cliente A',
+    });
+    const authViewer = await authService.activateWithCode({
+      email: 'viewer.a@orga.com',
+      activationCode: invViewer.activationCode,
+      password: 'ViewerStrongPassword#2026',
+      fullName: 'Viewer A',
+    });
     assert.equal(authA.user.companyId, orgA);
     assert.ok(verifyPortalAccessJwt(authA.accessToken));
 
-    // Replay of used invite token must fail
-    await assert.rejects(() => authService.acceptInvitation(invA.rawToken), /invalid, expired, revoked, or already used/);
+    // Replay of used activation code must fail
+    await assert.rejects(
+      () =>
+        authService.activateWithCode({
+          email: 'cliente.a@orga.com',
+          activationCode: invA.activationCode,
+          password: 'AnotherPassword#2026',
+        }),
+      /invalid, expired, revoked, or already used/
+    );
 
-    // Magic link login & refresh rotation
-    const ml = await authService.requestMagicLink('cliente.a@orga.com');
-    assert.equal(ml.sent, true);
-    const mlAuth = await authService.verifyMagicLink(ml.rawToken!);
-    const rotated = await authService.rotateRefreshToken(mlAuth.refreshToken);
+    // Wrong password must fail; valid application password succeeds + refresh rotation
+    await assert.rejects(
+      () => authService.loginWithPassword('cliente.a@orga.com', 'WrongPassword123'),
+      /Invalid credentials/
+    );
+    const pwdAuth = await authService.loginWithPassword('cliente.a@orga.com', 'ClientStrongPassword#2026');
+    const rotated = await authService.rotateRefreshToken(pwdAuth.refreshToken);
     assert.ok(rotated.accessToken);
-    await assert.rejects(() => authService.rotateRefreshToken(mlAuth.refreshToken), /reuse detected/);
+    await assert.rejects(() => authService.rotateRefreshToken(pwdAuth.refreshToken), /reuse detected/);
 
     // Org A sees ONLY Project A and ONLY published updates (never draftUpdate)
     const orgAProjects = await projectsRepo.listClientProjects(orgA);

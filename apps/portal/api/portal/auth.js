@@ -14195,7 +14195,12 @@ var PORTAL_DDL_STATEMENTS = [
     email_requests BOOLEAN NOT NULL DEFAULT TRUE,
     email_finance BOOLEAN NOT NULL DEFAULT TRUE,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-  )`
+  )`,
+  `ALTER TABLE client_portal.users
+    ADD COLUMN IF NOT EXISTS password_hash TEXT,
+    ADD COLUMN IF NOT EXISTS activated_at TIMESTAMPTZ`,
+  `ALTER TABLE client_portal.invitations
+    ADD COLUMN IF NOT EXISTS activation_code_hash TEXT UNIQUE`
 ];
 var bootstrappedRunners = /* @__PURE__ */ new WeakSet();
 async function ensurePortalSchema(sql) {
@@ -14345,6 +14350,30 @@ async function authenticatePortalRequest(sql, cookieHeader) {
 }
 
 // src/auth/PortalAuthService.ts
+var ACTIVATION_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+function generateActivationCode() {
+  const bytes = crypto3.randomBytes(8);
+  let raw = "";
+  for (let i2 = 0; i2 < 8; i2++) {
+    raw += ACTIVATION_ALPHABET[bytes[i2] % ACTIVATION_ALPHABET.length];
+  }
+  return `YSD-${raw.slice(0, 4)}-${raw.slice(4, 8)}`;
+}
+function hashPortalPassword(password) {
+  const salt = crypto3.randomBytes(16).toString("hex");
+  const derived = crypto3.scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${derived}`;
+}
+function verifyPortalPassword(password, storedHash) {
+  const parts = storedHash.split(":");
+  if (parts.length !== 2) return false;
+  const [salt, expectedHex] = parts;
+  if (!salt || !expectedHex) return false;
+  const actualBuf = crypto3.scryptSync(password, salt, 64);
+  const expectedBuf = Buffer.from(expectedHex, "hex");
+  if (actualBuf.length !== expectedBuf.length) return false;
+  return crypto3.timingSafeEqual(actualBuf, expectedBuf);
+}
 var PortalAuthService = class {
   constructor(sql) {
     this.sql = sql;
@@ -14355,12 +14384,14 @@ var PortalAuthService = class {
     if (!email.includes("@")) throw new Error("Valid email is required.");
     const rawToken = generateOpaqueToken(32);
     const tokenHash = hashToken(rawToken);
+    const activationCode = generateActivationCode();
+    const activationCodeHash = hashToken(activationCode);
     const expiresAt = new Date(Date.now() + (input.expiresHours ?? 72) * 36e5).toISOString();
     const rows = await this.sql.query(
       `INSERT INTO client_portal.invitations (
-         company_id, email, full_name, role, project_ids, token_hash, status,
+         company_id, email, full_name, role, project_ids, token_hash, activation_code_hash, status,
          invited_by_user_id, invited_by_email, expires_at
-       ) VALUES ($1, $2, $3, $4, $5::jsonb, $6, 'pending', $7, $8, $9::timestamptz)
+       ) VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, 'pending', $8, $9, $10::timestamptz)
        RETURNING id, expires_at`,
       [
         input.companyId,
@@ -14369,6 +14400,7 @@ var PortalAuthService = class {
         input.role,
         JSON.stringify(input.projectIds ?? []),
         tokenHash,
+        activationCodeHash,
         actor.id,
         actor.email,
         expiresAt
@@ -14385,7 +14417,108 @@ var PortalAuthService = class {
       action: "create",
       summary: { email, role: input.role }
     });
-    return { invitationId, rawToken, expiresAt };
+    return { invitationId, rawToken, activationCode, expiresAt };
+  }
+  async activateWithCode(input) {
+    const email = input.email.trim().toLowerCase();
+    const normalizedCode = input.activationCode.trim().toUpperCase();
+    if (!email.includes("@")) throw new Error("Valid email is required.");
+    if (!normalizedCode) throw new Error("Activation code is required.");
+    if (input.password.length < 10) {
+      throw new Error("Application password must have at least 10 characters.");
+    }
+    const codeHash = hashToken(normalizedCode);
+    const invRows = await this.sql.query(
+      `UPDATE client_portal.invitations
+       SET status = 'accepted', used_at = NOW()
+       WHERE email = $1
+         AND (activation_code_hash = $2 OR token_hash = $2)
+         AND status = 'pending'
+         AND used_at IS NULL
+         AND expires_at > NOW()
+       RETURNING id, company_id, email, full_name, role`,
+      [email, codeHash]
+    );
+    const inv = invRows[0];
+    if (!inv) {
+      throw new Error("Activation code is invalid, expired, revoked, or already used.");
+    }
+    const companyId = Number(inv.company_id);
+    const role = String(inv.role);
+    const displayName = (input.fullName || String(inv.full_name || "")).trim();
+    const passwordHash = hashPortalPassword(input.password);
+    const userRows = await this.sql.query(
+      `INSERT INTO client_portal.users (email, full_name, password_hash, activated_at, is_active, last_login_at)
+       VALUES ($1, $2, $3, NOW(), TRUE, NOW())
+       ON CONFLICT (email) DO UPDATE
+         SET full_name = CASE WHEN EXCLUDED.full_name != '' THEN EXCLUDED.full_name ELSE client_portal.users.full_name END,
+             password_hash = EXCLUDED.password_hash,
+             activated_at = NOW(),
+             is_active = TRUE,
+             last_login_at = NOW(),
+             session_version = client_portal.users.session_version + 1,
+             updated_at = NOW()
+       RETURNING id`,
+      [email, displayName, passwordHash]
+    );
+    const userId = Number(userRows[0].id);
+    await this.sql.query(
+      `INSERT INTO client_portal.memberships (user_id, company_id, role, status)
+       VALUES ($1, $2, $3, 'active')
+       ON CONFLICT (user_id, company_id) DO UPDATE
+         SET role = EXCLUDED.role,
+             status = 'active',
+             updated_at = NOW()`,
+      [userId, companyId, role]
+    );
+    await PortalAuditService.record(this.sql, {
+      companyId,
+      actorType: "portal_user",
+      actorId: userId,
+      actorEmail: email,
+      entityType: "invitation",
+      entityId: Number(inv.id),
+      action: "activate_with_code",
+      summary: { role }
+    });
+    return this.issueTokensForUser(userId, companyId);
+  }
+  async loginWithPassword(rawEmail, password) {
+    const email = rawEmail.trim().toLowerCase();
+    const rows = await this.sql.query(
+      `SELECT u.id, u.password_hash, u.is_active, m.company_id, m.status AS membership_status
+       FROM client_portal.users u
+       INNER JOIN client_portal.memberships m ON m.user_id = u.id
+       WHERE u.email = $1
+       ORDER BY m.id ASC
+       LIMIT 1`,
+      [email]
+    );
+    const row = rows[0];
+    if (!row || !row.password_hash) {
+      crypto3.scryptSync(password || "dummy", "yesode-portal-timing-salt", 64);
+      throw new Error("Invalid credentials or account not activated.");
+    }
+    const valid = verifyPortalPassword(password, String(row.password_hash));
+    if (!valid || !row.is_active || String(row.membership_status) !== "active") {
+      throw new Error("Invalid credentials or suspended access.");
+    }
+    const userId = Number(row.id);
+    const companyId = Number(row.company_id);
+    await this.sql.query(
+      `UPDATE client_portal.users SET last_login_at = NOW(), updated_at = NOW() WHERE id = $1`,
+      [userId]
+    );
+    await PortalAuditService.record(this.sql, {
+      companyId,
+      actorType: "portal_user",
+      actorId: userId,
+      actorEmail: email,
+      entityType: "session",
+      entityId: userId,
+      action: "login_password"
+    });
+    return this.issueTokensForUser(userId, companyId);
   }
   async revokeInvitation(invitationId, actor) {
     const rows = await this.sql.query(
@@ -19583,6 +19716,33 @@ async function handler(req, res) {
     if (req.method === "POST") {
       InMemoryRateLimiter.getInstance().check(ip, "portal_auth", 15, 60);
       const body = typeof req.body === "object" && req.body ? req.body : {};
+      if (action === "activate") {
+        const email = String(body.email || "");
+        const activationCode = String(body.activationCode || "");
+        const password = String(body.password || "");
+        const fullName = typeof body.fullName === "string" ? body.fullName : void 0;
+        if (!email || !activationCode || !password) {
+          return res.status(400).json({ error: "E-mail, codigo de ativacao e senha sao obrigatorios." });
+        }
+        const result = await authService.activateWithCode({
+          email,
+          activationCode,
+          password,
+          fullName
+        });
+        res.setHeader("Set-Cookie", buildPortalAuthCookies(result.accessToken, result.refreshToken));
+        return res.status(200).json({ user: result.user });
+      }
+      if (action === "login") {
+        const email = String(body.email || "");
+        const password = String(body.password || "");
+        if (!email || !password) {
+          return res.status(400).json({ error: "E-mail e senha sao obrigatorios." });
+        }
+        const result = await authService.loginWithPassword(email, password);
+        res.setHeader("Set-Cookie", buildPortalAuthCookies(result.accessToken, result.refreshToken));
+        return res.status(200).json({ user: result.user });
+      }
       if (action === "accept-invite") {
         const token = String(body.token || "");
         const fullName = typeof body.fullName === "string" ? body.fullName : void 0;

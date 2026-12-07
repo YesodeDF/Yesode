@@ -42,6 +42,35 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       const body = (typeof req.body === 'object' && req.body ? req.body : {}) as Record<string, unknown>;
 
+      if (action === 'activate') {
+        const email = String(body.email || '');
+        const activationCode = String(body.activationCode || '');
+        const password = String(body.password || '');
+        const fullName = typeof body.fullName === 'string' ? body.fullName : undefined;
+        if (!email || !activationCode || !password) {
+          return res.status(400).json({ error: 'E-mail, codigo de ativacao e senha sao obrigatorios.' });
+        }
+        const result = await authService.activateWithCode({
+          email,
+          activationCode,
+          password,
+          fullName,
+        });
+        res.setHeader('Set-Cookie', buildPortalAuthCookies(result.accessToken, result.refreshToken));
+        return res.status(200).json({ user: result.user });
+      }
+
+      if (action === 'login') {
+        const email = String(body.email || '');
+        const password = String(body.password || '');
+        if (!email || !password) {
+          return res.status(400).json({ error: 'E-mail e senha sao obrigatorios.' });
+        }
+        const result = await authService.loginWithPassword(email, password);
+        res.setHeader('Set-Cookie', buildPortalAuthCookies(result.accessToken, result.refreshToken));
+        return res.status(200).json({ user: result.user });
+      }
+
       if (action === 'accept-invite') {
         const token = String(body.token || '');
         const fullName = typeof body.fullName === 'string' ? body.fullName : undefined;

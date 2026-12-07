@@ -3,12 +3,13 @@ import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { TrendingDown, Zap, Layers, ArrowUpRight } from 'lucide-react';
 import { getStrategicPath, normalizeLang } from '@yesode/shared/i18n/routes';
+import { DecryptedText, ShinyText, SpotlightCard } from '@yesode/shared/reactbits';
 import './Cases.scss';
 
 const CASES = [
-  { kpi: '-62%', icon: TrendingDown, anchor: 'fintech-latam' },
-  { kpi: '6.6Ã—', icon: Zap, anchor: 'healthtech-br' },
-  { kpi: '-93%', icon: Layers, anchor: 'retail-omnichannel' }
+  { kpi: 'DORA', icon: TrendingDown, anchor: 'fintech-latam' },
+  { kpi: 'SLOs', icon: Zap, anchor: 'healthtech-br' },
+  { kpi: 'Outbox', icon: Layers, anchor: 'retail-omnichannel' }
 ];
 
 export const Cases: React.FC = () => {
@@ -21,7 +22,7 @@ export const Cases: React.FC = () => {
     <section className="ys-cases ys-section" id="cases" aria-label={t('cases.aria_label')}>
       <div className="container">
         <div className="ys-cases-head">
-          <span className="ys-eyebrow">{t('cases.eyebrow')}</span>
+          <span className="ys-eyebrow"><ShinyText>{t('cases.eyebrow')}</ShinyText></span>
           <h2 className="ys-section-title">
             {t('cases.title')}<span className="gradient-text-gold">{t('cases.title_highlight')}</span>
           </h2>
@@ -34,7 +35,7 @@ export const Cases: React.FC = () => {
           {CASES.map((c, index) => {
             const Icon = c.icon;
             return (
-              <article key={index} className="ys-case">
+              <SpotlightCard key={index} className="ys-case">
                 <div className="ys-case-head">
                   <span className="ys-case-industry">{t(`cases.items.${index}.industry`)}</span>
                   <span className="ys-case-badge">{t(`cases.items.${index}.badge`)}</span>
@@ -47,7 +48,7 @@ export const Cases: React.FC = () => {
                     <Icon size={18} strokeWidth={2.25} />
                   </div>
                   <div className="ys-case-kpi-body">
-                    <div className="ys-case-kpi-value">{c.kpi}</div>
+                    <div className="ys-case-kpi-value"><DecryptedText text={c.kpi} /></div>
                     <div className="ys-case-kpi-label">{t(`cases.items.${index}.kpiLabel`)}</div>
                   </div>
                 </div>
@@ -70,7 +71,7 @@ export const Cases: React.FC = () => {
                     <ArrowUpRight size={14} strokeWidth={2.25} />
                   </Link>
                 </div>
-              </article>
+              </SpotlightCard>
             );
           })}
         </div>

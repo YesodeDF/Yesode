@@ -18,12 +18,19 @@ export class PortalBridgeService {
         full_name TEXT NOT NULL DEFAULT '',
         phone TEXT NOT NULL DEFAULT '',
         job_title TEXT NOT NULL DEFAULT '',
+        password_hash TEXT,
+        activated_at TIMESTAMPTZ,
         session_version INTEGER NOT NULL DEFAULT 1,
         is_active BOOLEAN NOT NULL DEFAULT TRUE,
         last_login_at TIMESTAMPTZ,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
+    `);
+    await this.sql.query(`
+      ALTER TABLE client_portal.users
+        ADD COLUMN IF NOT EXISTS password_hash TEXT,
+        ADD COLUMN IF NOT EXISTS activated_at TIMESTAMPTZ
     `);
     await this.sql.query(`
       CREATE TABLE IF NOT EXISTS client_portal.memberships (
@@ -47,6 +54,7 @@ export class PortalBridgeService {
         role TEXT NOT NULL CHECK (role IN ('client_owner', 'client_member', 'client_viewer')),
         project_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
         token_hash TEXT NOT NULL UNIQUE,
+        activation_code_hash TEXT UNIQUE,
         status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'revoked', 'expired')),
         invited_by_user_id INTEGER,
         invited_by_email TEXT,
@@ -55,6 +63,10 @@ export class PortalBridgeService {
         revoked_at TIMESTAMPTZ,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
+    `);
+    await this.sql.query(`
+      ALTER TABLE client_portal.invitations
+        ADD COLUMN IF NOT EXISTS activation_code_hash TEXT UNIQUE
     `);
     await this.sql.query(`
       CREATE TABLE IF NOT EXISTS client_portal.project_access (
@@ -124,6 +136,10 @@ export class PortalBridgeService {
       )
     `);
     await this.sql.query(`
+      ALTER TABLE client_portal.invitations
+        ADD COLUMN IF NOT EXISTS activation_code_hash TEXT UNIQUE
+    `);
+    await this.sql.query(`
       ALTER TABLE internal_os.meetings
         ADD COLUMN IF NOT EXISTS is_client_visible BOOLEAN NOT NULL DEFAULT FALSE,
         ADD COLUMN IF NOT EXISTS client_summary TEXT NOT NULL DEFAULT ''
@@ -163,11 +179,17 @@ export class PortalBridgeService {
   ) {
     await this.ensurePortalTables();
     const rawToken = crypto.randomBytes(32).toString('base64url');
+    const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const bytes = crypto.randomBytes(8);
+    let rawCode = '';
+    for (let i = 0; i < 8; i++) rawCode += alphabet[bytes[i] % alphabet.length];
+    const activationCode = `YSD-${rawCode.slice(0, 4)}-${rawCode.slice(4, 8)}`;
+
     const expiresAt = new Date(Date.now() + 72 * 3600_000).toISOString();
     const rows = await this.sql.query(
       `INSERT INTO client_portal.invitations (
-         company_id, email, full_name, role, token_hash, status, invited_by_user_id, invited_by_email, expires_at
-       ) VALUES ($1, $2, $3, $4, $5, 'pending', $6, $7, $8::timestamptz)
+         company_id, email, full_name, role, token_hash, activation_code_hash, status, invited_by_user_id, invited_by_email, expires_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9::timestamptz)
        RETURNING id, expires_at`,
       [
         input.companyId,
@@ -175,6 +197,7 @@ export class PortalBridgeService {
         (input.fullName || '').trim(),
         input.role || 'client_member',
         hashToken(rawToken),
+        hashToken(activationCode),
         actor.id,
         actor.email,
         expiresAt,
@@ -191,7 +214,8 @@ export class PortalBridgeService {
     const portalUrl = process.env.PORTAL_PUBLIC_URL?.trim() || 'https://portal.yesode.com';
     return {
       invitationId: Number(rows[0].id),
-      inviteUrl: `${portalUrl}/invite/${rawToken}`,
+      activationCode,
+      inviteUrl: `${portalUrl}/login?mode=activate&email=${encodeURIComponent(input.email.trim().toLowerCase())}`,
       expiresAt,
     };
   }

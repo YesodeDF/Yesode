@@ -10,7 +10,7 @@
     "generate:sitemap": "tsx ../../scripts/generate-sitemap.ts --target=site",
     "prerender": "tsx ../../scripts/prerender.ts --target=site",
     "verify:seo": "tsx ../../scripts/verify-seo.ts --target=site",
-    "build": "tsx ../../scripts/bundle-api.ts --target=site && tsx ../../scripts/check-i18n.ts && tsx ../../scripts/generate-sitemap.ts --target=site && tsc --noEmit && vite build && tsx ../../scripts/prerender.ts --target=site && tsx ../../scripts/verify-seo.ts --target=site"
+    "build": "tsx ../../scripts/bundle-api.ts --target=site && tsx ../../scripts/check-i18n.ts && tsx ../../scripts/generate-sitemap.ts --target=site && tsc --noEmit && vite build && vite build --ssr src/entry-ssr.tsx --outDir dist-ssr && tsx ../../scripts/prerender.ts --target=site && tsx ../../scripts/verify-seo.ts --target=site"
   },
   "dependencies": {
     "@vercel/analytics": "^1.6.1",

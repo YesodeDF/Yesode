@@ -392,12 +392,58 @@ function writeStaticFallbackHtml(routes: string[]): void {
   }
 }
 
+async function writeSsrHtml(routes: string[], ssrEntryPath: string): Promise<void> {
+  const { pathToFileURL } = await import('url');
+  const ssrMod = (await import(pathToFileURL(ssrEntryPath).href)) as {
+    render: (url: string) => Promise<string>;
+  };
+  const baseHtml = fs.readFileSync(path.join(DIST_DIR, 'index.html'), 'utf8');
+
+  for (const route of routes) {
+    const meta = getFallbackMetaForRoute(route);
+    const alternatesHtml = meta.alternates
+      .map((a) => `<link rel="alternate" hreflang="${a.hreflang}" href="${a.href}" />`)
+      .join('\n    ');
+    const appHtml = await ssrMod.render(route);
+
+    const html = baseHtml
+      .replace(/<html lang="[^"]*">/, `<html lang="${meta.lang}">`)
+      .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(meta.title)}</title>`)
+      .replace(/<meta name="title" content="[^"]*"\s*\/>/, `<meta name="title" content="${escapeHtml(meta.title)}" />`)
+      .replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/>/, `<meta name="description" content="${escapeHtml(meta.description)}" />`)
+      .replace(/<link rel="alternate" hreflang="[^"]*" href="[^"]*"\s*\/>\s*/g, '')
+      .replace(/<link rel="canonical" href="[^"]*"\s*\/>/, `<link rel="canonical" href="${meta.canonical}" />\n    ${alternatesHtml}`)
+      .replace(/<meta property="og:url" content="[^"]*"\s*\/>/, `<meta property="og:url" content="${meta.canonical}" />`)
+      .replace(/<meta property="og:title" content="[^"]*"\s*\/>/, `<meta property="og:title" content="${escapeHtml(meta.title)}" />`)
+      .replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/>/, `<meta property="og:description" content="${escapeHtml(meta.description)}" />`)
+      .replace(/<meta property="og:image" content="[^"]*"\s*\/>/, `<meta property="og:image" content="${meta.ogImage}" />`)
+      .replace(/<meta property="og:locale" content="[^"]*"\s*\/>/, `<meta property="og:locale" content="${meta.localeCode}" />`)
+      .replace(/<meta name="twitter:url" content="[^"]*"\s*\/>/, `<meta name="twitter:url" content="${meta.canonical}" />`)
+      .replace(/<meta name="twitter:title" content="[^"]*"\s*\/>/, `<meta name="twitter:title" content="${escapeHtml(meta.title)}" />`)
+      .replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/>/, `<meta name="twitter:description" content="${escapeHtml(meta.description)}" />`)
+      .replace(/<meta name="twitter:image" content="[^"]*"\s*\/>/, `<meta name="twitter:image" content="${meta.ogImage}" />`)
+      .replace('<div id="root"></div>', `<div id="root">${appHtml}</div>`);
+
+    const cleanRoute = route.replace(/^\/+/, '');
+    const targetDir = path.join(DIST_DIR, cleanRoute);
+    fs.mkdirSync(targetDir, { recursive: true });
+    fs.writeFileSync(path.join(targetDir, 'index.html'), html, 'utf8');
+    console.log(`[prerender:ssr] Saved ${route} -> dist/${cleanRoute}/index.html`);
+  }
+}
+
 async function run(): Promise<void> {
   if (!fs.existsSync(DIST_DIR)) {
     throw new Error('dist directory does not exist. Run vite build first.');
   }
 
   const routes = buildRoutesList();
+  const ssrEntryPath = path.resolve(APP_CWD, 'dist-ssr/entry-ssr.js');
+  if (fs.existsSync(ssrEntryPath)) {
+    await writeSsrHtml(routes, ssrEntryPath);
+    return;
+  }
+
   const browser =
     process.env.PRERENDER_FORCE_FALLBACK === '1' ? null : await launchAvailableBrowser();
 

@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { execSync } from 'child_process';
 import {
   ALL_INSIGHT_SLUGS,
   ALL_SERVICE_SLUGS,
@@ -155,7 +156,41 @@ for (const type of ['privacy', 'terms'] as const) {
 // Validate that STRATEGIC_SLUGS is referenced
 void STRATEGIC_SLUGS;
 
-const CONTENT_LASTMOD = '2026-12-04';
+function resolveGitLastmod(filePaths: string[]): string | null {
+  try {
+    const out = execSync(`git log -1 --format=%cs -- ${filePaths.join(' ')}`, {
+      cwd: rootDir,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+      .toString('utf8')
+      .trim();
+    return /^\d{4}-\d{2}-\d{2}$/.test(out) ? out : null;
+  } catch {
+    return null;
+  }
+}
+
+function getLastmodForUrl(loc: string): string | null {
+  if (loc.includes('labs.yesode.com')) {
+    return resolveGitLastmod(['apps/labs/src/catalog/LabsRoutes.tsx']);
+  }
+  if (loc.includes('/enterprise') || loc.includes('/business')) {
+    return resolveGitLastmod(['apps/site/src/marketing/presentation/pages/Enterprise', 'apps/site/src/marketing/presentation/pages/Business']);
+  }
+  if (loc.includes('/cases') || loc.includes('/case-studies') || loc.includes('/casos-de-estudio')) {
+    return resolveGitLastmod(['apps/site/src/marketing/presentation/pages/Cases']);
+  }
+  if (loc.includes('/servicos/') || loc.includes('/services/') || loc.includes('/servicios/')) {
+    return resolveGitLastmod(['apps/site/src/marketing/presentation/pages/Services']);
+  }
+  if (loc.includes('/insights')) {
+    return resolveGitLastmod(['apps/site/src/marketing/presentation/pages/Insights']);
+  }
+  if (loc.includes('privacidade') || loc.includes('privacy') || loc.includes('privacidad') || loc.includes('termos') || loc.includes('terms') || loc.includes('terminos')) {
+    return resolveGitLastmod(['apps/site/src/marketing/presentation/pages/Legal']);
+  }
+  return resolveGitLastmod(['apps/site/src/marketing/presentation/components/Hero', 'packages/shared/src/i18n/locales/pt.json']);
+}
 
 const xml = [
   '<?xml version="1.0" encoding="UTF-8"?>',
@@ -167,13 +202,15 @@ const xml = [
           `    <xhtml:link rel="alternate" hreflang="${alt.hreflang}" href="${alt.href}"/>`
       )
       .join('\n');
-    return [
+    const lastmod = getLastmodForUrl(entry.loc);
+    const lines = [
       '  <url>',
       `    <loc>${entry.loc}</loc>`,
-      `    <lastmod>${CONTENT_LASTMOD}</lastmod>`,
+      ...(lastmod ? [`    <lastmod>${lastmod}</lastmod>`] : []),
       links,
       '  </url>',
-    ].join('\n');
+    ];
+    return lines.join('\n');
   }),
   '</urlset>',
   '',

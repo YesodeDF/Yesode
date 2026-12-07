@@ -68,6 +68,18 @@ export const LeadCaptureSection: React.FC = () => {
 
     try {
       const referral = getYesodeReferralContext();
+      let fallbackSource = 'direct';
+      let fallbackMedium = 'direct';
+      try {
+        if (document.referrer) {
+          fallbackSource = new URL(document.referrer).hostname;
+          fallbackMedium = /google\.|bing\.|duckduckgo\.|yahoo\.|chatgpt\.com|perplexity\.ai/i.test(fallbackSource)
+            ? 'organic'
+            : 'referral';
+        }
+      } catch {
+        // ignore invalid referrer
+      }
       const response = await fetch('/api/leads', {
         method: 'POST',
         headers: {
@@ -77,16 +89,19 @@ export const LeadCaptureSection: React.FC = () => {
         body: JSON.stringify({
           ...formData,
           website_url: honeypot, // Invisible anti-bot honeypot field
-          ...(referral
+          attribution: referral
             ? {
-                attribution: {
-                  source: referral.utm_source,
-                  medium: referral.utm_medium,
-                  campaign: referral.utm_campaign || 'footer',
-                  landingRoute: referral.landingRoute,
-                },
+                source: referral.utm_source,
+                medium: referral.utm_medium,
+                campaign: referral.utm_campaign || 'footer',
+                landingRoute: referral.landingRoute,
               }
-            : {}),
+            : {
+                source: fallbackSource,
+                medium: fallbackMedium,
+                campaign: 'organic',
+                landingRoute: typeof window !== 'undefined' ? window.location.pathname : '/pt',
+              },
         }),
       });
 

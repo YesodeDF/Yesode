@@ -11,7 +11,10 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setTheme] = useState<Theme>(() => {
-    const savedTheme = localStorage.getItem('yesod-theme') as Theme;
+    if (typeof window === 'undefined' || typeof window.localStorage?.getItem !== 'function') {
+      return 'dark';
+    }
+    const savedTheme = window.localStorage.getItem('yesod-theme') as Theme;
     if (savedTheme) return savedTheme;
     if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
       return 'dark';
@@ -20,7 +23,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   });
 
   useEffect(() => {
-    localStorage.setItem('yesod-theme', theme);
+    if (typeof window === 'undefined' || typeof window.localStorage?.setItem !== 'function') return;
+    window.localStorage.setItem('yesod-theme', theme);
     document.documentElement.setAttribute('data-theme', theme);
     if (document.body) document.body.setAttribute('data-theme', theme);
 

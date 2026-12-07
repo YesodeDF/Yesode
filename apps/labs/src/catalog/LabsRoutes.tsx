@@ -8,7 +8,7 @@ import { QrGeneratorWorkspace } from '@/qr-pix/presentation/components/QrGenerat
 import { MediaDownloaderWorkspace } from '@/media-downloader/presentation/components/MediaDownloaderWorkspace';
 import { WhatsAppStickerWorkspace } from '@/whatsapp-sticker/presentation/components/WhatsAppStickerWorkspace';
 import { getLocaleCode, normalizeLang, type SupportedLang } from '@yesode/shared/i18n/routes';
-import { trackObservatoryPageview } from '@yesode/shared/telemetry';
+import { trackEvent, trackObservatoryPageview } from '@yesode/shared/telemetry';
 import { ObservatoryDemoPage } from '../observatory-demo/ObservatoryDemoPage';
 
 const LABS_CARDS: Array<{
@@ -262,6 +262,131 @@ const ToolShellPage: React.FC<{ tool: 'pix' | 'media' | 'sticker' }> = ({ tool }
 
   const meta = metaByTool[tool];
 
+  const softwareAppSchema = {
+    '@type': 'SoftwareApplication',
+    name: meta.h1s[lang],
+    applicationCategory: 'UtilitiesApplication',
+    operatingSystem: 'Web Browser',
+    url: `https://labs.yesode.com/${lang}/${tool}`,
+    description: meta.descriptions[lang],
+    offers: {
+      '@type': 'Offer',
+      price: '0',
+      priceCurrency: 'BRL',
+    },
+    publisher: {
+      '@type': 'Organization',
+      name: 'Yesode',
+      url: 'https://yesode.com',
+    },
+  };
+
+  const toolDetails: Record<'pix' | 'media' | 'sticker', {
+    usage: string;
+    capabilities: string;
+    privacy: string;
+    faqQ: string;
+    faqA: string;
+  }> = {
+    pix: {
+      usage:
+        lang === 'en'
+          ? 'Enter your Pix key, recipient name, city, and optional amount to generate an EMV-compliant QR code and copy-paste payload.'
+          : lang === 'es'
+            ? 'Ingresa tu clave Pix, nombre, ciudad y valor opcional para generar un QR EMV estático y el código copia y pega.'
+            : 'Informe sua chave Pix (CPF/CNPJ, e-mail, telefone ou aleatória), nome do recebedor, cidade e valor opcional para gerar o QR Code EMV BACEN e o código copia e cola.',
+      capabilities:
+        lang === 'en'
+          ? 'Static EMV BR Code standard, PNG export, and instant copy-paste payload.'
+          : lang === 'es'
+            ? 'Estándar EMV BR Code estático, exportación PNG y código copia y pega.'
+            : 'Padrão oficial EMV BR Code estático, download em PNG de alta nitidez e validação automática de campos.',
+      privacy:
+        lang === 'en'
+          ? '100% client-side in your browser. No Pix keys or amounts are stored on Yesode servers.'
+          : lang === 'es'
+            ? 'Procesado 100% en tu navegador. Ninguna clave o valor se guarda en servidores.'
+            : 'Processamento 100% local no navegador. Nenhuma chave Pix, nome ou valor é enviado ou armazenado em servidor.',
+      faqQ:
+        lang === 'en'
+          ? 'Does this Pix QR Code work with all Brazilian banks?'
+          : lang === 'es'
+            ? '¿Funciona este QR Pix en todos los bancos brasileños?'
+            : 'O QR Code gerado funciona em qualquer banco brasileiro?',
+      faqA:
+        lang === 'en'
+          ? 'Yes, it follows the official BACEN EMV specification.'
+          : lang === 'es'
+            ? 'Sí, sigue la especificación oficial EMV del Banco Central de Brasil.'
+            : 'Sim. O payload segue exatamente o manual de padrões EMV do Banco Central do Brasil.',
+    },
+    media: {
+      usage:
+        lang === 'en'
+          ? 'Paste a public media URL to inspect available streams, resolutions, and download audio or video.'
+          : lang === 'es'
+            ? 'Pega una URL pública para inspeccionar formatos disponibles y descargar audio o video.'
+            : 'Cole a URL pública do vídeo para inspecionar os formatos disponíveis (MP4/WebM/áudio) e iniciar o download com segurança.',
+      capabilities:
+        lang === 'en'
+          ? 'Metadata inspection, format selection, and public stream download.'
+          : lang === 'es'
+            ? 'Inspección de metadatos, selección de formato y descarga de streams públicos.'
+            : 'Leitura de metadados, escolha de resolução/codec e suporte apenas a conteúdos públicos autorizados.',
+      privacy:
+        lang === 'en'
+          ? 'Temporary metadata lookup only; no user media history is persisted.'
+          : lang === 'es'
+            ? 'Consulta temporal sin historial persistido.'
+            : 'Consulta temporária de metadados sem guardar histórico de URLs ou arquivos do usuário.',
+      faqQ:
+        lang === 'en'
+          ? 'Are private or DRM-protected videos supported?'
+          : lang === 'es'
+            ? '¿Se admiten videos privados o con DRM?'
+            : 'Vídeos privados ou protegidos por DRM funcionam?',
+      faqA:
+        lang === 'en'
+          ? 'No. Only publicly accessible URLs without DRM are supported.'
+          : lang === 'es'
+            ? 'No. Solo se admiten enlaces públicos sin DRM.'
+            : 'Não. A ferramenta processa exclusivamente URLs públicas e sem proteção DRM, respeitando os termos das plataformas.',
+    },
+    sticker: {
+      usage:
+        lang === 'en'
+          ? 'Upload a PNG, JPG, or WebP image, crop or adjust transparency, and export a 512x512 WebP WhatsApp sticker.'
+          : lang === 'es'
+            ? 'Sube una imagen PNG, JPG o WebP y expórtala en formato WebP 512x512 para WhatsApp.'
+            : 'Envie uma imagem PNG, JPG ou WebP, ajuste o enquadramento e baixe o arquivo WebP 512x512 pronto para importar no WhatsApp.',
+      capabilities:
+        lang === 'en'
+          ? 'Automatic 512x512 WebP sizing, EXIF sticker metadata, and instant browser export.'
+          : lang === 'es'
+            ? 'Redimensión automática a WebP 512x512 con metadatos EXIF.'
+            : 'Redimensionamento automático 512x512 WebP, metadados EXIF compatíveis com WhatsApp e exportação instantânea.',
+      privacy:
+        lang === 'en'
+          ? '100% client-side canvas conversion; images never leave your device.'
+          : lang === 'es'
+            ? 'Conversión 100% local en el navegador.'
+            : 'Conversão executada integralmente no seu navegador via Canvas/WebP; suas imagens não são enviadas para servidores.',
+      faqQ:
+        lang === 'en'
+          ? 'What is the maximum file size for WhatsApp stickers?'
+          : lang === 'es'
+            ? '¿Cuál es el tamaño máximo para stickers de WhatsApp?'
+            : 'Qual o padrão exigido pelo WhatsApp para figurinhas?',
+      faqA:
+        lang === 'en'
+          ? 'Static stickers must be 512x512 WebP under 100 KB.'
+          : lang === 'es'
+            ? 'Los stickers estáticos deben medir 512x512 px en WebP.'
+            : 'Figurinhas estáticas devem ter exatamente 512x512 pixels em formato WebP.',
+    },
+  };
+  const info = toolDetails[tool];
+
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]">
       <SeoHead
@@ -271,6 +396,7 @@ const ToolShellPage: React.FC<{ tool: 'pix' | 'media' | 'sticker' }> = ({ tool }
         lang={lang}
         locale={getLocaleCode(lang)}
         ogImage={meta.ogImage}
+        jsonLd={[softwareAppSchema]}
         alternates={[
           { hreflang: 'pt-BR', href: `https://labs.yesode.com/pt/${tool}` },
           { hreflang: 'pt', href: `https://labs.yesode.com/pt/${tool}` },
@@ -290,10 +416,56 @@ const ToolShellPage: React.FC<{ tool: 'pix' | 'media' | 'sticker' }> = ({ tool }
             ← Yesode Labs
           </Link>
           <h1 className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight">{meta.h1s[lang]}</h1>
+          <p className="mt-2 text-sm sm:text-base text-[var(--text-secondary)] max-w-2xl">
+            {meta.descriptions[lang]}
+          </p>
         </div>
         {tool === 'pix' && <QrGeneratorWorkspace />}
         {tool === 'media' && <MediaDownloaderWorkspace />}
         {tool === 'sticker' && <WhatsAppStickerWorkspace />}
+
+        <section className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-6 border-t border-[var(--border-subtle)] pt-10">
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-5">
+            <h2 className="text-base font-semibold mb-2">Como utilizar</h2>
+            <p className="text-sm text-[var(--text-secondary)]">{info.usage}</p>
+          </div>
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-5">
+            <h2 className="text-base font-semibold mb-2">Capacidades e limites</h2>
+            <p className="text-sm text-[var(--text-secondary)]">{info.capabilities}</p>
+          </div>
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-5">
+            <h2 className="text-base font-semibold mb-2">Privacidade dos dados</h2>
+            <p className="text-sm text-[var(--text-secondary)]">{info.privacy}</p>
+          </div>
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-5">
+            <h2 className="text-base font-semibold mb-2">{info.faqQ}</h2>
+            <p className="text-sm text-[var(--text-secondary)]">{info.faqA}</p>
+          </div>
+        </section>
+
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-5">
+          <div className="flex flex-wrap gap-3 text-sm">
+            {(['pix', 'media', 'sticker', 'observatory'] as const)
+              .filter((s) => s !== tool)
+              .map((s) => (
+                <Link
+                  key={s}
+                  to={`/${lang}/${s}`}
+                  className="text-[var(--accent-gold)] hover:underline font-medium"
+                >
+                  /{lang}/{s}
+                </Link>
+              ))}
+          </div>
+          <a
+            href={`https://yesode.com/${lang}`}
+            onClick={() => trackEvent('cta_hero_secondary_click', { target: `labs_to_site_${tool}` })}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent-gold)] hover:underline"
+          >
+            Engenharia e Arquitetura Yesode
+            <ArrowUpRight className="w-4 h-4" />
+          </a>
+        </div>
       </main>
 
       <Footer />

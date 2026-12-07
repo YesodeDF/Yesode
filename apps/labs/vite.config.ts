@@ -17,6 +17,9 @@ export default defineConfig({
       },
     },
   },
+  ssr: {
+    noExternal: ['primereact', 'lucide-react', '@yesode/shared'],
+  },
   build: {
     outDir: 'dist',
     emptyOutDir: true,

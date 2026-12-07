@@ -23,8 +23,8 @@
   "hero": {
     "status": "System Online — Yesode V1.0.0",
     "title_1": "Engenharia de software para operações ",
-    "title_2": "que não podem parar.",
-    "subtitle": "Projetamos, modernizamos e integramos sistemas empresariais com arquitetura explícita, segurança e métricas operacionais. Da decisão técnica à produção, cada escolha precisa ter uma justificativa e um responsável.",
+    "title_2": "empresariais complexas.",
+    "subtitle": "Eliminamos gargalos operacionais críticos. Tiramos empresas de sistemas legados que travam o crescimento, integramos ERP, CRM e financeiro desconectados e construímos software sob medida e automações com IA onde soluções prontas não atendem.",
     "cta_primary": "Agendar diagnóstico técnico",
     "cta_secondary": "Conhecer casos e decisões de engenharia",
     "trustline_label": "Stack",
@@ -130,8 +130,8 @@
     "title": "Sua empresa no ",
     "title_highlight": "centro",
     "title_suffix": " da engenharia.",
-    "text_1": "O intermediário é o inimigo da execução. Na Yesode, você conversa direto com o centro nervoso da engenharia. Nada de gerentes de projeto bloqueando o código, nada de telefone sem fio.",
-    "text_2": "O que garante decisões cirúrgicas, arquitetura precisa e entregas alinhadas com o objetivo financeiro da sua operação.",
+    "text_1": "Não vendemos horas de programação para entregar código descartável. Atuamos como parceiros de engenharia: desenhamos arquiteturas limpas, escaláveis e fáceis de evoluir, questionando o escopo antes da primeira linha de código para evitar desperdício.",
+    "text_2": "Entregamos software estruturado (Clean Architecture, código testado e documentado) conduzido com transparência radical: se uma solução mais simples resolver o seu problema, nós vamos te dizer.",
     "quote_tag": "/* Princípio */",
     "quote_text": "\"Cada linha de código entregue tem uma justificativa econômica. Cada decisão de arquitetura tem dono.\"",
     "stats": [
@@ -157,7 +157,7 @@
     "title": "Quatro fases. ",
     "title_highlight": "Zero surpresas",
     "title_suffix": ".",
-    "subtitle": "Você sabe exatamente o que esperar em cada janela de tempo, qual entregável chega ao final e como medimos sucesso.",
+    "subtitle": "Nada de viradas de chave arriscadas que param a sua empresa. Trabalhamos com migração incremental, entregas quinzenais testadas automaticamente e acompanhamento em tempo real pelo Portal do Cliente Yesode.",
     "phases": [
       {
         "title": "Discovery",
@@ -206,7 +206,7 @@
     "title": "Engenharia ",
     "title_highlight": "composta",
     "title_suffix": ", não improvisada.",
-    "subtitle": "Cada camada é projetada com responsabilidade clara, observabilidade nativa e zero acoplamento desnecessário. Resultado: previsibilidade em produção.",
+    "subtitle": "Experiência comprovada na modernização de sistemas corporativos críticos de folha, RH e processos financeiros, além do próprio ecossistema Yesode em produção (Console, Portal e Labs) como vitrine viva do nosso padrão de engenharia e segurança.",
     "arch_meta": "main · prod · v1.0.0",
     "status": "All systems operational",
     "nodes": [
@@ -278,7 +278,7 @@
     "headline": "Vamos mapear o seu ",
     "headline_highlight": "próximo passo",
     "headline_suffix": ".",
-    "pitch": "Uma sessão de 45 minutos com a engenharia. Sem comercial, sem proposta padrão. Você sai com um diagnóstico técnico real do seu cenário.",
+    "pitch": "Tudo começa com uma Sessão de Diagnóstico Técnico de 30 minutos, direto com nossos engenheiros fundadores — sem roteiro de vendedor. Mapeamos o seu gargalo, entregamos um plano de arquitetura e escopo, e iniciamos o onboarding no Portal.",
     "perk_response": "Resposta em até ",
     "perk_response_bold": "24h úteis",
     "perk_nda": "NDA mútuo desde a primeira mensagem",
@@ -295,7 +295,7 @@
     "validation_email_invalid": "Formato de e-mail inválido.",
     "validation_email_personal": "Use um e-mail corporativo (não pessoal).",
     "validation_company_required": "Informe a empresa.",
-    "submit": "Solicitar Consultoria Estratégica",
+    "submit": "Agendar Diagnóstico Técnico (30 min)",
     "submit_loading": "Roteando...",
     "toast_success_summary": "Recebido",
     "toast_success_detail": "Sua solicitação foi encaminhada para a diretoria. Verifique seu e-mail.",

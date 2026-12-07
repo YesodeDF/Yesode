@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 5174",
-    "build": "vite build && tsx ../../scripts/bundle-api.ts --target=labs && tsx ../../scripts/generate-sitemap.ts --target=labs && tsx ../../scripts/prerender.ts --target=labs && tsx ../../scripts/verify-seo.ts --target=labs",
+    "build": "vite build && vite build --ssr src/entry-ssr.tsx --outDir dist-ssr && tsx ../../scripts/bundle-api.ts --target=labs && tsx ../../scripts/generate-sitemap.ts --target=labs && tsx ../../scripts/prerender.ts --target=labs && tsx ../../scripts/verify-seo.ts --target=labs",
     "preview": "vite preview --port 4174",
     "typecheck": "tsc --noEmit"
   },

@@ -60,6 +60,11 @@
       "permanent": true
     },
     {
+      "source": "/",
+      "destination": "/pt",
+      "permanent": true
+    },
+    {
       "source": "/home",
       "destination": "/pt",
       "permanent": true

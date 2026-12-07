@@ -13,48 +13,61 @@ import {
 import './Footer.scss';
 
 export interface FooterProps {
+  surface?: 'site' | 'labs';
   labsBaseUrl?: string;
 }
 
-export const Footer: React.FC<FooterProps> = ({ labsBaseUrl }) => {
+export const Footer: React.FC<FooterProps> = ({ surface = 'site', labsBaseUrl }) => {
   const { t } = useTranslation();
   const { lang: rawLang = 'pt' } = useParams<{ lang: string }>();
   const lang = normalizeLang(rawLang);
-  const toolsHref = labsBaseUrl
-    ? `${labsBaseUrl.replace(/\/+$/, '')}/${lang}`
-    : getToolPath(lang);
+  const cleanSiteBase = 'https://yesode.com';
+  const cleanLabsBase = (labsBaseUrl || 'https://labs.yesode.com').replace(/\/+$/, '');
+  const toInstitutionalHref = (routePath: string) =>
+    surface === 'labs' ? `${cleanSiteBase}${routePath}` : routePath;
+  const toolsHref = surface === 'labs'
+    ? `/${lang}`
+    : labsBaseUrl
+      ? `${cleanLabsBase}/${lang}`
+      : getToolPath(lang);
+  const observatoryHref = surface === 'labs'
+    ? `/${lang}/observatory`
+    : `${cleanLabsBase}/${lang}/observatory`;
 
-  const columns = [
+  const columns: Array<{
+    title: string;
+    links: Array<{ label: string; href: string; external?: boolean }>;
+  }> = [
     {
       title: t('footer.col_capabilities'),
       links: [
-        { label: t('header.nav_enterprise'), href: getStrategicPath(lang, 'enterprise') },
-        { label: t('header.nav_business'), href: getStrategicPath(lang, 'business') },
-        { label: t('service_pages.architecture.breadcrumb'), href: getServicePath(lang, 'architecture') },
-        { label: t('service_pages.custom_software.breadcrumb'), href: getServicePath(lang, 'custom_software') },
-        { label: t('service_pages.modernization.breadcrumb'), href: getServicePath(lang, 'modernization') },
-        { label: t('service_pages.integration.breadcrumb'), href: getServicePath(lang, 'integration') },
-        { label: t('service_pages.automation.breadcrumb'), href: getServicePath(lang, 'automation') },
-        { label: t('service_pages.devops.breadcrumb'), href: getServicePath(lang, 'devops') },
+        { label: t('header.nav_enterprise'), href: toInstitutionalHref(getStrategicPath(lang, 'enterprise')) },
+        { label: t('header.nav_business'), href: toInstitutionalHref(getStrategicPath(lang, 'business')) },
+        { label: t('service_pages.architecture.breadcrumb'), href: toInstitutionalHref(getServicePath(lang, 'architecture')) },
+        { label: t('service_pages.custom_software.breadcrumb'), href: toInstitutionalHref(getServicePath(lang, 'custom_software')) },
+        { label: t('service_pages.modernization.breadcrumb'), href: toInstitutionalHref(getServicePath(lang, 'modernization')) },
+        { label: t('service_pages.integration.breadcrumb'), href: toInstitutionalHref(getServicePath(lang, 'integration')) },
+        { label: t('service_pages.automation.breadcrumb'), href: toInstitutionalHref(getServicePath(lang, 'automation')) },
+        { label: t('service_pages.devops.breadcrumb'), href: toInstitutionalHref(getServicePath(lang, 'devops')) },
       ],
     },
     {
       title: t('footer.col_company'),
       links: [
-        { label: t('footer.link_cases'), href: getStrategicPath(lang, 'cases') },
-        { label: t('insights_page.breadcrumb'), href: getInsightPath(lang) },
-        { label: t('footer.link_process'), href: `/${lang}#process` },
-        { label: t('footer.link_architecture'), href: `/${lang}#proof` },
-        { label: t('footer.link_faq'), href: `/${lang}#faq` },
+        { label: t('footer.link_cases'), href: toInstitutionalHref(getStrategicPath(lang, 'cases')) },
+        { label: t('insights_page.breadcrumb'), href: toInstitutionalHref(getInsightPath(lang)) },
+        { label: t('footer.link_process'), href: toInstitutionalHref(`/${lang}#process`) },
+        { label: t('footer.link_architecture'), href: toInstitutionalHref(`/${lang}#proof`) },
+        { label: t('footer.link_faq'), href: toInstitutionalHref(`/${lang}#faq`) },
       ],
     },
     {
       title: t('footer.col_resources'),
       links: [
-        { label: t('header.tools_free'), href: toolsHref, external: Boolean(labsBaseUrl) },
-        { label: t('footer.link_status'), href: 'https://status.yesode.com.br', external: true },
-        { label: t('footer.link_privacy'), href: getLegalPath(lang, 'privacy') },
-        { label: t('footer.link_terms'), href: getLegalPath(lang, 'terms') },
+        { label: t('header.tools_free'), href: toolsHref, external: surface === 'site' && Boolean(labsBaseUrl) },
+        { label: t('footer.link_status'), href: observatoryHref, external: surface === 'site' },
+        { label: t('footer.link_privacy'), href: toInstitutionalHref(getLegalPath(lang, 'privacy')) },
+        { label: t('footer.link_terms'), href: toInstitutionalHref(getLegalPath(lang, 'terms')) },
       ],
     },
   ];
@@ -107,6 +120,10 @@ export const Footer: React.FC<FooterProps> = ({ labsBaseUrl }) => {
                       >
                         {link.label}
                         <ArrowUpRight size={12} strokeWidth={2.5} />
+                      </a>
+                    ) : link.href.startsWith('http') ? (
+                      <a href={link.href}>
+                        {link.label}
                       </a>
                     ) : (
                       <Link to={link.href}>

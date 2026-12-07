@@ -1,10 +1,28 @@
 @import "tailwindcss";
 @source "./";
-@source "../../../packages/shared/src/ui/reactbits";
+@source "../../../packages/shared/src/ui";
 @import "primeicons/primeicons.css";
 
-:root {
+:root,
+[data-theme="dark"] {
+  --bg-primary: #060911;
+  --bg-secondary: #0c1220;
+  --surface-elevated: rgba(15, 23, 42, 0.72);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --accent-gold: #d4af37;
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
   font-family: "Inter", system-ui, -apple-system, sans-serif;
+}
+
+[data-theme="light"] {
+  --bg-primary: #fafaf8;
+  --bg-secondary: #f1f0eb;
+  --surface-elevated: #ffffff;
+  --border-subtle: rgba(15, 23, 42, 0.12);
+  --accent-gold: #9a7b2c;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
 }
 
 html,

@@ -29,12 +29,37 @@
       ]
     }
   ],
+  "redirects": [
+    { "source": "/", "destination": "/pt", "permanent": true },
+    { "source": "/:lang(pt|en|es)/enterprise", "destination": "https://yesode.com/:lang/enterprise", "permanent": true },
+    { "source": "/:lang(pt|en|es)/business", "destination": "https://yesode.com/:lang/business", "permanent": true },
+    { "source": "/:lang(pt|en|es)/cases", "destination": "https://yesode.com/:lang/cases", "permanent": true },
+    { "source": "/en/case-studies", "destination": "https://yesode.com/en/case-studies", "permanent": true },
+    { "source": "/es/casos-de-estudio", "destination": "https://yesode.com/es/casos-de-estudio", "permanent": true },
+    { "source": "/pt/servicos/:path*", "destination": "https://yesode.com/pt/servicos/:path*", "permanent": true },
+    { "source": "/en/services/:path*", "destination": "https://yesode.com/en/services/:path*", "permanent": true },
+    { "source": "/es/servicios/:path*", "destination": "https://yesode.com/es/servicios/:path*", "permanent": true },
+    { "source": "/:lang(pt|en|es)/insights", "destination": "https://yesode.com/:lang/insights", "permanent": true },
+    { "source": "/:lang(pt|en|es)/insights/:path*", "destination": "https://yesode.com/:lang/insights/:path*", "permanent": true },
+    { "source": "/pt/politica-de-privacidade", "destination": "https://yesode.com/pt/politica-de-privacidade", "permanent": true },
+    { "source": "/pt/termos-de-uso", "destination": "https://yesode.com/pt/termos-de-uso", "permanent": true },
+    { "source": "/pt/privacidade", "destination": "https://yesode.com/pt/politica-de-privacidade", "permanent": true },
+    { "source": "/pt/termos", "destination": "https://yesode.com/pt/termos-de-uso", "permanent": true },
+    { "source": "/en/privacy-policy", "destination": "https://yesode.com/en/privacy-policy", "permanent": true },
+    { "source": "/en/terms-of-use", "destination": "https://yesode.com/en/terms-of-use", "permanent": true },
+    { "source": "/en/privacy", "destination": "https://yesode.com/en/privacy-policy", "permanent": true },
+    { "source": "/en/terms", "destination": "https://yesode.com/en/terms-of-use", "permanent": true },
+    { "source": "/es/politica-de-privacidad", "destination": "https://yesode.com/es/politica-de-privacidad", "permanent": true },
+    { "source": "/es/terminos-de-uso", "destination": "https://yesode.com/es/terminos-de-uso", "permanent": true },
+    { "source": "/es/privacidad", "destination": "https://yesode.com/es/politica-de-privacidad", "permanent": true },
+    { "source": "/es/terminos", "destination": "https://yesode.com/es/terminos-de-uso", "permanent": true }
+  ],
   "rewrites": [
     { "source": "/api/tools/media-info", "destination": "/api/media-info" },
     { "source": "/api/tools/media-download", "destination": "/api/media-download" },
-    { "source": "/", "destination": "/pt/index.html" },
     { "source": "/:lang(pt|en|es)", "destination": "/:lang/index.html" },
+    { "source": "/:lang(pt|en|es)/", "destination": "/:lang/index.html" },
     { "source": "/:lang(pt|en|es)/:tool(pix|media|sticker|observatory)", "destination": "/:lang/:tool/index.html" },
-    { "source": "/((?!api/|assets/|theme-init\\.js|sitemap\\.xml|robots\\.txt|logo\\.svg|og-.*\\.png).*)", "destination": "/index.html" }
+    { "source": "/:lang(pt|en|es)/:tool(pix|media|sticker|observatory)/", "destination": "/:lang/:tool/index.html" }
   ]
 }

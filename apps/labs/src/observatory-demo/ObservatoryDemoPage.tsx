@@ -38,8 +38,8 @@ const COPY: Record<SupportedLang, {
   sandboxNotice: string;
 }> = {
   pt: {
-    title: 'Observatory Demo — Telemetria e Saúde de Serviços | Yesode Labs',
-    description: 'Demonstração interativa e 100% client-side do Yesode Observatory com métricas simuladas, latência p95 e simulação de incidentes.',
+    title: 'Observatory Live Demo — Telemetria | Yesode Labs',
+    description: 'Simulação interativa no navegador de telemetria, latência p95, taxa de erro e resposta a incidentes desenvolvida pela engenharia da Yesode.',
     badge: 'Sandbox Client-Side (Dados Sintéticos)',
     heading: 'Yesode Observatory — Demo Interativa de Telemetria',
     subtitle: 'Simulador interativo de saúde de serviços, latência p95 e resposta a incidentes. Nenhum dado real ou credencial administrativa é acessado.',
@@ -52,8 +52,8 @@ const COPY: Record<SupportedLang, {
     sandboxNotice: 'Modo demonstração isolado: todas as métricas e eventos abaixo são gerados localmente no navegador.',
   },
   en: {
-    title: 'Observatory Demo — Service Health & Telemetry | Yesode Labs',
-    description: 'Interactive 100% client-side Yesode Observatory demonstration with synthetic metrics, p95 latency, and incident simulation.',
+    title: 'Observatory Live Demo — Telemetry | Yesode Labs',
+    description: 'Interactive browser simulation of telemetry, p95 latency, error rates, and incident response workflows engineered by Yesode.',
     badge: 'Client-Side Sandbox (Synthetic Data)',
     heading: 'Yesode Observatory — Interactive Telemetry Demo',
     subtitle: 'Interactive simulator for service health, p95 latency, and incident response. No real production data or admin credentials are accessed.',
@@ -66,8 +66,8 @@ const COPY: Record<SupportedLang, {
     sandboxNotice: 'Isolated demo mode: all metrics and events below are generated locally in your browser.',
   },
   es: {
-    title: 'Observatory Demo — Telemetría y Salud de Servicios | Yesode Labs',
-    description: 'Demostración interactiva 100% client-side de Yesode Observatory con métricas sintéticas, latencia p95 y simulación de incidentes.',
+    title: 'Observatory Live Demo — Telemetría | Yesode Labs',
+    description: 'Simulación interactiva en el navegador de telemetría, latencia p95, tasa de error y respuesta a incidentes desarrollada por Yesode.',
     badge: 'Sandbox Client-Side (Datos Sintéticos)',
     heading: 'Yesode Observatory — Demo Interactiva de Telemetría',
     subtitle: 'Simulador interactivo de salud de servicios, latencia p95 y respuesta a incidentes. No se accede a datos reales ni credenciales administrativas.',
@@ -244,7 +244,7 @@ export const ObservatoryDemoPage: React.FC = () => {
         </div>
       </main>
 
-      <Footer />
+      <Footer surface="labs" />
     </div>
   );
 };

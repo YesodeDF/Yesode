@@ -316,7 +316,7 @@
     "link_process": "Process",
     "link_architecture": "Architecture",
     "link_faq": "FAQ",
-    "link_status": "Status",
+    "link_status": "Observatory Demo",
     "link_privacy": "Privacy",
     "link_terms": "Terms",
     "copyright": "© {{year}} Yesode. All rights reserved.",
@@ -328,6 +328,7 @@
     "title_highlight": "Policy",
     "meta_updated": "Last updated: June 1, 2026",
     "meta_compliance": "In compliance with LGPD (Law No. 13,709/18)",
+    "seo_desc": "Yesode Privacy Policy: how we handle contact requests, telemetry, and official channels with data minimization and transparency.",
     "intro": "Yesode takes privacy and information security seriously. This Privacy Policy describes clearly and transparently how we handle personal data collected through our official website and service channels.",
     "s1_title": "1. B2B Scope and Principles",
     "s1_p1": "Yesode operates exclusively in the B2B (Business-to-Business) model. Our services are designed for mission-critical corporate organizations, and all our communication aims to establish strictly professional relationships. For this reason, all data collected has the strict purpose of commercial qualification of companies and their respective technological demands.",
@@ -365,6 +366,7 @@
     "title_highlight": "Use",
     "meta_updated": "Last updated: June 1, 2026",
     "meta_compliance": "Confidentiality and Intellectual Property Assured",
+    "seo_desc": "Yesode Terms of Use: general browsing rules, confidentiality principles, and intellectual property terms for our official channels.",
     "intro_1": "Welcome to the Yesode website. These Terms of Use govern browsing and use of our official website and commercial contact channels.",
     "intro_2": "By using our site or submitting data through the consultation form, you declare that you fully understand and agree with the conditions described in this document. If you disagree, we ask that you do not proceed with navigation or data submission.",
     "s1_title": "1. Purpose and Nature of the Site",
@@ -436,7 +438,7 @@
   },
   "seo": {
     "title": "Software Engineering & Architecture Consultancy | Yesode",
-    "description": "Software architecture, legacy system modernization, and enterprise platform integration for mission-critical operations. Documented decisions and operational metrics.",
+    "description": "Software engineering, legacy system modernization, and platform integration for critical operations with documented architecture.",
     "keywords": [
       "software engineering consultancy",
       "custom enterprise software development",
@@ -465,7 +467,7 @@
         "Incremental legacy monolith decoupling (Strangler Fig & Event-Driven Architecture)",
         "High-availability microservices, platform engineering, and live DORA observability",
         "High-throughput integration across enterprise ERPs (SAP, Oracle, TOTVS) and digital channels",
-        "Senior engineering squads coupled with your internal team with 100% IP transfer"
+        "Senior engineering squads coupled with your internal team under contract-defined IP"
       ],
       "cta": "Request Architecture Diagnosis →"
     },
@@ -477,7 +479,7 @@
       "desc": "For companies looking to eliminate manual rework, connect isolated software, and scale operations without multiplying headcount costs.",
       "bullets": [
         "End-to-end automation of financial, commercial, and operational workflows",
-        "Custom management systems and B2B portals with zero per-seat licensing fees",
+        "Custom operational platforms and B2B portals with contract-defined licensing terms",
         "Automated real-time sync between CRM, ERP, WhatsApp, billing, and inventory",
         "Applied AI agents for customer qualification, document processing, and operational analytics"
       ],
@@ -530,7 +532,7 @@
         "deliverables": [
           "Incremental Extraction",
           "Contract Testing",
-          "Zero-Downtime Migration"
+          "Progressive Migration"
         ]
       },
       {
@@ -559,7 +561,7 @@
     "faq_title": "Frequently Asked Questions from CTOs & Engineering Leaders",
     "faqs": [
       {
-        "q": "How do you modernize a mission-critical legacy system without downtime?",
+        "q": "How do you modernize a mission-critical legacy system with operational continuity?",
         "a": "We apply the Strangler Fig pattern combined with API Gateway routing and asynchronous messaging. We extract the highest-impact domains first, validating with shadow traffic and canary releases before decommissioning legacy modules."
       },
       {
@@ -641,7 +643,7 @@
         "desc": "We build custom internal platforms, client/supplier portals, and executive dashboards — 100% owned by your company.",
         "deliverables": [
           "Web & Mobile Portals",
-          "Zero Per-Seat Fees",
+          "Architecture Without Lock-In",
           "100% Your IP"
         ]
       }
@@ -670,8 +672,8 @@
     "crosslink_cta": "Explore Yesode Enterprise"
   },
   "cases_page": {
-    "seo_title": "Software Engineering Case Studies | Yesode",
-    "seo_desc": "Explore projects, architecture decisions, and the metrics used to assess performance, lead time, and operational efficiency.",
+    "seo_title": "Reference Architectures & Engineering Decisions | Yesode",
+    "seo_desc": "Illustrative reference architectures and technical scenarios showing how Yesode approaches legacy modernization, ERP integration, and AI.",
     "seo_keywords": [
       "software engineering case studies",
       "legacy modernization case study",
@@ -799,7 +801,7 @@
     "hero_badge": "Yesode Labs — Free Tools",
     "hero_title_1": "High-Performance Engineering.",
     "hero_title_2": "100% Free and Ad-Free.",
-    "hero_desc": "Essential utilities built with the same mission-critical architecture we deliver to enterprise clients. Zero pop-ups, zero sign-up walls, and complete data privacy.",
+    "hero_desc": "Public engineering utilities built by Yesode for browser use without sign-up walls, pop-ups, or invasive tracking.",
     "desktop_banner_strong": "Coming Soon:",
     "desktop_banner_text": "Native Desktop apps (Windows, macOS, and Linux) for direct downloads and offline mode.",
     "tabs": {
@@ -1273,7 +1275,7 @@
       "badge": "Enterprise Modernization",
       "service_type": "Legacy software modernization",
       "seo_title": "Legacy Software Modernization | Yesode",
-      "seo_desc": "Incremental legacy modernization using Strangler Fig, modular architecture, and zero-downtime data migration for critical corporate operations.",
+      "seo_desc": "Incremental legacy modernization using Strangler Fig, modular architecture, and progressive data migration with rollback.",
       "h1": "Modernize legacy systems without stopping operations.",
       "subtitle": "Decouple brittle monoliths, eliminate deployment bottlenecks, and migrate critical workloads incrementally with full observability.",
       "cta_primary": "Request legacy assessment",
@@ -1525,9 +1527,9 @@
       "badge": "Custom Engineering",
       "service_type": "Custom enterprise software development",
       "seo_title": "Custom Software Development for Operations | Yesode",
-      "seo_desc": "Custom corporate platforms, B2B portals, and operational systems with 100% IP ownership and zero per-seat licensing fees.",
+      "seo_desc": "Custom corporate platforms, B2B portals, and operational systems tailored to your business rules with contract-defined IP.",
       "h1": "Custom software built around the workflows that differentiate your margin.",
-      "subtitle": "Build internal platforms, B2B portals, and operational engines with 100% IP ownership and none of the limits of rigid off-the-shelf SaaS.",
+      "subtitle": "Build internal platforms, B2B portals, and operational engines with contract-defined IP and none of the limits of rigid off-the-shelf SaaS.",
       "cta_primary": "Scope custom software",
       "signals_title": "When off-the-shelf SaaS stops fitting your operation",
       "signals": [

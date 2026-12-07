@@ -67,9 +67,28 @@ test('LLM files: llms.txt and llms-full.txt are factual and reference labs.yesod
   assert.ok(llmsFull.includes('illustrative reference scenarios'));
 });
 
-test('Promise vs Evidence Matrix: pt.json avoids unverified claims (KPIs Auditados, entregas quinzenais, tempo real)', () => {
-  const pt = readText('packages/shared/src/i18n/locales/pt.json');
-  assert.equal(pt.includes('KPIs Auditados'), false);
-  assert.equal(pt.includes('entregas quinzenais'), false);
-  assert.equal(pt.includes('acompanhamento em tempo real pelo Portal'), false);
+test('Promise vs Evidence Matrix: locales avoid unverified absolute claims and legacy status URL', () => {
+  for (const lang of ['pt', 'en', 'es']) {
+    const content = readText(`packages/shared/src/i18n/locales/${lang}.json`);
+    for (const token of [
+      'KPIs Auditados',
+      'entregas quinzenais',
+      'acompanhamento em tempo real pelo Portal',
+      '100% IP ownership',
+      '100% de propiedad intelectual',
+      'sem Parar a Operação',
+      'sem parar a operação',
+      'sin detener la operación',
+      'zero per-seat',
+      'Zero Per-Seat',
+      'cero costo por usuario',
+      'status.yesode.com.br',
+    ]) {
+      assert.equal(
+        content.includes(token),
+        false,
+        `${lang}.json must not contain unverified or deprecated token: ${token}`,
+      );
+    }
+  }
 });

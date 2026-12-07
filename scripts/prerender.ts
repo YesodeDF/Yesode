@@ -143,10 +143,38 @@ function getFallbackMetaForRoute(route: string): {
       { hreflang: 'es', href: `${LABS_BASE_URL}/es${suffix}` },
       { hreflang: 'x-default', href: `${LABS_BASE_URL}/pt${suffix}` },
     ];
+    const labsHomeMeta: Record<SupportedLang, { title: string; description: string }> = {
+      pt: {
+        title: 'Yesode Labs — Ferramentas Públicas e Demos',
+        description: 'Utilitários gratuitos e demonstrações técnicas da Yesode: gerador de QR Code Pix, Media Downloader, Sticker Studio e Observatory Live Demo.',
+      },
+      en: {
+        title: 'Yesode Labs — Free Tools & Interactive Demos',
+        description: 'Public engineering utilities and interactive demos by Yesode: Pix QR Code generator, Media Downloader, Sticker Studio, and Observatory.',
+      },
+      es: {
+        title: 'Yesode Labs — Herramientas Públicas y Demos',
+        description: 'Utilidades públicas y demostraciones técnicas de Yesode: generador QR Pix, Media Downloader, Sticker Studio y Observatory Live Demo.',
+      },
+    };
+    const observatoryMeta: Record<SupportedLang, { title: string; description: string }> = {
+      pt: {
+        title: 'Observatory Live Demo — Telemetria | Yesode Labs',
+        description: 'Simulação interativa no navegador de telemetria, latência p95, taxa de erro e resposta a incidentes desenvolvida pela engenharia da Yesode.',
+      },
+      en: {
+        title: 'Observatory Live Demo — Telemetry | Yesode Labs',
+        description: 'Interactive browser simulation of telemetry, p95 latency, error rates, and incident response workflows engineered by Yesode.',
+      },
+      es: {
+        title: 'Observatory Live Demo — Telemetría | Yesode Labs',
+        description: 'Simulación interactiva en el navegador de telemetría, latencia p95, tasa de error y respuesta a incidentes desarrollada por Yesode.',
+      },
+    };
     const labsMeta: Record<string, { title: string; description: string; ogImage: string }> = {
       '': {
-        title: `Yesode Labs (${lang.toUpperCase()}) — Ferramentas e Demos`,
-        description: locale.tools.hero_desc,
+        title: labsHomeMeta[lang].title,
+        description: labsHomeMeta[lang].description,
         ogImage: `${LABS_BASE_URL}/og-cover.png`,
       },
       pix: {
@@ -165,8 +193,8 @@ function getFallbackMetaForRoute(route: string): {
         ogImage: `${LABS_BASE_URL}/og-sticker.png`,
       },
       observatory: {
-        title: `Observatory Live Demo (${lang.toUpperCase()}) | Yesode Labs`,
-        description: `Interactive client-side Yesode Observatory demonstration (${lang}).`,
+        title: observatoryMeta[lang].title,
+        description: observatoryMeta[lang].description,
         ogImage: `${LABS_BASE_URL}/og-cover.png`,
       },
     };
@@ -266,29 +294,31 @@ function getFallbackMetaForRoute(route: string): {
 
   if (Object.values(LEGAL_SLUGS.privacy).includes(slug)) {
     const title = `${locale.privacy.title}${locale.privacy.title_highlight} | Yesode`;
+    const description = locale.privacy.seo_desc || locale.privacy.intro;
     return {
       lang,
       localeCode,
       title,
-      description: locale.privacy.intro,
+      description,
       canonical: `${BASE_URL}${getLegalPath(lang, 'privacy')}`,
       ogImage: `${BASE_URL}/og-cover.png`,
       alternates: getLegalAlternates('privacy'),
-      semanticSummary: `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(locale.privacy.intro)}</p>`,
+      semanticSummary: `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(description)}</p>`,
     };
   }
 
   if (Object.values(LEGAL_SLUGS.terms).includes(slug)) {
     const title = `${locale.terms.title}${locale.terms.title_highlight} | Yesode`;
+    const description = locale.terms.seo_desc || locale.terms.intro_1;
     return {
       lang,
       localeCode,
       title,
-      description: locale.terms.intro_1,
+      description,
       canonical: `${BASE_URL}${getLegalPath(lang, 'terms')}`,
       ogImage: `${BASE_URL}/og-cover.png`,
       alternates: getLegalAlternates('terms'),
-      semanticSummary: `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(locale.terms.intro_1)}</p>`,
+      semanticSummary: `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(description)}</p>`,
     };
   }
 

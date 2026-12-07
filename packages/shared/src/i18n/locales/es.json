@@ -316,7 +316,7 @@
     "link_process": "Proceso",
     "link_architecture": "Arquitectura",
     "link_faq": "FAQ",
-    "link_status": "Status",
+    "link_status": "Observatory Demo",
     "link_privacy": "Privacidad",
     "link_terms": "Términos",
     "copyright": "© {{year}} Yesode. Todos los derechos reservados.",
@@ -328,6 +328,7 @@
     "title_highlight": "Privacidad",
     "meta_updated": "Última actualización: 1 de junio de 2026",
     "meta_compliance": "En conformidad con la LGPD (Ley N° 13.709/18)",
+    "seo_desc": "Política de Privacidad de Yesode: cómo tratamos datos personales, solicitudes comerciales y canales oficiales con transparencia.",
     "intro": "Yesode se toma muy en serio la privacidad y la seguridad de la información. Esta Política de Privacidad describe de forma clara cómo tratamos los datos personales recopilados a través de nuestro sitio oficial y canales de atención.",
     "s1_title": "1. Alcance y Principios B2B",
     "s1_p1": "Yesode opera exclusivamente en el modelo B2B (Business-to-Business). Nuestros servicios están diseñados para organizaciones corporativas críticas, y toda nuestra comunicación busca establecer relaciones estrictamente profesionales. Por esta razón, todos los datos recolectados tienen la finalidad estricta de calificación comercial de empresas y sus respectivas demandas tecnológicas.",
@@ -365,6 +366,7 @@
     "title_highlight": "Uso",
     "meta_updated": "Última actualización: 1 de junio de 2026",
     "meta_compliance": "Confidencialidad y Propiedad Intelectual Aseguradas",
+    "seo_desc": "Términos de Uso de Yesode: condiciones generales de navegación, confidencialidad y propiedad intelectual en nuestros canales.",
     "intro_1": "Bienvenido al sitio web de Yesode. Estos Términos de Uso regulan las condiciones de navegación y uso de nuestro sitio oficial y canales comerciales.",
     "intro_2": "Al utilizar nuestro sitio o enviar datos a través del formulario de consultoría, usted declara que comprende y acepta integralmente las condiciones descritas en este documento. Si no está de acuerdo, le solicitamos que no continúe con la navegación o el envío de datos.",
     "s1_title": "1. Objeto y Naturaleza del Sitio",
@@ -436,7 +438,7 @@
   },
   "seo": {
     "title": "Consultoría de Ingeniería de Software para Empresas | Yesode",
-    "description": "Arquitectura de software, modernización de sistemas legados e integración de plataformas para operaciones críticas. Decisiones documentadas y métricas operacionales.",
+    "description": "Ingeniería de software, modernización de sistemas legados e integración de plataformas para operaciones críticas con arquitectura documentada.",
     "keywords": [
       "consultoría de ingeniería de software",
       "desarrollo de software a medida",
@@ -465,7 +467,7 @@
         "Desacoplamiento gradual de monolitos legados (Strangler Fig y Event-Driven)",
         "Microservicios de alta disponibilidad, ingeniería de plataforma y métricas DORA",
         "Integración de alto rendimiento entre ERPs corporativos (SAP, Oracle, TOTVS) y canales digitales",
-        "Squads sénior acoplados a su equipo interno con transferencia del 100% de propiedad intelectual"
+        "Squads sénior acoplados a su equipo interno con propiedad intelectual definida en contrato"
       ],
       "cta": "Solicitar Diagnóstico de Arquitectura →"
     },
@@ -530,7 +532,7 @@
         "deliverables": [
           "Extracción Incremental",
           "Pruebas de Contrato",
-          "Migración Zero-Downtime"
+          "Migración Progresiva"
         ]
       },
       {
@@ -559,7 +561,7 @@
     "faq_title": "Preguntas frecuentes de CTOs y Directores de Tecnología",
     "faqs": [
       {
-        "q": "¿Cómo modernizar un sistema legado crítico sin detener la operación?",
+        "q": "¿Cómo modernizar un sistema legado crítico con continuidad operativa?",
         "a": "Utilizamos el patrón Strangler Fig combinado con enrutamiento por API Gateway y mensajería asíncrona. Extraemos primero los dominios de mayor impacto financiero, validando con tráfico espejo (shadow traffic) y despliegues canary antes de apagar módulos antiguos."
       },
       {
@@ -670,8 +672,8 @@
     "crosslink_cta": "Conocer Yesode Enterprise"
   },
   "cases_page": {
-    "seo_title": "Casos de Ingeniería de Software | Yesode",
-    "seo_desc": "Conoce proyectos, decisiones de arquitectura y métricas para evaluar rendimiento, lead time y eficiencia operativa.",
+    "seo_title": "Arquitecturas de Referencia e Ingeniería | Yesode",
+    "seo_desc": "Arquitecturas de referencia y escenarios técnicos ilustrativos sobre modernización de legados, integración ERP e IA.",
     "seo_keywords": [
       "casos de estudio ingeniería de software",
       "caso modernización de sistemas legados",
@@ -799,7 +801,7 @@
     "hero_badge": "Yesode Labs — Herramientas Gratuitas",
     "hero_title_1": "Ingeniería de Alto Rendimiento.",
     "hero_title_2": "100% Gratis y Sin Anuncios.",
-    "hero_desc": "Utilidades esenciales construidas con la misma arquitectura crítica que entregamos a nuestros clientes corporativos. Cero pop-ups, cero registros y privacidad total.",
+    "hero_desc": "Utilidades públicas desarrolladas por la ingeniería de Yesode para uso directo en el navegador, sin registros ni pop-ups.",
     "desktop_banner_strong": "Próximamente:",
     "desktop_banner_text": "Aplicaciones de escritorio nativas (Windows, macOS y Linux) para descarga directa y modo offline.",
     "tabs": {
@@ -1273,8 +1275,8 @@
       "badge": "Modernización Enterprise",
       "service_type": "Modernización de sistemas heredados",
       "seo_title": "Modernización de Sistemas Heredados | Yesode",
-      "seo_desc": "Modernización incremental con Strangler Fig, arquitectura modular y migración segura sin detener la operación.",
-      "h1": "Moderniza sistemas heredados sin detener la operación.",
+      "seo_desc": "Modernización incremental con Strangler Fig, arquitectura modular y migración progresiva con rollback controlado.",
+      "h1": "Moderniza sistemas heredados con continuidad operativa.",
       "subtitle": "Desacopla monolitos frágiles, elimina cuellos de botella en despliegues y migra cargas críticas de forma incremental.",
       "cta_primary": "Evaluar sistema heredado",
       "signals_title": "Cuándo urge una modernización incremental",
@@ -1525,7 +1527,7 @@
       "badge": "Ingeniería a Medida",
       "service_type": "Desarrollo de software a medida",
       "seo_title": "Desarrollo de Software a Medida | Yesode",
-      "seo_desc": "Sistemas corporativos, portales B2B y plataformas operativas a medida con 100% de propiedad intelectual y cero costo por usuario.",
+      "seo_desc": "Sistemas corporativos, portales B2B y plataformas operativas a medida con arquitectura propia y propiedad intelectual definida en contrato.",
       "h1": "Software a medida para las reglas que diferencian tu operación.",
       "subtitle": "Construye plataformas internas, portales B2B y motores operativos con código 100% tuyo, sin las limitaciones de un SaaS rígido.",
       "cta_primary": "Definir alcance a medida",
@@ -1649,7 +1651,7 @@
   },
   "insights_page": {
     "seo_title": "Insights Técnicos de Ingeniería de Software | Yesode",
-    "seo_desc": "Guías técnicas en profundidad sobre arquitectura propia, modernización de legados (Strangler Fig), integración ERP/CRM, ROI de automatización e IA aplicada.",
+    "seo_desc": "Guías técnicas sobre arquitectura propia, modernización de legados (Strangler Fig), integración ERP/CRM, ROI de automatización e IA.",
     "badge": "Yesode Insights · Investigación Técnica",
     "h1": "Guías técnicas de arquitectura, modernización y automatización.",
     "subtitle": "Análisis prácticos de ingeniería para que CTOs, Líderes de Tecnología y Operaciones decidan con criterios verificables.",
@@ -1702,7 +1704,7 @@
         "seo_title": "Modernización de Legados con Strangler Fig | Yesode",
         "seo_desc": "Cuándo evolucionar un sistema legado incrementalmente con Strangler Fig frente a reconstruir desde cero, controlando datos y riesgo.",
         "h1": "Modernización de sistemas legados: ¿cuándo evolucionar y cuándo reconstruir?",
-        "subtitle": "Por qué las reescrituras big-bang suelen fracasar y cómo extraer dominios críticos sin detener la operación.",
+        "subtitle": "Por qué las reescrituras big-bang suelen fracasar y cómo extraer dominios críticos con continuidad operativa.",
         "context": [
           "Los monolitos antiguos rara vez fallan por el lenguaje en que fueron escritos; fallan por acoplamiento de base de datos, falta de pruebas de contrato y miedo al despliegue.",
           "Congelar el producto de 12 a 18 meses para reescribir todo desde cero duplica el riesgo: el negocio cambia antes de la migración y las reglas ocultas reaparecen en producción."

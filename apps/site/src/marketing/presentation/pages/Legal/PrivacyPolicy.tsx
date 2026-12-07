@@ -22,7 +22,7 @@ export const PrivacyPolicy: React.FC = () => {
     <div className="ys-legal-page">
       <SeoHead
         title={`${t('privacy.title')}${t('privacy.title_highlight')} | Yesode`}
-        description={t('privacy.intro')}
+        description={t('privacy.seo_desc')}
         canonicalUrl={canonical}
         locale={getLocaleCode(lang)}
         lang={lang}
@@ -33,7 +33,7 @@ export const PrivacyPolicy: React.FC = () => {
             name: `${t('privacy.title')}${t('privacy.title_highlight')} | Yesode`,
             url: canonical,
             inLanguage: lang,
-            description: t('privacy.intro'),
+            description: t('privacy.seo_desc'),
           },
           {
             '@type': 'BreadcrumbList',

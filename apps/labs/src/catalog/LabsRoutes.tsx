@@ -94,21 +94,100 @@ const LabsCatalogPage: React.FC = () => {
   const { lang: rawLang = 'pt' } = useParams<{ lang: string }>();
   const lang = normalizeLang(rawLang);
 
-  const headings: Record<SupportedLang, { title: string; subtitle: string; ctaSite: string }> = {
+  const headings: Record<SupportedLang, {
+    seoTitle: string;
+    seoDesc: string;
+    title: string;
+    subtitle: string;
+    ctaSite: string;
+    sections: Array<{ title: string; body: string }>;
+    engineeringHeading: string;
+    engineeringBody: string;
+    engineeringLinks: Array<{ label: string; href: string }>;
+  }> = {
     pt: {
+      seoTitle: 'Yesode Labs — Ferramentas Públicas e Demos',
+      seoDesc: 'Utilitários gratuitos e demonstrações técnicas da Yesode: gerador de QR Code Pix, Media Downloader, Sticker Studio e Observatory Live Demo.',
       title: 'Yesode Labs — Ferramentas Públicas e Demos Interativas',
-      subtitle: 'Utilitários de alta performance e demonstrações técnicas mantidos pela engenharia da Yesode.',
+      subtitle: 'Utilitários de alta performance e demonstrações técnicas mantidos pela engenharia da Yesode sem necessidade de cadastro.',
       ctaSite: 'Conhecer a consultoria Yesode',
+      sections: [
+        {
+          title: 'Propósito do Yesode Labs',
+          body: 'O Yesode Labs reúne ferramentas públicas e sandboxes interativos criados pela nossa equipe de engenharia para resolver demandas cotidianas com rapidez e demonstrar padrões técnicos aplicados em produção. Cada utilitário é disponibilizado gratuitamente, sem pop-ups invasivos ou exigência de criação de conta.',
+        },
+        {
+          title: 'Privacidade e Arquitetura de Processamento',
+          body: 'Ferramentas como o Gerador de QR Code Pix EMV, o WhatsApp Sticker Studio e o Observatory Live Demo executam 100% no navegador do usuário, sem enviar chaves Pix, imagens ou dados simulados para bancos de dados da Yesode. Já o Media Downloader realiza apenas consultas serverless temporárias para URLs públicas sem proteção DRM, sem armazenar histórico de links ou arquivos.',
+        },
+        {
+          title: 'Limites Técnicos e Escopo de Uso',
+          body: 'O gerador Pix produz payloads estáticos compatíveis com o manual EMV BR Code do Banco Central. O editor de figurinhas converte imagens localmente para WebP 512x512 com metadados compatíveis com WhatsApp. O downloader suporta exclusivamente mídias públicas acessíveis sem autenticação ou contorno de DRM, respeitando os termos das plataformas de origem.',
+        },
+      ],
+      engineeringHeading: 'Da bancada de testes para sistemas corporativos críticos',
+      engineeringBody: 'Enquanto o Yesode Labs oferece utilitários abertos ao público, a consultoria principal da Yesode atua na modernização incremental de sistemas legados, integração resiliente de ERPs e CRMs, software sob medida e observabilidade operacional para empresas.',
+      engineeringLinks: [
+        { label: 'Engenharia Enterprise', href: 'https://yesode.com/pt/enterprise' },
+        { label: 'Modernização de Legados', href: 'https://yesode.com/pt/servicos/modernizacao-de-sistemas' },
+        { label: 'Integração ERP e CRM', href: 'https://yesode.com/pt/servicos/integracao-erp-crm' },
+      ],
     },
     en: {
+      seoTitle: 'Yesode Labs — Free Tools & Interactive Demos',
+      seoDesc: 'Public engineering utilities and interactive demos by Yesode: Pix QR Code generator, Media Downloader, Sticker Studio, and Observatory.',
       title: 'Yesode Labs — Public Tools & Interactive Demos',
-      subtitle: 'High-performance utilities and technical demonstrations engineered by Yesode.',
+      subtitle: 'High-performance engineering utilities and technical demonstrations maintained by Yesode without sign-up walls.',
       ctaSite: 'Visit Yesode Consulting',
+      sections: [
+        {
+          title: 'Purpose of Yesode Labs',
+          body: 'Yesode Labs brings together public developer utilities and interactive sandboxes built by our engineering team to solve practical day-to-day tasks while showcasing production-grade software craft. Every utility is free to use without intrusive pop-ups, mandatory accounts, or hidden paywalls.',
+        },
+        {
+          title: 'Privacy & Processing Model',
+          body: 'Browser-native tools such as the Pix EMV QR Code Generator, WhatsApp Sticker Studio, and Observatory Live Demo run 100% client-side in your browser, ensuring no Pix keys, images, or simulated telemetry records are persisted on Yesode servers. The Media Downloader executes stateless serverless metadata lookups solely for public, non-DRM URLs without retaining download histories.',
+        },
+        {
+          title: 'Usage Boundaries & Specifications',
+          body: 'The Pix utility outputs static QR payloads compliant with the Central Bank of Brazil EMV BR Code specification. The Sticker Studio exports 512x512 WebP images tailored for WhatsApp packs directly via Canvas APIs. The Media Downloader strictly processes publicly reachable links without DRM circumvention, respecting source platform policies.',
+        },
+      ],
+      engineeringHeading: 'From public engineering utilities to mission-critical platforms',
+      engineeringBody: 'Alongside these open utilities in Yesode Labs, Yesode partners with B2B organizations on incremental legacy modernization, idempotent ERP and CRM integration, custom operational software, and production observability.',
+      engineeringLinks: [
+        { label: 'Enterprise Engineering', href: 'https://yesode.com/en/enterprise' },
+        { label: 'Legacy Modernization', href: 'https://yesode.com/en/services/legacy-modernization' },
+        { label: 'ERP & CRM Integration', href: 'https://yesode.com/en/services/erp-crm-integration' },
+      ],
     },
     es: {
+      seoTitle: 'Yesode Labs — Herramientas Públicas y Demos',
+      seoDesc: 'Utilidades públicas y demostraciones técnicas de Yesode: generador QR Pix, Media Downloader, Sticker Studio y Observatory Live Demo.',
       title: 'Yesode Labs — Herramientas Públicas y Demos Interactivas',
-      subtitle: 'Utilidades de alto rendimiento y demostraciones técnicas creadas por Yesode.',
+      subtitle: 'Utilidades de alto rendimiento y demostraciones técnicas mantenidas por la ingeniería de Yesode sin registro obligatorio.',
       ctaSite: 'Visitar Yesode Consultoría',
+      sections: [
+        {
+          title: 'Propósito de Yesode Labs',
+          body: 'Yesode Labs reúne herramientas públicas y sandboxes interactivos desarrollados por nuestro equipo de ingeniería para resolver tareas cotidianas con rapidez y mostrar estándares técnicos aplicados a producción. Todas las utilidades son gratuitas, sin ventanas intrusivas ni registro obligatorio.',
+        },
+        {
+          title: 'Privacidad y Arquitectura de Procesamiento',
+          body: 'Herramientas como el Generador QR Pix EMV, WhatsApp Sticker Studio y Observatory Live Demo se ejecutan 100% en el navegador del usuario, sin enviar claves Pix, imágenes ni datos simulados a bases de datos de Yesode. Media Downloader realiza únicamente consultas serverless temporales sobre enlaces públicos sin DRM, sin almacenar historial ni archivos.',
+        },
+        {
+          title: 'Límites Técnicos y Alcance de Uso',
+          body: 'La utilidad Pix genera códigos estáticos compatibles con el estándar EMV BR Code del Banco Central de Brasil. Sticker Studio convierte imágenes localmente a WebP 512x512 con metadatos compatibles con WhatsApp. El descargador procesa exclusivamente URLs públicas accesibles sin eludir DRM ni controles de acceso.',
+        },
+      ],
+      engineeringHeading: 'Del laboratorio de utilidades a sistemas corporativos críticos',
+      engineeringBody: 'Mientras Yesode Labs ofrece utilidades abiertas al público, la consultoría principal de Yesode apoya a empresas en modernización incremental de sistemas legados, integración resiliente de ERP y CRM, software a medida y observabilidad operativa.',
+      engineeringLinks: [
+        { label: 'Ingeniería Enterprise', href: 'https://yesode.com/es/enterprise' },
+        { label: 'Modernización de Legados', href: 'https://yesode.com/es/servicios/modernizacion-de-sistemas' },
+        { label: 'Integración ERP y CRM', href: 'https://yesode.com/es/servicios/integracion-erp-crm' },
+      ],
     },
   };
 
@@ -117,8 +196,8 @@ const LabsCatalogPage: React.FC = () => {
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]">
       <SeoHead
-        title={copy.title}
-        description={copy.subtitle}
+        title={copy.seoTitle}
+        description={copy.seoDesc}
         canonicalUrl={`https://labs.yesode.com/${lang}`}
         lang={lang}
         locale={getLocaleCode(lang)}
@@ -186,10 +265,40 @@ const LabsCatalogPage: React.FC = () => {
             );
           })}
         </div>
+        <section className="mt-14 grid grid-cols-1 md:grid-cols-3 gap-6 border-t border-[var(--border-subtle)] pt-10">
+          {copy.sections.map((section) => (
+            <article
+              key={section.title}
+              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-5"
+            >
+              <h2 className="text-base font-semibold mb-2">{section.title}</h2>
+              <p className="text-sm leading-relaxed text-[var(--text-secondary)]">{section.body}</p>
+            </article>
+          ))}
+        </section>
+
+        <section className="mt-8 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-6">
+          <h2 className="text-lg font-semibold">{copy.engineeringHeading}</h2>
+          <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)] max-w-3xl">
+            {copy.engineeringBody}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-4">
+            {copy.engineeringLinks.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--accent-gold)] hover:underline"
+              >
+                {item.label}
+                <ArrowUpRight className="w-4 h-4" />
+              </a>
+            ))}
+          </div>
+        </section>
       </main>
       </AuroraBackground>
 
-      <Footer />
+      <Footer surface="labs" />
     </div>
   );
 };
@@ -386,6 +495,32 @@ const ToolShellPage: React.FC<{ tool: 'pix' | 'media' | 'sticker' }> = ({ tool }
     },
   };
   const info = toolDetails[tool];
+  const sectionLabels: Record<SupportedLang, {
+    usage: string;
+    capabilities: string;
+    privacy: string;
+    consulting: string;
+  }> = {
+    pt: {
+      usage: 'Como utilizar',
+      capabilities: 'Capacidades e limites',
+      privacy: 'Privacidade dos dados',
+      consulting: 'Engenharia e Arquitetura Yesode',
+    },
+    en: {
+      usage: 'How to use',
+      capabilities: 'Capabilities & limits',
+      privacy: 'Data privacy',
+      consulting: 'Yesode Engineering & Architecture',
+    },
+    es: {
+      usage: 'Cómo utilizar',
+      capabilities: 'Capacidades y límites',
+      privacy: 'Privacidad de los datos',
+      consulting: 'Ingeniería y Arquitectura Yesode',
+    },
+  };
+  const labels = sectionLabels[lang];
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]">
@@ -426,15 +561,15 @@ const ToolShellPage: React.FC<{ tool: 'pix' | 'media' | 'sticker' }> = ({ tool }
 
         <section className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-6 border-t border-[var(--border-subtle)] pt-10">
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-5">
-            <h2 className="text-base font-semibold mb-2">Como utilizar</h2>
+            <h2 className="text-base font-semibold mb-2">{labels.usage}</h2>
             <p className="text-sm text-[var(--text-secondary)]">{info.usage}</p>
           </div>
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-5">
-            <h2 className="text-base font-semibold mb-2">Capacidades e limites</h2>
+            <h2 className="text-base font-semibold mb-2">{labels.capabilities}</h2>
             <p className="text-sm text-[var(--text-secondary)]">{info.capabilities}</p>
           </div>
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-5">
-            <h2 className="text-base font-semibold mb-2">Privacidade dos dados</h2>
+            <h2 className="text-base font-semibold mb-2">{labels.privacy}</h2>
             <p className="text-sm text-[var(--text-secondary)]">{info.privacy}</p>
           </div>
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-5">
@@ -462,13 +597,13 @@ const ToolShellPage: React.FC<{ tool: 'pix' | 'media' | 'sticker' }> = ({ tool }
             onClick={() => trackEvent('cta_hero_secondary_click', { target: `labs_to_site_${tool}` })}
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent-gold)] hover:underline"
           >
-            Engenharia e Arquitetura Yesode
+            {labels.consulting}
             <ArrowUpRight className="w-4 h-4" />
           </a>
         </div>
       </main>
 
-      <Footer />
+      <Footer surface="labs" />
     </div>
   );
 };

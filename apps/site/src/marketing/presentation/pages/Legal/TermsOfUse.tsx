@@ -22,7 +22,7 @@ export const TermsOfUse: React.FC = () => {
     <div className="ys-legal-page">
       <SeoHead
         title={`${t('terms.title')}${t('terms.title_highlight')} | Yesode`}
-        description={t('terms.intro_1')}
+        description={t('terms.seo_desc')}
         canonicalUrl={canonical}
         locale={getLocaleCode(lang)}
         lang={lang}
@@ -33,7 +33,7 @@ export const TermsOfUse: React.FC = () => {
             name: `${t('terms.title')}${t('terms.title_highlight')} | Yesode`,
             url: canonical,
             inLanguage: lang,
-            description: t('terms.intro_1'),
+            description: t('terms.seo_desc'),
           },
           {
             '@type': 'BreadcrumbList',

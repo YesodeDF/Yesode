@@ -37,6 +37,7 @@
     }
   ],
   "rewrites": [
+    { "source": "/api/seo/:path*", "destination": "/api/seo" },
     { "source": "/((?!api/|assets/|theme-init\\.js|robots\\.txt|logo\\.svg).*)", "destination": "/index.html" }
   ]
 }

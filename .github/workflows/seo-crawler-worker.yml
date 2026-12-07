@@ -1,0 +1,37 @@
+name: Yesode SEO Crawler Worker
+
+on:
+  schedule:
+    - cron: '17 7 * * 1'
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Optional crawl_run_id to process'
+        required: false
+        type: string
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Run Yesode Search Intelligence Worker
+        env:
+          DATABASE_URL: ${{ secrets.SEO_WORKER_DATABASE_URL }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_SEO_BUCKET: ${{ secrets.R2_SEO_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          if [ -n "${{ github.event.inputs.run_id }}" ]; then
+            pnpm run seo:worker -- --run-id=${{ github.event.inputs.run_id }}
+          else
+            pnpm run seo:worker
+          fi

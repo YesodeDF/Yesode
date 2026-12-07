@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Activity, Briefcase, Building2, Calendar, DollarSign, ExternalLink, LayoutDashboard, LogOut, Settings, ShieldCheck, Users } from 'lucide-react';
+import { Activity, Briefcase, Building2, Calendar, DollarSign, ExternalLink, LayoutDashboard, LogOut, SearchCheck, Settings, ShieldCheck, Users } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useAuth } from '@/auth/AuthContext';
 import { adminFetch } from '@/auth/adminFetch';
@@ -139,6 +139,12 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
               <Activity size={17} />
               <span>{t('admin.nav.observatory')}</span>
             </NavLink>
+            {basePath === '' && (
+              <NavLink to="/seo" style={linkStyle}>
+                <SearchCheck size={17} />
+                <span>Search Intelligence</span>
+              </NavLink>
+            )}
             {basePath === '' && (
               <NavLink to="/portal" style={linkStyle}>
                 <ShieldCheck size={17} />

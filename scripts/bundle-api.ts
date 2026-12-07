@@ -38,6 +38,7 @@ export const TARGET_ENTRIES: Record<Exclude<BundleTarget, 'all'>, ApiEntry[]> = 
     { input: 'apps/console/src/observatory/infrastructure/http/cronHandler.ts', output: 'apps/console/api/observatory/cron.js' },
     { input: 'apps/console/src/internal-os/internalOsHandler.ts', output: 'apps/console/api/internal/os.js' },
     { input: 'apps/console/src/crm/leadIngestHandler.ts', output: 'apps/console/api/crm/ingest-lead.js' },
+    { input: 'apps/console/src/seo/infrastructure/http/seoApiHandler.ts', output: 'apps/console/api/seo.js' },
   ],
   portal: [
     { input: 'apps/portal/src/http/healthHandler.ts', output: 'apps/portal/api/health.js' },
@@ -67,8 +68,9 @@ async function main(): Promise<void> {
         '@yesode/shared/app-surface': path.resolve(rootDir, 'packages/shared/src/app-surface/index.ts'),
         '@yesode/shared/health': path.resolve(rootDir, 'packages/shared/src/health/livenessHandler.ts'),
         '@yesode/shared/i18n/routes': path.resolve(rootDir, 'packages/shared/src/i18n/SiteRoutes.ts'),
+        '@yesode/seo-core': path.resolve(rootDir, 'packages/seo-core/src/index.ts'),
       };
-      pluginBuild.onResolve({ filter: /^@yesode\/shared(\/.*)?$/ }, (args) => {
+      pluginBuild.onResolve({ filter: /^@yesode\/(shared|seo-core)(\/.*)?$/ }, (args) => {
         const resolved = sharedMap[args.path];
         return resolved ? { path: resolved } : undefined;
       });

@@ -84,7 +84,7 @@ export class MeetingInvitation {
     const formattedAgenda = input.agenda ? escapeHtml(input.agenda).replace(/\n/g, '<br/>') : '';
 
     const htmlEmail = `
-      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f4f4f5; padding: 40px 20px; color: #111827;">
+      <div style="font-family: 'Times New Roman', Times, serif; background-color: #f4f4f5; padding: 40px 20px; color: #111827;">
         <div style="max-width: 560px; margin: 0 auto; background-color: #ffffff; border-radius: 16px; padding: 40px; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
           <div style="display: flex; align-items: center; margin-bottom: 40px;">
             <div style="display: flex; gap: 4px; align-items: center;">

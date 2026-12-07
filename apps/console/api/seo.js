@@ -29409,7 +29409,7 @@ var IncidentPolicy = class _IncidentPolicy {
   }
   static wrapDarkGoldLayout(params) {
     return `
-      <div style="background:#08090C;padding:32px 16px;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#F3F4F6;">
+      <div style="background:#08090C;padding:32px 16px;font-family:'Times New Roman',Times,serif;color:#F3F4F6;">
         <div style="max-width:600px;margin:0 auto;background:#12141A;border:1px solid rgba(196,169,98,0.28);border-radius:16px;padding:28px;">
           <div style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:0.08em;color:${params.badgeColor};border:1px solid ${params.badgeColor}55;background:${params.badgeColor}1A;margin-bottom:14px;">
             ${params.badge}
@@ -32135,7 +32135,7 @@ var SeoAuditService = class {
     const htmlRows = occRows.map(
       (r) => `<tr><td>${String(r.issue_code)}</td><td>${String(r.classification)}</td><td>${String(r.severity)}</td><td>${String(r.normalized_url || baseUrl2)}</td><td>${String(r.found_value || "")}</td><td>${String(r.expected_value || "")}</td></tr>`
     ).join("");
-    const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Yesode SEO Report \u2014 ${propName}</title><style>body{font-family:system-ui,sans-serif;padding:24px;color:#0f172a}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;font-size:13px}th{background:#f1f5f9}</style></head><body><h1>Yesode Search Intelligence \u2014 ${propName}</h1><p>Run #${crawlRunId} \xB7 Base: ${baseUrl2} \xB7 Gerado em ${summary.generatedAt}</p><p>Erros: ${summary.totals.error} | Avisos: ${summary.totals.warning} | Oportunidades: ${summary.totals.opportunity} | Novos: ${diff.newCount} | Resolvidos: ${diff.resolvedCount}</p><table><thead><tr><th>C\xF3digo</th><th>Classifica\xE7\xE3o</th><th>Severidade</th><th>URL</th><th>Encontrado</th><th>Esperado</th></tr></thead><tbody>${htmlRows}</tbody></table></body></html>`;
+    const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Yesode SEO Report \u2014 ${propName}</title><style>body{font-family:'Times New Roman',Times,serif;padding:24px;color:#0f172a}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;font-size:13px}th{background:#f1f5f9}</style></head><body><h1>Yesode Search Intelligence \u2014 ${propName}</h1><p>Run #${crawlRunId} \xB7 Base: ${baseUrl2} \xB7 Gerado em ${summary.generatedAt}</p><p>Erros: ${summary.totals.error} | Avisos: ${summary.totals.warning} | Oportunidades: ${summary.totals.opportunity} | Novos: ${diff.newCount} | Resolvidos: ${diff.resolvedCount}</p><table><thead><tr><th>C\xF3digo</th><th>Classifica\xE7\xE3o</th><th>Severidade</th><th>URL</th><th>Encontrado</th><th>Esperado</th></tr></thead><tbody>${htmlRows}</tbody></table></body></html>`;
     return { reportId, json: summary, csv: csvLines.join("\n"), html };
   }
 };

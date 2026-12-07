@@ -41959,7 +41959,7 @@ var IncidentPolicy = class _IncidentPolicy {
   }
   static wrapDarkGoldLayout(params) {
     return `
-      <div style="background:#08090C;padding:32px 16px;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#F3F4F6;">
+      <div style="background:#08090C;padding:32px 16px;font-family:'Times New Roman',Times,serif;color:#F3F4F6;">
         <div style="max-width:600px;margin:0 auto;background:#12141A;border:1px solid rgba(196,169,98,0.28);border-radius:16px;padding:28px;">
           <div style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:0.08em;color:${params.badgeColor};border:1px solid ${params.badgeColor}55;background:${params.badgeColor}1A;margin-bottom:14px;">
             ${params.badge}

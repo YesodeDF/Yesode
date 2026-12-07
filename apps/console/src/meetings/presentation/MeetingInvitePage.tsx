@@ -134,7 +134,7 @@ export const MeetingInvitePage: React.FC = () => {
   return (
     <div className="yesod-app">
       <style>{`
-        .yesod-app { min-height: 100vh; background-color: #f1f5f9; color: #1e293b; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; padding: 1rem; }
+        .yesod-app { min-height: 100vh; background-color: #f1f5f9; color: #1e293b; font-family: 'Times New Roman', Times, serif; padding: 1rem; }
         @media (min-width: 768px) { .yesod-app { padding: 2rem; } }
         .yesod-header { max-width: 72rem; margin: 0 auto 2rem auto; display: flex; align-items: center; justify-content: space-between; }
         .header-brand { display: flex; align-items: center; gap: 0.75rem; }

@@ -19657,7 +19657,7 @@ var PortalNotificationService = class {
         to: input.recipientEmail.trim().toLowerCase(),
         subject: input.subject,
         html: `
-          <div style="font-family: Inter, sans-serif; color: #0f172a; max-width: 560px; margin: 0 auto; padding: 24px;">
+          <div style="font-family: 'Times New Roman', Times, serif; color: #0f172a; max-width: 560px; margin: 0 auto; padding: 24px;">
             <h2 style="margin: 0 0 12px;">Yesode \u2014 Portal do Cliente</h2>
             <p style="margin: 0 0 16px; line-height: 1.5;">${escapeHtml2(input.subject)}</p>
             <p style="margin: 0 0 20px; color: #475569; font-size: 14px;">

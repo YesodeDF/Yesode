@@ -66,3 +66,10 @@ test('LLM files: llms.txt and llms-full.txt are factual and reference labs.yesod
   assert.ok(llms.includes('https://labs.yesode.com'));
   assert.ok(llmsFull.includes('illustrative reference scenarios'));
 });
+
+test('Promise vs Evidence Matrix: pt.json avoids unverified claims (KPIs Auditados, entregas quinzenais, tempo real)', () => {
+  const pt = readText('packages/shared/src/i18n/locales/pt.json');
+  assert.equal(pt.includes('KPIs Auditados'), false);
+  assert.equal(pt.includes('entregas quinzenais'), false);
+  assert.equal(pt.includes('acompanhamento em tempo real pelo Portal'), false);
+});

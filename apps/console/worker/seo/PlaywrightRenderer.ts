@@ -1,5 +1,8 @@
-import { chromium, type Browser } from '@playwright/test';
-import { assertStaticUrlSafe } from '@yesode/seo-core';
+import type { Browser } from '@playwright/test';
+import {
+  validateAndPinUrlTarget,
+  type DnsResolverFn,
+} from '@yesode/seo-core';
 
 export interface PlaywrightRenderResult {
   finalUrl: string;
@@ -7,23 +10,49 @@ export interface PlaywrightRenderResult {
   blockedSubresources: string[];
 }
 
+export interface PlaywrightRendererOptions {
+  egressProxyUrl?: string;
+  dnsResolver?: DnsResolverFn;
+}
+
+export function assertEgressProxyConfigured(explicitProxyUrl?: string): string {
+  const proxyServer = (explicitProxyUrl ?? process.env.SEO_EGRESS_PROXY_URL ?? '').trim();
+  if (!proxyServer) {
+    throw new Error(
+      'Playwright rendering requires SEO_EGRESS_PROXY_URL configured (fail-closed SSRF policy).',
+    );
+  }
+  return proxyServer;
+}
+
 export class PlaywrightRenderer {
   private browser: Browser | null = null;
+  private readonly options: PlaywrightRendererOptions;
+
+  constructor(options: PlaywrightRendererOptions = {}) {
+    this.options = options;
+  }
 
   public async init(): Promise<void> {
     if (this.browser) return;
-    const proxyServer = process.env.SEO_EGRESS_PROXY_URL?.trim();
+    const proxyServer = assertEgressProxyConfigured(this.options.egressProxyUrl);
+    const { chromium } = await import('@playwright/test');
     this.browser = await chromium.launch({
       headless: true,
-      ...(proxyServer ? { proxy: { server: proxyServer } } : {}),
+      proxy: { server: proxyServer },
     });
   }
 
+  public async validateSubresourceUrl(reqUrl: string): Promise<void> {
+    if (reqUrl.startsWith('data:') || reqUrl.startsWith('blob:')) return;
+    await validateAndPinUrlTarget(reqUrl, this.options.dnsResolver);
+  }
+
   public async renderPage(url: string, timeoutMs = 15_000): Promise<PlaywrightRenderResult> {
+    await validateAndPinUrlTarget(url, this.options.dnsResolver);
     await this.init();
     if (!this.browser) throw new Error('Playwright browser failed to initialize.');
 
-    assertStaticUrlSafe(url);
     const blockedSubresources: string[] = [];
     const context = await this.browser.newContext({
       userAgent: 'YesodeSearchBot/1.0 (+https://yesode.com)',
@@ -32,13 +61,10 @@ export class PlaywrightRenderer {
 
     try {
       const page = await context.newPage();
-      await page.route('**/*', (route) => {
+      await page.route('**/*', async (route) => {
         const reqUrl = route.request().url();
-        if (reqUrl.startsWith('data:') || reqUrl.startsWith('blob:')) {
-          return route.continue();
-        }
         try {
-          assertStaticUrlSafe(reqUrl);
+          await this.validateSubresourceUrl(reqUrl);
           return route.continue();
         } catch {
           blockedSubresources.push(reqUrl);

@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { promisify } from 'node:util';
 import { sanitizeSnapshotPayload, type RawPageSnapshotPayload } from '@yesode/seo-core';
+import type { InternalSqlRunner } from '../../../internal-os/InternalOsDb.ts';
 import type { SnapshotStoragePort, StoredSnapshotRef } from '../../domain/ports/SnapshotStoragePort.ts';
 
 const gzip = promisify(zlib.gzip);
@@ -40,6 +41,10 @@ export class InMemorySnapshotStorageAdapter implements SnapshotStoragePort {
     if (!entry) return null;
     const raw = await gunzip(entry.compressed);
     return raw.toString('utf8');
+  }
+
+  public async deleteObjectByUri(uri: string): Promise<boolean> {
+    return this.store.delete(uri);
   }
 
   public async deleteExpiredBefore(propertyId: number, cutoffIso: string): Promise<number> {
@@ -189,10 +194,50 @@ export class R2SnapshotStorageAdapter implements SnapshotStoragePort {
   }
 
   public async deleteExpiredBefore(_propertyId: number, _cutoffIso: string): Promise<number> {
-    // Retention deletion is driven from Postgres seo_page_snapshots.raw_snapshot_uri list
-    // using deleteObjectByUri() so deleted DB references match R2 object removal deterministically.
     return 0;
   }
+}
+
+export async function purgeExpiredSnapshots(
+  sql: InternalSqlRunner,
+  storage: SnapshotStoragePort & { deleteObjectByUri?: (uri: string) => Promise<boolean> },
+  propertyId: number,
+  retentionDays = 30,
+): Promise<{ deletedCount: number; failedCount: number }> {
+  const cutoffIso = new Date(Date.now() - retentionDays * 86_400_000).toISOString();
+  const rows = await sql.query(
+    `SELECT s.id, s.raw_snapshot_uri
+     FROM seo_intelligence.seo_page_snapshots s
+     JOIN seo_intelligence.seo_pages p ON p.id = s.page_id
+     WHERE p.property_id = $1
+       AND s.raw_snapshot_uri IS NOT NULL
+       AND s.collected_at < $2::timestamptz
+     LIMIT 200`,
+    [propertyId, cutoffIso],
+  );
+
+  let deletedCount = 0;
+  let failedCount = 0;
+  for (const row of rows) {
+    const id = Number(row.id);
+    const uri = String(row.raw_snapshot_uri);
+    try {
+      const ok = storage.deleteObjectByUri ? await storage.deleteObjectByUri(uri) : false;
+      if (ok) {
+        await sql.query(
+          `UPDATE seo_intelligence.seo_page_snapshots SET raw_snapshot_uri = NULL WHERE id = $1`,
+          [id],
+        );
+        deletedCount++;
+      } else {
+        failedCount++;
+      }
+    } catch {
+      failedCount++;
+    }
+  }
+
+  return { deletedCount, failedCount };
 }
 
 export function resolveSnapshotStorageFromEnv(): SnapshotStoragePort {
@@ -200,8 +245,16 @@ export function resolveSnapshotStorageFromEnv(): SnapshotStoragePort {
   const bucket = process.env.R2_SEO_BUCKET?.trim();
   const accessKeyId = process.env.R2_ACCESS_KEY_ID?.trim();
   const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY?.trim();
+
   if (accountId && bucket && accessKeyId && secretAccessKey) {
     return new R2SnapshotStorageAdapter({ accountId, bucket, accessKeyId, secretAccessKey });
   }
+
+  if (process.env.NODE_ENV === 'production' && process.env.SEO_ALLOW_IN_MEMORY_STORAGE !== 'true') {
+    throw new Error(
+      'Cloudflare R2 credentials (R2_ACCOUNT_ID, R2_SEO_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY) are required in production.',
+    );
+  }
+
   return new InMemorySnapshotStorageAdapter();
 }

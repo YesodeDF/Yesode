@@ -21,13 +21,16 @@ export interface CrawlWorkerOptions {
   leaseOwner?: string;
   batchSize?: number;
   requestDelayMs?: number;
+  retryBackoffSeconds?: number;
+  retryWaitBudgetMs?: number;
+  maxRunDurationMs?: number;
   fetcherOptions?: HttpFetcherOptions;
   renderer?: PlaywrightRenderer;
 }
 
 export interface CrawlRunReport {
   runId: number;
-  status: 'completed' | 'cancelled' | 'failed';
+  status: 'completed' | 'completed_with_errors' | 'paused' | 'cancelled' | 'failed';
   pagesDiscovered: number;
   pagesCrawled: number;
   pagesFailed: number;
@@ -45,6 +48,9 @@ export class CrawlWorker {
   private readonly leaseOwner: string;
   private readonly batchSize: number;
   private readonly requestDelayMs: number;
+  private readonly retryBackoffSeconds: number;
+  private readonly retryWaitBudgetMs: number;
+  private readonly maxRunDurationMs: number;
   private readonly fetcherOptions: HttpFetcherOptions;
   private readonly renderer?: PlaywrightRenderer;
 
@@ -59,11 +65,23 @@ export class CrawlWorker {
     this.leaseOwner = options.leaseOwner || `worker-${process.pid}`;
     this.batchSize = options.batchSize ?? 5;
     this.requestDelayMs = options.requestDelayMs ?? 250;
+    this.retryBackoffSeconds = options.retryBackoffSeconds ?? 5;
+    this.retryWaitBudgetMs = options.retryWaitBudgetMs ?? 15_000;
+    this.maxRunDurationMs = options.maxRunDurationMs ?? 12 * 60_000;
     this.fetcherOptions = options.fetcherOptions ?? {};
     this.renderer = options.renderer;
   }
 
+  private async isCancelled(runId: number): Promise<boolean> {
+    const rows = await this.sql.query(
+      `SELECT status FROM seo_intelligence.seo_crawl_runs WHERE id = $1`,
+      [runId],
+    );
+    return String(rows[0]?.status) === 'cancelled';
+  }
+
   public async executeRun(runId: number): Promise<CrawlRunReport> {
+    const startMs = Date.now();
     const runRows = await this.sql.query(
       `SELECT r.id, r.property_id, r.mode, r.status, r.max_pages, p.base_url, p.crawl_config_json
        FROM seo_intelligence.seo_crawl_runs r
@@ -80,10 +98,11 @@ export class CrawlWorker {
     const mode = String(row.mode) as 'http_only' | 'http_plus_js';
     const maxPages = Number(row.max_pages) || 250;
     const baseUrl = String(row.base_url);
-    const crawlConfig = (row.crawl_config_json as Partial<UrlDiscoveryConfig> & {
-      maxDepth?: number;
-      respectRobots?: boolean;
-    }) || {};
+    const crawlConfig =
+      (row.crawl_config_json as Partial<UrlDiscoveryConfig> & {
+        maxDepth?: number;
+        respectRobots?: boolean;
+      }) || {};
     const maxDepth = crawlConfig.maxDepth ?? 6;
     const respectRobots = crawlConfig.respectRobots ?? true;
 
@@ -95,75 +114,147 @@ export class CrawlWorker {
       allowedQueryParams: crawlConfig.allowedQueryParams,
     };
 
+    if (await this.isCancelled(runId)) {
+      return await this.finalizeRun(runId, propertyId, 'cancelled', false);
+    }
+
     await this.sql.query(
       `UPDATE seo_intelligence.seo_crawl_runs
-       SET status = 'running', started_at = COALESCE(started_at, NOW())
-       WHERE id = $1 AND status = 'queued'`,
+       SET status = 'running',
+           started_at = COALESCE(started_at, NOW()),
+           worker_heartbeat_at = NOW()
+       WHERE id = $1 AND status IN ('queued', 'paused', 'running')`,
       [runId],
     );
 
     let parsedRobots: ParsedRobotsTxt = { groups: [], sitemaps: [] };
     try {
-      const robotsRes = await fetchWithSsrfAndRedirects(`${discoveryConfig.allowedOrigin}/robots.txt`, {
+      const robotsUrl = `${discoveryConfig.allowedOrigin}/robots.txt`;
+      const robotsRes = await fetchWithSsrfAndRedirects(robotsUrl, {
         ...this.fetcherOptions,
         maxRedirects: 3,
       });
       if (robotsRes.status >= 200 && robotsRes.status < 300 && robotsRes.body) {
         parsedRobots = parseRobotsTxt(robotsRes.body);
       }
+      await this.sql.query(
+        `INSERT INTO seo_intelligence.seo_robots_snapshots
+           (crawl_run_id, robots_url, http_status, raw_body, parsed_rules_json, sitemaps_json)
+         VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb)
+         ON CONFLICT (crawl_run_id) DO UPDATE SET
+           http_status = EXCLUDED.http_status,
+           raw_body = EXCLUDED.raw_body,
+           parsed_rules_json = EXCLUDED.parsed_rules_json,
+           sitemaps_json = EXCLUDED.sitemaps_json`,
+        [
+          runId,
+          robotsUrl,
+          robotsRes.status,
+          robotsRes.body.slice(0, 64_000),
+          JSON.stringify(parsedRobots),
+          JSON.stringify(parsedRobots.sitemaps),
+        ],
+      );
     } catch {
       // Robots fetch failure is non-fatal
     }
 
-    // Discover sitemaps & seed frontier
+    if (await this.isCancelled(runId)) {
+      return await this.finalizeRun(runId, propertyId, 'cancelled', false);
+    }
+
     const sitemapUrls = new Set<string>(parsedRobots.sitemaps);
     if (sitemapUrls.size === 0) {
       sitemapUrls.add(`${discoveryConfig.allowedOrigin}/sitemap.xml`);
     }
-    await this.seedFromSitemaps(runId, [...sitemapUrls], discoveryConfig, maxPages);
+    await this.seedFromSitemaps(runId, [...sitemapUrls], discoveryConfig, maxPages, parsedRobots);
 
-    // Soft 404 Probe on 2 synthetic invalid paths
+    if (await this.isCancelled(runId)) {
+      return await this.finalizeRun(runId, propertyId, 'cancelled', false);
+    }
+
     const soft404Detected = await this.runSoft404Probe(discoveryConfig.allowedOrigin);
-
-    const inlinkTargets = new Set<string>();
-    let pagesCrawled = 0;
-    let pagesFailed = 0;
 
     try {
       while (true) {
-        const statusCheck = await this.sql.query(
-          `SELECT status FROM seo_intelligence.seo_crawl_runs WHERE id = $1`,
-          [runId],
-        );
-        if (String(statusCheck[0]?.status) === 'cancelled') {
-          return await this.finalizeRun(runId, propertyId, 'cancelled', pagesCrawled, pagesFailed, inlinkTargets, soft404Detected);
+        if (await this.isCancelled(runId)) {
+          return await this.finalizeRun(runId, propertyId, 'cancelled', soft404Detected);
         }
 
-        await this.repo.recoverExpiredLeases(runId, 3);
-        const batch = await this.repo.acquireFrontierBatch(runId, this.leaseOwner, this.batchSize, 90);
-        if (batch.length === 0) break;
+        if (Date.now() - startMs >= this.maxRunDurationMs) {
+          await this.releaseOwnedLeases(runId);
+          return await this.finalizeRun(runId, propertyId, 'paused', soft404Detected);
+        }
 
-        for (const item of batch) {
-          if (pagesCrawled >= maxPages) {
-            await this.sql.query(
-              `UPDATE seo_intelligence.seo_crawl_frontier SET status = 'skipped', lease_owner = NULL WHERE id = $1`,
-              [item.id],
-            );
+        await this.repo.updateRunHeartbeat(runId);
+        await this.repo.recoverExpiredLeases(runId, 3);
+
+        const counts = await this.repo.getFrontierStatusCounts(runId);
+        if (counts.completed >= maxPages) {
+          await this.sql.query(
+            `UPDATE seo_intelligence.seo_crawl_frontier
+             SET status = 'skipped', lease_owner = NULL, lease_expires_at = NULL
+             WHERE crawl_run_id = $1 AND status = 'pending'`,
+            [runId],
+          );
+          break;
+        }
+
+        const batch = await this.repo.acquireFrontierBatch(runId, this.leaseOwner, this.batchSize, 120);
+        if (batch.length === 0) {
+          const refreshed = await this.repo.getFrontierStatusCounts(runId);
+          if (refreshed.pending === 0 && refreshed.processing === 0) {
+            break;
+          }
+          if (refreshed.processing > 0) {
+            // Another worker still holds an active lease; wait briefly and re-check
+            await sleep(500);
+            if (Date.now() - startMs >= this.maxRunDurationMs) {
+              return await this.finalizeRun(runId, propertyId, 'paused', soft404Detected);
+            }
             continue;
           }
+          if (refreshed.pending > 0 && refreshed.nextPendingAtMs !== null) {
+            const waitMs = Math.max(0, refreshed.nextPendingAtMs - Date.now());
+            if (waitMs <= this.retryWaitBudgetMs && Date.now() - startMs + waitMs < this.maxRunDurationMs) {
+              await sleep(Math.min(waitMs + 50, 2000));
+              continue;
+            }
+            // Retry is beyond current execution budget -> pause cleanly for next worker run
+            return await this.finalizeRun(runId, propertyId, 'paused', soft404Detected);
+          }
+          break;
+        }
 
-          if (respectRobots) {
-            const u = new URL(item.normalizedUrl);
-            if (!isUrlAllowedByRobots(`${u.pathname}${u.search}`, parsedRobots)) {
+        for (const item of batch) {
+          const heartbeatTimer = setInterval(() => {
+            void this.repo.renewFrontierLease(item.id, this.leaseOwner, 120);
+            void this.repo.updateRunHeartbeat(runId);
+          }, 30_000);
+
+          try {
+            const currentCounts = await this.repo.getFrontierStatusCounts(runId);
+            if (currentCounts.completed >= maxPages) {
               await this.sql.query(
-                `UPDATE seo_intelligence.seo_crawl_frontier SET status = 'skipped', lease_owner = NULL, last_error = 'disallowed by robots.txt' WHERE id = $1`,
+                `UPDATE seo_intelligence.seo_crawl_frontier SET status = 'skipped', lease_owner = NULL WHERE id = $1`,
                 [item.id],
               );
               continue;
             }
-          }
 
-          try {
+            if (respectRobots) {
+              const u = new URL(item.normalizedUrl);
+              if (!isUrlAllowedByRobots(`${u.pathname}${u.search}`, parsedRobots)) {
+                await this.sql.query(
+                  `UPDATE seo_intelligence.seo_crawl_frontier
+                   SET status = 'skipped', lease_owner = NULL, last_error = 'disallowed by robots.txt'
+                   WHERE id = $1`,
+                  [item.id],
+                );
+                continue;
+              }
+            }
+
             const res = await fetchWithSsrfAndRedirects(item.normalizedUrl, this.fetcherOptions);
             const isHtml = isAllowedHtmlContentType(res.headers['content-type']);
             const rawSignals = isHtml
@@ -252,10 +343,16 @@ export class CrawlWorker {
               ],
             );
 
+            // Persist link graph edges
             for (const link of rawSignals.internalLinks) {
               const normalizedLink = normalizeCrawlUrl(link, discoveryConfig);
               if (!normalizedLink) continue;
-              inlinkTargets.add(normalizedLink);
+              await this.sql.query(
+                `INSERT INTO seo_intelligence.seo_page_links
+                   (crawl_run_id, source_page_id, target_url, link_type)
+                 VALUES ($1, $2, $3, 'internal')`,
+                [runId, pageId, normalizedLink],
+              );
               if (item.depth + 1 <= maxDepth) {
                 await this.sql.query(
                   `INSERT INTO seo_intelligence.seo_crawl_frontier
@@ -266,6 +363,28 @@ export class CrawlWorker {
                 );
               }
             }
+            for (const ext of rawSignals.externalLinks.slice(0, 50)) {
+              await this.sql.query(
+                `INSERT INTO seo_intelligence.seo_page_links
+                   (crawl_run_id, source_page_id, target_url, link_type)
+                 VALUES ($1, $2, $3, 'external')`,
+                [runId, pageId, ext],
+              );
+            }
+
+            await this.sql.query(
+              `UPDATE seo_intelligence.seo_sitemap_entries
+               SET http_status = $3
+               WHERE crawl_run_id = $1 AND loc_url = $2`,
+              [runId, item.normalizedUrl, res.status],
+            );
+
+            await this.sql.query(
+              `UPDATE seo_intelligence.seo_page_links
+               SET target_http_status = $3
+               WHERE crawl_run_id = $1 AND target_url = $2`,
+              [runId, item.normalizedUrl, res.status],
+            );
 
             await this.sql.query(
               `UPDATE seo_intelligence.seo_crawl_frontier
@@ -273,44 +392,48 @@ export class CrawlWorker {
                WHERE id = $1`,
               [item.id],
             );
-            pagesCrawled++;
           } catch (err) {
-            const outcome = await this.repo.markFrontierRetryOrFail(
+            await this.repo.markFrontierRetryOrFail(
               item.id,
               (err as Error).message,
               3,
-              1,
+              this.retryBackoffSeconds,
             );
-            if (outcome === 'failed') pagesFailed++;
+          } finally {
+            clearInterval(heartbeatTimer);
           }
 
           await sleep(this.requestDelayMs);
         }
       }
 
-      return await this.finalizeRun(
-        runId,
-        propertyId,
-        'completed',
-        pagesCrawled,
-        pagesFailed,
-        inlinkTargets,
-        soft404Detected,
-      );
+      const finalCounts = await this.repo.getFrontierStatusCounts(runId);
+      const terminalStatus = finalCounts.failed > 0 ? 'completed_with_errors' : 'completed';
+      return await this.finalizeRun(runId, propertyId, terminalStatus, soft404Detected);
     } catch {
       await this.sql.query(
         `UPDATE seo_intelligence.seo_crawl_runs SET status = 'failed', finished_at = NOW() WHERE id = $1`,
         [runId],
       );
+      const c = await this.repo.getFrontierStatusCounts(runId);
       return {
         runId,
         status: 'failed',
-        pagesDiscovered: 0,
-        pagesCrawled,
-        pagesFailed,
+        pagesDiscovered: c.pending + c.processing + c.completed + c.failed + c.skipped,
+        pagesCrawled: c.completed,
+        pagesFailed: c.failed,
         soft404Detected,
       };
     }
+  }
+
+  private async releaseOwnedLeases(runId: number): Promise<void> {
+    await this.sql.query(
+      `UPDATE seo_intelligence.seo_crawl_frontier
+       SET status = 'pending', lease_owner = NULL, lease_expires_at = NULL, updated_at = NOW()
+       WHERE crawl_run_id = $1 AND status = 'processing' AND lease_owner = $2`,
+      [runId, this.leaseOwner],
+    );
   }
 
   private async seedFromSitemaps(
@@ -318,6 +441,7 @@ export class CrawlWorker {
     initialSitemaps: string[],
     config: UrlDiscoveryConfig,
     maxPages: number,
+    parsedRobots: ParsedRobotsTxt,
   ): Promise<void> {
     const queue = [...initialSitemaps];
     const seenSitemaps = new Set<string>();
@@ -342,6 +466,17 @@ export class CrawlWorker {
           if (totalQueued >= maxPages) break;
           const norm = normalizeCrawlUrl(url, config);
           if (!norm) continue;
+          const u = new URL(norm);
+          const blocked = !isUrlAllowedByRobots(`${u.pathname}${u.search}`, parsedRobots);
+
+          await this.sql.query(
+            `INSERT INTO seo_intelligence.seo_sitemap_entries
+               (crawl_run_id, sitemap_url, loc_url, is_blocked_by_robots)
+             VALUES ($1, $2, $3, $4)
+             ON CONFLICT (crawl_run_id, loc_url) DO NOTHING`,
+            [runId, smUrl, norm, blocked],
+          );
+
           await this.sql.query(
             `INSERT INTO seo_intelligence.seo_crawl_frontier
                (crawl_run_id, normalized_url, depth, status, discovered_by)
@@ -373,31 +508,35 @@ export class CrawlWorker {
   private async finalizeRun(
     runId: number,
     propertyId: number,
-    finalStatus: 'completed' | 'cancelled',
-    pagesCrawled: number,
-    pagesFailed: number,
-    inlinkTargets: Set<string>,
+    finalStatus: 'completed' | 'completed_with_errors' | 'paused' | 'cancelled',
     soft404Detected: boolean,
   ): Promise<CrawlRunReport> {
-    const countRows = await this.sql.query(
-      `SELECT COUNT(*)::int AS total FROM seo_intelligence.seo_crawl_frontier WHERE crawl_run_id = $1`,
-      [runId],
-    );
-    const pagesDiscovered = Number(countRows[0]?.total || pagesCrawled);
+    const c = await this.repo.getFrontierStatusCounts(runId);
+    const pagesDiscovered = c.pending + c.processing + c.completed + c.failed + c.skipped;
+    const pagesCrawled = c.completed;
+    const pagesFailed = c.failed;
 
-    // Update orphan flags for pages belonging to this property
-    const pageRows = await this.sql.query(
-      `SELECT id, normalized_url FROM seo_intelligence.seo_pages WHERE property_id = $1`,
-      [propertyId],
-    );
-    for (const p of pageRows) {
-      const url = String(p.normalized_url);
-      const isRoot = new URL(url).pathname === '/';
-      const isOrphan = !isRoot && !inlinkTargets.has(url);
-      await this.sql.query(
-        `UPDATE seo_intelligence.seo_pages SET is_orphan = $1 WHERE id = $2`,
-        [isOrphan, Number(p.id)],
+    if (finalStatus === 'completed') {
+      // Compute is_orphan strictly from persisted seo_page_links of this completed run
+      const inlinkRows = await this.sql.query(
+        `SELECT DISTINCT target_url FROM seo_intelligence.seo_page_links
+         WHERE crawl_run_id = $1 AND link_type = 'internal'`,
+        [runId],
       );
+      const inlinkSet = new Set(inlinkRows.map((r) => String(r.target_url)));
+      const pageRows = await this.sql.query(
+        `SELECT id, normalized_url FROM seo_intelligence.seo_pages WHERE property_id = $1`,
+        [propertyId],
+      );
+      for (const p of pageRows) {
+        const url = String(p.normalized_url);
+        const isRoot = new URL(url).pathname === '/';
+        const isOrphan = !isRoot && !inlinkSet.has(url);
+        await this.sql.query(
+          `UPDATE seo_intelligence.seo_pages SET is_orphan = $1 WHERE id = $2`,
+          [isOrphan, Number(p.id)],
+        );
+      }
     }
 
     await this.sql.query(
@@ -406,12 +545,12 @@ export class CrawlWorker {
            pages_discovered = $3,
            pages_crawled = $4,
            pages_failed = $5,
-           finished_at = NOW()
+           finished_at = CASE WHEN $2 IN ('paused') THEN NULL ELSE NOW() END
        WHERE id = $1`,
       [runId, finalStatus, pagesDiscovered, pagesCrawled, pagesFailed],
     );
 
-    if (finalStatus === 'completed') {
+    if (finalStatus === 'completed' || finalStatus === 'completed_with_errors') {
       await new SeoAuditService(this.sql).evaluateAndPersistRun(runId, soft404Detected);
     }
 

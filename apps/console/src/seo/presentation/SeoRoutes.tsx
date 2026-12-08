@@ -29,6 +29,7 @@ interface SeoPropertySummary {
   defaultAccessPolicy: string;
   defaultExpectedIndexation: string;
   verificationStatus: string;
+  verificationToken?: string | null;
 }
 
 interface CrawlRunSummary {
@@ -39,6 +40,9 @@ interface CrawlRunSummary {
   pages_discovered: number;
   pages_crawled: number;
   pages_failed: number;
+  dispatch_status?: string | null;
+  dispatch_error?: string | null;
+  worker_heartbeat_at?: string | null;
   created_at: string;
 }
 
@@ -152,7 +156,9 @@ export const SeoRoutes: React.FC = () => {
         setRecentRuns(data.recentRuns || []);
         setOpenCounts(data.openCounts || { error: 0, warning: 0, opportunity: 0 });
         setVerifiedCount(Number(data.verifiedTasksCount || 0));
-        const completed = (data.recentRuns || []).find((r: CrawlRunSummary) => r.status === 'completed');
+        const completed = (data.recentRuns || []).find(
+          (r: CrawlRunSummary) => r.status === 'completed' || r.status === 'completed_with_errors',
+        );
         if (completed && !selectedRunId) {
           setSelectedRunId(completed.id);
         }
@@ -189,6 +195,15 @@ export const SeoRoutes: React.FC = () => {
     void loadOverview();
     void loadTasks();
   }, []);
+
+  useEffect(() => {
+    const hasActiveRun = recentRuns.some((r) => ['queued', 'running', 'paused'].includes(r.status));
+    if (!hasActiveRun) return;
+    const timer = window.setInterval(() => {
+      void loadOverview();
+    }, 6000);
+    return () => window.clearInterval(timer);
+  }, [recentRuns]);
 
   useEffect(() => {
     if (selectedRunId) {
@@ -237,34 +252,101 @@ export const SeoRoutes: React.FC = () => {
     }
   };
 
-  const handleRunCrawl = async (propertyId: number, name: string, runNow: boolean) => {
+  const handleRunCrawl = async (propertyId: number, name: string) => {
     setFeedback(null);
     setRunningId(propertyId);
     try {
       const res = await adminFetch('/api/seo?action=crawls', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ propertyId, mode: 'http_only', runNow }),
+        body: JSON.stringify({ propertyId, mode: 'http_only' }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data?.ok) {
-        if (data.executedNow && data.report) {
-          setFeedback(
-            `Auditoria concluída para ${name} (Run #${data.runId}): ${data.report.pagesCrawled} páginas rastreadas.`,
-          );
-          setSelectedRunId(data.runId);
-          setTab('audit');
-        } else {
-          setFeedback(
-            `Auditoria enfileirada para ${name} (Run #${data.runId})${data.workerDispatched ? ' e worker acionado.' : '.'}`,
-          );
-        }
+        setFeedback(
+          `Auditoria enfileirada para ${name} (Run #${data.runId})${
+            data.workerDispatched
+              ? ' — worker acionado.'
+              : ` — dispatch pendente/falhou (${data.dispatchError || 'use Reenviar Dispatch'}).`
+          }`,
+        );
         await loadOverview();
       } else {
-        setFeedback(data?.error || 'Erro ao iniciar auditoria.');
+        setFeedback(data?.error || 'Erro ao enfileirar auditoria.');
       }
     } finally {
       setRunningId(null);
+    }
+  };
+
+  const handleVerifyProperty = async (
+    propertyId: number,
+    method: 'owner_override' | 'meta_tag' | 'dns_txt',
+  ) => {
+    setFeedback(null);
+    const res = await adminFetch('/api/seo?action=property-verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ propertyId, method }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data?.ok) {
+      setFeedback(`Domínio verificado (${data.verificationStatus}).`);
+      await loadOverview();
+    } else {
+      setFeedback(data?.error || 'Falha na verificação do domínio.');
+    }
+  };
+
+  const handleCancelRun = async (runId: number) => {
+    setFeedback(null);
+    const res = await adminFetch('/api/seo?action=crawl-cancel', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ runId }),
+    });
+    if (res.ok) {
+      setFeedback(`Run #${runId} cancelado.`);
+      await loadOverview();
+    }
+  };
+
+  const handleRetryDispatch = async (runId: number) => {
+    setFeedback(null);
+    const res = await adminFetch('/api/seo?action=crawl-dispatch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ runId }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data?.ok) {
+      setFeedback(
+        data.workerDispatched
+          ? `Dispatch reenviado com sucesso para Run #${runId}.`
+          : `Dispatch falhou: ${data.dispatchError || 'verifique SEO_GITHUB_TOKEN'}.`,
+      );
+      await loadOverview();
+    } else {
+      setFeedback(data?.error || 'Erro ao reenviar dispatch.');
+    }
+  };
+
+  const handleUrlProbe = async (propertyId: number, baseUrl: string) => {
+    const targetUrl = window.prompt('URL da propriedade para inspeção rápida (1 URL):', baseUrl);
+    if (!targetUrl) return;
+    setFeedback(null);
+    const res = await adminFetch('/api/seo?action=url-probe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ propertyId, url: targetUrl }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data?.ok && data.probe) {
+      setFeedback(
+        `URL Probe: HTTP ${data.probe.httpStatus} · Final: ${data.probe.finalUrl} · X-Robots: ${data.probe.xRobotsTag || '—'}`,
+      );
+    } else {
+      setFeedback(data?.error || 'Erro no URL Probe.');
     }
   };
 
@@ -563,6 +645,10 @@ export const SeoRoutes: React.FC = () => {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '1rem' }}>
               {properties.map((prop) => {
                 const isRunning = runningId === prop.id;
+                const isPending = prop.verificationStatus === 'pending';
+                const activeRun = recentRuns.find(
+                  (r) => r.property_id === prop.id && ['queued', 'running', 'paused'].includes(r.status),
+                );
                 return (
                   <div key={prop.id} style={{ ...cardStyle, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.8rem' }}>
                     <div>
@@ -586,54 +672,118 @@ export const SeoRoutes: React.FC = () => {
                       <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginTop: '0.6rem', fontSize: '0.75rem' }}>
                         <span style={{ padding: '0.18rem 0.5rem', borderRadius: '999px', background: '#1e293b', color: '#cbd5e1' }}>{prop.defaultAccessPolicy}</span>
                         <span style={{ padding: '0.18rem 0.5rem', borderRadius: '999px', background: '#1e293b', color: '#cbd5e1' }}>{prop.defaultExpectedIndexation}</span>
+                        <span
+                          style={{
+                            padding: '0.18rem 0.5rem',
+                            borderRadius: '999px',
+                            background: isPending ? 'rgba(251,191,36,0.18)' : 'rgba(52,211,153,0.18)',
+                            color: isPending ? '#fde68a' : '#6ee7b7',
+                          }}
+                        >
+                          {isPending ? 'Pendente Verificação' : prop.verificationStatus}
+                        </span>
                       </div>
+                      {isPending && prop.verificationToken && (
+                        <div style={{ marginTop: '0.5rem', fontSize: '0.72rem', color: '#94a3b8', wordBreak: 'break-all' }}>
+                          Token: <code>{prop.verificationToken}</code>
+                        </div>
+                      )}
+                      {activeRun && (
+                        <div style={{ marginTop: '0.5rem', fontSize: '0.75rem', color: '#38bdf8' }}>
+                          Run #{activeRun.id}: <strong>{activeRun.status}</strong> · {activeRun.pages_crawled}/{activeRun.pages_discovered} págs
+                          {activeRun.dispatch_status === 'failed' && ' · Dispatch falhou'}
+                        </div>
+                      )}
                     </div>
-                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      <button
-                        type="button"
-                        disabled={isRunning}
-                        onClick={() => void handleRunCrawl(prop.id, prop.name, true)}
-                        style={{
-                          flex: 1,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '0.4rem',
-                          padding: '0.5rem 0.75rem',
-                          borderRadius: '8px',
-                          border: '1px solid rgba(56, 189, 248, 0.4)',
-                          background: 'rgba(56, 189, 248, 0.16)',
-                          color: '#e0f2fe',
-                          fontSize: '0.82rem',
-                          fontWeight: 600,
-                          cursor: isRunning ? 'wait' : 'pointer',
-                        }}
-                      >
-                        <Zap size={14} />
-                        {isRunning ? 'Auditando...' : 'Auditar Agora'}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isRunning}
-                        onClick={() => void handleRunCrawl(prop.id, prop.name, false)}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '0.35rem',
-                          padding: '0.5rem 0.75rem',
-                          borderRadius: '8px',
-                          border: '1px solid #334155',
-                          background: '#0f172a',
-                          color: '#cbd5e1',
-                          fontSize: '0.82rem',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <Play size={13} />
-                        Worker
-                      </button>
-                    </div>
+                    {isPending ? (
+                      <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          onClick={() => void handleVerifyProperty(prop.id, 'owner_override')}
+                          style={{ flex: 1, padding: '0.45rem 0.65rem', borderRadius: '8px', border: '1px solid rgba(52,211,153,0.45)', background: 'rgba(52,211,153,0.14)', color: '#6ee7b7', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer' }}
+                        >
+                          Aprovar (Owner)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleVerifyProperty(prop.id, 'meta_tag')}
+                          style={{ padding: '0.45rem 0.6rem', borderRadius: '8px', border: '1px solid #334155', background: '#0f172a', color: '#cbd5e1', fontSize: '0.75rem', cursor: 'pointer' }}
+                        >
+                          Meta Tag
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleVerifyProperty(prop.id, 'dns_txt')}
+                          style={{ padding: '0.45rem 0.6rem', borderRadius: '8px', border: '1px solid #334155', background: '#0f172a', color: '#cbd5e1', fontSize: '0.75rem', cursor: 'pointer' }}
+                        >
+                          DNS TXT
+                        </button>
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          disabled={isRunning || Boolean(activeRun)}
+                          onClick={() => void handleRunCrawl(prop.id, prop.name)}
+                          style={{
+                            flex: 1,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '0.4rem',
+                            padding: '0.5rem 0.75rem',
+                            borderRadius: '8px',
+                            border: '1px solid rgba(56, 189, 248, 0.4)',
+                            background: 'rgba(56, 189, 248, 0.16)',
+                            color: '#e0f2fe',
+                            fontSize: '0.82rem',
+                            fontWeight: 600,
+                            cursor: isRunning || activeRun ? 'not-allowed' : 'pointer',
+                          }}
+                        >
+                          <Play size={14} />
+                          {activeRun ? `Em andamento (${activeRun.status})` : isRunning ? 'Enfileirando...' : 'Enfileirar Auditoria'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleUrlProbe(prop.id, prop.baseUrl)}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '0.35rem',
+                            padding: '0.5rem 0.7rem',
+                            borderRadius: '8px',
+                            border: '1px solid #334155',
+                            background: '#0f172a',
+                            color: '#cbd5e1',
+                            fontSize: '0.78rem',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <Zap size={13} />
+                          URL Probe
+                        </button>
+                        {activeRun && activeRun.dispatch_status === 'failed' && (
+                          <button
+                            type="button"
+                            onClick={() => void handleRetryDispatch(activeRun.id)}
+                            style={{ padding: '0.45rem 0.65rem', borderRadius: '8px', border: '1px solid rgba(251,191,36,0.4)', background: 'rgba(251,191,36,0.14)', color: '#fde68a', fontSize: '0.75rem', cursor: 'pointer' }}
+                          >
+                            Reenviar Dispatch
+                          </button>
+                        )}
+                        {activeRun && (
+                          <button
+                            type="button"
+                            onClick={() => void handleCancelRun(activeRun.id)}
+                            style={{ padding: '0.45rem 0.65rem', borderRadius: '8px', border: '1px solid rgba(248,113,113,0.4)', background: 'rgba(248,113,113,0.12)', color: '#fca5a5', fontSize: '0.75rem', cursor: 'pointer' }}
+                          >
+                            Cancelar
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -813,16 +963,37 @@ export const SeoRoutes: React.FC = () => {
                         Abrir GitHub Issue
                       </button>
                     )}
-                    {(['planned', 'in_progress', 'fixed'] as const).map((st) => (
-                      <button
-                        key={st}
-                        type="button"
-                        onClick={() => void handleUpdateTaskStatus(t.id, st)}
-                        style={{ padding: '0.35rem 0.65rem', borderRadius: '6px', border: '1px solid #334155', background: t.status === st ? 'rgba(56,189,248,0.2)' : '#0f172a', color: '#e2e8f0', cursor: 'pointer', fontSize: '0.78rem' }}
-                      >
-                        {st}
-                      </button>
-                    ))}
+                    {(['planned', 'in_progress', 'fixed'] as const).map((st) => {
+                      const allowedMap: Record<string, string[]> = {
+                        detected: ['triaged', 'planned'],
+                        triaged: ['planned', 'in_progress'],
+                        planned: ['in_progress', 'triaged'],
+                        in_progress: ['fixed', 'planned'],
+                        fixed: ['in_progress'],
+                        reopened: ['triaged', 'planned', 'in_progress'],
+                        verified: [],
+                      };
+                      const canTransition = (allowedMap[t.status] || []).includes(st);
+                      return (
+                        <button
+                          key={st}
+                          type="button"
+                          disabled={!canTransition}
+                          onClick={() => void handleUpdateTaskStatus(t.id, st)}
+                          style={{
+                            padding: '0.35rem 0.65rem',
+                            borderRadius: '6px',
+                            border: '1px solid #334155',
+                            background: t.status === st ? 'rgba(56,189,248,0.2)' : '#0f172a',
+                            color: canTransition ? '#e2e8f0' : '#64748b',
+                            cursor: canTransition ? 'pointer' : 'not-allowed',
+                            fontSize: '0.78rem',
+                          }}
+                        >
+                          {st}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               ))}
@@ -862,7 +1033,7 @@ export const SeoRoutes: React.FC = () => {
                 }}
               >
                 <Download size={14} />
-                Exportar {fmt.toUpperCase()}
+                Exportar {fmt === 'html' ? 'HTML Imprimível' : fmt.toUpperCase()}
               </button>
             ))}
           </div>

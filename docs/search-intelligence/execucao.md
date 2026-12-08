@@ -5,7 +5,7 @@
 - **Superfície inicial:** `console.yesode.com/seo` (módulo interno do Console, API consolidada em `apps/console/api/seo.js`, núcleo puro em `packages/seo-core`).
 - **ADR principal:** [ADR-005-search-intelligence-architecture.md](../adr/ADR-005-search-intelligence-architecture.md)
 
-> **Diretriz de execução imediata:** Implementar primeiro **somente até a Fase 2 (MVP Real)** e validar integralmente nas 4 propriedades da própria Yesode (`yesode.com`, `labs.yesode.com`, `console.yesode.com`, `portal.yesode.com`). Nenhuma fase posterior (3–6) deve ser iniciada sem aprovação explícita no **Gate de Valor** da Seção 8.
+> **Diretriz de execução imediata:** Implementar e endurecer primeiro **somente até a Fase 2 (MVP Real)** seguindo o [plano-hardening-mvp-p0-p2.md](./plano-hardening-mvp-p0-p2.md), validando integralmente nas 4 propriedades da própria Yesode (`yesode.com`, `labs.yesode.com`, `console.yesode.com`, `portal.yesode.com`). Nenhuma fase posterior (3–6) deve ser iniciada sem concluir todos os gates P0/P1 e obter aprovação explícita no **Gate de Valor** da Seção 8.
 
 ---
 
@@ -113,17 +113,17 @@ Cada dimensão só é exibida quando há dados suficientes para sustentá-la:
 
 **Meta do MVP:** reproduzir automaticamente a auditoria das 4 propriedades da Yesode, explicar **o que está errado, por que está errado, onde corrigir** e **provar com cobertura completa que a correção chegou à produção**.
 
-- [x] 1. Cadastro e agrupamento das 4 propriedades da Yesode com políticas por rota (`access_policy` × `expected_indexation`) + cadastro de qualquer site público externo.
-- [x] 2. Crawler HTTP com `seo_crawl_frontier` persistente (`SKIP LOCKED`), descoberta controlável por sitemap/links e proteção anti-SSRF com DNS pinning.
-- [x] 3. Verificação opcional de JavaScript com Playwright em worker isolado + proteção anti-SSRF de sub-recursos (egress proxy/firewall para domínios externos).
+- [ ] 1. Cadastro e agrupamento das 4 propriedades da Yesode com políticas por rota (`access_policy` × `expected_indexation`) + autorização comprovada antes de crawl em sites externos *(hardening P0 em andamento)*.
+- [ ] 2. Crawler HTTP com `seo_crawl_frontier` persistente (`SKIP LOCKED`), heartbeat/retomada de leases, retries corretos, descoberta controlável e proteção anti-SSRF com DNS pinning *(hardening P1 em andamento)*.
+- [ ] 3. Verificação opcional de JavaScript com Playwright em worker isolado + egress proxy/firewall fail-closed obrigatório *(hardening P0 em andamento)*.
 - [x] 4. Comparação estruturada entre HTML original e DOM renderizado.
 - [x] 5. Verificação de status HTTP, cadeias/loops de redirect, canonical e hreflang.
-- [x] 6. Análise de `robots.txt`, sitemap XML, `noindex` (HTML + header) e metadados classificados corretamente (`Erro técnico`, `Aviso`, `Oportunidade`).
-- [x] 7. Detecção de conteúdo vazio/sinal de conteúdo curto, duplicação do conteúdo principal (`<main>`) e links internos quebrados/órfãos.
+- [ ] 6. Análise de `robots.txt`, sitemap XML, `noindex` (HTML + header) e metadados com evidência persistida (`seo_robots_snapshots`, `seo_sitemap_entries`) *(hardening P1 em andamento)*.
+- [ ] 7. Detecção de conteúdo vazio/sinal de conteúdo curto, duplicação do `<main>` e links internos quebrados/órfãos via grafo persistido (`seo_page_links`) *(hardening P1 em andamento)*.
 - [x] 8. Histórico de auditorias e comparação (diff) entre execuções.
-- [x] 9. Agrupamento por causa-raiz e priorização com evidências (encontrado vs. esperado).
-- [x] 10. Action Center (`Detected → Triaged → Planned → In Progress → Fixed → Verified` com validação de cobertura completa) + abertura básica de **GitHub Issue**.
-- [x] 11. Relatório exportável por propriedade (CSV, JSON e PDF/HTML imprimível).
+- [ ] 9. Agrupamento por causa-raiz vinculado ao `crawl_run_id` correto e priorização com evidências *(hardening P1 em andamento)*.
+- [ ] 10. Action Center (`Detected → Triaged → Planned → In Progress → Fixed → Verified` + `reopened`, exigindo URLs/fingerprints reais e cobertura 100%) + abertura básica de **GitHub Issue** *(hardening P1 em andamento)*.
+- [ ] 11. Relatório exportável seguro contra XSS (CSV, JSON e HTML imprimível) + R2 obrigatório com retenção real em produção *(hardening P1 em andamento)*.
 
 ---
 
@@ -180,6 +180,7 @@ Se as respostas forem negativas, **não avançar** para a próxima fase apenas p
 | **Fase 0** | Obrigatória | [fase-0-fundacao-e-arquitetura.md](./fase-0-fundacao-e-arquitetura.md) | `packages/seo-core`, migração `301`, `seo_crawl_frontier`, políticas por rota, SSRF completo (HTTP + Playwright), R2 privado, API única `api/seo.js` e RBAC real (`owner/admin/member/viewer`). |
 | **Fase 1** | Obrigatória | [fase-1-crawler-engine.md](./fase-1-crawler-engine.md) | Crawler HTTP + Playwright isolado (com runtime definido e fronteira persistente) rastreia as 4 propriedades da Yesode com segurança. |
 | **Fase 2** | **Marco de Validação (MVP)** | [fase-2-audit-e-action-center.md](./fase-2-audit-e-action-center.md) | Auditoria determinística em 3 níveis, diff, causa-raiz, Action Center (`Verified` com cobertura completa), abertura básica de GitHub Issue e relatórios. |
+| **Hardening MVP** | **Obrigatório (P0–P2)** | [plano-hardening-mvp-p0-p2.md](./plano-hardening-mvp-p0-p2.md) | Correção de SSRF no Playwright, verificação de domínio externo, XSS no HTML, fila 100% assíncrona, heartbeat/retries, R2 obrigatório + retenção, persistência de links/sitemap/robots, `crawl_run_id` em recomendações e CI obrigatório. |
 | **Fase 3** | Pós-gate | [fase-3-search-performance.md](./fase-3-search-performance.md) | GSC (janela 2–3d, UPSERT idempotente, cobertura parcial) + Lighthouse (`tbt_ms`, mediana de 3 runs) + CrUX (`inp_p75_ms`), seguido por Bing REST. |
 | **Fase 4** | Sob demanda (pós-gate) | [fase-4-keyword-e-competitor-intelligence.md](./fase-4-keyword-e-competitor-intelligence.md) | DataForSEO sob `SearchDataProviderPort`, clusters, canibalização, concorrentes comerciais vs. orgânicos e perfil estimado de links. |
 | **Fase 5** | Posterior (pós-gate) | [fase-5-content-e-ai-search-intelligence.md](./fase-5-content-e-ai-search-intelligence.md) | Recomendações editoriais assistidas (sem autopublicação) + observações amostrais documentadas em mecanismos generativos + Bing AI Performance. |

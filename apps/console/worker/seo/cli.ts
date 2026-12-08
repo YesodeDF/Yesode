@@ -5,34 +5,66 @@ import { resolveSnapshotStorageFromEnv } from '../../src/seo/infrastructure/stor
 import { CrawlWorker } from './CrawlWorker.ts';
 import { PlaywrightRenderer } from './PlaywrightRenderer.ts';
 
-async function main(): Promise<void> {
-  const runIdArg = process.argv.find((a) => a.startsWith('--run-id='))?.split('=')[1];
+async function main() {
   const sql = createNeonSqlRunner();
   await ensureSeoSchema(sql);
 
-  let targetRunId = runIdArg ? Number.parseInt(runIdArg, 10) : 0;
-  if (!targetRunId) {
-    const queued = await sql.query(
-      `SELECT id FROM seo_intelligence.seo_crawl_runs WHERE status = 'queued' ORDER BY id ASC LIMIT 1`,
-    );
-    if (!queued[0]) {
-      console.log('[seo:worker] No queued crawl runs found.');
-      return;
+  const runIdArg = process.argv.find((arg) => arg.startsWith('--run-id='))?.split('=')[1]?.trim();
+  let targetRunId = 0;
+  if (runIdArg) {
+    if (!/^[0-9]+$/.test(runIdArg)) {
+      throw new Error(`Invalid --run-id="${runIdArg}": expected positive integer.`);
     }
-    targetRunId = Number(queued[0].id);
+    targetRunId = Number.parseInt(runIdArg, 10);
   }
 
-  const renderer = new PlaywrightRenderer();
+  let runMode = 'http_only';
+  if (!targetRunId) {
+    const picked = await sql.query(
+      `SELECT id, mode
+       FROM seo_intelligence.seo_crawl_runs
+       WHERE status IN ('queued', 'paused')
+          OR (
+            status = 'running'
+            AND (worker_heartbeat_at IS NULL OR worker_heartbeat_at < NOW() - interval '3 minutes')
+          )
+       ORDER BY
+         CASE WHEN status = 'running' THEN 0 WHEN status = 'paused' THEN 1 ELSE 2 END ASC,
+         id ASC
+       LIMIT 1`,
+    );
+    if (!picked[0]) {
+      console.log('[seo-worker] No queued, paused, or stale crawl runs found.');
+      return;
+    }
+    targetRunId = Number(picked[0].id);
+    runMode = String(picked[0].mode || 'http_only');
+  } else {
+    const found = await sql.query(
+      `SELECT id, mode FROM seo_intelligence.seo_crawl_runs WHERE id = $1 LIMIT 1`,
+      [targetRunId],
+    );
+    if (!found[0]) {
+      throw new Error(`Crawl run #${targetRunId} not found.`);
+    }
+    runMode = String(found[0].mode || 'http_only');
+  }
+
+  const renderer = runMode === 'http_plus_js' ? new PlaywrightRenderer() : undefined;
   try {
-    const worker = new CrawlWorker(sql, resolveSnapshotStorageFromEnv(), { renderer });
+    const worker = new CrawlWorker(sql, resolveSnapshotStorageFromEnv(), {
+      renderer,
+    });
     const report = await worker.executeRun(targetRunId);
-    console.log('[seo:worker] Completed:', JSON.stringify(report));
+    console.log('[seo-worker] Finished crawl run:', JSON.stringify(report));
   } finally {
-    await renderer.close();
+    if (renderer) {
+      await renderer.close().catch(() => {});
+    }
   }
 }
 
 main().catch((err) => {
-  console.error('[seo:worker] Fatal error:', err);
+  console.error('[seo-worker] Fatal error:', err);
   process.exit(1);
 });

@@ -11,6 +11,26 @@ import {
   type RoutePolicyRule,
 } from '../policy/RoutePolicyResolver.ts';
 import type { HreflangEntry, JsonLdBlock } from '../extract/HtmlExtractor.ts';
+import { isUrlAllowedByRobots, type ParsedRobotsTxt } from '../extract/RobotsTxtParser.ts';
+
+export interface RulePageLinkInput {
+  sourceUrl: string;
+  targetUrl: string;
+  linkType: 'internal' | 'external';
+  targetHttpStatus: number | null;
+}
+
+export interface RuleSitemapEntryInput {
+  sitemapUrl: string;
+  locUrl: string;
+  httpStatus: number | null;
+}
+
+export interface RuleRobotsSnapshotInput {
+  robotsUrl: string;
+  httpStatus: number;
+  parsedRules: ParsedRobotsTxt;
+}
 
 export interface RuleInputSnapshot {
   pageId: number;
@@ -106,6 +126,10 @@ export function evaluateSeoAuditRules(input: {
   defaultExpectedIndexation: ExpectedIndexation;
   routePolicies: RoutePolicyRule[];
   snapshots: RuleInputSnapshot[];
+  pageLinks?: RulePageLinkInput[];
+  sitemapEntries?: RuleSitemapEntryInput[];
+  robotsSnapshot?: RuleRobotsSnapshotInput | null;
+  fullCoverage?: boolean;
   soft404Detected?: boolean;
 }): DetectedIssueOccurrence[] {
   const out: DetectedIssueOccurrence[] = [];
@@ -473,6 +497,98 @@ export function evaluateSeoAuditRules(input: {
             `Matches ${group.length - 1} other URL(s)`,
             'Distinct primary <main> content or canonical consolidation',
             { sharedWith: group.map((g) => g.normalizedUrl) },
+          ),
+        );
+      }
+    }
+  }
+
+  // Link graph evidence: BROKEN_INTERNAL_LINK
+  for (const link of input.pageLinks || []) {
+    if (link.linkType !== 'internal') continue;
+    const targetSnap = byUrl.get(link.targetUrl);
+    const targetStatus = link.targetHttpStatus ?? targetSnap?.httpStatus ?? null;
+    if (targetStatus !== null && targetStatus >= 400) {
+      out.push(
+        createOccurrence(
+          propertyId,
+          targetSnap?.pageId ?? null,
+          link.sourceUrl,
+          'BROKEN_INTERNAL_LINK',
+          `Link to ${link.targetUrl} returned HTTP ${targetStatus}`,
+          'HTTP 200 on internal link target',
+          { sourceUrl: link.sourceUrl, targetUrl: link.targetUrl, targetStatus },
+        ),
+      );
+    }
+  }
+
+  // Sitemap evidence: SITEMAP_NON_200_URL & INDEXABLE_URL_MISSING_FROM_SITEMAP
+  const sitemapLocSet = new Set<string>();
+  for (const entry of input.sitemapEntries || []) {
+    const normLoc = entry.locUrl.replace(/\/+$/, '');
+    sitemapLocSet.add(normLoc);
+    const snap = byUrl.get(entry.locUrl) || byUrl.get(normLoc);
+    const status = entry.httpStatus ?? snap?.httpStatus ?? null;
+    if (status !== null && status !== 200) {
+      out.push(
+        createOccurrence(
+          propertyId,
+          snap?.pageId ?? null,
+          entry.locUrl,
+          'SITEMAP_NON_200_URL',
+          `HTTP ${status} in ${entry.sitemapUrl}`,
+          'HTTP 200 for all sitemap URLs',
+          { sitemapUrl: entry.sitemapUrl, locUrl: entry.locUrl, status },
+        ),
+      );
+    }
+    if (input.robotsSnapshot && input.robotsSnapshot.httpStatus === 200) {
+      try {
+        const u = new URL(entry.locUrl);
+        if (!isUrlAllowedByRobots(`${u.pathname}${u.search}`, input.robotsSnapshot.parsedRules)) {
+          out.push(
+            createOccurrence(
+              propertyId,
+              snap?.pageId ?? null,
+              entry.locUrl,
+              'ROBOTS_DISALLOW_CONFLICT',
+              `Blocked by ${input.robotsSnapshot.robotsUrl} while listed in sitemap`,
+              'Allow crawl in robots.txt or remove from sitemap.xml',
+              { sitemapUrl: entry.sitemapUrl, robotsUrl: input.robotsSnapshot.robotsUrl },
+            ),
+          );
+        }
+      } catch {
+        // Ignore malformed sitemap loc
+      }
+    }
+  }
+
+  if (input.fullCoverage && sitemapLocSet.size > 0) {
+    for (const snap of snapshots) {
+      if (snap.httpStatus !== 200) continue;
+      const u = new URL(snap.normalizedUrl);
+      const policy = resolveRoutePolicy(
+        u.pathname,
+        {
+          accessPolicy: input.defaultAccessPolicy,
+          expectedIndexation: input.defaultExpectedIndexation,
+        },
+        input.routePolicies,
+      );
+      if (policy.accessPolicy !== 'public' || policy.expectedIndexation !== 'indexable') continue;
+      if (hasNoindexDirective(snap.metaRobots, snap.xRobotsTag)) continue;
+      const norm = snap.normalizedUrl.replace(/\/+$/, '');
+      if (!sitemapLocSet.has(norm)) {
+        out.push(
+          createOccurrence(
+            propertyId,
+            snap.pageId,
+            snap.normalizedUrl,
+            'INDEXABLE_URL_MISSING_FROM_SITEMAP',
+            'Public indexable 200 URL absent from sitemap.xml',
+            'Include canonical indexable URL in sitemap.xml',
           ),
         );
       }

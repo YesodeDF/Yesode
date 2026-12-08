@@ -14,7 +14,10 @@ import {
   validateAndPinUrlTarget,
 } from '../../packages/seo-core/src/index.ts';
 import { IntegrationSecretCipher } from '../../apps/console/src/seo/infrastructure/crypto/IntegrationSecretCipher.ts';
-import { InMemorySnapshotStorageAdapter } from '../../apps/console/src/seo/infrastructure/storage/SnapshotStorageAdapters.ts';
+import {
+  InMemorySnapshotStorageAdapter,
+  resolveSnapshotStorageFromEnv,
+} from '../../apps/console/src/seo/infrastructure/storage/SnapshotStorageAdapters.ts';
 import {
   ensureSeoSchema,
   resetSeoSchemaCacheForTests,
@@ -143,6 +146,21 @@ test('Phase 0 SnapshotSanitizer & R2/InMemory Storage: strips cookies/tokens/sen
   const loaded = await storage.getSnapshotJson(stored.uri);
   assert.ok(loaded && !loaded.includes('secret=1'));
 
+  const prevNodeEnv = process.env.NODE_ENV;
+  const prevAllowMem = process.env.SEO_ALLOW_IN_MEMORY_STORAGE;
+  const prevR2 = process.env.R2_ACCOUNT_ID;
+  delete process.env.R2_ACCOUNT_ID;
+  delete process.env.SEO_ALLOW_IN_MEMORY_STORAGE;
+  process.env.NODE_ENV = 'production';
+  try {
+    assert.throws(() => resolveSnapshotStorageFromEnv(), /R2 credentials/i);
+  } finally {
+    if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = prevNodeEnv;
+    if (prevAllowMem === undefined) delete process.env.SEO_ALLOW_IN_MEMORY_STORAGE;
+    else process.env.SEO_ALLOW_IN_MEMORY_STORAGE = prevAllowMem;
+    if (prevR2 !== undefined) process.env.R2_ACCOUNT_ID = prevR2;
+  }
   const deleted = await storage.deleteExpiredBefore(1, '2026-12-05T00:00:00.000Z');
   assert.equal(deleted, 1);
   assert.equal(await storage.getSnapshotJson(stored.uri), null);
@@ -202,12 +220,17 @@ test('Phase 0 DB Migration 301, Frontier SKIP LOCKED & Consolidated API RBAC (PG
   const sql = createPgliteRunner(db);
   resetSeoSchemaCacheForTests();
 
-  // Also test raw SQL file directly first
-  const sqlFile = fs.readFileSync(
+  // Also test raw SQL files directly first
+  const sqlFile301 = fs.readFileSync(
     path.resolve(process.cwd(), 'apps/console/database/search-intelligence/301_seo_intelligence_mvp.sql'),
     'utf8',
   );
-  await db.exec(sqlFile);
+  const sqlFile302 = fs.readFileSync(
+    path.resolve(process.cwd(), 'apps/console/database/search-intelligence/302_seo_mvp_hardening.sql'),
+    'utf8',
+  );
+  await db.exec(sqlFile301);
+  await db.exec(sqlFile302);
   await ensureSeoSchema(sql);
 
   const repo = new SeoRepository(sql);
@@ -273,7 +296,7 @@ test('Phase 0 DB Migration 301, Frontier SKIP LOCKED & Consolidated API RBAC (PG
   } as never;
   const ownerRes = createMockRes();
   await handleSeoApiRequest(ownerReq, ownerRes.res as never, sql, { id: 1, email: 'owner@yesode.com' });
-  assert.equal(ownerRes.state.statusCode, 201);
+  assert.equal(ownerRes.state.statusCode, 202);
 
   await db.close();
 });

@@ -1,15 +1,15 @@
 import crypto from 'node:crypto';
 
 function deriveAesKey(): Buffer {
-  const raw =
-    process.env.SEO_INTEGRATION_SECRET ||
-    process.env.OBSERVATORY_SESSION_SECRET ||
-    process.env.DATABASE_URL ||
-    '';
-  if (!raw.trim()) {
-    throw new Error('SEO_INTEGRATION_SECRET or OBSERVATORY_SESSION_SECRET is required.');
+  const dedicated = process.env.SEO_INTEGRATION_SECRET?.trim() || '';
+  if (process.env.NODE_ENV === 'production' && !dedicated) {
+    throw new Error('SEO_INTEGRATION_SECRET is required in production.');
   }
-  return crypto.createHash('sha256').update(`yesode-seo-int-v1:${raw.trim()}`).digest();
+  const raw = dedicated || process.env.OBSERVATORY_SESSION_SECRET?.trim() || '';
+  if (!raw) {
+    throw new Error('SEO_INTEGRATION_SECRET is required.');
+  }
+  return crypto.createHash('sha256').update(`yesode-seo-int-v1:${raw}`).digest();
 }
 
 export class IntegrationSecretCipher {
@@ -19,11 +19,12 @@ export class IntegrationSecretCipher {
     const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
     const encrypted = Buffer.concat([cipher.update(plainText, 'utf8'), cipher.final()]);
     const tag = cipher.getAuthTag();
-    return `${iv.toString('base64')}.${tag.toString('base64')}.${encrypted.toString('base64')}`;
+    return `v1:${iv.toString('base64')}.${tag.toString('base64')}.${encrypted.toString('base64')}`;
   }
 
   public static decrypt(cipherText: string): string {
-    const parts = cipherText.split('.');
+    const payload = cipherText.startsWith('v1:') ? cipherText.slice(3) : cipherText;
+    const parts = payload.split('.');
     if (parts.length !== 3) {
       throw new Error('Invalid encrypted integration payload.');
     }

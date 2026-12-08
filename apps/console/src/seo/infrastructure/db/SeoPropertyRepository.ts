@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import type { AccessPolicy, ExpectedIndexation } from '@yesode/seo-core';
 import type { InternalSqlRunner } from '../../../internal-os/InternalOsDb.ts';
 
@@ -10,6 +11,7 @@ export interface SeoPropertyRecord {
   defaultAccessPolicy: AccessPolicy;
   defaultExpectedIndexation: ExpectedIndexation;
   verificationStatus: string;
+  verificationToken: string | null;
   crawlConfigJson: Record<string, unknown>;
 }
 
@@ -21,6 +23,15 @@ export interface FrontierItem {
   status: 'pending' | 'processing' | 'completed' | 'failed' | 'skipped';
   attemptCount: number;
   discoveredBy: 'seed' | 'sitemap' | 'link';
+}
+
+export interface FrontierStatusCounts {
+  pending: number;
+  processing: number;
+  completed: number;
+  failed: number;
+  skipped: number;
+  nextPendingAtMs: number | null;
 }
 
 export class SeoRepository {
@@ -87,13 +98,20 @@ export class SeoRepository {
     for (const item of defaults) {
       const inserted = await this.sql.query(
         `INSERT INTO seo_intelligence.seo_properties
-           (group_key, name, base_url, default_access_policy, default_expected_indexation, verification_status)
-         VALUES ($1, $2, $3, $4, $5, 'verified_owner')
+           (group_key, name, base_url, default_access_policy, default_expected_indexation, verification_status, verification_token)
+         VALUES ($1, $2, $3, $4, $5, 'verified_owner', $6)
          ON CONFLICT (base_url) DO UPDATE SET
            name = EXCLUDED.name,
            group_key = EXCLUDED.group_key
          RETURNING id`,
-        [item.groupKey, item.name, item.baseUrl, item.access, item.indexation],
+        [
+          item.groupKey,
+          item.name,
+          item.baseUrl,
+          item.access,
+          item.indexation,
+          `yesode-verify-${crypto.randomBytes(12).toString('hex')}`,
+        ],
       );
       const propertyId = Number(inserted[0].id);
       for (const route of item.routes) {
@@ -111,7 +129,7 @@ export class SeoRepository {
   public async listProperties(): Promise<SeoPropertyRecord[]> {
     const rows = await this.sql.query(
       `SELECT id, company_id, group_key, name, base_url, default_access_policy,
-              default_expected_indexation, verification_status, crawl_config_json
+              default_expected_indexation, verification_status, verification_token, crawl_config_json
        FROM seo_intelligence.seo_properties
        ORDER BY id ASC`,
     );
@@ -124,6 +142,7 @@ export class SeoRepository {
       defaultAccessPolicy: String(r.default_access_policy) as AccessPolicy,
       defaultExpectedIndexation: String(r.default_expected_indexation) as ExpectedIndexation,
       verificationStatus: String(r.verification_status),
+      verificationToken: r.verification_token ? String(r.verification_token) : null,
       crawlConfigJson: (r.crawl_config_json as Record<string, unknown>) || {},
     }));
   }
@@ -137,7 +156,7 @@ export class SeoRepository {
   }): Promise<number> {
     const prevRows = await this.sql.query(
       `SELECT id FROM seo_intelligence.seo_crawl_runs
-       WHERE property_id = $1 AND status = 'completed'
+       WHERE property_id = $1 AND status IN ('completed', 'completed_with_errors')
        ORDER BY id DESC LIMIT 1`,
       [input.propertyId],
     );
@@ -175,7 +194,7 @@ export class SeoRepository {
     crawlRunId: number,
     leaseOwner: string,
     batchSize = 5,
-    leaseSeconds = 90,
+    leaseSeconds = 120,
   ): Promise<FrontierItem[]> {
     const rows = await this.sql.query(
       `WITH picked AS (
@@ -210,11 +229,60 @@ export class SeoRepository {
     }));
   }
 
+  public async renewFrontierLease(
+    frontierId: number,
+    leaseOwner: string,
+    leaseSeconds = 120,
+  ): Promise<boolean> {
+    const rows = await this.sql.query(
+      `UPDATE seo_intelligence.seo_crawl_frontier
+       SET lease_expires_at = NOW() + ($3 || ' seconds')::interval,
+           updated_at = NOW()
+       WHERE id = $1 AND status = 'processing' AND lease_owner = $2
+       RETURNING id`,
+      [frontierId, leaseOwner, String(leaseSeconds)],
+    );
+    return rows.length > 0;
+  }
+
+  public async updateRunHeartbeat(crawlRunId: number): Promise<void> {
+    await this.sql.query(
+      `UPDATE seo_intelligence.seo_crawl_runs
+       SET worker_heartbeat_at = NOW()
+       WHERE id = $1 AND status = 'running'`,
+      [crawlRunId],
+    );
+  }
+
+  public async getFrontierStatusCounts(crawlRunId: number): Promise<FrontierStatusCounts> {
+    const rows = await this.sql.query(
+      `SELECT
+         COUNT(*) FILTER (WHERE status = 'pending')::int AS pending,
+         COUNT(*) FILTER (WHERE status = 'processing')::int AS processing,
+         COUNT(*) FILTER (WHERE status = 'completed')::int AS completed,
+         COUNT(*) FILTER (WHERE status = 'failed')::int AS failed,
+         COUNT(*) FILTER (WHERE status = 'skipped')::int AS skipped,
+         MIN(next_attempt_at) FILTER (WHERE status = 'pending') AS next_pending_at
+       FROM seo_intelligence.seo_crawl_frontier
+       WHERE crawl_run_id = $1`,
+      [crawlRunId],
+    );
+    const r = rows[0] || {};
+    return {
+      pending: Number(r.pending || 0),
+      processing: Number(r.processing || 0),
+      completed: Number(r.completed || 0),
+      failed: Number(r.failed || 0),
+      skipped: Number(r.skipped || 0),
+      nextPendingAtMs: r.next_pending_at ? new Date(String(r.next_pending_at)).getTime() : null,
+    };
+  }
+
   public async markFrontierRetryOrFail(
     frontierId: number,
     errorMessage: string,
     maxAttempts = 3,
-    backoffSeconds = 15,
+    backoffSeconds = 5,
   ): Promise<'pending' | 'failed'> {
     const rows = await this.sql.query(
       `UPDATE seo_intelligence.seo_crawl_frontier
@@ -229,7 +297,7 @@ export class SeoRepository {
        RETURNING status`,
       [frontierId, maxAttempts, String(backoffSeconds), errorMessage.slice(0, 500)],
     );
-    return (String(rows[0]?.status || 'failed') === 'pending' ? 'pending' : 'failed');
+    return String(rows[0]?.status || 'failed') === 'pending' ? 'pending' : 'failed';
   }
 
   public async recoverExpiredLeases(crawlRunId: number, maxAttempts = 3): Promise<number> {

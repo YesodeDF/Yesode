@@ -103,7 +103,7 @@ test('Phase 2 Action Center, GitHub Issue, Diff & Strict Full-Coverage Verified 
     CREATE TABLE IF NOT EXISTS internal_os.roles (slug TEXT PRIMARY KEY, name TEXT, description TEXT);
     CREATE TABLE IF NOT EXISTS internal_os.user_roles (admin_user_id INTEGER PRIMARY KEY, role_slug TEXT, assigned_by INTEGER, assigned_at TIMESTAMPTZ DEFAULT NOW());
     CREATE TABLE IF NOT EXISTS internal_os.audit_logs (id BIGSERIAL PRIMARY KEY, actor_user_id INTEGER, actor_email TEXT, entity_type TEXT, entity_id TEXT, action TEXT, summary JSONB, created_at TIMESTAMPTZ DEFAULT NOW());
-    INSERT INTO internal_os.user_roles (admin_user_id, role_slug) VALUES (1, 'owner') ON CONFLICT DO NOTHING;
+    INSERT INTO internal_os.user_roles (admin_user_id, role_slug) VALUES (1, 'owner'), (2, 'member') ON CONFLICT DO NOTHING;
   `);
 
   const repo = new SeoRepository(sql);
@@ -138,7 +138,48 @@ test('Phase 2 Action Center, GitHub Issue, Diff & Strict Full-Coverage Verified 
   );
   const h1Fp = String(occRows[0].fingerprint);
 
-  // Create task & open mocked GitHub Issue
+  // Empty-URL url_backed task must be rejected (400); global task is allowed but never auto-verified
+  const emptyTaskRes = createMockRes();
+  await handleSeoApiRequest(
+    {
+      method: 'POST',
+      headers: { host: 'console.yesode.com', origin: 'https://console.yesode.com' },
+      query: { action: 'tasks' },
+      body: {
+        propertyId: siteProp.id,
+        title: 'Invalid empty URL task',
+        fingerprints: [],
+        affectedUrls: [],
+      },
+    } as never,
+    emptyTaskRes.res as never,
+    sql,
+    { id: 1, email: 'owner@yesode.com' },
+  );
+  assert.equal(emptyTaskRes.state.statusCode, 400);
+
+  const globalTaskRes = createMockRes();
+  await handleSeoApiRequest(
+    {
+      method: 'POST',
+      headers: { host: 'console.yesode.com', origin: 'https://console.yesode.com' },
+      query: { action: 'tasks' },
+      body: {
+        propertyId: siteProp.id,
+        title: 'Global config task',
+        taskScope: 'global',
+        fingerprints: [],
+        affectedUrls: [],
+      },
+    } as never,
+    globalTaskRes.res as never,
+    sql,
+    { id: 1, email: 'owner@yesode.com' },
+  );
+  assert.equal(globalTaskRes.state.statusCode, 201);
+  const globalTaskId = Number(globalTaskRes.state.body.id);
+
+  // Create url-backed task & open mocked GitHub Issue
   const createRes = createMockRes();
   await handleSeoApiRequest(
     {
@@ -147,7 +188,7 @@ test('Phase 2 Action Center, GitHub Issue, Diff & Strict Full-Coverage Verified 
       query: { action: 'tasks' },
       body: {
         propertyId: siteProp.id,
-        title: 'MISSING_H1 on /pt',
+        title: 'MISSING_H1 on <script>alert(1)</script> /pt',
         fingerprints: [h1Fp],
         affectedUrls: ['https://yesode.com/pt'],
       },
@@ -159,7 +200,7 @@ test('Phase 2 Action Center, GitHub Issue, Diff & Strict Full-Coverage Verified 
   assert.equal(createRes.state.statusCode, 201);
   const taskId = Number(createRes.state.body.id);
 
-  // Direct manual transition to verified must be rejected
+  // Direct manual transition to verified must be rejected (400)
   const badPatch = createMockRes();
   await handleSeoApiRequest(
     {
@@ -174,7 +215,36 @@ test('Phase 2 Action Center, GitHub Issue, Diff & Strict Full-Coverage Verified 
   );
   assert.equal(badPatch.state.statusCode, 400);
 
-  // Move to fixed
+  // Invalid transition triaged -> fixed directly must return 409
+  const jumpPatch = createMockRes();
+  await handleSeoApiRequest(
+    {
+      method: 'PATCH',
+      headers: { host: 'console.yesode.com', origin: 'https://console.yesode.com' },
+      query: { action: 'tasks' },
+      body: { id: taskId, status: 'fixed' },
+    } as never,
+    jumpPatch.res as never,
+    sql,
+    { id: 1, email: 'owner@yesode.com' },
+  );
+  assert.equal(jumpPatch.state.statusCode, 409);
+
+  // Valid transition: triaged -> in_progress -> fixed
+  const progPatch = createMockRes();
+  await handleSeoApiRequest(
+    {
+      method: 'PATCH',
+      headers: { host: 'console.yesode.com', origin: 'https://console.yesode.com' },
+      query: { action: 'tasks' },
+      body: { id: taskId, status: 'in_progress' },
+    } as never,
+    progPatch.res as never,
+    sql,
+    { id: 1, email: 'owner@yesode.com' },
+  );
+  assert.equal(progPatch.state.statusCode, 200);
+
   const fixPatch = createMockRes();
   await handleSeoApiRequest(
     {
@@ -188,6 +258,29 @@ test('Phase 2 Action Center, GitHub Issue, Diff & Strict Full-Coverage Verified 
     { id: 1, email: 'owner@yesode.com' },
   );
   assert.equal(fixPatch.state.statusCode, 200);
+
+  await handleSeoApiRequest(
+    {
+      method: 'PATCH',
+      headers: { host: 'console.yesode.com', origin: 'https://console.yesode.com' },
+      query: { action: 'tasks' },
+      body: { id: globalTaskId, status: 'in_progress' },
+    } as never,
+    createMockRes().res as never,
+    sql,
+    { id: 1, email: 'owner@yesode.com' },
+  );
+  await handleSeoApiRequest(
+    {
+      method: 'PATCH',
+      headers: { host: 'console.yesode.com', origin: 'https://console.yesode.com' },
+      query: { action: 'tasks' },
+      body: { id: globalTaskId, status: 'fixed' },
+    } as never,
+    createMockRes().res as never,
+    sql,
+    { id: 1, email: 'owner@yesode.com' },
+  );
 
   // Create GitHub Issue via injected port
   const ghRes = createMockRes();
@@ -238,7 +331,29 @@ test('Phase 2 Action Center, GitHub Issue, Diff & Strict Full-Coverage Verified 
   assert.equal(taskAfterRun3[0].status, 'verified');
   assert.equal(Number(taskAfterRun3[0].verified_run_id), run3);
 
-  // Report export (JSON/CSV/HTML)
+  // Global task must remain fixed (never auto-verified)
+  const globalAfterRun3 = await sql.query(`SELECT status FROM seo_intelligence.seo_tasks WHERE id = $1`, [globalTaskId]);
+  assert.equal(globalAfterRun3[0].status, 'fixed');
+
+  // Run 4: MISSING_H1 recurs -> verified task moves to reopened
+  const run4 = await repo.enqueueCrawlRun({ propertyId: siteProp.id, seedUrls: ['https://yesode.com/pt'] });
+  await sql.query(`UPDATE seo_intelligence.seo_crawl_frontier SET status = 'completed' WHERE crawl_run_id = $1`, [run4]);
+  await sql.query(
+    `INSERT INTO seo_intelligence.seo_page_snapshots
+       (crawl_run_id, page_id, http_status, final_url, title, meta_description, canonical_url, h1_list_json, html_word_count, main_content_hash)
+     VALUES ($1, $2, 200, 'https://yesode.com/pt', 'Yesode <img onerror=alert(1)>', 'Desc', 'https://yesode.com/pt', '[]'::jsonb, 350, 'hash1')`,
+    [run4, pageId],
+  );
+  await sql.query(`UPDATE seo_intelligence.seo_crawl_runs SET status = 'completed', finished_at = NOW() WHERE id = $1`, [run4]);
+  await auditService.evaluateAndPersistRun(run4, false);
+  const taskAfterRun4 = await sql.query(`SELECT status FROM seo_intelligence.seo_tasks WHERE id = $1`, [taskId]);
+  assert.equal(taskAfterRun4[0].status, 'reopened');
+
+  // Report export (JSON/CSV/HTML) escapes XSS and isolates recommendations by crawl_run_id
+  await sql.query(
+    `UPDATE seo_intelligence.seo_properties SET name = 'Yesode <script>alert(1)</script>' WHERE id = $1`,
+    [siteProp.id],
+  );
   const repRes = createMockRes();
   await handleSeoApiRequest(
     {
@@ -253,7 +368,25 @@ test('Phase 2 Action Center, GitHub Issue, Diff & Strict Full-Coverage Verified 
   );
   assert.equal(repRes.state.statusCode, 201);
   assert.ok(String(repRes.state.body.csv).includes('issue_code'));
-  assert.ok(String(repRes.state.body.html).includes('Yesode Search Intelligence'));
+  const htmlOut = String(repRes.state.body.html);
+  assert.ok(htmlOut.includes('Yesode Search Intelligence'));
+  assert.equal(htmlOut.includes('<script>alert(1)</script>'), false);
+  assert.ok(htmlOut.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+
+  const auditRun3 = createMockRes();
+  await handleSeoApiRequest(
+    {
+      method: 'GET',
+      headers: { host: 'console.yesode.com', origin: 'https://console.yesode.com' },
+      query: { action: 'audit-summary', runId: String(run3) },
+      body: {},
+    } as never,
+    auditRun3.res as never,
+    sql,
+    { id: 1, email: 'owner@yesode.com' },
+  );
+  const recsRun3 = (auditRun3.state.body.recommendations || []) as Array<{ crawl_run_id: number }>;
+  assert.ok(recsRun3.every((r) => Number(r.crawl_run_id) === run3));
 
   await db.close();
 });
@@ -280,7 +413,7 @@ test('Phase 2 Any Site & Quick Audit (runNow): adds external site, blocks JS wit
     CREATE TABLE IF NOT EXISTS internal_os.roles (slug TEXT PRIMARY KEY, name TEXT, description TEXT);
     CREATE TABLE IF NOT EXISTS internal_os.user_roles (admin_user_id INTEGER PRIMARY KEY, role_slug TEXT, assigned_by INTEGER, assigned_at TIMESTAMPTZ DEFAULT NOW());
     CREATE TABLE IF NOT EXISTS internal_os.audit_logs (id BIGSERIAL PRIMARY KEY, actor_user_id INTEGER, actor_email TEXT, entity_type TEXT, entity_id TEXT, action TEXT, summary JSONB, created_at TIMESTAMPTZ DEFAULT NOW());
-    INSERT INTO internal_os.user_roles (admin_user_id, role_slug) VALUES (1, 'owner') ON CONFLICT DO NOTHING;
+    INSERT INTO internal_os.user_roles (admin_user_id, role_slug) VALUES (1, 'owner'), (2, 'member') ON CONFLICT DO NOTHING;
   `);
 
   const localTestValidate = async (rawUrl: string) => {
@@ -310,11 +443,58 @@ test('Phase 2 Any Site & Quick Audit (runNow): adds external site, blocks JS wit
       { validateTarget: localTestValidate },
     );
     assert.equal(addRes.state.statusCode, 201);
+    assert.equal(addRes.state.body.verificationStatus, 'pending');
     const propId = Number(addRes.state.body.id);
 
-    // Playwright mode on external domain without SEO_EGRESS_PROXY_URL must be blocked
+    // Unverified external property crawl must return 403
+    const unverifiedCrawl = createMockRes();
+    await handleSeoApiRequest(
+      {
+        method: 'POST',
+        headers: { host: 'console.yesode.com', origin: 'https://console.yesode.com' },
+        query: { action: 'crawls' },
+        body: { propertyId: propId, mode: 'http_only' },
+      } as never,
+      unverifiedCrawl.res as never,
+      sql,
+      { id: 1, email: 'owner@yesode.com' },
+    );
+    assert.equal(unverifiedCrawl.state.statusCode, 403);
+
+    // member cannot owner_override verification (403); owner can (200)
+    const memberVerify = createMockRes();
+    await handleSeoApiRequest(
+      {
+        method: 'POST',
+        headers: { host: 'console.yesode.com', origin: 'https://console.yesode.com' },
+        query: { action: 'property-verify' },
+        body: { propertyId: propId, method: 'owner_override' },
+      } as never,
+      memberVerify.res as never,
+      sql,
+      { id: 2, email: 'member@yesode.com' },
+    );
+    assert.equal(memberVerify.state.statusCode, 403);
+
+    const ownerVerify = createMockRes();
+    await handleSeoApiRequest(
+      {
+        method: 'POST',
+        headers: { host: 'console.yesode.com', origin: 'https://console.yesode.com' },
+        query: { action: 'property-verify' },
+        body: { propertyId: propId, method: 'owner_override' },
+      } as never,
+      ownerVerify.res as never,
+      sql,
+      { id: 1, email: 'owner@yesode.com' },
+    );
+    assert.equal(ownerVerify.state.statusCode, 200);
+
+    // Playwright mode without SEO_EGRESS_PROXY_URL must be blocked (400)
     const prevProxy = process.env.SEO_EGRESS_PROXY_URL;
+    const prevGhToken = process.env.SEO_GITHUB_TOKEN;
     delete process.env.SEO_EGRESS_PROXY_URL;
+    delete process.env.SEO_GITHUB_TOKEN;
     try {
       const jsBlocked = createMockRes();
       await handleSeoApiRequest(
@@ -322,50 +502,52 @@ test('Phase 2 Any Site & Quick Audit (runNow): adds external site, blocks JS wit
           method: 'POST',
           headers: { host: 'console.yesode.com', origin: 'https://console.yesode.com' },
           query: { action: 'crawls' },
-          body: { propertyId: propId, mode: 'http_plus_js', runNow: false },
+          body: { propertyId: propId, mode: 'http_plus_js' },
         } as never,
         jsBlocked.res as never,
         sql,
         { id: 1, email: 'owner@yesode.com' },
       );
       assert.equal(jsBlocked.state.statusCode, 400);
+
+      // URL Probe inspects 1 URL without queueing multi-page crawl
+      const probeRes = createMockRes();
+      await handleSeoApiRequest(
+        {
+          method: 'POST',
+          headers: { host: 'console.yesode.com', origin: 'https://console.yesode.com' },
+          query: { action: 'url-probe' },
+          body: { propertyId: propId, url: `http://127.0.0.1:${port}/` },
+        } as never,
+        probeRes.res as never,
+        sql,
+        { id: 1, email: 'owner@yesode.com' },
+        undefined,
+        { validateTarget: localTestValidate },
+      );
+      assert.equal(probeRes.state.statusCode, 200);
+      assert.equal((probeRes.state.body.probe as { httpStatus: number }).httpStatus, 200);
+
+      // Async crawl enqueue returns 202 and records dispatch_status='failed' when token absent
+      const runRes = createMockRes();
+      await handleSeoApiRequest(
+        {
+          method: 'POST',
+          headers: { host: 'console.yesode.com', origin: 'https://console.yesode.com' },
+          query: { action: 'crawls' },
+          body: { propertyId: propId, mode: 'http_only' },
+        } as never,
+        runRes.res as never,
+        sql,
+        { id: 1, email: 'owner@yesode.com' },
+      );
+      assert.equal(runRes.state.statusCode, 202);
+      assert.equal(runRes.state.body.executedNow, false);
+      assert.equal(runRes.state.body.dispatchStatus, 'failed');
     } finally {
       if (prevProxy !== undefined) process.env.SEO_EGRESS_PROXY_URL = prevProxy;
+      if (prevGhToken !== undefined) process.env.SEO_GITHUB_TOKEN = prevGhToken;
     }
-
-    // Quick HTTP audit runs inline and returns report immediately
-    const runRes = createMockRes();
-    await handleSeoApiRequest(
-      {
-        method: 'POST',
-        headers: { host: 'console.yesode.com', origin: 'https://console.yesode.com' },
-        query: { action: 'crawls' },
-        body: { propertyId: propId, mode: 'http_only', runNow: true },
-      } as never,
-      runRes.res as never,
-      sql,
-      { id: 1, email: 'owner@yesode.com' },
-      undefined,
-      { validateTarget: localTestValidate },
-    );
-    assert.equal(runRes.state.statusCode, 201);
-    assert.equal(runRes.state.body.executedNow, true);
-    const runId = Number(runRes.state.body.runId);
-
-    const auditRes = createMockRes();
-    await handleSeoApiRequest(
-      {
-        method: 'GET',
-        headers: { host: 'console.yesode.com', origin: 'https://console.yesode.com' },
-        query: { action: 'audit-summary', runId: String(runId) },
-        body: {},
-      } as never,
-      auditRes.res as never,
-      sql,
-      { id: 1, email: 'owner@yesode.com' },
-    );
-    assert.equal(auditRes.state.statusCode, 200);
-    assert.ok(Array.isArray(auditRes.state.body.occurrences));
 
     const delRes = createMockRes();
     await handleSeoApiRequest(

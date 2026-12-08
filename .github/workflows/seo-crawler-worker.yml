@@ -10,6 +10,9 @@ on:
         required: false
         type: string
 
+permissions:
+  contents: read
+
 jobs:
   crawl:
     runs-on: ubuntu-latest
@@ -24,14 +27,21 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Run Yesode Search Intelligence Worker
         env:
+          NODE_ENV: production
+          RUN_ID: ${{ github.event.inputs.run_id }}
           DATABASE_URL: ${{ secrets.SEO_WORKER_DATABASE_URL }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_SEO_BUCKET: ${{ secrets.R2_SEO_BUCKET }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          SEO_EGRESS_PROXY_URL: ${{ secrets.SEO_EGRESS_PROXY_URL }}
         run: |
-          if [ -n "${{ github.event.inputs.run_id }}" ]; then
-            pnpm run seo:worker -- --run-id=${{ github.event.inputs.run_id }}
+          if [ -n "$RUN_ID" ]; then
+            if [[ ! "$RUN_ID" =~ ^[0-9]+$ ]]; then
+              echo "Invalid run_id input: must be numeric."
+              exit 1
+            fi
+            pnpm --filter @yesode/console exec tsx worker/seo/cli.ts --run-id="$RUN_ID"
           else
-            pnpm run seo:worker
+            pnpm --filter @yesode/console exec tsx worker/seo/cli.ts
           fi

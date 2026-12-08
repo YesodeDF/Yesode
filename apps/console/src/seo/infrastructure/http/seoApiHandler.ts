@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+import dns from 'node:dns/promises';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { SEO_DIMENSIONS, assertStaticUrlSafe } from '@yesode/seo-core';
 import { getObservatoryRuntime } from '../../../observatory/application/ObservatoryContainer.ts';
@@ -9,16 +11,25 @@ import { AuditLogService } from '../../../audit/AuditLogService.ts';
 import { createNeonSqlRunner, type InternalSqlRunner } from '../../../internal-os/InternalOsDb.ts';
 import { ensureSeoSchema } from '../db/SeoSchemaBootstrap.ts';
 import { SeoRepository } from '../db/SeoPropertyRepository.ts';
-import { SeoAuditService, type SeoTaskStatus } from '../../audit/SeoAuditService.ts';
-import { resolveSnapshotStorageFromEnv } from '../storage/SnapshotStorageAdapters.ts';
+import {
+  SeoAuditService,
+  isManualTaskTransitionAllowed,
+  type SeoTaskStatus,
+} from '../../audit/SeoAuditService.ts';
+import {
+  purgeExpiredSnapshots,
+  resolveSnapshotStorageFromEnv,
+} from '../storage/SnapshotStorageAdapters.ts';
 import { IntegrationSecretCipher } from '../crypto/IntegrationSecretCipher.ts';
 import {
   GithubIssueRestAdapter,
   formatSeoTaskIssueBody,
   type GithubIssuePort,
 } from '../github/GithubIssueAdapter.ts';
-import { CrawlWorker } from '../../../../worker/seo/CrawlWorker.ts';
-import type { HttpFetcherOptions } from '../../../../worker/seo/HttpFetcher.ts';
+import {
+  fetchWithSsrfAndRedirects,
+  type HttpFetcherOptions,
+} from '../../../../worker/seo/HttpFetcher.ts';
 
 function isOwnYesodeDomain(rawUrl: string): boolean {
   try {
@@ -29,30 +40,54 @@ function isOwnYesodeDomain(rawUrl: string): boolean {
   }
 }
 
-async function dispatchGithubWorkerWorkflow(runId: number): Promise<boolean> {
+async function dispatchGithubWorkerWorkflow(
+  runId: number,
+): Promise<{ dispatched: boolean; error: string | null }> {
   const token = process.env.SEO_GITHUB_TOKEN?.trim();
   const ownerRepo = process.env.SEO_WORKER_REPO?.trim() || 'YesodeDF/Yesode';
-  if (!token || !ownerRepo.includes('/')) return false;
+  if (!token || !ownerRepo.includes('/')) {
+    return { dispatched: false, error: 'SEO_GITHUB_TOKEN or SEO_WORKER_REPO is not configured.' };
+  }
 
-  const [owner, repo] = ownerRepo.split('/');
-  const res = await fetch(
-    `https://api.github.com/repos/${owner}/${repo}/actions/workflows/seo-crawler-worker.yml/dispatches`,
-    {
-      method: 'POST',
-      headers: {
-        Accept: 'application/vnd.github+json',
-        Authorization: `Bearer ${token}`,
-        'User-Agent': 'Yesode-Search-Intelligence',
-        'X-GitHub-Api-Version': '2022-11-28',
-        'Content-Type': 'application/json',
+  try {
+    const [owner, repo] = ownerRepo.split('/');
+    const res = await fetch(
+      `https://api.github.com/repos/${owner}/${repo}/actions/workflows/seo-crawler-worker.yml/dispatches`,
+      {
+        method: 'POST',
+        headers: {
+          Accept: 'application/vnd.github+json',
+          Authorization: `Bearer ${token}`,
+          'User-Agent': 'Yesode-Search-Intelligence',
+          'X-GitHub-Api-Version': '2022-11-28',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          ref: process.env.SEO_WORKER_REF?.trim() || 'main',
+          inputs: { run_id: String(runId) },
+        }),
       },
-      body: JSON.stringify({
-        ref: process.env.SEO_WORKER_REF?.trim() || 'main',
-        inputs: { run_id: String(runId) },
-      }),
-    },
+    );
+    if (!res.ok) {
+      return { dispatched: false, error: `GitHub dispatch HTTP ${res.status}` };
+    }
+    return { dispatched: true, error: null };
+  } catch (err) {
+    return { dispatched: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+function hasVerificationMetaTag(html: string, token: string): boolean {
+  const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const p1 = new RegExp(
+    `<meta[^>]*name=["']yesode-site-verification["'][^>]*content=["']${escaped}["'][^>]*>`,
+    'i',
   );
-  return res.ok;
+  const p2 = new RegExp(
+    `<meta[^>]*content=["']${escaped}["'][^>]*name=["']yesode-site-verification["'][^>]*>`,
+    'i',
+  );
+  return p1.test(html) || p2.test(html);
 }
 
 export async function handleSeoApiRequest(
@@ -111,12 +146,15 @@ export async function handleSeoApiRequest(
         properties = await repo.listProperties();
       }
       const runs = await sql.query(
-        `SELECT id, property_id, mode, status, pages_discovered, pages_crawled, pages_failed, created_at, finished_at
+        `SELECT id, property_id, mode, status, pages_discovered, pages_crawled, pages_failed,
+                dispatch_status, dispatch_error, worker_heartbeat_at, created_at, finished_at
          FROM seo_intelligence.seo_crawl_runs
          ORDER BY id DESC
          LIMIT 50`,
       );
-      const latestCompleted = runs.find((r) => String(r.status) === 'completed');
+      const latestCompleted = runs.find(
+        (r) => String(r.status) === 'completed' || String(r.status) === 'completed_with_errors',
+      );
       let openCounts = { error: 0, warning: 0, opportunity: 0 };
       if (latestCompleted) {
         const countsRows = await sql.query(
@@ -165,10 +203,15 @@ export async function handleSeoApiRequest(
         body.crawlConfigJson && typeof body.crawlConfigJson === 'object'
           ? body.crawlConfigJson
           : {};
+      const ownDomain = isOwnYesodeDomain(safeUrl.origin);
+      const verificationStatus = ownDomain ? 'verified_owner' : 'pending';
+      const verificationToken = ownDomain
+        ? null
+        : `yesode-verify-${crypto.randomBytes(12).toString('hex')}`;
       const rows = await sql.query(
         `INSERT INTO seo_intelligence.seo_properties
-           (group_key, name, base_url, default_access_policy, default_expected_indexation, verification_status, crawl_config_json)
-         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)
+           (group_key, name, base_url, default_access_policy, default_expected_indexation, verification_status, verification_token, crawl_config_json)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)
          RETURNING id`,
         [
           String(body.groupKey || 'external'),
@@ -176,7 +219,8 @@ export async function handleSeoApiRequest(
           safeUrl.origin,
           String(body.defaultAccessPolicy || 'public'),
           String(body.defaultExpectedIndexation || 'indexable'),
-          isOwnYesodeDomain(safeUrl.origin) ? 'verified_owner' : 'pending',
+          verificationStatus,
+          verificationToken,
           JSON.stringify(crawlConfigJson),
         ],
       );
@@ -187,9 +231,82 @@ export async function handleSeoApiRequest(
         entityType: 'seo_property',
         entityId: String(propertyId),
         action: 'create',
-        summary: { name, baseUrl: safeUrl.origin },
+        summary: { name, baseUrl: safeUrl.origin, verificationStatus },
       });
-      return res.status(201).json({ ok: true, id: propertyId, baseUrl: safeUrl.origin });
+      return res.status(201).json({
+        ok: true,
+        id: propertyId,
+        baseUrl: safeUrl.origin,
+        verificationStatus,
+        verificationToken,
+      });
+    }
+
+    if (action === 'property-verify' && req.method === 'POST') {
+      const propertyId = Number(body.propertyId);
+      const method = String(body.method || 'owner_override');
+      if (!Number.isInteger(propertyId) || propertyId <= 0) {
+        return res.status(400).json({ error: 'Valid propertyId is required.' });
+      }
+      const propRows = await sql.query(
+        `SELECT id, base_url, verification_status, verification_token
+         FROM seo_intelligence.seo_properties WHERE id = $1 LIMIT 1`,
+        [propertyId],
+      );
+      if (!propRows[0]) {
+        return res.status(404).json({ error: 'Property not found.' });
+      }
+      const baseUrl = String(propRows[0].base_url);
+      const token = String(propRows[0].verification_token || '');
+
+      let nextStatus = '';
+      if (method === 'owner_override') {
+        await AuthorizationGuard.requireRole(sql, actor.id, 'owner');
+        nextStatus = 'verified_owner';
+      } else if (method === 'meta_tag') {
+        await AuthorizationGuard.requireRole(sql, actor.id, 'admin');
+        if (!token) return res.status(400).json({ error: 'Verification token not present.' });
+        const fetched = await fetchWithSsrfAndRedirects(baseUrl, {
+          ...injectedFetcherOptions,
+          maxRedirects: 5,
+        });
+        if (!hasVerificationMetaTag(fetched.body, token)) {
+          return res.status(422).json({
+            error: `Meta tag yesode-site-verification with token "${token}" not found on ${baseUrl}.`,
+          });
+        }
+        nextStatus = 'verified_meta';
+      } else if (method === 'dns_txt') {
+        await AuthorizationGuard.requireRole(sql, actor.id, 'admin');
+        if (!token) return res.status(400).json({ error: 'Verification token not present.' });
+        const hostname = new URL(baseUrl).hostname;
+        const records = await dns.resolveTxt(hostname).catch(() => [] as string[][]);
+        const found = records.some((chunks) => chunks.join('').includes(token));
+        if (!found) {
+          return res.status(422).json({
+            error: `TXT record containing "${token}" not found for ${hostname}.`,
+          });
+        }
+        nextStatus = 'verified_dns';
+      } else {
+        return res.status(400).json({ error: 'Unsupported verification method.' });
+      }
+
+      await sql.query(
+        `UPDATE seo_intelligence.seo_properties
+         SET verification_status = $2, updated_at = NOW()
+         WHERE id = $1`,
+        [propertyId, nextStatus],
+      );
+      await AuditLogService.record(sql, {
+        actorUserId: actor.id,
+        actorEmail: actor.email,
+        entityType: 'seo_property',
+        entityId: String(propertyId),
+        action: 'verify_domain',
+        summary: { method, verificationStatus: nextStatus },
+      });
+      return res.status(200).json({ ok: true, verificationStatus: nextStatus });
     }
 
     if (action === 'properties' && req.method === 'PATCH') {
@@ -252,56 +369,158 @@ export async function handleSeoApiRequest(
         return res.status(400).json({ error: 'Valid propertyId is required.' });
       }
       const propRows = await sql.query(
-        `SELECT id, base_url FROM seo_intelligence.seo_properties WHERE id = $1 LIMIT 1`,
+        `SELECT id, base_url, verification_status FROM seo_intelligence.seo_properties WHERE id = $1 LIMIT 1`,
         [propertyId],
       );
       if (!propRows[0]) {
         return res.status(404).json({ error: 'Property not found.' });
       }
+      if (String(propRows[0].verification_status) === 'pending') {
+        return res.status(403).json({
+          error: 'Domain verification required before crawling external property.',
+        });
+      }
       const baseUrl = String(propRows[0].base_url);
       const mode: 'http_only' | 'http_plus_js' =
         body.mode === 'http_plus_js' ? 'http_plus_js' : 'http_only';
-      const runNow = Boolean(body.runNow);
 
-      if (mode === 'http_plus_js' && !isOwnYesodeDomain(baseUrl) && !process.env.SEO_EGRESS_PROXY_URL?.trim()) {
+      if (mode === 'http_plus_js' && !process.env.SEO_EGRESS_PROXY_URL?.trim()) {
         return res.status(400).json({
           error:
-            'Playwright (http_plus_js) on external domains requires SEO_EGRESS_PROXY_URL configured for SSRF isolation. Use http_only mode.',
+            'Playwright rendering requires SEO_EGRESS_PROXY_URL configured (fail-closed SSRF policy).',
         });
       }
 
-      const maxPages = runNow
-        ? Math.min(30, Math.max(1, Number(body.maxPages) || 25))
-        : Math.min(1000, Math.max(1, Number(body.maxPages) || 250));
+      const maxPages = Math.min(1000, Math.max(1, Number(body.maxPages) || 250));
 
       const runId = await repo.enqueueCrawlRun({
         propertyId,
-        mode: runNow ? 'http_only' : mode,
+        mode,
         maxPages,
         seedUrls: [baseUrl],
       });
+
+      const dispatchResult = await dispatchGithubWorkerWorkflow(runId);
+      const dispatchStatus = dispatchResult.dispatched ? 'dispatched' : 'failed';
+      await sql.query(
+        `UPDATE seo_intelligence.seo_crawl_runs
+         SET dispatch_status = $2, dispatch_error = $3
+         WHERE id = $1`,
+        [runId, dispatchStatus, dispatchResult.error],
+      );
 
       await AuditLogService.record(sql, {
         actorUserId: actor.id,
         actorEmail: actor.email,
         entityType: 'seo_crawl_run',
         entityId: String(runId),
-        action: runNow ? 'run_now' : 'enqueue',
-        summary: { propertyId, maxPages, mode: runNow ? 'http_only' : mode },
+        action: 'enqueue',
+        summary: { propertyId, maxPages, mode, dispatchStatus },
       });
 
-      if (runNow) {
-        const worker = new CrawlWorker(sql, resolveSnapshotStorageFromEnv(), {
-          requestDelayMs: 100,
-          batchSize: 5,
-          fetcherOptions: injectedFetcherOptions,
-        });
-        const report = await worker.executeRun(runId);
-        return res.status(201).json({ ok: true, runId, executedNow: true, report });
-      }
+      return res.status(202).json({
+        ok: true,
+        runId,
+        executedNow: false,
+        workerDispatched: dispatchResult.dispatched,
+        dispatchStatus,
+        dispatchError: dispatchResult.error,
+      });
+    }
 
-      const dispatched = await dispatchGithubWorkerWorkflow(runId).catch(() => false);
-      return res.status(201).json({ ok: true, runId, executedNow: false, workerDispatched: dispatched });
+    if (action === 'crawl-dispatch' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      const runId = Number(body.runId);
+      if (!Number.isInteger(runId) || runId <= 0) {
+        return res.status(400).json({ error: 'Valid runId is required.' });
+      }
+      const runRows = await sql.query(
+        `SELECT id, status FROM seo_intelligence.seo_crawl_runs WHERE id = $1 LIMIT 1`,
+        [runId],
+      );
+      if (!runRows[0]) return res.status(404).json({ error: 'Crawl run not found.' });
+      if (!['queued', 'paused'].includes(String(runRows[0].status))) {
+        return res.status(409).json({ error: 'Only queued or paused runs can be dispatched.' });
+      }
+      const dispatchResult = await dispatchGithubWorkerWorkflow(runId);
+      const dispatchStatus = dispatchResult.dispatched ? 'dispatched' : 'failed';
+      await sql.query(
+        `UPDATE seo_intelligence.seo_crawl_runs
+         SET dispatch_status = $2, dispatch_error = $3
+         WHERE id = $1`,
+        [runId, dispatchStatus, dispatchResult.error],
+      );
+      return res.status(202).json({
+        ok: true,
+        runId,
+        workerDispatched: dispatchResult.dispatched,
+        dispatchStatus,
+        dispatchError: dispatchResult.error,
+      });
+    }
+
+    if (action === 'url-probe' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      const propertyId = Number(body.propertyId);
+      const targetUrl = String(body.url || '').trim();
+      if (!Number.isInteger(propertyId) || !targetUrl) {
+        return res.status(400).json({ error: 'propertyId and url are required.' });
+      }
+      const propRows = await sql.query(
+        `SELECT id, base_url, verification_status FROM seo_intelligence.seo_properties WHERE id = $1 LIMIT 1`,
+        [propertyId],
+      );
+      if (!propRows[0]) return res.status(404).json({ error: 'Property not found.' });
+      if (String(propRows[0].verification_status) === 'pending') {
+        return res.status(403).json({
+          error: 'Domain verification required before probing external property.',
+        });
+      }
+      const parsedTarget = injectedFetcherOptions?.validateTarget
+        ? (await injectedFetcherOptions.validateTarget(targetUrl)).url
+        : assertStaticUrlSafe(targetUrl);
+      if (parsedTarget.origin !== new URL(String(propRows[0].base_url)).origin) {
+        return res.status(400).json({ error: 'Probe URL must belong to the property origin.' });
+      }
+      const fetched = await fetchWithSsrfAndRedirects(parsedTarget.toString(), {
+        ...injectedFetcherOptions,
+        maxRedirects: 5,
+      });
+      return res.status(200).json({
+        ok: true,
+        probe: {
+          requestedUrl: parsedTarget.toString(),
+          finalUrl: fetched.finalUrl,
+          httpStatus: fetched.status,
+          redirectChain: fetched.redirectChain,
+          contentType: fetched.headers['content-type'] || null,
+          xRobotsTag: fetched.headers['x-robots-tag'] || null,
+        },
+      });
+    }
+
+    if (action === 'snapshots-purge' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'admin');
+      const propertyId = Number(body.propertyId);
+      const retentionDays = Math.min(3650, Math.max(1, Number(body.retentionDays) || 90));
+      if (!Number.isInteger(propertyId) || propertyId <= 0) {
+        return res.status(400).json({ error: 'Valid propertyId is required.' });
+      }
+      const purgedCount = await purgeExpiredSnapshots(
+        sql,
+        resolveSnapshotStorageFromEnv(),
+        propertyId,
+        retentionDays,
+      );
+      await AuditLogService.record(sql, {
+        actorUserId: actor.id,
+        actorEmail: actor.email,
+        entityType: 'seo_property',
+        entityId: String(propertyId),
+        action: 'purge_snapshots',
+        summary: { retentionDays, purgedCount },
+      });
+      return res.status(200).json({ ok: true, purgedCount });
     }
 
     if (action === 'crawl-cancel' && req.method === 'POST') {
@@ -313,7 +532,7 @@ export async function handleSeoApiRequest(
       await sql.query(
         `UPDATE seo_intelligence.seo_crawl_runs
          SET status = 'cancelled', finished_at = NOW()
-         WHERE id = $1 AND status IN ('queued', 'running')`,
+         WHERE id = $1 AND status IN ('queued', 'running', 'paused')`,
         [runId],
       );
       return res.status(200).json({ ok: true });
@@ -339,8 +558,7 @@ export async function handleSeoApiRequest(
       const diff = await auditService.computeRunDiff(runId);
       const recommendations = await sql.query(
         `SELECT r.* FROM seo_intelligence.seo_recommendations r
-         JOIN seo_intelligence.seo_crawl_runs cr ON cr.property_id = r.property_id
-         WHERE cr.id = $1
+         WHERE r.crawl_run_id = $1
          ORDER BY r.priority_score DESC, r.id DESC
          LIMIT 50`,
         [runId],
@@ -440,17 +658,28 @@ export async function handleSeoApiRequest(
       if (!Number.isInteger(propertyId) || !title) {
         return res.status(400).json({ error: 'propertyId and title are required.' });
       }
-      const fingerprints = Array.isArray(body.fingerprints) ? body.fingerprints : [];
-      const affectedUrls = Array.isArray(body.affectedUrls) ? body.affectedUrls : [];
+      const taskScope = body.taskScope === 'global' ? 'global' : 'url_backed';
+      const fingerprints = Array.isArray(body.fingerprints)
+        ? body.fingerprints.map(String).filter(Boolean)
+        : [];
+      const affectedUrls = Array.isArray(body.affectedUrls)
+        ? body.affectedUrls.map(String).filter(Boolean)
+        : [];
+      if (taskScope !== 'global' && (affectedUrls.length === 0 || fingerprints.length === 0)) {
+        return res.status(400).json({
+          error: 'Url-backed tasks require at least one affectedUrl and one fingerprint (or set taskScope="global").',
+        });
+      }
       const rows = await sql.query(
         `INSERT INTO seo_intelligence.seo_tasks
-           (property_id, recommendation_id, title, status, affected_fingerprints_json, affected_urls_json, assignee_user_id)
-         VALUES ($1, $2, $3, 'triaged', $4::jsonb, $5::jsonb, $6)
+           (property_id, recommendation_id, title, status, task_scope, affected_fingerprints_json, affected_urls_json, assignee_user_id)
+         VALUES ($1, $2, $3, 'triaged', $4, $5::jsonb, $6::jsonb, $7)
          RETURNING id`,
         [
           propertyId,
           body.recommendationId ? Number(body.recommendationId) : null,
           title,
+          taskScope,
           JSON.stringify(fingerprints),
           JSON.stringify(affectedUrls),
           body.assigneeUserId ? Number(body.assigneeUserId) : actor.id,
@@ -463,7 +692,7 @@ export async function handleSeoApiRequest(
         entityType: 'seo_task',
         entityId: String(taskId),
         action: 'create',
-        summary: { propertyId, title, urlsCount: affectedUrls.length },
+        summary: { propertyId, title, taskScope, urlsCount: affectedUrls.length },
       });
       return res.status(201).json({ ok: true, id: taskId });
     }
@@ -479,6 +708,7 @@ export async function handleSeoApiRequest(
         'in_progress',
         'fixed',
         'verified',
+        'reopened',
       ];
       if (!Number.isInteger(taskId) || !allowedStatuses.includes(nextStatus)) {
         return res.status(400).json({ error: 'Valid task id and status are required.' });
@@ -486,6 +716,19 @@ export async function handleSeoApiRequest(
       if (nextStatus === 'verified') {
         return res.status(400).json({
           error: 'Status "verified" can only be set automatically by a full-coverage verification crawl.',
+        });
+      }
+      const taskRows = await sql.query(
+        `SELECT id, status FROM seo_intelligence.seo_tasks WHERE id = $1 LIMIT 1`,
+        [taskId],
+      );
+      if (!taskRows[0]) {
+        return res.status(404).json({ error: 'Task not found.' });
+      }
+      const currentStatus = String(taskRows[0].status) as SeoTaskStatus;
+      if (!isManualTaskTransitionAllowed(currentStatus, nextStatus)) {
+        return res.status(409).json({
+          error: `Invalid task transition from "${currentStatus}" to "${nextStatus}".`,
         });
       }
       await sql.query(
@@ -500,7 +743,7 @@ export async function handleSeoApiRequest(
         entityType: 'seo_task',
         entityId: String(taskId),
         action: 'status_change',
-        summary: { status: nextStatus },
+        summary: { from: currentStatus, status: nextStatus },
       });
       return res.status(200).json({ ok: true });
     }

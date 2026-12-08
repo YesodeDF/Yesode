@@ -3,7 +3,11 @@ import {
   groupOccurrencesIntoRecommendations,
   type AccessPolicy,
   type ExpectedIndexation,
+  type ParsedRobotsTxt,
   type RuleInputSnapshot,
+  type RulePageLinkInput,
+  type RuleRobotsSnapshotInput,
+  type RuleSitemapEntryInput,
 } from '@yesode/seo-core';
 import type { InternalSqlRunner } from '../../internal-os/InternalOsDb.ts';
 
@@ -13,7 +17,35 @@ export type SeoTaskStatus =
   | 'planned'
   | 'in_progress'
   | 'fixed'
-  | 'verified';
+  | 'verified'
+  | 'reopened';
+
+const ALLOWED_MANUAL_TRANSITIONS: Record<SeoTaskStatus, ReadonlyArray<SeoTaskStatus>> = {
+  detected: ['triaged', 'planned'],
+  triaged: ['planned', 'in_progress'],
+  planned: ['in_progress', 'triaged'],
+  in_progress: ['fixed', 'planned'],
+  fixed: ['in_progress'],
+  verified: ['reopened'],
+  reopened: ['in_progress', 'planned'],
+};
+
+export function isManualTaskTransitionAllowed(from: SeoTaskStatus, to: SeoTaskStatus): boolean {
+  if (from === to) return true;
+  if (to === 'verified') return false; // verified is strictly machine-set after full-coverage crawl
+  return (ALLOWED_MANUAL_TRANSITIONS[from] || []).includes(to);
+}
+
+export function escapeHtml(input: unknown): string {
+  const cleaned = String(input ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
+  return cleaned
+    .slice(0, 2000)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 export interface AuditDiffSummary {
   currentRunId: number;
@@ -42,7 +74,7 @@ export class SeoAuditService {
     recurrenceCount: number;
   }> {
     const runRows = await this.sql.query(
-      `SELECT r.id, r.property_id, r.diff_base_run_id,
+      `SELECT r.id, r.property_id, r.status, r.diff_base_run_id,
               p.base_url, p.default_access_policy, p.default_expected_indexation
        FROM seo_intelligence.seo_crawl_runs r
        JOIN seo_intelligence.seo_properties p ON p.id = r.property_id
@@ -53,6 +85,7 @@ export class SeoAuditService {
 
     const run = runRows[0];
     const propertyId = Number(run.property_id);
+    const runStatus = String(run.status);
     const baseRunId = run.diff_base_run_id ? Number(run.diff_base_run_id) : null;
 
     const policyRows = await this.sql.query(
@@ -101,6 +134,50 @@ export class SeoAuditService {
       isOrphan: Boolean(s.is_orphan),
     }));
 
+    const linkRows = await this.sql.query(
+      `SELECT p.normalized_url AS source_url, l.target_url, l.link_type, l.target_http_status
+       FROM seo_intelligence.seo_page_links l
+       JOIN seo_intelligence.seo_pages p ON p.id = l.source_page_id
+       WHERE l.crawl_run_id = $1`,
+      [runId],
+    );
+    const pageLinks: RulePageLinkInput[] = linkRows.map((r) => ({
+      sourceUrl: String(r.source_url),
+      targetUrl: String(r.target_url),
+      linkType: String(r.link_type) as 'internal' | 'external',
+      targetHttpStatus: r.target_http_status === null ? null : Number(r.target_http_status),
+    }));
+
+    const sitemapRows = await this.sql.query(
+      `SELECT sitemap_url, loc_url, http_status FROM seo_intelligence.seo_sitemap_entries WHERE crawl_run_id = $1`,
+      [runId],
+    );
+    const sitemapEntries: RuleSitemapEntryInput[] = sitemapRows.map((r) => ({
+      sitemapUrl: String(r.sitemap_url),
+      locUrl: String(r.loc_url),
+      httpStatus: r.http_status === null ? null : Number(r.http_status),
+    }));
+
+    const robotsRows = await this.sql.query(
+      `SELECT robots_url, http_status, parsed_rules_json FROM seo_intelligence.seo_robots_snapshots WHERE crawl_run_id = $1 LIMIT 1`,
+      [runId],
+    );
+    const robotsSnapshot: RuleRobotsSnapshotInput | null = robotsRows[0]
+      ? {
+          robotsUrl: String(robotsRows[0].robots_url),
+          httpStatus: Number(robotsRows[0].http_status),
+          parsedRules: (robotsRows[0].parsed_rules_json as ParsedRobotsTxt) || { groups: [], sitemaps: [] },
+        }
+      : null;
+
+    const frontierCounts = await this.sql.query(
+      `SELECT COUNT(*) FILTER (WHERE status IN ('pending', 'processing', 'failed'))::int AS incomplete
+       FROM seo_intelligence.seo_crawl_frontier WHERE crawl_run_id = $1`,
+      [runId],
+    );
+    const fullCoverage =
+      runStatus === 'completed' && Number(frontierCounts[0]?.incomplete || 0) === 0;
+
     const occurrences = evaluateSeoAuditRules({
       propertyId,
       baseUrl: String(run.base_url),
@@ -108,12 +185,19 @@ export class SeoAuditService {
       defaultExpectedIndexation: String(run.default_expected_indexation) as ExpectedIndexation,
       routePolicies,
       snapshots,
+      pageLinks,
+      sitemapEntries,
+      robotsSnapshot,
+      fullCoverage,
       soft404Detected,
     });
 
-    // Clear previous occurrences for idempotent re-evaluation of the same runId
     await this.sql.query(
       `DELETE FROM seo_intelligence.seo_issue_occurrences WHERE crawl_run_id = $1`,
+      [runId],
+    );
+    await this.sql.query(
+      `DELETE FROM seo_intelligence.seo_recommendations WHERE crawl_run_id = $1`,
       [runId],
     );
 
@@ -157,11 +241,12 @@ export class SeoAuditService {
     for (const rec of recommendations) {
       await this.sql.query(
         `INSERT INTO seo_intelligence.seo_recommendations
-           (property_id, issue_code, title, architectural_root_cause, proposed_fix,
+           (property_id, crawl_run_id, issue_code, title, architectural_root_cause, proposed_fix,
             priority_score, impact, effort, affected_urls_count, source)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'yesode_rule_engine')`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'yesode_rule_engine')`,
         [
           propertyId,
+          runId,
           rec.issueCode,
           rec.title,
           rec.architecturalRootCause,
@@ -174,11 +259,18 @@ export class SeoAuditService {
       );
     }
 
-    const { verifiedTasksCount, recurrenceCount } = await this.verifyFixedTasksWithFullCoverage(
-      propertyId,
-      runId,
-      new Set(occurrences.map((o) => o.fingerprint)),
-    );
+    // Never run Verified promotion on paused or failed runs
+    let verifiedTasksCount = 0;
+    let recurrenceCount = 0;
+    if (runStatus === 'completed' || runStatus === 'completed_with_errors') {
+      const res = await this.verifyFixedTasksWithFullCoverage(
+        propertyId,
+        runId,
+        new Set(occurrences.map((o) => o.fingerprint)),
+      );
+      verifiedTasksCount = res.verifiedTasksCount;
+      recurrenceCount = res.recurrenceCount;
+    }
 
     return {
       occurrencesCount: occurrences.length,
@@ -188,11 +280,6 @@ export class SeoAuditService {
     };
   }
 
-  /**
-   * Strict Fixed -> Verified gate:
-   * 100% of frozen affected_urls must have status = 'completed' in seo_crawl_frontier for runId,
-   * AND zero frozen affected_fingerprints may appear in the new run.
-   */
   private async verifyFixedTasksWithFullCoverage(
     propertyId: number,
     runId: number,
@@ -209,7 +296,7 @@ export class SeoAuditService {
     );
 
     const fixedTasks = await this.sql.query(
-      `SELECT id, affected_urls_json, affected_fingerprints_json
+      `SELECT id, task_scope, affected_urls_json, affected_fingerprints_json
        FROM seo_intelligence.seo_tasks
        WHERE property_id = $1 AND status = 'fixed'`,
       [propertyId],
@@ -218,8 +305,26 @@ export class SeoAuditService {
     let verifiedTasksCount = 0;
     for (const task of fixedTasks) {
       const taskId = Number(task.id);
+      const taskScope = String(task.task_scope || 'url_backed');
       const affectedUrls = (task.affected_urls_json as string[]) || [];
       const affectedFps = (task.affected_fingerprints_json as string[]) || [];
+
+      // Global tasks or tasks without concrete URLs/fingerprints can never auto-verify
+      if (taskScope === 'global' || affectedUrls.length === 0 || affectedFps.length === 0) {
+        await this.sql.query(
+          `UPDATE seo_intelligence.seo_tasks
+           SET verification_evidence_json = $2::jsonb, updated_at = NOW()
+           WHERE id = $1`,
+          [
+            taskId,
+            JSON.stringify({
+              verificationIncomplete: true,
+              reason: 'Task has no URL-backed fingerprints for automatic verification.',
+            }),
+          ],
+        );
+        continue;
+      }
 
       const missingUrls = affectedUrls.filter((u) => !completedUrls.has(u));
       if (missingUrls.length > 0) {
@@ -290,13 +395,14 @@ export class SeoAuditService {
         recurrenceCount++;
         await this.sql.query(
           `UPDATE seo_intelligence.seo_tasks
-           SET verification_evidence_json = jsonb_set(
-             COALESCE(verification_evidence_json, '{}'::jsonb),
-             '{reopenedRecurrence}',
-             $2::jsonb,
-             true
-           ),
-           updated_at = NOW()
+           SET status = 'reopened',
+               verification_evidence_json = jsonb_set(
+                 COALESCE(verification_evidence_json, '{}'::jsonb),
+                 '{reopenedRecurrence}',
+                 $2::jsonb,
+                 true
+               ),
+               updated_at = NOW()
            WHERE id = $1`,
           [
             Number(task.id),
@@ -334,7 +440,6 @@ export class SeoAuditService {
       };
     }
 
-    // Only compare URLs completed in currentRunId so failed/timed-out URLs are not marked resolved
     const completedUrlsRows = await this.sql.query(
       `SELECT normalized_url FROM seo_intelligence.seo_crawl_frontier
        WHERE crawl_run_id = $1 AND status = 'completed'`,
@@ -440,11 +545,11 @@ export class SeoAuditService {
     const htmlRows = occRows
       .map(
         (r) =>
-          `<tr><td>${String(r.issue_code)}</td><td>${String(r.classification)}</td><td>${String(r.severity)}</td><td>${String(r.normalized_url || baseUrl)}</td><td>${String(r.found_value || '')}</td><td>${String(r.expected_value || '')}</td></tr>`,
+          `<tr><td>${escapeHtml(r.issue_code)}</td><td>${escapeHtml(r.classification)}</td><td>${escapeHtml(r.severity)}</td><td>${escapeHtml(r.normalized_url || baseUrl)}</td><td>${escapeHtml(r.found_value || '')}</td><td>${escapeHtml(r.expected_value || '')}</td></tr>`,
       )
       .join('');
 
-    const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Yesode SEO Report — ${propName}</title><style>body{font-family:'Times New Roman',Times,serif;padding:24px;color:#0f172a}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;font-size:13px}th{background:#f1f5f9}</style></head><body><h1>Yesode Search Intelligence — ${propName}</h1><p>Run #${crawlRunId} · Base: ${baseUrl} · Gerado em ${summary.generatedAt}</p><p>Erros: ${summary.totals.error} | Avisos: ${summary.totals.warning} | Oportunidades: ${summary.totals.opportunity} | Novos: ${diff.newCount} | Resolvidos: ${diff.resolvedCount}</p><table><thead><tr><th>Código</th><th>Classificação</th><th>Severidade</th><th>URL</th><th>Encontrado</th><th>Esperado</th></tr></thead><tbody>${htmlRows}</tbody></table></body></html>`;
+    const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Yesode SEO Report — ${escapeHtml(propName)}</title><style>body{font-family:'Times New Roman',Times,serif;padding:24px;color:#0f172a}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;font-size:13px;word-break:break-word}th{background:#f1f5f9}</style></head><body><h1>Yesode Search Intelligence — ${escapeHtml(propName)}</h1><p>Run #${escapeHtml(crawlRunId)} · Base: ${escapeHtml(baseUrl)} · Gerado em ${escapeHtml(summary.generatedAt)}</p><p>Erros: ${escapeHtml(summary.totals.error)} | Avisos: ${escapeHtml(summary.totals.warning)} | Oportunidades: ${escapeHtml(summary.totals.opportunity)} | Novos: ${escapeHtml(diff.newCount)} | Resolvidos: ${escapeHtml(diff.resolvedCount)}</p><table><thead><tr><th>Código</th><th>Classificação</th><th>Severidade</th><th>URL</th><th>Encontrado</th><th>Esperado</th></tr></thead><tbody>${htmlRows}</tbody></table></body></html>`;
 
     return { reportId, json: summary, csv: csvLines.join('\n'), html };
   }

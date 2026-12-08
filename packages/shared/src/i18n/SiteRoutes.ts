@@ -1,6 +1,6 @@
 export type SupportedLang = 'pt' | 'en' | 'es';
 export type ToolTab = 'qr' | 'media' | 'sticker';
-export type StrategicPage = 'enterprise' | 'business' | 'cases';
+export type StrategicPage = 'enterprise' | 'business' | 'cases' | 'about';
 export type ServiceSlug =
   | 'modernization'
   | 'integration'
@@ -71,6 +71,11 @@ export const STRATEGIC_SLUGS: Record<StrategicPage, Record<SupportedLang, string
     pt: 'cases',
     en: 'case-studies',
     es: 'casos-de-estudio',
+  },
+  about: {
+    pt: 'sobre',
+    en: 'about',
+    es: 'nosotros',
   },
 };
 

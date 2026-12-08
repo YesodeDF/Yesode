@@ -18,6 +18,7 @@ import { TermsOfUse } from '@/marketing/presentation/pages/Legal/TermsOfUse';
 import { EnterprisePage } from '@/marketing/presentation/pages/Enterprise/EnterprisePage';
 import { BusinessPage } from '@/marketing/presentation/pages/Business/BusinessPage';
 import { CasesPage } from '@/marketing/presentation/pages/Cases/CasesPage';
+import { AboutPage } from '@/marketing/presentation/pages/About/AboutPage';
 import { ServicePage } from '@/marketing/presentation/pages/Services/ServicePage';
 import { InsightsPage } from '@/marketing/presentation/pages/Insights/InsightsPage';
 import { SeoHead } from '@yesode/shared/ui';
@@ -159,6 +160,9 @@ const SiteLanguageLayout: React.FC = () => {
           <Route path="/cases" element={<CasesPage />} />
           <Route path="/case-studies" element={<CasesPage />} />
           <Route path="/casos-de-estudio" element={<CasesPage />} />
+          <Route path="/sobre" element={<AboutPage />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/nosotros" element={<AboutPage />} />
 
           {/* Dedicated B2B Service Pages */}
           <Route path="/servicos/modernizacao-de-sistemas" element={<ServicePage serviceSlug="modernization" />} />

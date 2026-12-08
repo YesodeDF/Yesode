@@ -1,32 +1,72 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { adminFetch } from '@/auth/adminFetch';
+import { useToast } from '@/presentation/components/ToastProvider';
 import type { ProjectRecord, TaskRecord } from './ProjectsRepository';
 
+interface CompanyOption {
+  id: number;
+  name: string;
+}
+
 export const ProjectsPage: React.FC = () => {
+  const toast = useToast();
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
+  const [companies, setCompanies] = useState<CompanyOption[]>([]);
+  const [newProjectName, setNewProjectName] = useState('');
+  const [newProjectCompanyId, setNewProjectCompanyId] = useState('');
+  const [newProjectScope, setNewProjectScope] = useState('');
+  const [newProjectTargetDate, setNewProjectTargetDate] = useState('');
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskProjectId, setNewTaskProjectId] = useState('');
   const [newTaskDueDate, setNewTaskDueDate] = useState('');
 
   const load = useCallback(async () => {
-    const [pRes, tRes] = await Promise.all([
+    const [pRes, tRes, cRes] = await Promise.all([
       adminFetch('/api/internal/os?action=projects'),
       adminFetch('/api/internal/os?action=tasks'),
+      adminFetch('/api/internal/os?action=crm-companies&pageSize=100'),
     ]);
     if (pRes.ok) setProjects(((await pRes.json()) as { items: ProjectRecord[] }).items || []);
     if (tRes.ok) setTasks(((await tRes.json()) as { items: TaskRecord[] }).items || []);
+    if (cRes.ok) setCompanies(((await cRes.json()) as { items: CompanyOption[] }).items || []);
   }, []);
 
   useEffect(() => {
     void load();
   }, [load]);
 
+  const handleCreateProject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newProjectName.trim() || !newProjectCompanyId) return;
+    const res = await adminFetch('/api/internal/os?action=project-create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        companyId: Number(newProjectCompanyId),
+        name: newProjectName,
+        scopeSummary: newProjectScope,
+        targetEndDate: newProjectTargetDate || null,
+        status: 'active',
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      toast.success('Projeto criado', newProjectName);
+      setNewProjectName('');
+      setNewProjectScope('');
+      setNewProjectTargetDate('');
+      void load();
+    } else {
+      toast.error('Erro ao criar projeto', data?.error);
+    }
+  };
+
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTaskTitle.trim()) return;
-    await adminFetch('/api/internal/os?action=task-create', {
+    const res = await adminFetch('/api/internal/os?action=task-create', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -35,8 +75,13 @@ export const ProjectsPage: React.FC = () => {
         dueDate: newTaskDueDate || null,
       }),
     });
-    setNewTaskTitle('');
-    void load();
+    if (res.ok) {
+      toast.success('Tarefa criada', newTaskTitle);
+      setNewTaskTitle('');
+      void load();
+    } else {
+      toast.error('Erro ao criar tarefa');
+    }
   };
 
   const handleTaskStatus = async (taskId: number, status: string) => {
@@ -60,6 +105,24 @@ export const ProjectsPage: React.FC = () => {
       <div className="ys-grid-2col">
         <section style={panelStyle}>
           <h2 style={h2Style}>Projetos ({projects.length})</h2>
+          <form onSubmit={handleCreateProject} style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginBottom: '0.85rem' }}>
+            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+              <input value={newProjectName} onChange={(e) => setNewProjectName(e.target.value)} placeholder="Nome do projeto *" required style={{ ...inputStyle, flex: 1 }} />
+              <select value={newProjectCompanyId} onChange={(e) => setNewProjectCompanyId(e.target.value)} required style={inputStyle}>
+                <option value="">Cliente / Empresa *</option>
+                {companies.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+              <input value={newProjectScope} onChange={(e) => setNewProjectScope(e.target.value)} placeholder="Resumo do escopo (opcional)" style={{ ...inputStyle, flex: 1 }} />
+              <input type="date" value={newProjectTargetDate} onChange={(e) => setNewProjectTargetDate(e.target.value)} style={inputStyle} />
+              <button type="submit" style={{ ...btnPrimary, display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontWeight: 600 }}>
+                <Plus size={14} /> Novo Projeto
+              </button>
+            </div>
+          </form>
           {projects.length === 0 ? (
             <div style={{ color: '#64748b', fontSize: '0.84rem' }}>Nenhum projeto ativo.</div>
           ) : (

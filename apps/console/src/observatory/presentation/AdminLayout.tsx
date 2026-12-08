@@ -9,6 +9,7 @@ import {
   Copy,
   DollarSign,
   ExternalLink,
+  Globe,
   LayoutDashboard,
   LogOut,
   SearchCheck,
@@ -20,6 +21,7 @@ import {
 import QRCode from 'qrcode';
 import { useAuth } from '@/auth/AuthContext';
 import { adminFetch } from '@/auth/adminFetch';
+import { useConsoleLang, type ConsoleLang } from '@/i18n/consoleLocale';
 import { MobileTopBar } from '@/presentation/shell/MobileTopBar';
 import { MobileBottomNavigation } from '@/presentation/shell/MobileBottomNavigation';
 import { MoreNavigation } from '@/presentation/shell/MoreNavigation';
@@ -44,6 +46,7 @@ function resolvePageTitle(pathname: string): string {
 
 export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '/admin' }) => {
   const { t } = useTranslation();
+  const { lang, setLang } = useConsoleLang();
   const { currentUser, logout, refreshSession } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -257,6 +260,34 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
                 <span>Ativar 2FA (TOTP)</span>
               </button>
             )}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem', padding: '0.35rem 0.5rem', marginBottom: '0.6rem', background: '#0b1120', borderRadius: '8px', border: '1px solid #1e293b' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.74rem', color: '#94a3b8' }}>
+              <Globe size={13} />
+              Idioma
+            </span>
+            <div style={{ display: 'flex', gap: '0.2rem' }} role="group" aria-label="Idioma do Console">
+              {(['pt', 'en', 'es'] as ConsoleLang[]).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => setLang(code)}
+                  style={{
+                    padding: '0.2rem 0.45rem',
+                    borderRadius: '5px',
+                    border: lang === code ? '1px solid rgba(56,189,248,0.5)' : '1px solid transparent',
+                    background: lang === code ? 'rgba(56,189,248,0.16)' : 'transparent',
+                    color: lang === code ? '#e0f2fe' : '#64748b',
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  {code}
+                </button>
+              ))}
+            </div>
           </div>
           <button
             type="button"

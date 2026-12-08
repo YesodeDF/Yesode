@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button } from 'primereact/button';
+import { Moon, Sun } from 'lucide-react';
 import { useTheme } from '../../theme/ThemeContext.tsx';
 
 export const ThemeToggle: React.FC = () => {
@@ -7,16 +7,27 @@ export const ThemeToggle: React.FC = () => {
   const isDark = theme === 'dark';
 
   return (
-    <Button
-      icon={isDark ? "pi pi-sun" : "pi pi-moon"}
+    <button
+      type="button"
       onClick={toggleTheme}
-      className="p-button-rounded p-button-text p-button-sm"
       aria-label="Toggle Theme"
       style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
         width: '38px',
         height: '38px',
-        color: "currentColor"
+        padding: 0,
+        border: 'none',
+        outline: 'none',
+        borderRadius: '999px',
+        background: 'transparent',
+        color: 'var(--headings)',
+        cursor: 'pointer',
+        transition: 'background 0.2s ease, color 0.2s ease',
       }}
-    />
+    >
+      {isDark ? <Sun size={18} strokeWidth={1.9} /> : <Moon size={18} strokeWidth={1.9} />}
+    </button>
   );
 };

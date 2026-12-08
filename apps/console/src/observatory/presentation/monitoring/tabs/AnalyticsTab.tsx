@@ -188,16 +188,25 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                     <div style={{ fontSize: '0.74rem', color: '#9CA3AF', marginBottom: '0.55rem' }}>
                       Último clique: {formatDateTimeBr(origin.lastClickAt)}
                     </div>
-                    {origin.discoveredRoutes.length > 0 && (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '0.5rem' }}>
-                        {origin.discoveredRoutes.map((r) => (
-                          <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', color: '#D1D5DB' }}>
-                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '185px' }}>{r.label}</span>
-                            <strong style={{ color: '#C4A962' }}>{r.count}</strong>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                    {origin.discoveredRoutes.length > 0 && (() => {
+                      const normalizedMap = new Map<string, number>();
+                      for (const r of origin.discoveredRoutes) {
+                        const stripped = r.label.replace(/^\/(pt|en|es)(?=\/|$)/i, '') || '/';
+                        const cleanLabel = stripped === '/' ? 'Home (Página Inicial)' : stripped;
+                        normalizedMap.set(cleanLabel, (normalizedMap.get(cleanLabel) || 0) + r.count);
+                      }
+                      const cleanRoutes = Array.from(normalizedMap.entries()).map(([label, count]) => ({ label, count }));
+                      return (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '0.5rem' }}>
+                          {cleanRoutes.map((r) => (
+                            <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', color: '#D1D5DB' }}>
+                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '185px' }}>{r.label}</span>
+                              <strong style={{ color: '#C4A962' }}>{r.count}</strong>
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })()}
                   </div>
                 ))}
               </div>

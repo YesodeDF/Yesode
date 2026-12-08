@@ -9372,7 +9372,7 @@ var require_dist2 = __commonJS({
 });
 
 // src/seo/infrastructure/http/seoApiHandler.ts
-import crypto15 from "node:crypto";
+import crypto16 from "node:crypto";
 import dns2 from "node:dns/promises";
 
 // ../../packages/seo-core/src/security/SsrfUrlGuard.ts
@@ -31309,6 +31309,19 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
 };
 
 // src/observatory/infrastructure/http/httpUtils.ts
+import crypto12 from "node:crypto";
+var HttpDomainError = class extends Error {
+  status;
+  code;
+  hint;
+  constructor(status, code, message, hint) {
+    super(message);
+    this.name = "HttpDomainError";
+    this.status = status;
+    this.code = code;
+    this.hint = hint;
+  }
+};
 function parseJsonBody(req) {
   if (!req.body) return {};
   if (typeof req.body === "string") {
@@ -31335,17 +31348,33 @@ function classifyDatabaseError(err) {
   return null;
 }
 function handleObservatoryHttpError(res, err) {
+  if (err instanceof HttpDomainError) {
+    return res.status(err.status).json({
+      ok: false,
+      code: err.code,
+      error: err.message,
+      ...err.hint ? { hint: err.hint } : {}
+    });
+  }
   const rawMsg = err instanceof Error ? err.message : String(err);
-  console.error("[Observatory Ops Error]:", rawMsg);
+  const errorId = crypto12.randomUUID().slice(0, 8);
+  console.error(`[Observatory Ops Error][${errorId}]:`, rawMsg);
   const dbClassified = classifyDatabaseError(err);
   if (dbClassified) {
     return res.status(503).json({
       ok: false,
       code: dbClassified.code,
+      errorId,
       error: dbClassified.message
     });
   }
-  return res.status(500).json({ ok: false, error: "Internal Observatory error." });
+  return res.status(500).json({
+    ok: false,
+    code: "INTERNAL_ERROR",
+    errorId,
+    error: `Erro interno no servidor (c\xF3digo ${errorId}).`,
+    hint: "Consulte os logs do servidor com este c\xF3digo para diagn\xF3stico."
+  });
 }
 
 // src/security/AdminHostGuard.ts
@@ -31847,7 +31876,7 @@ async function ensureSeoSchema(sql) {
 }
 
 // src/seo/infrastructure/db/SeoPropertyRepository.ts
-import crypto12 from "node:crypto";
+import crypto13 from "node:crypto";
 var SeoRepository = class {
   sql;
   constructor(sql) {
@@ -31914,7 +31943,7 @@ var SeoRepository = class {
           item.baseUrl,
           item.access,
           item.indexation,
-          `yesode-verify-${crypto12.randomBytes(12).toString("hex")}`
+          `yesode-verify-${crypto13.randomBytes(12).toString("hex")}`
         ]
       );
       const propertyId = Number(inserted[0].id);
@@ -32547,13 +32576,13 @@ var SeoAuditService = class {
 };
 
 // src/seo/infrastructure/storage/SnapshotStorageAdapters.ts
-import crypto13 from "node:crypto";
+import crypto14 from "node:crypto";
 import zlib from "node:zlib";
 import { promisify } from "node:util";
 var gzip = promisify(zlib.gzip);
 var gunzip = promisify(zlib.gunzip);
 function buildSnapshotObjectKey(propertyId, crawlRunId) {
-  return `seo/prop_${propertyId}/run_${crawlRunId}/${crypto13.randomUUID()}.json.gz`;
+  return `seo/prop_${propertyId}/run_${crawlRunId}/${crypto14.randomUUID()}.json.gz`;
 }
 var InMemorySnapshotStorageAdapter = class {
   store = /* @__PURE__ */ new Map();
@@ -32563,7 +32592,7 @@ var InMemorySnapshotStorageAdapter = class {
     const compressed = await gzip(jsonBytes);
     const key = buildSnapshotObjectKey(propertyId, crawlRunId);
     const uri = `memory://${key}`;
-    const sha256 = crypto13.createHash("sha256").update(compressed).digest("hex");
+    const sha256 = crypto14.createHash("sha256").update(compressed).digest("hex");
     this.store.set(uri, { compressed, createdAtIso: payload.collectedAt || (/* @__PURE__ */ new Date()).toISOString() });
     return {
       uri,
@@ -32595,10 +32624,10 @@ var InMemorySnapshotStorageAdapter = class {
   }
 };
 function hmacSha256(key, data) {
-  return crypto13.createHmac("sha256", key).update(data).digest();
+  return crypto14.createHmac("sha256", key).update(data).digest();
 }
 function sha256Hex(data) {
-  return crypto13.createHash("sha256").update(data).digest("hex");
+  return crypto14.createHash("sha256").update(data).digest("hex");
 }
 function signR2Request(config, method, key, payloadHash, extraHeaders = {}) {
   const now = /* @__PURE__ */ new Date();
@@ -32635,7 +32664,7 @@ function signR2Request(config, method, key, payloadHash, extraHeaders = {}) {
   const kRegion = hmacSha256(kDate, "auto");
   const kService = hmacSha256(kRegion, "s3");
   const kSigning = hmacSha256(kService, "aws4_request");
-  const signature = crypto13.createHmac("sha256", kSigning).update(stringToSign).digest("hex");
+  const signature = crypto14.createHmac("sha256", kSigning).update(stringToSign).digest("hex");
   return {
     url: `https://${host}${canonicalUri}`,
     headers: {
@@ -32750,7 +32779,7 @@ function resolveSnapshotStorageFromEnv() {
 }
 
 // src/seo/infrastructure/crypto/IntegrationSecretCipher.ts
-import crypto14 from "node:crypto";
+import crypto15 from "node:crypto";
 function deriveAesKey() {
   const dedicated = process.env.SEO_INTEGRATION_SECRET?.trim() || "";
   if (process.env.NODE_ENV === "production" && !dedicated) {
@@ -32760,13 +32789,13 @@ function deriveAesKey() {
   if (!raw) {
     throw new Error("SEO_INTEGRATION_SECRET is required.");
   }
-  return crypto14.createHash("sha256").update(`yesode-seo-int-v1:${raw}`).digest();
+  return crypto15.createHash("sha256").update(`yesode-seo-int-v1:${raw}`).digest();
 }
 var IntegrationSecretCipher = class {
   static encrypt(plainText) {
     const key = deriveAesKey();
-    const iv = crypto14.randomBytes(12);
-    const cipher = crypto14.createCipheriv("aes-256-gcm", key, iv);
+    const iv = crypto15.randomBytes(12);
+    const cipher = crypto15.createCipheriv("aes-256-gcm", key, iv);
     const encrypted = Buffer.concat([cipher.update(plainText, "utf8"), cipher.final()]);
     const tag = cipher.getAuthTag();
     return `v1:${iv.toString("base64")}.${tag.toString("base64")}.${encrypted.toString("base64")}`;
@@ -32779,7 +32808,7 @@ var IntegrationSecretCipher = class {
     }
     const [ivB64, tagB64, dataB64] = parts;
     const key = deriveAesKey();
-    const decipher = crypto14.createDecipheriv(
+    const decipher = crypto15.createDecipheriv(
       "aes-256-gcm",
       key,
       Buffer.from(ivB64, "base64")
@@ -33119,7 +33148,7 @@ async function handleSeoApiRequest(req, res, injectedSql, injectedActor, injecte
       const crawlConfigJson = body.crawlConfigJson && typeof body.crawlConfigJson === "object" ? body.crawlConfigJson : {};
       const ownDomain = isOwnYesodeDomain(safeUrl.origin);
       const verificationStatus = ownDomain ? "verified_owner" : "pending";
-      const verificationToken = ownDomain ? null : `yesode-verify-${crypto15.randomBytes(12).toString("hex")}`;
+      const verificationToken = ownDomain ? null : `yesode-verify-${crypto16.randomBytes(12).toString("hex")}`;
       const rows = await sql.query(
         `INSERT INTO seo_intelligence.seo_properties
            (group_key, name, base_url, default_access_policy, default_expected_indexation, verification_status, verification_token, crawl_config_json)
@@ -33283,6 +33312,7 @@ async function handleSeoApiRequest(req, res, injectedSql, injectedActor, injecte
       }
       if (String(propRows[0].verification_status) === "pending") {
         return res.status(403).json({
+          code: "DOMAIN_VERIFICATION_REQUIRED",
           error: "Domain verification required before crawling external property."
         });
       }
@@ -33369,17 +33399,48 @@ async function handleSeoApiRequest(req, res, injectedSql, injectedActor, injecte
       if (!propRows[0]) return res.status(404).json({ error: "Property not found." });
       if (String(propRows[0].verification_status) === "pending") {
         return res.status(403).json({
+          code: "DOMAIN_VERIFICATION_REQUIRED",
           error: "Domain verification required before probing external property."
         });
       }
-      const parsedTarget = injectedFetcherOptions?.validateTarget ? (await injectedFetcherOptions.validateTarget(targetUrl)).url : assertStaticUrlSafe(targetUrl);
-      if (parsedTarget.origin !== new URL(String(propRows[0].base_url)).origin) {
-        return res.status(400).json({ error: "Probe URL must belong to the property origin." });
+      let parsedTarget;
+      try {
+        parsedTarget = injectedFetcherOptions?.validateTarget ? (await injectedFetcherOptions.validateTarget(targetUrl)).url : assertStaticUrlSafe(targetUrl);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        const lower = msg.toLowerCase();
+        if (lower.includes("ssrf") || lower.includes("private") || lower.includes("loopback")) {
+          throw new HttpDomainError(400, "SSRF_BLOCKED", msg);
+        }
+        throw new HttpDomainError(400, "INVALID_URL", msg);
       }
-      const fetched = await fetchWithSsrfAndRedirects(parsedTarget.toString(), {
-        ...injectedFetcherOptions,
-        maxRedirects: 5
-      });
+      if (parsedTarget.origin !== new URL(String(propRows[0].base_url)).origin) {
+        throw new HttpDomainError(
+          400,
+          "PROBE_ORIGIN_MISMATCH",
+          "Probe URL must belong to the property origin."
+        );
+      }
+      let fetched;
+      try {
+        fetched = await fetchWithSsrfAndRedirects(parsedTarget.toString(), {
+          ...injectedFetcherOptions,
+          maxRedirects: 5
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        const lower = msg.toLowerCase();
+        if (lower.includes("ssrf") || lower.includes("private") || lower.includes("blocked")) {
+          throw new HttpDomainError(400, "SSRF_BLOCKED", msg);
+        }
+        if (lower.includes("abort") || lower.includes("timeout") || lower.includes("etimedout")) {
+          throw new HttpDomainError(504, "PROBE_TIMEOUT", msg);
+        }
+        if (lower.includes("enotfound") || lower.includes("dns")) {
+          throw new HttpDomainError(502, "PROBE_DNS_FAILED", msg);
+        }
+        throw new HttpDomainError(502, "PROBE_CONNECTION_FAILED", msg);
+      }
       return res.status(200).json({
         ok: true,
         probe: {
@@ -33714,7 +33775,10 @@ async function handleSeoApiRequest(req, res, injectedSql, injectedActor, injecte
       return res.status(403).json({ error: err.message });
     }
     if (err?.code === "23505") {
-      return res.status(409).json({ error: "An active crawl run is already queued or running for this property." });
+      return res.status(409).json({
+        code: "ACTIVE_CRAWL_CONFLICT",
+        error: "An active crawl run is already queued or running for this property."
+      });
     }
     return handleObservatoryHttpError(res, err);
   }

@@ -8561,7 +8561,7 @@ var require_dist2 = __commonJS({
 });
 
 // src/observatory/infrastructure/http/cronHandler.ts
-import crypto9 from "crypto";
+import crypto10 from "crypto";
 
 // src/observatory/infrastructure/buffer/InMemoryTelemetryBufferAdapter.ts
 var InMemoryTelemetryBufferAdapter = class {
@@ -28983,6 +28983,19 @@ var AdminHostGuard = class _AdminHostGuard {
 };
 
 // src/observatory/infrastructure/http/httpUtils.ts
+import crypto9 from "node:crypto";
+var HttpDomainError = class extends Error {
+  status;
+  code;
+  hint;
+  constructor(status, code, message, hint) {
+    super(message);
+    this.name = "HttpDomainError";
+    this.status = status;
+    this.code = code;
+    this.hint = hint;
+  }
+};
 function parseJsonBody(req) {
   if (!req.body) return {};
   if (typeof req.body === "string") {
@@ -29009,17 +29022,33 @@ function classifyDatabaseError(err) {
   return null;
 }
 function handleObservatoryHttpError(res, err) {
+  if (err instanceof HttpDomainError) {
+    return res.status(err.status).json({
+      ok: false,
+      code: err.code,
+      error: err.message,
+      ...err.hint ? { hint: err.hint } : {}
+    });
+  }
   const rawMsg = err instanceof Error ? err.message : String(err);
-  console.error("[Observatory Ops Error]:", rawMsg);
+  const errorId = crypto9.randomUUID().slice(0, 8);
+  console.error(`[Observatory Ops Error][${errorId}]:`, rawMsg);
   const dbClassified = classifyDatabaseError(err);
   if (dbClassified) {
     return res.status(503).json({
       ok: false,
       code: dbClassified.code,
+      errorId,
       error: dbClassified.message
     });
   }
-  return res.status(500).json({ ok: false, error: "Internal Observatory error." });
+  return res.status(500).json({
+    ok: false,
+    code: "INTERNAL_ERROR",
+    errorId,
+    error: `Erro interno no servidor (c\xF3digo ${errorId}).`,
+    hint: "Consulte os logs do servidor com este c\xF3digo para diagn\xF3stico."
+  });
 }
 
 // src/observatory/infrastructure/http/cronHandler.ts
@@ -29029,9 +29058,9 @@ function verifyCronSecret(req) {
   const auth = String(req.headers.authorization || "");
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : auth.trim();
   if (!token) return false;
-  const h1 = crypto9.createHash("sha256").update(token).digest();
-  const h2 = crypto9.createHash("sha256").update(expected).digest();
-  return crypto9.timingSafeEqual(h1, h2);
+  const h1 = crypto10.createHash("sha256").update(token).digest();
+  const h2 = crypto10.createHash("sha256").update(expected).digest();
+  return crypto10.timingSafeEqual(h1, h2);
 }
 async function handleCron(req, res) {
   if (AdminHostGuard.isPreviewBlocked()) {

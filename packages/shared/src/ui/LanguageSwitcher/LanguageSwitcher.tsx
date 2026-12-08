@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Globe } from 'lucide-react';
 import { trackEvent } from '../../telemetry/analytics.ts';
 import { normalizeLang, translateRoutePath } from '../../i18n/SiteRoutes.ts';
 import './LanguageSwitcher.scss';
@@ -8,24 +9,21 @@ import './LanguageSwitcher.scss';
 interface LanguageOption {
   code: string;
   label: string;
-  flag: string;
 }
 
 const LANGUAGES: LanguageOption[] = [
-  { code: 'en', label: 'EN', flag: '🇺🇸' },
-  { code: 'pt', label: 'PT', flag: '🇧🇷' },
-  { code: 'es', label: 'ES', flag: '🇪🇸' }
+  { code: 'pt', label: 'Português' },
+  { code: 'en', label: 'English' },
+  { code: 'es', label: 'Español' },
 ];
 
 export const LanguageSwitcher: React.FC = () => {
-  const { lang = 'en' } = useParams<{ lang: string }>();
+  const { lang = 'pt' } = useParams<{ lang: string }>();
   const navigate = useNavigate();
   const location = useLocation();
   const { i18n } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-
-  const currentLang = LANGUAGES.find((l) => l.code === lang) || LANGUAGES[0];
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -56,9 +54,7 @@ export const LanguageSwitcher: React.FC = () => {
         aria-expanded={isOpen}
         onClick={() => setIsOpen((prev) => !prev)}
       >
-        <span className="ys-lang-flag">{currentLang.flag}</span>
-        <span className="ys-lang-label">{currentLang.label}</span>
-        <span className="ys-lang-arrow">▾</span>
+        <Globe size={18} strokeWidth={1.9} />
       </button>
 
       {isOpen && (
@@ -70,7 +66,6 @@ export const LanguageSwitcher: React.FC = () => {
                 className={`ys-lang-option ${option.code === lang ? 'is-selected' : ''}`}
                 onClick={() => handleSwitch(option.code)}
               >
-                <span className="ys-lang-flag">{option.flag}</span>
                 <span className="ys-lang-label-full">
                   {i18n.t(`lang.${option.code}`, option.label)}
                 </span>

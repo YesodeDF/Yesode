@@ -6,50 +6,30 @@
   font-family: $font-code;
 
   .ys-lang-btn {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 8px;
+    justify-content: center;
+    width: 38px;
     height: 38px;
-    padding: 0 12px;
+    padding: 0;
     background: transparent;
-    border: 1px solid var(--border-strong);
-    border-radius: $radius-sm;
+    border: none;
+    outline: none;
+    border-radius: 999px;
     color: var(--headings);
-    font-size: 13px;
-    font-weight: 500;
     cursor: pointer;
     transition: $transition-smooth;
     user-select: none;
 
-    &:hover {
-      background: rgba($primary, 0.08);
-      border-color: rgba($primary, 0.4);
-    }
-
+    &:hover,
     &.is-active {
-      background: rgba($primary, 0.12);
-      border-color: $primary;
-      box-shadow: 0 0 12px rgba($primary, 0.15);
+      background: rgba($primary, 0.1);
+      color: $primary;
     }
 
-    .ys-lang-flag {
-      font-size: 14px;
-      line-height: 1;
-    }
-
-    .ys-lang-label {
-      font-weight: 600;
-      letter-spacing: 0.05em;
-    }
-
-    .ys-lang-arrow {
-      font-size: 10px;
-      opacity: 0.6;
-      transition: transform 0.3s ease;
-    }
-
-    &.is-active .ys-lang-arrow {
-      transform: rotate(180deg);
+    &:focus-visible {
+      outline: 2px solid rgba($primary, 0.45);
+      outline-offset: 2px;
     }
   }
 

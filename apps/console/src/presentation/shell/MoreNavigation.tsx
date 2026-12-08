@@ -7,6 +7,7 @@ import {
   Calendar,
   DollarSign,
   ExternalLink,
+  Globe,
   LayoutDashboard,
   LogOut,
   SearchCheck,
@@ -15,6 +16,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { useConsoleLang, type ConsoleLang } from '@/i18n/consoleLocale';
 
 interface MoreNavigationProps {
   open: boolean;
@@ -35,6 +37,7 @@ export const MoreNavigation: React.FC<MoreNavigationProps> = ({
   onOpenSecurity,
   onLogout,
 }) => {
+  const { lang, setLang } = useConsoleLang();
   if (!open) return null;
 
   const itemStyle = ({ isActive }: { isActive: boolean }): React.CSSProperties => ({
@@ -133,6 +136,34 @@ export const MoreNavigation: React.FC<MoreNavigationProps> = ({
         </nav>
 
         <div style={{ borderTop: '1px solid var(--border-subtle)', marginTop: '1rem', paddingTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.5rem 0.75rem', borderRadius: '10px', background: 'var(--bg-canvas)', border: '1px solid var(--border-subtle)' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+              <Globe size={15} />
+              Idioma
+            </span>
+            <div style={{ display: 'flex', gap: '0.3rem' }}>
+              {(['pt', 'en', 'es'] as ConsoleLang[]).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => setLang(code)}
+                  style={{
+                    padding: '0.3rem 0.6rem',
+                    borderRadius: '6px',
+                    border: lang === code ? '1px solid var(--accent-primary-border)' : '1px solid transparent',
+                    background: lang === code ? 'var(--accent-primary-bg)' : 'transparent',
+                    color: lang === code ? '#f8fafc' : 'var(--text-muted)',
+                    fontSize: '0.76rem',
+                    fontWeight: 700,
+                    textTransform: 'uppercase',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {code}
+                </button>
+              ))}
+            </div>
+          </div>
           <button
             type="button"
             className="ys-btn ys-btn-primary"

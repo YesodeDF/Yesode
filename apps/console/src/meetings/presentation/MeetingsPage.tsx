@@ -1,15 +1,32 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Calendar, CheckCircle2, Copy, Mail, MapPin, Plus, Send, Video } from 'lucide-react';
 import { adminFetch } from '@/auth/adminFetch';
-import { MeetingInvitePage } from './MeetingInvitePage';
+import { useToast } from '@/presentation/components/ToastProvider';
+import {
+  MeetingInvitationHtmlRenderer,
+  type GeneratedMeetingInvitation,
+} from '../infrastructure/MeetingInvitationHtmlRenderer';
 import type { MeetingRecord } from '../MeetingsRepository';
 
 export const MeetingsPage: React.FC = () => {
+  const { t } = useTranslation();
+  const toast = useToast();
+
   const [meetings, setMeetings] = useState<MeetingRecord[]>([]);
   const [title, setTitle] = useState('');
-  const [scheduledAt, setScheduledAt] = useState('');
+  const [clientName, setClientName] = useState('');
+  const [clientEmail, setClientEmail] = useState('');
+  const [ccEmail, setCcEmail] = useState('');
+  const [date, setDate] = useState('');
+  const [time, setTime] = useState('');
+  const [meetingType, setMeetingType] = useState<'online' | 'in_person'>('online');
+  const [location, setLocation] = useState('');
   const [agenda, setAgenda] = useState('');
-  const [followupText, setFollowupText] = useState('');
+  const [sendInviteEmail, setSendInviteEmail] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [lastPreview, setLastPreview] = useState<GeneratedMeetingInvitation | null>(null);
+  const [followupDrafts, setFollowupDrafts] = useState<Record<number, string>>({});
 
   const load = useCallback(async () => {
     const res = await adminFetch('/api/internal/os?action=meetings');
@@ -20,82 +37,351 @@ export const MeetingsPage: React.FC = () => {
     void load();
   }, [load]);
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const handleScheduleAndSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !scheduledAt) return;
-    await adminFetch('/api/internal/os?action=meeting-create', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, scheduledAt: new Date(scheduledAt).toISOString(), agenda }),
-    });
-    setTitle('');
-    setAgenda('');
-    void load();
+    if (!title.trim() || !date || !time) {
+      toast.warning('Campos obrigatórios', 'Informe título, data e horário da reunião.');
+      return;
+    }
+    if (sendInviteEmail && (!clientName.trim() || !clientEmail.trim())) {
+      toast.warning(
+        'Dados do participante necessários',
+        'Para enviar convite por e-mail, informe o nome e e-mail do participante.',
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const scheduledIso = new Date(`${date}T${time}:00`).toISOString();
+      let generated: GeneratedMeetingInvitation | null = null;
+
+      if (sendInviteEmail) {
+        generated = MeetingInvitationHtmlRenderer.build(
+          {
+            clientName: clientName.trim(),
+            clientEmail: clientEmail.trim(),
+            ccEmail: ccEmail.trim(),
+            subject: title.trim(),
+            date,
+            time,
+            agenda: agenda.trim() || t('meetings.default_agenda'),
+            meetingType,
+            location: location.trim() || (meetingType === 'online' ? 'Google Meet / Link a confirmar' : 'Presencial'),
+            buttonColor: '#0284c7',
+            accentColor: '#38bdf8',
+          },
+          {
+            subjectPrefix: t('meetings.email.subject_prefix'),
+            headline: t('meetings.email.headline'),
+            greetingPrefix: t('meetings.email.greeting_prefix'),
+            greetingMiddle: t('meetings.email.greeting_middle'),
+            greetingSuffix: t('meetings.email.greeting_suffix'),
+            dateLabel: t('meetings.email.date_label'),
+            timeLabel: t('meetings.email.time_label'),
+            locationLabel: t('meetings.email.location_label'),
+            ctaLabel: t('meetings.email.cta_label'),
+            agendaLabel: t('meetings.email.agenda_label'),
+            footerText: t('meetings.email.footer_text'),
+            tagline: t('meetings.email.tagline'),
+          },
+        );
+        setLastPreview(generated);
+
+        const inviteRes = await adminFetch('/api/send-invite', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            to: clientEmail.trim(),
+            cc: ccEmail.trim() || undefined,
+            subject: generated.emailSubject,
+            html: generated.htmlEmail,
+          }),
+        });
+        const inviteData = await inviteRes.json().catch(() => ({}));
+        if (!inviteRes.ok) {
+          toast.error('Falha ao enviar convite', inviteData?.error || 'Verifique a configuração do Resend.');
+          return;
+        }
+      }
+
+      const meetingAgenda = [
+        agenda.trim(),
+        clientName.trim() ? `Participante: ${clientName.trim()}${clientEmail.trim() ? ` (${clientEmail.trim()})` : ''}` : '',
+        location.trim() ? `Local/Link: ${location.trim()}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+
+      const createRes = await adminFetch('/api/internal/os?action=meeting-create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: title.trim(),
+          scheduledAt: scheduledIso,
+          agenda: meetingAgenda,
+        }),
+      });
+      const createData = await createRes.json().catch(() => ({}));
+      if (!createRes.ok) {
+        toast.error(
+          'Convite enviado, mas erro ao registrar reunião',
+          createData?.error || 'Tente registrar manualmente.',
+        );
+        return;
+      }
+
+      toast.success(
+        sendInviteEmail ? 'Convite enviado e reunião registrada' : 'Reunião registrada',
+        `${title.trim()} agendada para ${date} às ${time}.`,
+      );
+      setTitle('');
+      setClientName('');
+      setClientEmail('');
+      setCcEmail('');
+      setLocation('');
+      setAgenda('');
+      await load();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCopyPreviewHtml = async () => {
+    if (!lastPreview) return;
+    try {
+      await navigator.clipboard.writeText(lastPreview.htmlEmail);
+      toast.success('HTML do convite copiado');
+    } catch {
+      toast.error('Não foi possível copiar o HTML');
+    }
   };
 
   const handleFollowupTask = async (meetingId: number) => {
-    if (!followupText.trim()) return;
-    await adminFetch('/api/internal/os?action=meeting-followup-task', {
+    const text = (followupDrafts[meetingId] || '').trim();
+    if (!text) return;
+    const res = await adminFetch('/api/internal/os?action=meeting-followup-task', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ meetingId, title: followupText }),
+      body: JSON.stringify({ meetingId, title: text }),
     });
-    setFollowupText('');
-    void load();
+    if (res.ok) {
+      toast.success('Tarefa de follow-up criada', text);
+      setFollowupDrafts((prev) => ({ ...prev, [meetingId]: '' }));
+      void load();
+    } else {
+      toast.error('Erro ao criar tarefa de follow-up');
+    }
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       <div>
         <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700, color: '#f8fafc' }}>
-          Reuniões & Follow-ups
+          Reuniões & Convites
         </h1>
         <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: '#94a3b8' }}>
-          Registro de pautas, decisões e conversão de follow-ups em tarefas, integrado ao envio de convites.
+          Agende reuniões, envie convites profissionais por e-mail (via contact@yesode.com) e registre pautas e follow-ups no mesmo fluxo.
         </p>
       </div>
 
-      <form onSubmit={handleCreate} style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '1rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Título da reunião" required style={inputStyle} />
-        <input type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} required style={inputStyle} />
-        <input value={agenda} onChange={(e) => setAgenda(e.target.value)} placeholder="Pauta..." style={{ ...inputStyle, flex: 1 }} />
-        <button type="submit" style={{ padding: '0.45rem 0.85rem', borderRadius: '6px', border: 'none', background: '#0284c7', color: '#fff', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-          <Plus size={14} /> Registrar Reunião
-        </button>
+      <form
+        onSubmit={handleScheduleAndSend}
+        style={{
+          background: '#0f172a',
+          border: '1px solid #1e293b',
+          borderRadius: '12px',
+          padding: '1.15rem',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '0.85rem',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+            <Calendar size={16} color="#38bdf8" />
+            Agendar Reunião & Enviar Convite
+          </h2>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.82rem', color: '#cbd5e1', cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={sendInviteEmail}
+              onChange={(e) => setSendInviteEmail(e.target.checked)}
+            />
+            <Mail size={14} color="#38bdf8" />
+            Enviar convite por e-mail ao registrar
+          </label>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.65rem' }}>
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Título / Assunto da reunião *"
+            required
+            style={inputStyle}
+          />
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            required
+            style={inputStyle}
+          />
+          <input
+            type="time"
+            value={time}
+            onChange={(e) => setTime(e.target.value)}
+            required
+            style={inputStyle}
+          />
+          <select
+            value={meetingType}
+            onChange={(e) => setMeetingType(e.target.value as 'online' | 'in_person')}
+            style={inputStyle}
+          >
+            <option value="online">Reunião Online</option>
+            <option value="in_person">Reunião Presencial</option>
+          </select>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.65rem' }}>
+          <input
+            value={clientName}
+            onChange={(e) => setClientName(e.target.value)}
+            placeholder={sendInviteEmail ? 'Nome do participante *' : 'Participante (opcional)'}
+            required={sendInviteEmail}
+            style={inputStyle}
+          />
+          <input
+            type="email"
+            value={clientEmail}
+            onChange={(e) => setClientEmail(e.target.value)}
+            placeholder={sendInviteEmail ? 'E-mail do participante *' : 'E-mail (opcional)'}
+            required={sendInviteEmail}
+            style={inputStyle}
+          />
+          <input
+            type="email"
+            value={ccEmail}
+            onChange={(e) => setCcEmail(e.target.value)}
+            placeholder="CC (opcional)"
+            style={inputStyle}
+          />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            {meetingType === 'online' ? <Video size={14} color="#94a3b8" /> : <MapPin size={14} color="#94a3b8" />}
+            <input
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              placeholder={meetingType === 'online' ? 'Link da chamada (Google Meet / Zoom)' : 'Endereço da reunião'}
+              style={{ ...inputStyle, flex: 1 }}
+            />
+          </div>
+        </div>
+
+        <textarea
+          value={agenda}
+          onChange={(e) => setAgenda(e.target.value)}
+          placeholder="Pauta e objetivos da reunião..."
+          rows={2}
+          style={{ ...inputStyle, resize: 'vertical' }}
+        />
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
+          <span style={{ fontSize: '0.76rem', color: '#64748b' }}>
+            {sendInviteEmail
+              ? 'Ao confirmar, o convite será enviado e a reunião será salva automaticamente na lista abaixo.'
+              : 'Apenas registra a reunião internamente sem disparar e-mail.'}
+          </span>
+          <div style={{ display: 'flex', gap: '0.5rem' }}>
+            {lastPreview && (
+              <button
+                type="button"
+                onClick={() => void handleCopyPreviewHtml()}
+                style={{ padding: '0.5rem 0.85rem', borderRadius: '8px', border: '1px solid #334155', background: 'transparent', color: '#cbd5e1', fontSize: '0.82rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+              >
+                <Copy size={14} /> Copiar Último HTML
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={submitting}
+              style={{
+                padding: '0.5rem 1rem',
+                borderRadius: '8px',
+                border: 'none',
+                background: '#0284c7',
+                color: '#fff',
+                fontWeight: 600,
+                fontSize: '0.85rem',
+                cursor: submitting ? 'wait' : 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+              }}
+            >
+              {sendInviteEmail ? <Send size={14} /> : <Plus size={14} />}
+              {submitting
+                ? 'Processando...'
+                : sendInviteEmail
+                ? 'Agendar & Enviar Convite'
+                : 'Registrar Reunião'}
+            </button>
+          </div>
+        </div>
       </form>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-        {meetings.map((m) => (
-          <div key={m.id} style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '0.9rem' }}>
-            <div style={{ fontWeight: 600, color: '#f8fafc' }}>{m.title}</div>
-            <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
-              {new Date(m.scheduledAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })} · {m.status}
-            </div>
-            <div style={{ marginTop: '0.5rem', display: 'flex', gap: '0.4rem' }}>
-              <input
-                value={followupText}
-                onChange={(e) => setFollowupText(e.target.value)}
-                placeholder="Novo follow-up → virar tarefa..."
-                style={{ ...inputStyle, flex: 1 }}
-              />
-              <button type="button" onClick={() => void handleFollowupTask(m.id)} style={{ padding: '0.35rem 0.65rem', borderRadius: '6px', border: '1px solid #334155', background: 'transparent', color: '#38bdf8', fontSize: '0.78rem', cursor: 'pointer' }}>
-                Criar Tarefa
-              </button>
-            </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+        <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+          <CheckCircle2 size={16} color="#34d399" />
+          Reuniões Registradas ({meetings.length})
+        </h2>
+        {meetings.length === 0 ? (
+          <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '1rem', color: '#64748b', fontSize: '0.85rem' }}>
+            Nenhuma reunião registrada ainda. Use o formulário acima para agendar e enviar o primeiro convite.
           </div>
-        ))}
+        ) : (
+          meetings.map((m) => (
+            <div key={m.id} style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '0.95rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.4rem' }}>
+                <div style={{ fontWeight: 600, color: '#f8fafc' }}>{m.title}</div>
+                <div style={{ fontSize: '0.76rem', color: '#38bdf8', fontWeight: 600 }}>
+                  {new Date(m.scheduledAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })} · {m.status}
+                </div>
+              </div>
+              {m.agenda && (
+                <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: '0.3rem' }}>
+                  {m.agenda}
+                </div>
+              )}
+              <div style={{ marginTop: '0.6rem', display: 'flex', gap: '0.45rem' }}>
+                <input
+                  value={followupDrafts[m.id] || ''}
+                  onChange={(e) => setFollowupDrafts((prev) => ({ ...prev, [m.id]: e.target.value }))}
+                  placeholder="Novo follow-up → virar tarefa..."
+                  style={{ ...inputStyle, flex: 1 }}
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleFollowupTask(m.id)}
+                  style={{ padding: '0.4rem 0.75rem', borderRadius: '6px', border: '1px solid #334155', background: 'transparent', color: '#38bdf8', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer' }}
+                >
+                  Criar Tarefa
+                </button>
+              </div>
+            </div>
+          ))
+        )}
       </div>
-
-      <MeetingInvitePage />
     </div>
   );
 };
 
 const inputStyle: React.CSSProperties = {
-  padding: '0.45rem 0.65rem',
+  padding: '0.48rem 0.65rem',
   borderRadius: '6px',
   border: '1px solid #334155',
   background: '#0b1120',
   color: '#f8fafc',
-  fontSize: '0.82rem',
+  fontSize: '0.83rem',
 };

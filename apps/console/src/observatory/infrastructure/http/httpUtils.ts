@@ -1,4 +1,19 @@
+import crypto from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+
+export class HttpDomainError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly hint?: string;
+
+  constructor(status: number, code: string, message: string, hint?: string) {
+    super(message);
+    this.name = 'HttpDomainError';
+    this.status = status;
+    this.code = code;
+    this.hint = hint;
+  }
+}
 
 export function parseJsonBody(req: VercelRequest): Record<string, unknown> {
   if (!req.body) return {};
@@ -33,15 +48,31 @@ export function classifyDatabaseError(err: unknown): { code: string; message: st
 }
 
 export function handleObservatoryHttpError(res: VercelResponse, err: unknown): VercelResponse {
+  if (err instanceof HttpDomainError) {
+    return res.status(err.status).json({
+      ok: false,
+      code: err.code,
+      error: err.message,
+      ...(err.hint ? { hint: err.hint } : {}),
+    });
+  }
   const rawMsg = err instanceof Error ? err.message : String(err);
-  console.error('[Observatory Ops Error]:', rawMsg);
+  const errorId = crypto.randomUUID().slice(0, 8);
+  console.error(`[Observatory Ops Error][${errorId}]:`, rawMsg);
   const dbClassified = classifyDatabaseError(err);
   if (dbClassified) {
     return res.status(503).json({
       ok: false,
       code: dbClassified.code,
+      errorId,
       error: dbClassified.message,
     });
   }
-  return res.status(500).json({ ok: false, error: 'Internal Observatory error.' });
+  return res.status(500).json({
+    ok: false,
+    code: 'INTERNAL_ERROR',
+    errorId,
+    error: `Erro interno no servidor (código ${errorId}).`,
+    hint: 'Consulte os logs do servidor com este código para diagnóstico.',
+  });
 }

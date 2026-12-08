@@ -46,6 +46,7 @@ export const HeaderShell: React.FC<HeaderShellProps> = ({
     { to: getStrategicPath(normalizedLang, 'enterprise'), label: t('header.nav_enterprise') },
     { to: getStrategicPath(normalizedLang, 'business'), label: t('header.nav_business') },
     { to: getStrategicPath(normalizedLang, 'cases'), label: t('header.nav_cases') },
+    { to: getStrategicPath(normalizedLang, 'about'), label: t('header.nav_about') },
   ];
 
   const labsRouteLinks = [

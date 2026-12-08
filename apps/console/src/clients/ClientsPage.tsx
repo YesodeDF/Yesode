@@ -1,14 +1,26 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, Plus } from 'lucide-react';
 import { adminFetch } from '@/auth/adminFetch';
+import { useToast } from '@/presentation/components/ToastProvider';
 import type { ClientSummary } from './ClientsRepository';
 import type { OpportunityRecord } from '../crm/CrmRepository';
 
 export const ClientsPage: React.FC = () => {
+  const toast = useToast();
   const [clients, setClients] = useState<ClientSummary[]>([]);
   const [wonOpps, setWonOpps] = useState<OpportunityRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
+
+  const [companyName, setCompanyName] = useState('');
+  const [segment, setSegment] = useState('');
+  const [domain, setDomain] = useState('');
+  const [contactName, setContactName] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [contractTitle, setContractTitle] = useState('');
+  const [contractValue, setContractValue] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -35,19 +47,97 @@ export const ClientsPage: React.FC = () => {
       body: JSON.stringify({ opportunityId, createProject }),
     });
     const json = await res.json().catch(() => ({}));
-    setFeedback(res.ok ? `Conversão concluída (contrato #${json.contractId}).` : json?.error || 'Erro ao converter.');
+    if (res.ok) {
+      toast.success('Cliente convertido', `Contrato #${json.contractId} criado.`);
+    } else {
+      toast.error('Erro ao converter', json?.error);
+    }
     void load();
+  };
+
+  const handleCreateLegacyClient = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!companyName.trim()) return;
+    setSaving(true);
+    try {
+      const res = await adminFetch('/api/internal/os?action=client-create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          companyName,
+          segment: segment || undefined,
+          domain: domain || undefined,
+          contactName: contactName || undefined,
+          contactEmail: contactEmail || undefined,
+          contactPhone: contactPhone || undefined,
+          contractTitle: contractTitle || undefined,
+          contractValue: contractValue || undefined,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok) {
+        toast.success('Cliente cadastrado', `${companyName} adicionado como cliente ativo.`);
+        setCompanyName('');
+        setSegment('');
+        setDomain('');
+        setContactName('');
+        setContactEmail('');
+        setContactPhone('');
+        setContractTitle('');
+        setContractValue('');
+        setShowCreate(false);
+        void load();
+      } else {
+        toast.error('Erro ao cadastrar cliente', json?.error);
+      }
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      <div>
-        <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700, color: '#f8fafc' }}>Clientes & Conversões</h1>
-        <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: '#94a3b8' }}>
-          Fonte única de verdade sobre empresas convertidas, contratos e projetos vinculados.
-        </p>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+        <div>
+          <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700, color: '#f8fafc' }}>Clientes & Conversões</h1>
+          <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: '#94a3b8' }}>
+            Cadastre clientes já existentes ou converta oportunidades ganhas em contratos ativos.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowCreate((prev) => !prev)}
+          style={{ ...btnStyle, display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.5rem 0.9rem', fontSize: '0.84rem', fontWeight: 600 }}
+        >
+          <Plus size={15} /> Cadastrar Cliente
+        </button>
       </div>
-      {feedback && <div style={{ color: '#34d399', fontSize: '0.85rem' }}>{feedback}</div>}
+
+      {showCreate && (
+        <form onSubmit={handleCreateLegacyClient} style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div style={{ fontWeight: 600, color: '#f8fafc', fontSize: '0.95rem' }}>
+            Cadastrar Cliente Existente (pré-Console)
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.6rem' }}>
+            <input value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="Nome da empresa/cliente *" required style={inputStyle} />
+            <input value={segment} onChange={(e) => setSegment(e.target.value)} placeholder="Segmento (ex: Saúde, Fintech)" style={inputStyle} />
+            <input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="Domínio (ex: empresa.com.br)" style={inputStyle} />
+            <input value={contactName} onChange={(e) => setContactName(e.target.value)} placeholder="Contato principal (nome)" style={inputStyle} />
+            <input type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} placeholder="E-mail do contato" style={inputStyle} />
+            <input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} placeholder="Telefone/WhatsApp" style={inputStyle} />
+            <input value={contractTitle} onChange={(e) => setContractTitle(e.target.value)} placeholder="Título do contrato atual (opcional)" style={inputStyle} />
+            <input type="number" step="0.01" min="0" value={contractValue} onChange={(e) => setContractValue(e.target.value)} placeholder="Valor do contrato (R$)" style={inputStyle} />
+          </div>
+          <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <button type="submit" disabled={saving} style={{ ...btnStyle, padding: '0.45rem 0.9rem', fontWeight: 600 }}>
+              {saving ? 'Salvando...' : 'Salvar Cliente'}
+            </button>
+            <button type="button" onClick={() => setShowCreate(false)} style={{ padding: '0.45rem 0.85rem', borderRadius: '6px', border: '1px solid #334155', background: 'transparent', color: '#94a3b8', fontSize: '0.8rem', cursor: 'pointer' }}>
+              Cancelar
+            </button>
+          </div>
+        </form>
+      )}
       {loading && <div style={{ color: '#94a3b8' }}>Carregando clientes...</div>}
 
       {wonOpps.length > 0 && (
@@ -99,4 +189,13 @@ const btnStyle: React.CSSProperties = {
   color: '#fff',
   fontSize: '0.78rem',
   cursor: 'pointer',
+};
+
+const inputStyle: React.CSSProperties = {
+  padding: '0.45rem 0.65rem',
+  borderRadius: '6px',
+  border: '1px solid #334155',
+  background: '#0b1120',
+  color: '#f8fafc',
+  fontSize: '0.82rem',
 };

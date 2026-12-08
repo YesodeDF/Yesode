@@ -29403,6 +29403,19 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
 };
 
 // src/observatory/infrastructure/http/httpUtils.ts
+import crypto11 from "node:crypto";
+var HttpDomainError = class extends Error {
+  status;
+  code;
+  hint;
+  constructor(status, code, message, hint) {
+    super(message);
+    this.name = "HttpDomainError";
+    this.status = status;
+    this.code = code;
+    this.hint = hint;
+  }
+};
 function parseJsonBody(req) {
   if (!req.body) return {};
   if (typeof req.body === "string") {
@@ -29429,17 +29442,33 @@ function classifyDatabaseError(err) {
   return null;
 }
 function handleObservatoryHttpError(res, err) {
+  if (err instanceof HttpDomainError) {
+    return res.status(err.status).json({
+      ok: false,
+      code: err.code,
+      error: err.message,
+      ...err.hint ? { hint: err.hint } : {}
+    });
+  }
   const rawMsg = err instanceof Error ? err.message : String(err);
-  console.error("[Observatory Ops Error]:", rawMsg);
+  const errorId = crypto11.randomUUID().slice(0, 8);
+  console.error(`[Observatory Ops Error][${errorId}]:`, rawMsg);
   const dbClassified = classifyDatabaseError(err);
   if (dbClassified) {
     return res.status(503).json({
       ok: false,
       code: dbClassified.code,
+      errorId,
       error: dbClassified.message
     });
   }
-  return res.status(500).json({ ok: false, error: "Internal Observatory error." });
+  return res.status(500).json({
+    ok: false,
+    code: "INTERNAL_ERROR",
+    errorId,
+    error: `Erro interno no servidor (c\xF3digo ${errorId}).`,
+    hint: "Consulte os logs do servidor com este c\xF3digo para diagn\xF3stico."
+  });
 }
 
 // src/security/AdminHostGuard.ts
@@ -31721,7 +31750,7 @@ var FinanceRepository = class {
     const rows = await this.sql.query(
       `SELECT r.*, co.name AS company_name
        FROM internal_os.receivables r
-       JOIN internal_os.companies co ON co.id = r.company_id
+       LEFT JOIN internal_os.companies co ON co.id = r.company_id
        ${whereSql}
        ORDER BY r.due_date ASC, r.id DESC
        LIMIT $${listValues.length - 1} OFFSET $${listValues.length}`,
@@ -31736,8 +31765,8 @@ var FinanceRepository = class {
         const recCents = toCents(String(r.received_amount));
         return {
           id: Number(r.id),
-          companyId: Number(r.company_id),
-          companyName: String(r.company_name),
+          companyId: r.company_id != null ? Number(r.company_id) : null,
+          companyName: r.company_name ? String(r.company_name) : "Aporte / Interno",
           projectId: r.project_id != null ? Number(r.project_id) : null,
           description: String(r.description),
           expectedAmount: fromCents(expCents),
@@ -31746,7 +31775,10 @@ var FinanceRepository = class {
           currency: String(r.currency),
           dueDate: String(r.due_date).slice(0, 10),
           status: String(r.status),
-          invoiceRef: r.invoice_ref ? String(r.invoice_ref) : null
+          invoiceRef: r.invoice_ref ? String(r.invoice_ref) : null,
+          entryType: r.entry_type ? String(r.entry_type) : "revenue",
+          isRecurring: Boolean(r.is_recurring),
+          recurrenceInterval: r.recurrence_interval ? String(r.recurrence_interval) : null
         };
       })
     };
@@ -31756,11 +31788,11 @@ var FinanceRepository = class {
     if (cents <= 0) throw new Error("Expected amount must be positive.");
     const rows = await this.sql.query(
       `INSERT INTO internal_os.receivables (
-         company_id, project_id, category_id, description, expected_amount, currency, due_date, status, invoice_ref, created_by
-       ) VALUES ($1, $2, $3, $4, $5::numeric, $6, $7::date, $8, $9, $10)
+         company_id, project_id, category_id, description, expected_amount, currency, due_date, status, invoice_ref, entry_type, is_recurring, recurrence_interval, created_by
+       ) VALUES ($1, $2, $3, $4, $5::numeric, $6, $7::date, $8, $9, $10, $11, $12, $13)
        RETURNING *`,
       [
-        input.companyId,
+        input.companyId ?? null,
         input.projectId ?? null,
         input.categoryId ?? null,
         input.description.trim(),
@@ -31769,6 +31801,9 @@ var FinanceRepository = class {
         input.dueDate,
         input.invoiceRef ? "invoiced" : "planned",
         input.invoiceRef?.trim() || null,
+        input.entryType || "revenue",
+        Boolean(input.isRecurring),
+        input.isRecurring ? input.recurrenceInterval || "monthly" : null,
         actor.id
       ]
     );
@@ -31852,7 +31887,10 @@ var FinanceRepository = class {
           remainingAmount: fromCents(Math.max(0, expCents - paidCents)),
           currency: String(r.currency),
           dueDate: String(r.due_date).slice(0, 10),
-          status: String(r.status)
+          status: String(r.status),
+          entryType: r.entry_type ? String(r.entry_type) : "operational_cost",
+          isRecurring: Boolean(r.is_recurring),
+          recurrenceInterval: r.recurrence_interval ? String(r.recurrence_interval) : null
         };
       })
     };
@@ -31862,8 +31900,8 @@ var FinanceRepository = class {
     if (cents <= 0) throw new Error("Expected amount must be positive.");
     const rows = await this.sql.query(
       `INSERT INTO internal_os.payables (
-         vendor_name, project_id, category_id, description, expected_amount, currency, due_date, status, created_by
-       ) VALUES ($1, $2, $3, $4, $5::numeric, $6, $7::date, 'planned', $8)
+         vendor_name, project_id, category_id, description, expected_amount, currency, due_date, status, entry_type, is_recurring, recurrence_interval, created_by
+       ) VALUES ($1, $2, $3, $4, $5::numeric, $6, $7::date, 'planned', $8, $9, $10, $11)
        RETURNING *`,
       [
         input.vendorName.trim(),
@@ -31873,6 +31911,9 @@ var FinanceRepository = class {
         fromCents(cents),
         (input.currency || "BRL").toUpperCase(),
         input.dueDate,
+        input.entryType || "operational_cost",
+        Boolean(input.isRecurring),
+        input.isRecurring ? input.recurrenceInterval || "monthly" : null,
         actor.id
       ]
     );
@@ -31887,7 +31928,61 @@ var FinanceRepository = class {
       remainingAmount: fromCents(cents),
       currency: String(r.currency),
       dueDate: String(r.due_date).slice(0, 10),
-      status: String(r.status)
+      status: String(r.status),
+      entryType: r.entry_type ? String(r.entry_type) : "operational_cost",
+      isRecurring: Boolean(r.is_recurring),
+      recurrenceInterval: r.recurrence_interval ? String(r.recurrence_interval) : null
+    };
+  }
+  async listBudgets(monthKey) {
+    const normalizedMonth = /^\d{4}-\d{2}$/.test(monthKey) ? monthKey : (/* @__PURE__ */ new Date()).toISOString().slice(0, 7);
+    const [budgetRows, spentRows] = await Promise.all([
+      this.sql.query(
+        `SELECT id, category_name, month_key, budget_amount, notes
+         FROM internal_os.finance_budgets
+         WHERE month_key = $1
+         ORDER BY category_name ASC`,
+        [normalizedMonth]
+      ),
+      this.sql.query(
+        `SELECT COALESCE(SUM(expected_amount), 0.00) AS total_planned
+         FROM internal_os.payables
+         WHERE TO_CHAR(due_date, 'YYYY-MM') = $1 AND status != 'cancelled'`,
+        [normalizedMonth]
+      )
+    ]);
+    const totalPlanned = fromCents(toCents(String(spentRows[0]?.total_planned || "0.00")));
+    return budgetRows.map((b2) => ({
+      id: Number(b2.id),
+      categoryName: String(b2.category_name),
+      monthKey: String(b2.month_key),
+      budgetAmount: fromCents(toCents(String(b2.budget_amount || "0.00"))),
+      spentAmount: totalPlanned,
+      notes: String(b2.notes || "")
+    }));
+  }
+  async upsertBudget(input, actor) {
+    const cents = toCents(input.budgetAmount);
+    if (cents < 0) throw new Error("Budget amount must be non-negative.");
+    const monthKey = /^\d{4}-\d{2}$/.test(input.monthKey) ? input.monthKey : (/* @__PURE__ */ new Date()).toISOString().slice(0, 7);
+    const categoryName = input.categoryName.trim();
+    if (!categoryName) throw new Error("Category name is required.");
+    const rows = await this.sql.query(
+      `INSERT INTO internal_os.finance_budgets (category_name, month_key, budget_amount, notes, created_by)
+       VALUES ($1, $2, $3::numeric, $4, $5)
+       ON CONFLICT (category_name, month_key)
+       DO UPDATE SET budget_amount = EXCLUDED.budget_amount, notes = EXCLUDED.notes, updated_at = NOW()
+       RETURNING id, category_name, month_key, budget_amount, notes`,
+      [categoryName, monthKey, fromCents(cents), input.notes?.trim() || "", actor.id]
+    );
+    const b2 = rows[0];
+    return {
+      id: Number(b2.id),
+      categoryName: String(b2.category_name),
+      monthKey: String(b2.month_key),
+      budgetAmount: fromCents(toCents(String(b2.budget_amount || "0.00"))),
+      spentAmount: "0.00",
+      notes: String(b2.notes || "")
     };
   }
   async getCashflowSummary(currency = "BRL") {
@@ -32043,9 +32138,9 @@ var OverviewRepository = class {
 };
 
 // src/internal-os/PortalBridgeService.ts
-import crypto11 from "node:crypto";
+import crypto12 from "node:crypto";
 function hashToken(raw) {
-  return crypto11.createHash("sha256").update(raw).digest("hex");
+  return crypto12.createHash("sha256").update(raw).digest("hex");
 }
 var PortalBridgeService = class {
   constructor(sql) {
@@ -32216,9 +32311,9 @@ var PortalBridgeService = class {
   }
   async createInvitation(input, actor) {
     await this.ensurePortalTables();
-    const rawToken = crypto11.randomBytes(32).toString("base64url");
+    const rawToken = crypto12.randomBytes(32).toString("base64url");
     const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
-    const bytes = crypto11.randomBytes(8);
+    const bytes = crypto12.randomBytes(8);
     let rawCode = "";
     for (let i2 = 0; i2 < 8; i2++) rawCode += alphabet[bytes[i2] % alphabet.length];
     const activationCode = `YSD-${rawCode.slice(0, 4)}-${rawCode.slice(4, 8)}`;
@@ -32740,6 +32835,24 @@ var INTERNAL_OS_DDL_STATEMENTS = [
     target_route TEXT,
     is_read BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `ALTER TABLE internal_os.receivables ALTER COLUMN company_id DROP NOT NULL`,
+  `ALTER TABLE internal_os.receivables ADD COLUMN IF NOT EXISTS entry_type TEXT NOT NULL DEFAULT 'revenue'`,
+  `ALTER TABLE internal_os.receivables ADD COLUMN IF NOT EXISTS is_recurring BOOLEAN NOT NULL DEFAULT FALSE`,
+  `ALTER TABLE internal_os.receivables ADD COLUMN IF NOT EXISTS recurrence_interval TEXT`,
+  `ALTER TABLE internal_os.payables ADD COLUMN IF NOT EXISTS entry_type TEXT NOT NULL DEFAULT 'operational_cost'`,
+  `ALTER TABLE internal_os.payables ADD COLUMN IF NOT EXISTS is_recurring BOOLEAN NOT NULL DEFAULT FALSE`,
+  `ALTER TABLE internal_os.payables ADD COLUMN IF NOT EXISTS recurrence_interval TEXT`,
+  `CREATE TABLE IF NOT EXISTS internal_os.finance_budgets (
+    id BIGSERIAL PRIMARY KEY,
+    category_name TEXT NOT NULL,
+    month_key TEXT NOT NULL,
+    budget_amount NUMERIC(14,2) NOT NULL DEFAULT 0.00 CHECK (budget_amount >= 0),
+    notes TEXT NOT NULL DEFAULT '',
+    created_by INTEGER,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (category_name, month_key)
   )`
 ];
 async function ensureInternalOsSchema(sql) {
@@ -32749,7 +32862,7 @@ async function ensureInternalOsSchema(sql) {
     const check = await sql.query(
       `SELECT EXISTS (
          SELECT 1 FROM information_schema.tables
-         WHERE table_schema = 'internal_os' AND table_name = 'notifications'
+         WHERE table_schema = 'internal_os' AND table_name = 'finance_budgets'
        ) AS ready`
     );
     if (!check[0]?.ready) {
@@ -32876,6 +32989,37 @@ async function handleInternalOsRequest(req, res, injectedSql, injectedActor) {
       const updated = await crm.triageLead(Number(body.id), String(body.status), actor);
       return res.status(updated ? 200 : 404).json({ ok: Boolean(updated), item: updated });
     }
+    if (action === "crm-lead-create" && req.method === "POST") {
+      await AuthorizationGuard.requireRole(sql, actor.id, "member");
+      const name = String(body.name || "").trim();
+      const email = String(body.email || "").trim().toLowerCase();
+      if (!name || !email) {
+        return res.status(400).json({ ok: false, error: "Nome e e-mail do lead s\xE3o obrigat\xF3rios." });
+      }
+      const rows = await sql.query(
+        `INSERT INTO internal_os.leads (
+           name, email_normalized, phone, company_name, message, source, status, email_delivery_status
+         ) VALUES ($1, $2, $3, $4, $5, $6, 'new', 'sent')
+         RETURNING id, name, email_normalized, company_name, source, status, email_delivery_status, created_at`,
+        [
+          name,
+          email,
+          body.phone ? String(body.phone).trim() : null,
+          body.companyName ? String(body.companyName).trim() : null,
+          body.message ? String(body.message).trim() : "",
+          body.source ? String(body.source).trim() : "manual"
+        ]
+      );
+      await AuditLogService.record(sql, {
+        actorUserId: actor.id,
+        actorEmail: actor.email,
+        entityType: "crm_lead",
+        entityId: String(rows[0].id),
+        action: "create_manual",
+        summary: { name, email }
+      });
+      return res.status(201).json({ ok: true, item: rows[0] });
+    }
     if (action === "crm-stages" && req.method === "GET") {
       await AuthorizationGuard.requireRole(sql, actor.id, "viewer");
       return res.status(200).json({ items: await crm.listPipelineStages() });
@@ -32976,6 +33120,66 @@ async function handleInternalOsRequest(req, res, injectedSql, injectedActor) {
         actor
       );
       return res.status(200).json({ ok: true, ...converted });
+    }
+    if (action === "client-create" && req.method === "POST") {
+      await AuthorizationGuard.requireRole(sql, actor.id, "member");
+      const companyName = String(body.companyName || "").trim();
+      if (!companyName) {
+        return res.status(400).json({ ok: false, error: "Nome da empresa/cliente \xE9 obrigat\xF3rio." });
+      }
+      const coRows = await sql.query(
+        `INSERT INTO internal_os.companies (
+           name, domain, segment, origin, lifecycle_stage, client_since, created_by
+         ) VALUES ($1, $2, $3, 'legacy_client', 'client', NOW(), $4)
+         RETURNING id, name`,
+        [
+          companyName,
+          body.domain ? String(body.domain).trim() : null,
+          body.segment ? String(body.segment).trim() : null,
+          actor.id
+        ]
+      );
+      const companyId = Number(coRows[0].id);
+      const contactName = body.contactName ? String(body.contactName).trim() : "";
+      const contactEmail = body.contactEmail ? String(body.contactEmail).trim().toLowerCase() : "";
+      if (contactName) {
+        await sql.query(
+          `INSERT INTO internal_os.contacts (company_id, name, email_normalized, phone, role_title, created_by)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [
+            companyId,
+            contactName,
+            contactEmail || null,
+            body.contactPhone ? String(body.contactPhone).trim() : null,
+            body.contactRole ? String(body.contactRole).trim() : null,
+            actor.id
+          ]
+        );
+      }
+      const contractVal = Number(body.contractValue || 0);
+      if (body.contractTitle && Number.isFinite(contractVal)) {
+        await sql.query(
+          `INSERT INTO internal_os.contracts (
+             company_id, title, scope_summary, contract_value, currency, status, start_date, created_by
+           ) VALUES ($1, $2, $3, $4, 'BRL', 'active', CURRENT_DATE, $5)`,
+          [
+            companyId,
+            String(body.contractTitle).trim(),
+            body.scopeSummary ? String(body.scopeSummary).trim() : "",
+            contractVal.toFixed(2),
+            actor.id
+          ]
+        );
+      }
+      await AuditLogService.record(sql, {
+        actorUserId: actor.id,
+        actorEmail: actor.email,
+        entityType: "client_company",
+        entityId: String(companyId),
+        action: "create_legacy_client",
+        summary: { companyName, hasContact: Boolean(contactName), contractVal }
+      });
+      return res.status(201).json({ ok: true, companyId });
     }
     const projects = new ProjectsRepository(sql);
     if (action === "projects" && req.method === "GET") {
@@ -33130,12 +33334,15 @@ async function handleInternalOsRequest(req, res, injectedSql, injectedActor) {
       await AuthorizationGuard.requireRole(sql, actor.id, "admin");
       const created = await finance.createReceivable(
         {
-          companyId: Number(body.companyId),
+          companyId: body.companyId ? Number(body.companyId) : null,
           projectId: body.projectId ? Number(body.projectId) : null,
           description: String(body.description || ""),
           expectedAmount: String(body.expectedAmount || "0.00"),
           dueDate: String(body.dueDate || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10)),
-          invoiceRef: body.invoiceRef ? String(body.invoiceRef) : void 0
+          invoiceRef: body.invoiceRef ? String(body.invoiceRef) : void 0,
+          entryType: body.entryType ? String(body.entryType) : "revenue",
+          isRecurring: Boolean(body.isRecurring),
+          recurrenceInterval: body.recurrenceInterval ? String(body.recurrenceInterval) : null
         },
         actor
       );
@@ -33172,11 +33379,45 @@ async function handleInternalOsRequest(req, res, injectedSql, injectedActor) {
           projectId: body.projectId ? Number(body.projectId) : null,
           description: String(body.description || ""),
           expectedAmount: String(body.expectedAmount || "0.00"),
-          dueDate: String(body.dueDate || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10))
+          dueDate: String(body.dueDate || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10)),
+          entryType: body.entryType ? String(body.entryType) : "operational_cost",
+          isRecurring: Boolean(body.isRecurring),
+          recurrenceInterval: body.recurrenceInterval ? String(body.recurrenceInterval) : null
         },
         actor
       );
       return res.status(201).json({ ok: true, item: created });
+    }
+    if (action === "payable-settle" && req.method === "POST") {
+      await AuthorizationGuard.requireRole(sql, actor.id, "admin");
+      const settled = await finance.settlePayable(
+        Number(body.payableId),
+        {
+          accountId: Number(body.accountId || 1),
+          amount: String(body.amount || "0.00"),
+          description: body.description ? String(body.description) : void 0
+        },
+        actor
+      );
+      return res.status(200).json({ ok: true, ...settled });
+    }
+    if (action === "finance-budgets" && req.method === "GET") {
+      await AuthorizationGuard.requireRole(sql, actor.id, "viewer");
+      const monthKey = String(req.query.monthKey || (/* @__PURE__ */ new Date()).toISOString().slice(0, 7));
+      return res.status(200).json({ items: await finance.listBudgets(monthKey) });
+    }
+    if (action === "finance-budget-upsert" && req.method === "POST") {
+      await AuthorizationGuard.requireRole(sql, actor.id, "admin");
+      const item = await finance.upsertBudget(
+        {
+          categoryName: String(body.categoryName || ""),
+          monthKey: String(body.monthKey || (/* @__PURE__ */ new Date()).toISOString().slice(0, 7)),
+          budgetAmount: String(body.budgetAmount || "0.00"),
+          notes: body.notes ? String(body.notes) : void 0
+        },
+        actor
+      );
+      return res.status(201).json({ ok: true, item });
     }
     if (action === "transaction-reverse" && req.method === "POST") {
       await AuthorizationGuard.requireRole(sql, actor.id, "admin");

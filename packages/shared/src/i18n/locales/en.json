@@ -6,6 +6,7 @@
     "nav_products": "Products",
     "nav_capabilities": "Capabilities",
     "nav_cases": "Cases",
+    "nav_about": "About",
     "nav_process": "Process",
     "nav_faq": "FAQ",
     "nav_contact": "Contact",
@@ -21,21 +22,21 @@
     "tools_sticker_sub": "Videos & GIFs to 512x512 WebP"
   },
   "hero": {
-    "status": "System Online — Yesode V1.0.0",
-    "title_1": "Technology should drive operations, ",
-    "title_2": "not limit their growth.",
-    "subtitle": "We step in when existing technology stops helping and starts slowing down the business. We resolve operational bottlenecks through legacy modernization, ERP/CRM integration, and custom engineering with applied AI.",
-    "cta_primary": "Schedule technical diagnosis",
-    "cta_secondary": "Explore engineering architectures",
-    "trustline_label": "Stack",
-    "metric_1_val": "Clear Decisions",
-    "metric_1_label": "Documented ADRs, scope & risks",
-    "metric_2_val": "Zero Lock-in",
-    "metric_2_label": "No proprietary frameworks",
-    "metric_3_val": "Protected Scope",
-    "metric_3_label": "Decided in Discovery",
-    "metric_4_val": "Hands-On",
-    "metric_4_label": "CTO and Leads in your code"
+    "status": "Yesode",
+    "title_1": "Technology that unlocks operations, ",
+    "title_2": "not a bottleneck to growth.",
+    "subtitle": "We modernize systems, connect platforms, and build tailored solutions so your business gains speed, predictability, and healthier margins.",
+    "cta_primary": "Book a conversation",
+    "cta_secondary": "See scenarios & outcomes",
+    "trustline_label": "Focus",
+    "metric_1_val": "Predictability",
+    "metric_1_label": "Clear scope and milestones",
+    "metric_2_val": "Ownership",
+    "metric_2_label": "Solutions built for your business",
+    "metric_3_val": "Integration",
+    "metric_3_label": "Connected operations and data",
+    "metric_4_val": "Senior Guidance",
+    "metric_4_label": "Direct leadership at every stage"
   },
   "social": {
     "aria_label": "Clients and partners",
@@ -207,7 +208,7 @@
     "title_highlight": "composed",
     "title_suffix": ", not improvised.",
     "subtitle": "Our technical leadership brings real-world experience modernizing mission-critical payroll, HR, and financial systems. Alongside it, we operate the Yesode ecosystem (Console, Client Portal, and Labs) as a live demonstration of our architecture and security practices.",
-    "arch_meta": "main · prod · v1.0.0",
+    "arch_meta": "yesode · prod",
     "status": "All systems operational",
     "nodes": [
       {

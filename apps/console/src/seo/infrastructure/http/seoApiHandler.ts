@@ -4,7 +4,11 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { SEO_DIMENSIONS, assertStaticUrlSafe } from '@yesode/seo-core';
 import { getObservatoryRuntime } from '../../../observatory/application/ObservatoryContainer.ts';
 import { AdminCookieSessionManager } from '../../../observatory/infrastructure/security/AdminCookieSessionManager.ts';
-import { handleObservatoryHttpError, parseJsonBody } from '../../../observatory/infrastructure/http/httpUtils.ts';
+import {
+  HttpDomainError,
+  handleObservatoryHttpError,
+  parseJsonBody,
+} from '../../../observatory/infrastructure/http/httpUtils.ts';
 import { AdminHostGuard } from '../../../security/AdminHostGuard.ts';
 import { AuthorizationGuard, ForbiddenRoleError } from '../../../security/AuthorizationGuard.ts';
 import { AuditLogService } from '../../../audit/AuditLogService.ts';
@@ -377,6 +381,7 @@ export async function handleSeoApiRequest(
       }
       if (String(propRows[0].verification_status) === 'pending') {
         return res.status(403).json({
+          code: 'DOMAIN_VERIFICATION_REQUIRED',
           error: 'Domain verification required before crawling external property.',
         });
       }
@@ -473,19 +478,52 @@ export async function handleSeoApiRequest(
       if (!propRows[0]) return res.status(404).json({ error: 'Property not found.' });
       if (String(propRows[0].verification_status) === 'pending') {
         return res.status(403).json({
+          code: 'DOMAIN_VERIFICATION_REQUIRED',
           error: 'Domain verification required before probing external property.',
         });
       }
-      const parsedTarget = injectedFetcherOptions?.validateTarget
-        ? (await injectedFetcherOptions.validateTarget(targetUrl)).url
-        : assertStaticUrlSafe(targetUrl);
-      if (parsedTarget.origin !== new URL(String(propRows[0].base_url)).origin) {
-        return res.status(400).json({ error: 'Probe URL must belong to the property origin.' });
+      let parsedTarget: URL;
+      try {
+        parsedTarget = injectedFetcherOptions?.validateTarget
+          ? (await injectedFetcherOptions.validateTarget(targetUrl)).url
+          : assertStaticUrlSafe(targetUrl);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        const lower = msg.toLowerCase();
+        if (lower.includes('ssrf') || lower.includes('private') || lower.includes('loopback')) {
+          throw new HttpDomainError(400, 'SSRF_BLOCKED', msg);
+        }
+        throw new HttpDomainError(400, 'INVALID_URL', msg);
       }
-      const fetched = await fetchWithSsrfAndRedirects(parsedTarget.toString(), {
-        ...injectedFetcherOptions,
-        maxRedirects: 5,
-      });
+
+      if (parsedTarget.origin !== new URL(String(propRows[0].base_url)).origin) {
+        throw new HttpDomainError(
+          400,
+          'PROBE_ORIGIN_MISMATCH',
+          'Probe URL must belong to the property origin.',
+        );
+      }
+
+      let fetched: Awaited<ReturnType<typeof fetchWithSsrfAndRedirects>>;
+      try {
+        fetched = await fetchWithSsrfAndRedirects(parsedTarget.toString(), {
+          ...injectedFetcherOptions,
+          maxRedirects: 5,
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        const lower = msg.toLowerCase();
+        if (lower.includes('ssrf') || lower.includes('private') || lower.includes('blocked')) {
+          throw new HttpDomainError(400, 'SSRF_BLOCKED', msg);
+        }
+        if (lower.includes('abort') || lower.includes('timeout') || lower.includes('etimedout')) {
+          throw new HttpDomainError(504, 'PROBE_TIMEOUT', msg);
+        }
+        if (lower.includes('enotfound') || lower.includes('dns')) {
+          throw new HttpDomainError(502, 'PROBE_DNS_FAILED', msg);
+        }
+        throw new HttpDomainError(502, 'PROBE_CONNECTION_FAILED', msg);
+      }
       return res.status(200).json({
         ok: true,
         probe: {
@@ -844,7 +882,10 @@ export async function handleSeoApiRequest(
       return res.status(403).json({ error: err.message });
     }
     if ((err as { code?: string })?.code === '23505') {
-      return res.status(409).json({ error: 'An active crawl run is already queued or running for this property.' });
+      return res.status(409).json({
+        code: 'ACTIVE_CRAWL_CONFLICT',
+        error: 'An active crawl run is already queued or running for this property.',
+      });
     }
     return handleObservatoryHttpError(res, err);
   }

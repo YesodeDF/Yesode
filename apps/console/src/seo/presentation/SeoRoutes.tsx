@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import { adminFetch } from '@/auth/adminFetch';
 import { ConfirmActionDialog } from '@/presentation/components/ConfirmActionDialog';
+import { useToast } from '@/presentation/components/ToastProvider';
+import { translateConsoleApiError, useConsoleLang } from '@/i18n/consoleLocale';
 import type {
   AuditOccurrence,
   CrawlRunSummary,
@@ -32,6 +34,8 @@ import type {
 type SeoTab = 'overview' | 'audit' | 'pages' | 'actions' | 'reports';
 
 export const SeoRoutes: React.FC = () => {
+  const toast = useToast();
+  const { lang } = useConsoleLang();
   const [tab, setTab] = useState<SeoTab>('overview');
   const [properties, setProperties] = useState<SeoPropertySummary[]>([]);
   const [recentRuns, setRecentRuns] = useState<CrawlRunSummary[]>([]);
@@ -59,6 +63,15 @@ export const SeoRoutes: React.FC = () => {
   // Accessible URL Probe dialog state
   const [probeDialog, setProbeDialog] = useState<{ propertyId: number; url: string } | null>(null);
   const [probing, setProbing] = useState(false);
+  const [probeError, setProbeError] = useState<{ title: string; hint?: string } | null>(null);
+  const [probeResult, setProbeResult] = useState<{
+    requestedUrl: string;
+    finalUrl: string;
+    httpStatus: number;
+    redirectChain: string[];
+    contentType: string | null;
+    xRobotsTag: string | null;
+  } | null>(null);
 
   const loadOverview = async () => {
     setLoading(true);
@@ -142,13 +155,17 @@ export const SeoRoutes: React.FC = () => {
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok && data?.ok) {
-      setFeedback(`Site "${newName}" (${data.baseUrl}) adicionado com sucesso.`);
+      const msg = `Site "${newName}" (${data.baseUrl}) adicionado com sucesso.`;
+      setFeedback(msg);
+      toast.success('Site adicionado', msg);
       setNewName('');
       setNewUrl('');
       setShowAddSite(false);
       await loadOverview();
     } else {
-      setFeedback(data?.error || 'Erro ao adicionar site.');
+      const translated = translateConsoleApiError(lang, data, 'Erro ao adicionar site.');
+      setFeedback(translated.title);
+      toast.error(translated.title, undefined, translated.hint);
     }
   };
 
@@ -159,10 +176,14 @@ export const SeoRoutes: React.FC = () => {
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok && data?.ok) {
-      setFeedback(`Propriedade "${name}" removida.`);
+      const msg = `Propriedade "${name}" removida.`;
+      setFeedback(msg);
+      toast.success('Propriedade removida', msg);
       await loadOverview();
     } else {
-      setFeedback(data?.error || 'Erro ao remover propriedade.');
+      const translated = translateConsoleApiError(lang, data, 'Erro ao remover propriedade.');
+      setFeedback(translated.title);
+      toast.error(translated.title, undefined, translated.hint);
     }
   };
 
@@ -177,16 +198,22 @@ export const SeoRoutes: React.FC = () => {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data?.ok) {
-        setFeedback(
-          `Auditoria enfileirada para ${name} (Run #${data.runId})${
-            data.workerDispatched
-              ? ' — worker acionado.'
-              : ` — dispatch pendente/falhou (${data.dispatchError || 'use Reenviar Dispatch'}).`
-          }`,
-        );
+        const msg = `Auditoria enfileirada para ${name} (Run #${data.runId})${
+          data.workerDispatched
+            ? ' — worker acionado.'
+            : ` — dispatch pendente/falhou (${data.dispatchError || 'use Reenviar Dispatch'}).`
+        }`;
+        setFeedback(msg);
+        if (data.workerDispatched) {
+          toast.success('Auditoria iniciada', msg);
+        } else {
+          toast.warning('Auditoria na fila (dispatch pendente)', msg);
+        }
         await loadOverview();
       } else {
-        setFeedback(data?.error || 'Erro ao enfileirar auditoria.');
+        const translated = translateConsoleApiError(lang, data, 'Erro ao enfileirar auditoria.');
+        setFeedback(translated.title);
+        toast.error(translated.title, undefined, translated.hint);
       }
     } finally {
       setRunningId(null);
@@ -246,12 +273,16 @@ export const SeoRoutes: React.FC = () => {
   };
 
   const handleUrlProbe = (propertyId: number, baseUrl: string) => {
+    setProbeError(null);
+    setProbeResult(null);
     setProbeDialog({ propertyId, url: baseUrl });
   };
 
   const submitUrlProbe = async () => {
     if (!probeDialog?.url.trim()) return;
     setProbing(true);
+    setProbeError(null);
+    setProbeResult(null);
     setFeedback(null);
     try {
       const res = await adminFetch('/api/seo?action=url-probe', {
@@ -261,13 +292,20 @@ export const SeoRoutes: React.FC = () => {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data?.ok && data.probe) {
-        setFeedback(
-          `URL Probe: HTTP ${data.probe.httpStatus} · Final: ${data.probe.finalUrl} · X-Robots: ${data.probe.xRobotsTag || '—'}`,
-        );
-        setProbeDialog(null);
+        const summary = `HTTP ${data.probe.httpStatus} · Final: ${data.probe.finalUrl} · X-Robots: ${data.probe.xRobotsTag || '—'}`;
+        setProbeResult(data.probe);
+        setFeedback(`URL Probe: ${summary}`);
+        toast.success('URL Probe concluído', summary);
       } else {
-        setFeedback(data?.error || 'Erro no URL Probe.');
+        const translated = translateConsoleApiError(lang, data, 'Erro ao inspecionar URL.');
+        setProbeError(translated);
+        setFeedback(translated.title);
+        toast.error(translated.title, undefined, translated.hint);
       }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Falha de rede ao executar URL Probe.';
+      setProbeError({ title: msg });
+      toast.error('Erro de conexão no URL Probe', msg);
     } finally {
       setProbing(false);
     }
@@ -530,6 +568,75 @@ export const SeoRoutes: React.FC = () => {
           {feedback}
         </div>
       )}
+
+      {(() => {
+        const activeRuns = recentRuns.filter((r) => ['queued', 'running', 'paused'].includes(r.status));
+        if (activeRuns.length === 0) return null;
+        return (
+          <div style={{ marginBottom: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+            {activeRuns.map((run) => {
+              const propName = properties.find((p) => p.id === run.property_id)?.name || `Site #${run.property_id}`;
+              const statusLabel =
+                run.status === 'queued'
+                  ? 'Na fila (aguardando worker)'
+                  : run.status === 'running'
+                  ? 'Rastreando páginas...'
+                  : 'Pausado';
+              return (
+                <div
+                  key={run.id}
+                  style={{
+                    padding: '0.9rem 1rem',
+                    borderRadius: '10px',
+                    background: 'rgba(14, 165, 233, 0.1)',
+                    border: '1px solid rgba(56, 189, 248, 0.35)',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.75rem',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                      <Zap size={15} color="#38bdf8" />
+                      Auditoria em Execução · {propName} (Run #{run.id})
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: '#cbd5e1', marginTop: '0.2rem' }}>
+                      Status: <strong>{statusLabel}</strong> · {run.pages_crawled} páginas coletadas · Atualização automática a cada 6s
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={() => void loadOverview()}
+                      style={{ padding: '0.4rem 0.7rem', borderRadius: '6px', border: '1px solid rgba(56, 189, 248, 0.4)', background: 'transparent', color: '#e0f2fe', fontSize: '0.78rem', cursor: 'pointer' }}
+                    >
+                      Atualizar Status
+                    </button>
+                    {run.dispatch_status !== 'dispatched' && (
+                      <button
+                        type="button"
+                        onClick={() => void handleRetryDispatch(run.id)}
+                        style={{ padding: '0.4rem 0.7rem', borderRadius: '6px', border: 'none', background: '#0284c7', color: '#fff', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer' }}
+                      >
+                        Reenviar Worker
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void handleCancelRun(run.id)}
+                      style={{ padding: '0.4rem 0.7rem', borderRadius: '6px', border: '1px solid rgba(248,113,113,0.4)', background: 'transparent', color: '#fca5a5', fontSize: '0.78rem', cursor: 'pointer' }}
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        );
+      })()}
 
       {tab === 'overview' && (
         <>
@@ -967,28 +1074,53 @@ export const SeoRoutes: React.FC = () => {
         open={Boolean(probeDialog)}
         title="Inspecionar URL (URL Probe)"
         description="Informe uma URL pertencente à propriedade selecionada para verificar HTTP status, redirects e X-Robots-Tag."
-        confirmLabel="Executar URL Probe"
+        confirmLabel={probing ? 'Inspecionando...' : probeResult ? 'Testar Novamente' : 'Executar URL Probe'}
+        cancelLabel={probeResult ? 'Fechar' : 'Cancelar'}
         loading={probing}
         onCancel={() => {
-          if (!probing) setProbeDialog(null);
+          if (!probing) {
+            setProbeDialog(null);
+            setProbeError(null);
+            setProbeResult(null);
+          }
         }}
         onConfirm={() => void submitUrlProbe()}
       >
-        <div>
-          <label htmlFor="ys-seo-probe-url" style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.3rem' }}>
-            URL para inspeção
-          </label>
-          <input
-            id="ys-seo-probe-url"
-            type="url"
-            inputMode="url"
-            value={probeDialog?.url || ''}
-            onChange={(e) =>
-              setProbeDialog((prev) => (prev ? { ...prev, url: e.target.value } : null))
-            }
-            className="ys-input"
-            required
-          />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div>
+            <label htmlFor="ys-seo-probe-url" style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.3rem' }}>
+              URL para inspeção
+            </label>
+            <input
+              id="ys-seo-probe-url"
+              type="url"
+              inputMode="url"
+              value={probeDialog?.url || ''}
+              onChange={(e) => {
+                setProbeError(null);
+                setProbeDialog((prev) => (prev ? { ...prev, url: e.target.value } : null));
+              }}
+              className="ys-input"
+              required
+            />
+          </div>
+
+          {probeError && (
+            <div style={{ padding: '0.7rem 0.85rem', borderRadius: '8px', background: 'rgba(248, 113, 113, 0.14)', border: '1px solid rgba(248, 113, 113, 0.45)', color: '#fecaca', fontSize: '0.82rem' }}>
+              <div style={{ fontWeight: 700 }}>{probeError.title}</div>
+              {probeError.hint && <div style={{ marginTop: '0.25rem', color: '#fca5a5' }}>{probeError.hint}</div>}
+            </div>
+          )}
+
+          {probeResult && (
+            <div style={{ padding: '0.75rem 0.9rem', borderRadius: '8px', background: 'rgba(52, 211, 153, 0.1)', border: '1px solid rgba(52, 211, 153, 0.35)', fontSize: '0.8rem', color: '#e2e8f0', display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+              <div><strong>HTTP Status:</strong> {probeResult.httpStatus}</div>
+              <div style={{ wordBreak: 'break-all' }}><strong>URL Final:</strong> {probeResult.finalUrl}</div>
+              <div><strong>Content-Type:</strong> {probeResult.contentType || '—'}</div>
+              <div><strong>X-Robots-Tag:</strong> {probeResult.xRobotsTag || '—'}</div>
+              <div><strong>Redirects:</strong> {probeResult.redirectChain.length}</div>
+            </div>
+          )}
         </div>
       </ConfirmActionDialog>
     </div>

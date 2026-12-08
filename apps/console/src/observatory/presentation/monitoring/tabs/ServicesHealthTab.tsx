@@ -1,6 +1,87 @@
 import React from 'react';
-import { CheckCircle2, Database, Globe, HardDrive, RefreshCw } from 'lucide-react';
-import { formatDateTimeBr, STATUS_COLORS, type ObservatoryOverviewPayload } from '../MonitoringTypes';
+import { AlertTriangle, CheckCircle2, Database, Globe, HardDrive, RefreshCw, Wrench } from 'lucide-react';
+import {
+  formatDateTimeBr,
+  STATUS_COLORS,
+  type ObservatoryOverviewPayload,
+} from '../MonitoringTypes';
+
+type ServiceStatusRecord = ObservatoryOverviewPayload['services'][number];
+type HealthCheckRecord = ObservatoryOverviewPayload['recentHealthChecks'][number];
+
+interface ServiceDiagnosis {
+  cause: string;
+  actions: string[];
+  tone: 'warning' | 'danger' | 'info';
+}
+
+function buildServiceDiagnosis(
+  svc: ServiceStatusRecord,
+  latestCheck: HealthCheckRecord | undefined,
+): ServiceDiagnosis | null {
+  if (!svc.isEnabled) {
+    return {
+      tone: 'info',
+      cause: 'Monitoramento automático está desabilitado para este serviço.',
+      actions: [
+        'Ative o serviço na aba Configurações do Observatory para incluí-lo nas sondagens periódicas.',
+        'Confirme que a rota /api/health está publicada no deploy de produção.',
+      ],
+    };
+  }
+
+  if (!latestCheck) {
+    return {
+      tone: 'info',
+      cause: 'Nenhuma sondagem registrada ainda no banco.',
+      actions: [
+        'Clique em "Sondar Agora" neste card ou no botão principal acima.',
+        'Verifique se o Cron do Observatory está ativo na Vercel.',
+      ],
+    };
+  }
+
+  if (svc.currentStatus === 'online' && latestCheck.dbStatus === 'ok' && latestCheck.storageStatus === 'ok') {
+    return null;
+  }
+
+  const actions: string[] = [];
+  const causes: string[] = [];
+
+  if (latestCheck.httpStatus === 401 || latestCheck.httpStatus === 403) {
+    causes.push(`Autenticação HMAC recusada (HTTP ${latestCheck.httpStatus}).`);
+    actions.push('Valide a variável OBSERVATORY_HMAC_SECRET no projeto de destino.');
+  }
+  if (latestCheck.dbStatus === 'error' || latestCheck.dbStatus === 'degraded') {
+    causes.push(
+      `Banco remoto ${latestCheck.dbStatus === 'error' ? 'com erro' : 'degradado'}${
+        svc.lastDbLatencyMs !== null ? ` (${svc.lastDbLatencyMs} ms)` : ''
+      }.`,
+    );
+    actions.push('Verifique cold start, pool de conexões ou limites do banco (Neon/Supabase) no serviço.');
+  }
+  if (latestCheck.storageStatus === 'error' || latestCheck.storageStatus === 'degraded') {
+    causes.push(`Storage ${latestCheck.storageStatus === 'error' ? 'indisponível' : 'degradado'}.`);
+    actions.push('Confirme credenciais R2/Blob e permissões de leitura/escrita no ambiente.');
+  }
+  if ((svc.lastHttpLatencyMs ?? 0) > 1500) {
+    causes.push(`Latência HTTP elevada (${svc.lastHttpLatencyMs} ms).`);
+    actions.push('Inspecione o tempo de resposta de /api/health e possíveis cold starts.');
+  }
+  if (latestCheck.failureReason) {
+    causes.push(latestCheck.failureReason);
+  }
+  if (actions.length === 0) {
+    actions.push('Execute uma nova sondagem manual ("Sondar Agora") para confirmar se foi oscilação pontual.');
+    actions.push('Consulte os logs do endpoint /api/health no painel da Vercel.');
+  }
+
+  return {
+    tone: svc.currentStatus === 'offline' || latestCheck.dbStatus === 'error' ? 'danger' : 'warning',
+    cause: causes.join(' · ') || 'Serviço apresentou resposta fora do SLA esperado.',
+    actions,
+  };
+}
 
 interface ServicesHealthTabProps {
   overview: ObservatoryOverviewPayload;
@@ -197,26 +278,66 @@ export const ServicesHealthTab: React.FC<ServicesHealthTabProps> = ({
                 </div>
               </div>
 
-              {latestCheck?.failureReason && (
-                <div
-                  style={{
-                    padding: '0.6rem 0.8rem',
-                    borderRadius: '8px',
-                    backgroundColor:
-                      svc.currentStatus === 'degraded'
-                        ? 'rgba(251, 191, 36, 0.1)'
-                        : 'rgba(248, 113, 113, 0.1)',
-                    border:
-                      svc.currentStatus === 'degraded'
-                        ? '1px solid rgba(251, 191, 36, 0.25)'
-                        : '1px solid rgba(248, 113, 113, 0.25)',
-                    fontSize: '0.78rem',
-                    color: svc.currentStatus === 'degraded' ? '#FDE68A' : '#FCA5A5',
-                  }}
-                >
-                  {latestCheck.failureReason}
-                </div>
-              )}
+              {(() => {
+                const diagnosis = buildServiceDiagnosis(svc, latestCheck);
+                if (!diagnosis) return null;
+                const colors =
+                  diagnosis.tone === 'danger'
+                    ? { bg: 'rgba(248, 113, 113, 0.1)', border: 'rgba(248, 113, 113, 0.3)', text: '#FCA5A5', title: '#F87171' }
+                    : diagnosis.tone === 'warning'
+                    ? { bg: 'rgba(251, 191, 36, 0.1)', border: 'rgba(251, 191, 36, 0.3)', text: '#FDE68A', title: '#FBBF24' }
+                    : { bg: 'rgba(56, 189, 248, 0.1)', border: 'rgba(56, 189, 248, 0.3)', text: '#BAE6FD', title: '#38BDF8' };
+
+                return (
+                  <div
+                    style={{
+                      padding: '0.75rem 0.85rem',
+                      borderRadius: '10px',
+                      backgroundColor: colors.bg,
+                      border: `1px solid ${colors.border}`,
+                      fontSize: '0.78rem',
+                      color: colors.text,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.45rem',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                      <span style={{ fontWeight: 700, color: colors.title, display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                        <AlertTriangle size={13} /> Diagnóstico
+                      </span>
+                      <button
+                        type="button"
+                        onClick={onRunManualCheck}
+                        disabled={isCheckingNow}
+                        style={{
+                          padding: '0.25rem 0.55rem',
+                          borderRadius: '6px',
+                          border: `1px solid ${colors.border}`,
+                          background: 'rgba(15, 23, 42, 0.7)',
+                          color: '#F8FAFC',
+                          fontSize: '0.72rem',
+                          fontWeight: 600,
+                          cursor: isCheckingNow ? 'not-allowed' : 'pointer',
+                        }}
+                      >
+                        {isCheckingNow ? 'Sondando...' : 'Sondar Agora'}
+                      </button>
+                    </div>
+                    <div>{diagnosis.cause}</div>
+                    <div style={{ borderTop: `1px solid ${colors.border}`, paddingTop: '0.4rem' }}>
+                      <div style={{ fontWeight: 700, color: '#F8FAFC', marginBottom: '0.2rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                        <Wrench size={12} /> O que fazer agora:
+                      </div>
+                      <ul style={{ margin: 0, paddingLeft: '1.1rem', display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+                        {diagnosis.actions.map((act) => (
+                          <li key={act}>{act}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           );
         })}

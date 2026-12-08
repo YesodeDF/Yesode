@@ -1,11 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Building2, Plus, Search, Target, UserPlus } from 'lucide-react';
 import { adminFetch } from '@/auth/adminFetch';
+import { useToast } from '@/presentation/components/ToastProvider';
 import type { CompanyRecord, ContactRecord, LeadRecord, OpportunityRecord } from './CrmRepository';
 
 type CrmTab = 'leads' | 'opportunities' | 'companies' | 'contacts';
 
+const TAB_DESCRIPTIONS: Record<CrmTab, string> = {
+  leads: 'Contatos iniciais capturados pelo site ou cadastrados manualmente para qualificação.',
+  opportunities: 'Negociações comerciais com valor estimado, estágio do funil e próxima ação.',
+  companies: 'Empresas prospectadas, em negociação ou já convertidas em clientes.',
+  contacts: 'Pessoas de contato vinculadas às empresas cadastradas no CRM.',
+};
+
 export const CrmPage: React.FC = () => {
+  const toast = useToast();
   const [tab, setTab] = useState<CrmTab>('leads');
   const [search, setSearch] = useState('');
   const [leads, setLeads] = useState<LeadRecord[]>([]);
@@ -16,7 +25,19 @@ export const CrmPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [newLeadName, setNewLeadName] = useState('');
+  const [newLeadEmail, setNewLeadEmail] = useState('');
+  const [newLeadCompany, setNewLeadCompany] = useState('');
+  const [newLeadPhone, setNewLeadPhone] = useState('');
+
   const [newCompanyName, setNewCompanyName] = useState('');
+  const [newCompanySegment, setNewCompanySegment] = useState('');
+
+  const [newContactName, setNewContactName] = useState('');
+  const [newContactEmail, setNewContactEmail] = useState('');
+  const [newContactCompanyId, setNewContactCompanyId] = useState('');
+  const [newContactRole, setNewContactRole] = useState('');
+
   const [newOppTitle, setNewOppTitle] = useState('');
   const [newOppCompanyId, setNewOppCompanyId] = useState('');
   const [newOppValue, setNewOppValue] = useState('0.00');
@@ -51,30 +72,91 @@ export const CrmPage: React.FC = () => {
   }, [loadData]);
 
   const handleTriageLead = async (id: number, status: string) => {
-    await adminFetch('/api/internal/os?action=crm-lead-triage', {
+    const res = await adminFetch('/api/internal/os?action=crm-lead-triage', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, status }),
     });
+    if (res.ok) toast.success('Status do lead atualizado');
+    else toast.error('Erro ao atualizar lead');
     void loadData();
+  };
+
+  const handleCreateLead = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newLeadName.trim() || !newLeadEmail.trim()) return;
+    const res = await adminFetch('/api/internal/os?action=crm-lead-create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: newLeadName,
+        email: newLeadEmail,
+        companyName: newLeadCompany || undefined,
+        phone: newLeadPhone || undefined,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      toast.success('Lead cadastrado', `${newLeadName} adicionado ao funil.`);
+      setNewLeadName('');
+      setNewLeadEmail('');
+      setNewLeadCompany('');
+      setNewLeadPhone('');
+      void loadData();
+    } else {
+      toast.error('Erro ao cadastrar lead', data?.error);
+    }
   };
 
   const handleCreateCompany = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCompanyName.trim()) return;
-    await adminFetch('/api/internal/os?action=crm-company-create', {
+    const res = await adminFetch('/api/internal/os?action=crm-company-create', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: newCompanyName }),
+      body: JSON.stringify({ name: newCompanyName, segment: newCompanySegment || undefined }),
     });
-    setNewCompanyName('');
-    void loadData();
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      toast.success('Empresa cadastrada', newCompanyName);
+      setNewCompanyName('');
+      setNewCompanySegment('');
+      void loadData();
+    } else {
+      toast.error('Erro ao cadastrar empresa', data?.error);
+    }
+  };
+
+  const handleCreateContact = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newContactName.trim()) return;
+    const res = await adminFetch('/api/internal/os?action=crm-contact-create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: newContactName,
+        email: newContactEmail || undefined,
+        companyId: newContactCompanyId ? Number(newContactCompanyId) : null,
+        roleTitle: newContactRole || undefined,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      toast.success('Contato cadastrado', newContactName);
+      setNewContactName('');
+      setNewContactEmail('');
+      setNewContactCompanyId('');
+      setNewContactRole('');
+      void loadData();
+    } else {
+      toast.error('Erro ao cadastrar contato', data?.error);
+    }
   };
 
   const handleCreateOpp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newOppTitle.trim() || !newOppCompanyId) return;
-    await adminFetch('/api/internal/os?action=crm-opportunity-create', {
+    const res = await adminFetch('/api/internal/os?action=crm-opportunity-create', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -84,17 +166,25 @@ export const CrmPage: React.FC = () => {
         nextAction: newOppNextAction,
       }),
     });
-    setNewOppTitle('');
-    setNewOppNextAction('');
-    void loadData();
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      toast.success('Oportunidade criada', newOppTitle);
+      setNewOppTitle('');
+      setNewOppNextAction('');
+      void loadData();
+    } else {
+      toast.error('Erro ao criar oportunidade', data?.error);
+    }
   };
 
   const handleMoveStage = async (id: number, toStage: string) => {
-    await adminFetch('/api/internal/os?action=crm-opportunity-stage', {
+    const res = await adminFetch('/api/internal/os?action=crm-opportunity-stage', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, toStage }),
     });
+    if (res.ok) toast.success('Estágio atualizado');
+    else toast.error('Erro ao mover estágio');
     void loadData();
   };
 
@@ -149,13 +239,24 @@ export const CrmPage: React.FC = () => {
         ))}
       </div>
 
+      <div style={{ fontSize: '0.82rem', color: '#94a3b8', background: 'rgba(15, 23, 42, 0.7)', border: '1px solid #1e293b', borderRadius: '8px', padding: '0.6rem 0.85rem' }}>
+        {TAB_DESCRIPTIONS[tab]}
+      </div>
+
       {loading && <div style={{ color: '#94a3b8', fontSize: '0.85rem' }}>Carregando...</div>}
       {error && <div style={{ color: '#fca5a5', fontSize: '0.85rem' }}>{error}</div>}
 
       {tab === 'leads' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <form onSubmit={handleCreateLead} style={{ ...cardStyle, display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <input value={newLeadName} onChange={(e) => setNewLeadName(e.target.value)} placeholder="Nome do lead *" required style={inputStyle} />
+            <input type="email" value={newLeadEmail} onChange={(e) => setNewLeadEmail(e.target.value)} placeholder="E-mail *" required style={inputStyle} />
+            <input value={newLeadCompany} onChange={(e) => setNewLeadCompany(e.target.value)} placeholder="Empresa (opcional)" style={inputStyle} />
+            <input value={newLeadPhone} onChange={(e) => setNewLeadPhone(e.target.value)} placeholder="Telefone (opcional)" style={inputStyle} />
+            <button type="submit" style={btnPrimary}><Plus size={14} /> Novo Lead</button>
+          </form>
           {leads.length === 0 ? (
-            <div style={emptyStyle}>Nenhum lead capturado ainda.</div>
+            <div style={emptyStyle}>Nenhum lead capturado ainda. Cadastre manualmente acima ou aguarde envios pelo formulário do Site.</div>
           ) : (
             leads.map((l) => (
               <div key={l.id} style={cardStyle}>
@@ -227,21 +328,38 @@ export const CrmPage: React.FC = () => {
 
       {tab === 'companies' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-          <form onSubmit={handleCreateCompany} style={{ ...cardStyle, display: 'flex', gap: '0.5rem' }}>
-            <input value={newCompanyName} onChange={(e) => setNewCompanyName(e.target.value)} placeholder="Nome da empresa" required style={{ ...inputStyle, flex: 1 }} />
+          <form onSubmit={handleCreateCompany} style={{ ...cardStyle, display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <input value={newCompanyName} onChange={(e) => setNewCompanyName(e.target.value)} placeholder="Nome da empresa *" required style={{ ...inputStyle, flex: 1 }} />
+            <input value={newCompanySegment} onChange={(e) => setNewCompanySegment(e.target.value)} placeholder="Segmento (ex: Saúde, SaaS)" style={inputStyle} />
             <button type="submit" style={btnPrimary}><Plus size={14} /> Nova Empresa</button>
           </form>
-          {companies.map((c) => (
-            <div key={c.id} style={cardStyle}>
-              <div style={{ fontWeight: 600, color: '#f8fafc' }}>{c.name}</div>
-              <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Estágio: {c.lifecycleStage} {c.domain ? `· ${c.domain}` : ''}</div>
-            </div>
-          ))}
+          {companies.length === 0 ? (
+            <div style={emptyStyle}>Nenhuma empresa cadastrada. Adicione uma empresa acima para vincular contatos e oportunidades.</div>
+          ) : (
+            companies.map((c) => (
+              <div key={c.id} style={cardStyle}>
+                <div style={{ fontWeight: 600, color: '#f8fafc' }}>{c.name}</div>
+                <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Estágio: {c.lifecycleStage} {c.domain ? `· ${c.domain}` : ''}</div>
+              </div>
+            ))
+          )}
         </div>
       )}
 
       {tab === 'contacts' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <form onSubmit={handleCreateContact} style={{ ...cardStyle, display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <input value={newContactName} onChange={(e) => setNewContactName(e.target.value)} placeholder="Nome do contato *" required style={inputStyle} />
+            <input type="email" value={newContactEmail} onChange={(e) => setNewContactEmail(e.target.value)} placeholder="E-mail" style={inputStyle} />
+            <select value={newContactCompanyId} onChange={(e) => setNewContactCompanyId(e.target.value)} style={selectStyle}>
+              <option value="">Empresa (opcional)</option>
+              {companies.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+            <input value={newContactRole} onChange={(e) => setNewContactRole(e.target.value)} placeholder="Cargo (ex: CTO)" style={inputStyle} />
+            <button type="submit" style={btnPrimary}><Plus size={14} /> Novo Contato</button>
+          </form>
           {contacts.length === 0 ? (
             <div style={emptyStyle}>Nenhum contato cadastrado.</div>
           ) : (

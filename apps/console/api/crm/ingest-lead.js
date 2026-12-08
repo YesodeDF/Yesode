@@ -28623,6 +28623,24 @@ var INTERNAL_OS_DDL_STATEMENTS = [
     target_route TEXT,
     is_read BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `ALTER TABLE internal_os.receivables ALTER COLUMN company_id DROP NOT NULL`,
+  `ALTER TABLE internal_os.receivables ADD COLUMN IF NOT EXISTS entry_type TEXT NOT NULL DEFAULT 'revenue'`,
+  `ALTER TABLE internal_os.receivables ADD COLUMN IF NOT EXISTS is_recurring BOOLEAN NOT NULL DEFAULT FALSE`,
+  `ALTER TABLE internal_os.receivables ADD COLUMN IF NOT EXISTS recurrence_interval TEXT`,
+  `ALTER TABLE internal_os.payables ADD COLUMN IF NOT EXISTS entry_type TEXT NOT NULL DEFAULT 'operational_cost'`,
+  `ALTER TABLE internal_os.payables ADD COLUMN IF NOT EXISTS is_recurring BOOLEAN NOT NULL DEFAULT FALSE`,
+  `ALTER TABLE internal_os.payables ADD COLUMN IF NOT EXISTS recurrence_interval TEXT`,
+  `CREATE TABLE IF NOT EXISTS internal_os.finance_budgets (
+    id BIGSERIAL PRIMARY KEY,
+    category_name TEXT NOT NULL,
+    month_key TEXT NOT NULL,
+    budget_amount NUMERIC(14,2) NOT NULL DEFAULT 0.00 CHECK (budget_amount >= 0),
+    notes TEXT NOT NULL DEFAULT '',
+    created_by INTEGER,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (category_name, month_key)
   )`
 ];
 async function ensureInternalOsSchema(sql) {
@@ -28632,7 +28650,7 @@ async function ensureInternalOsSchema(sql) {
     const check2 = await sql.query(
       `SELECT EXISTS (
          SELECT 1 FROM information_schema.tables
-         WHERE table_schema = 'internal_os' AND table_name = 'notifications'
+         WHERE table_schema = 'internal_os' AND table_name = 'finance_budgets'
        ) AS ready`
     );
     if (!check2[0]?.ready) {

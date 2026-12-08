@@ -1,14 +1,13 @@
 import React from 'react';
 import { Button } from 'primereact/button';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, Activity } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { scrollToSection, trackEvent } from '@yesode/shared/telemetry';
 import {
   AuroraBackground,
   BlurText,
   DecryptedText,
   MagneticButton,
-  ShinyText,
 } from '@yesode/shared/reactbits';
 import './Hero.scss';
 
@@ -33,16 +32,6 @@ export const Hero: React.FC = () => {
       <div className="ys-orb ys-orb--violet" />
 
       <div className="container ys-hero-content">
-        <div className="ys-hero-status">
-          <span className="ys-status-dot">
-            <span className="ys-status-dot-pulse" />
-          </span>
-          <span className="ys-status-text">
-            <Activity size={12} strokeWidth={2.5} />
-            <ShinyText>{t('hero.status')}</ShinyText>
-          </span>
-        </div>
-
         <h1 className="ys-hero-title">
           <BlurText text={t('hero.title_1')} className="gradient-text" /><br />
           <BlurText text={t('hero.title_2')} />
@@ -67,18 +56,6 @@ export const Hero: React.FC = () => {
             className="p-button-outlined ys-btn-outline"
             onClick={handleSecondary}
           />
-        </div>
-
-        <div className="ys-hero-trustline">
-          <span className="ys-trustline-label">{t('hero.trustline_label')}</span>
-          <span className="ys-trustline-items">
-            <span>TypeScript</span><span>·</span>
-            <span>Go</span><span>·</span>
-            <span>Rust</span><span>·</span>
-            <span>Kubernetes</span><span>·</span>
-            <span>PostgreSQL</span><span>·</span>
-            <span>AWS</span>
-          </span>
         </div>
       </div>
 

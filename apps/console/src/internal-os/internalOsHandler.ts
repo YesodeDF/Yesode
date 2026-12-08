@@ -142,6 +142,37 @@ export async function handleInternalOsRequest(
       const updated = await crm.triageLead(Number(body.id), String(body.status) as LeadStatus, actor);
       return res.status(updated ? 200 : 404).json({ ok: Boolean(updated), item: updated });
     }
+    if (action === 'crm-lead-create' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      const name = String(body.name || '').trim();
+      const email = String(body.email || '').trim().toLowerCase();
+      if (!name || !email) {
+        return res.status(400).json({ ok: false, error: 'Nome e e-mail do lead são obrigatórios.' });
+      }
+      const rows = await sql.query(
+        `INSERT INTO internal_os.leads (
+           name, email_normalized, phone, company_name, message, source, status, email_delivery_status
+         ) VALUES ($1, $2, $3, $4, $5, $6, 'new', 'sent')
+         RETURNING id, name, email_normalized, company_name, source, status, email_delivery_status, created_at`,
+        [
+          name,
+          email,
+          body.phone ? String(body.phone).trim() : null,
+          body.companyName ? String(body.companyName).trim() : null,
+          body.message ? String(body.message).trim() : '',
+          body.source ? String(body.source).trim() : 'manual',
+        ],
+      );
+      await AuditLogService.record(sql, {
+        actorUserId: actor.id,
+        actorEmail: actor.email,
+        entityType: 'crm_lead',
+        entityId: String(rows[0].id),
+        action: 'create_manual',
+        summary: { name, email },
+      });
+      return res.status(201).json({ ok: true, item: rows[0] });
+    }
 
     if (action === 'crm-stages' && req.method === 'GET') {
       await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');
@@ -245,6 +276,69 @@ export async function handleInternalOsRequest(
         actor
       );
       return res.status(200).json({ ok: true, ...converted });
+    }
+    if (action === 'client-create' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      const companyName = String(body.companyName || '').trim();
+      if (!companyName) {
+        return res.status(400).json({ ok: false, error: 'Nome da empresa/cliente é obrigatório.' });
+      }
+      const coRows = await sql.query(
+        `INSERT INTO internal_os.companies (
+           name, domain, segment, origin, lifecycle_stage, client_since, created_by
+         ) VALUES ($1, $2, $3, 'legacy_client', 'client', NOW(), $4)
+         RETURNING id, name`,
+        [
+          companyName,
+          body.domain ? String(body.domain).trim() : null,
+          body.segment ? String(body.segment).trim() : null,
+          actor.id,
+        ],
+      );
+      const companyId = Number(coRows[0].id);
+
+      const contactName = body.contactName ? String(body.contactName).trim() : '';
+      const contactEmail = body.contactEmail ? String(body.contactEmail).trim().toLowerCase() : '';
+      if (contactName) {
+        await sql.query(
+          `INSERT INTO internal_os.contacts (company_id, name, email_normalized, phone, role_title, created_by)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [
+            companyId,
+            contactName,
+            contactEmail || null,
+            body.contactPhone ? String(body.contactPhone).trim() : null,
+            body.contactRole ? String(body.contactRole).trim() : null,
+            actor.id,
+          ],
+        );
+      }
+
+      const contractVal = Number(body.contractValue || 0);
+      if (body.contractTitle && Number.isFinite(contractVal)) {
+        await sql.query(
+          `INSERT INTO internal_os.contracts (
+             company_id, title, scope_summary, contract_value, currency, status, start_date, created_by
+           ) VALUES ($1, $2, $3, $4, 'BRL', 'active', CURRENT_DATE, $5)`,
+          [
+            companyId,
+            String(body.contractTitle).trim(),
+            body.scopeSummary ? String(body.scopeSummary).trim() : '',
+            contractVal.toFixed(2),
+            actor.id,
+          ],
+        );
+      }
+
+      await AuditLogService.record(sql, {
+        actorUserId: actor.id,
+        actorEmail: actor.email,
+        entityType: 'client_company',
+        entityId: String(companyId),
+        action: 'create_legacy_client',
+        summary: { companyName, hasContact: Boolean(contactName), contractVal },
+      });
+      return res.status(201).json({ ok: true, companyId });
     }
 
     const projects = new ProjectsRepository(sql);
@@ -402,12 +496,15 @@ export async function handleInternalOsRequest(
       await AuthorizationGuard.requireRole(sql, actor.id, 'admin');
       const created = await finance.createReceivable(
         {
-          companyId: Number(body.companyId),
+          companyId: body.companyId ? Number(body.companyId) : null,
           projectId: body.projectId ? Number(body.projectId) : null,
           description: String(body.description || ''),
           expectedAmount: String(body.expectedAmount || '0.00'),
           dueDate: String(body.dueDate || new Date().toISOString().slice(0, 10)),
           invoiceRef: body.invoiceRef ? String(body.invoiceRef) : undefined,
+          entryType: body.entryType ? String(body.entryType) : 'revenue',
+          isRecurring: Boolean(body.isRecurring),
+          recurrenceInterval: body.recurrenceInterval ? String(body.recurrenceInterval) : null,
         },
         actor
       );
@@ -445,10 +542,44 @@ export async function handleInternalOsRequest(
           description: String(body.description || ''),
           expectedAmount: String(body.expectedAmount || '0.00'),
           dueDate: String(body.dueDate || new Date().toISOString().slice(0, 10)),
+          entryType: body.entryType ? String(body.entryType) : 'operational_cost',
+          isRecurring: Boolean(body.isRecurring),
+          recurrenceInterval: body.recurrenceInterval ? String(body.recurrenceInterval) : null,
         },
         actor
       );
       return res.status(201).json({ ok: true, item: created });
+    }
+    if (action === 'payable-settle' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'admin');
+      const settled = await finance.settlePayable(
+        Number(body.payableId),
+        {
+          accountId: Number(body.accountId || 1),
+          amount: String(body.amount || '0.00'),
+          description: body.description ? String(body.description) : undefined,
+        },
+        actor
+      );
+      return res.status(200).json({ ok: true, ...settled });
+    }
+    if (action === 'finance-budgets' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');
+      const monthKey = String(req.query.monthKey || new Date().toISOString().slice(0, 7));
+      return res.status(200).json({ items: await finance.listBudgets(monthKey) });
+    }
+    if (action === 'finance-budget-upsert' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'admin');
+      const item = await finance.upsertBudget(
+        {
+          categoryName: String(body.categoryName || ''),
+          monthKey: String(body.monthKey || new Date().toISOString().slice(0, 7)),
+          budgetAmount: String(body.budgetAmount || '0.00'),
+          notes: body.notes ? String(body.notes) : undefined,
+        },
+        actor
+      );
+      return res.status(201).json({ ok: true, item });
     }
     if (action === 'transaction-reverse' && req.method === 'POST') {
       await AuthorizationGuard.requireRole(sql, actor.id, 'admin');

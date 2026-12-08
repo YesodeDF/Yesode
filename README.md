@@ -1,50 +1,36 @@
 # Yesode — Engineering Business Forward
 
-Plataforma digital da **Yesode**, combinando aquisição B2B (Enterprise e Business), utilitários públicos do **Yesode Labs**, telemetria operacional (**Observatory**) e gestão de reuniões e leads.
+Monorepo da **Yesode** composto por 4 aplicações independentes e pacotes compartilhados:
 
----
+- `apps/site` (`yesode.com`): site institucional SSR, guias técnicos e captação de leads (`/api/leads`).
+- `apps/labs` (`labs.yesode.com`): ferramentas públicas client-side e serverless (Pix QR, Media Downloader, Sticker Maker, Observatory Demo).
+- `apps/console` (`console.yesode.com`): operação interna (CRM, Financeiro, Projetos, Reuniões, Portal Management, Observatory e Search Intelligence).
+- `apps/portal` (`portal.yesode.com`): portal autenticado de clientes (Magic Link, entregáveis e solicitações isoladas por empresa).
+- `packages/shared`: tema, UI kit, i18n, telemetria, segurança HTTP e helpers de mídia R2 (`@yesode/shared/*`).
+- `packages/seo-core`: núcleo puro de crawler, guarda SSRF, Rule Engine e políticas de SEO (`@yesode/seo-core`).
 
-## Arquitetura do Monorepo
-
-| Módulo (`src/modules/`) | Responsabilidade |
-|---|---|
-| `marketing` | Páginas institucionais, jornadas comerciais (`Enterprise`, `Business`, `Cases`), serviços dedicados, guias técnicos (`Insights`), rotas i18n (`pt`, `en`, `es`) e páginas legais |
-| `free-tools` | Utilitários client-side e serverless do Yesode Labs: Gerador/Decodificador QR Code Pix EMV®, Downloader de Mídia e Criador de Figurinhas WhatsApp (WebP 512×512) |
-| `leads` | Validação de e-mail corporativo, proteção anti-bot e gateway de envio de oportunidades |
-| `meetings` | Convites e agendamento administrativo com sanitização HTML |
-| `observatory` | Telemetria em borda (Upstash Redis), persistência (Neon Postgres), health checks programados, incidentes, alertas via Resend e autenticação dual-token (`JWT HS256` + refresh rotation) |
-| `security` | Guards de autenticação, proteção de hostname administrativo, CORS, rate limiting, resolução de IP e sanitização |
+> **Nota histórica:** documentos antigos em `docs/` que citam `src/modules/*` referem-se à estrutura anterior à separação do monorepo. A arquitetura alvo vigente está documentada em [ADR-006](file:///d:/Repos/Yesod/docs/adr/ADR-006-monorepo-ddd-clean-architecture.md).
 
 ---
 
 ## Stack Principal
 
 - **Frontend:** React 19, TypeScript, Vite (`rolldown-vite`), React Router v7, PrimeReact, Tailwind CSS v4, SCSS, `i18next`
-- **Backend / Serverless:** Vercel Node ESM (`api/*.js` empacotados via `esbuild`), Express (`server.ts` para desenvolvimento local)
-- **Dados & Infra:** Neon Postgres (`@neondatabase/serverless`), Upstash Redis (`@upstash/redis`), Resend, Playwright
+- **Backend / Serverless:** Vercel Node ESM (`api/*.js` empacotados via `scripts/bundle-api.ts` com `esbuild`)
+- **Dados & Storage:** Neon Postgres (`@neondatabase/serverless`), Upstash Redis (`@upstash/redis`), Cloudflare R2 (SigV4 + WebP via `sharp`), Resend, Playwright
 
 ---
 
 ## Scripts Principais
 
 ```bash
-pnpm run dev          # Vite + servidor Express local (tsx watch server.ts)
-pnpm run check:i18n   # Valida paridade de chaves entre pt, en e es
-pnpm run build        # Bundle API, i18n, sitemap, tsc, vite build, prerender e verify:seo
-pnpm run verify:seo   # Auditoria automatizada de headings, canonicals, hreflang e duplicatas
-pnpm run lint         # ESLint no projeto
+pnpm run check:i18n          # Valida paridade de chaves entre pt, en e es
+pnpm run typecheck           # Executa tsc --noEmit em todos os pacotes e apps
+pnpm run build:apps          # Gera bundles de API, sitemaps, builds Vite/SSR, prerender e verify:seo
+pnpm run test                # Executa toda a suíte de testes de integração (tests/integration/*.test.ts)
+pnpm run lint                # Executa ESLint com regras de fronteira arquitetural
+pnpm run r2:test             # Valida PUT/GET/DELETE WebP no Cloudflare R2
+pnpm run media:upload        # Comprime imagens para WebP e envia para o Cloudflare R2
+pnpm run seo:worker          # Executa o worker do Yesode Search Intelligence
+pnpm run migrate:observatory # Aplica migrações do Observatory no Neon Postgres
 ```
-
-### Testes
-
-```bash
-node --experimental-strip-types --test tests/integration/*.test.ts
-npx playwright test
-```
-
----
-
-## Governança e Segurança
-
-- Documentação pública descreve arquitetura e variáveis de ambiente sem expor segredos ou inventário operacional interno.
-- Variáveis sensíveis (`DATABASE_URL`, `UPSTASH_REDIS_REST_*`, `OBSERVATORY_SESSION_SECRET`, `OBSERVATORY_CRON_SECRET`, `RESEND_API_KEY`) são gerenciadas exclusivamente fora do repositório.

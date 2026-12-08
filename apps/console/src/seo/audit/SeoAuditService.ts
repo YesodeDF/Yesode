@@ -10,34 +10,21 @@ import {
   type RuleSitemapEntryInput,
 } from '@yesode/seo-core';
 import type { InternalSqlRunner } from '../../internal-os/InternalOsDb.ts';
+import {
+  isManualTaskTransitionAllowed,
+  type SeoTaskStatus,
+} from '../domain/SeoTask.ts';
 
-export type SeoTaskStatus =
-  | 'detected'
-  | 'triaged'
-  | 'planned'
-  | 'in_progress'
-  | 'fixed'
-  | 'verified'
-  | 'reopened';
-
-const ALLOWED_MANUAL_TRANSITIONS: Record<SeoTaskStatus, ReadonlyArray<SeoTaskStatus>> = {
-  detected: ['triaged', 'planned'],
-  triaged: ['planned', 'in_progress'],
-  planned: ['in_progress', 'triaged'],
-  in_progress: ['fixed', 'planned'],
-  fixed: ['in_progress'],
-  verified: ['reopened'],
-  reopened: ['in_progress', 'planned'],
-};
-
-export function isManualTaskTransitionAllowed(from: SeoTaskStatus, to: SeoTaskStatus): boolean {
-  if (from === to) return true;
-  if (to === 'verified') return false; // verified is strictly machine-set after full-coverage crawl
-  return (ALLOWED_MANUAL_TRANSITIONS[from] || []).includes(to);
-}
+export { isManualTaskTransitionAllowed, type SeoTaskStatus };
 
 export function escapeHtml(input: unknown): string {
-  const cleaned = String(input ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
+  const cleaned = String(input ?? '')
+    .split('')
+    .filter((ch) => {
+      const code = ch.charCodeAt(0);
+      return code === 9 || code === 10 || code === 13 || (code >= 32 && code !== 127);
+    })
+    .join('');
   return cleaned
     .slice(0, 2000)
     .replace(/&/g, '&amp;')

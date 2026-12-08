@@ -27459,6 +27459,16 @@ var HmacRequestVerifier = class _HmacRequestVerifier {
   }
 };
 
+// src/observatory/infrastructure/security/HmacRequestSignerAdapter.ts
+var HmacRequestSignerAdapter = class {
+  getServiceSecret(serviceSlug) {
+    return HmacRequestVerifier.getServiceSecret(serviceSlug);
+  }
+  signOutgoingHeaders(serviceSlug, secret, body = "") {
+    return HmacRequestVerifier.signOutgoingHeaders(serviceSlug, secret, body);
+  }
+};
+
 // src/observatory/infrastructure/sync/MovenSignedAnalyticsAdapter.ts
 var MovenSignedAnalyticsAdapter = class {
   movenBaseUrl;
@@ -28457,12 +28467,14 @@ var RunScheduledChecksUseCase = class {
   buffer;
   movenSync;
   dailyMaintenance;
-  constructor(storage, alerts, buffer, movenSync = null, dailyMaintenance = null) {
+  requestSigner;
+  constructor(storage, alerts, buffer, movenSync = null, dailyMaintenance = null, requestSigner = null) {
     this.storage = storage;
     this.alerts = alerts;
     this.buffer = buffer;
     this.movenSync = movenSync;
     this.dailyMaintenance = dailyMaintenance;
+    this.requestSigner = requestSigner;
   }
   async execute(params) {
     const startMs = Date.now();
@@ -28709,11 +28721,11 @@ var RunScheduledChecksUseCase = class {
   }
   async probeRemoteService(service, triggerType, httpWarnMs, dbWarnMs) {
     const start = Date.now();
-    const secret = HmacRequestVerifier.getServiceSecret(service.slug);
+    const secret = this.requestSigner?.getServiceSecret(service.slug) ?? null;
     const headers = {
       Accept: "application/json",
       "User-Agent": "Yesode-Observatory/1.0",
-      ...secret ? HmacRequestVerifier.signOutgoingHeaders(service.slug, secret, "") : {}
+      ...secret && this.requestSigner ? this.requestSigner.signOutgoingHeaders(service.slug, secret, "") : {}
     };
     try {
       const response = await fetch(service.healthUrl, {
@@ -28800,7 +28812,7 @@ var RunScheduledChecksUseCase = class {
   }
 };
 
-// src/observatory/application/ObservatoryContainer.ts
+// src/bootstrap/ObservatoryBootstrap.ts
 var cachedRuntime = null;
 var cachedDbUrl = null;
 var cachedBuffer = null;
@@ -28865,6 +28877,7 @@ function getObservatoryRuntime() {
   const storage = new NeonHttpPostgresAdapter(dbUrl);
   const notifier = new ResendEmailNotificationAdapter();
   const movenSync = new MovenSignedAnalyticsAdapter();
+  const requestSigner = new HmacRequestSignerAdapter();
   const alerts = new AlertDispatcherService(storage, notifier);
   const runDailyMaintenance = new RunDailyRollupAndRetentionUseCase(storage, alerts, movenSync);
   cachedDbUrl = dbUrl;
@@ -28878,7 +28891,8 @@ function getObservatoryRuntime() {
       alerts,
       buffer,
       movenSync,
-      runDailyMaintenance
+      runDailyMaintenance,
+      requestSigner
     ),
     ingestBrowser: new IngestBrowserTelemetryUseCase(buffer, storage),
     ingestServer: new IngestServerEventUseCase(storage, alerts),

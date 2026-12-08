@@ -6678,6 +6678,110 @@ var InMemoryPortalStorageProvider = class {
     };
   }
 };
+function hmacSha256(key, data) {
+  return crypto4.createHmac("sha256", key).update(data).digest();
+}
+function sha256Hex(data) {
+  return crypto4.createHash("sha256").update(data).digest("hex");
+}
+function signR2PortalRequest(config, method, key, payloadHash, extraHeaders = {}) {
+  const cleanKey = `portal/${key.replace(/^\/+/, "")}`;
+  const now = /* @__PURE__ */ new Date();
+  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
+  const dateStamp = amzDate.slice(0, 8);
+  const host = `${config.accountId}.r2.cloudflarestorage.com`;
+  const canonicalUri = `/${config.bucket}/${cleanKey}`;
+  const allHeaders = {
+    host,
+    "x-amz-content-sha256": payloadHash,
+    "x-amz-date": amzDate,
+    ...extraHeaders
+  };
+  const sortedKeys = Object.keys(allHeaders).sort();
+  const canonicalHeaders = sortedKeys.map((k) => `${k}:${allHeaders[k]}
+`).join("");
+  const signedHeaders = sortedKeys.join(";");
+  const canonicalRequest = [
+    method,
+    canonicalUri,
+    "",
+    canonicalHeaders,
+    signedHeaders,
+    payloadHash
+  ].join("\n");
+  const credentialScope = `${dateStamp}/auto/s3/aws4_request`;
+  const stringToSign = [
+    "AWS4-HMAC-SHA256",
+    amzDate,
+    credentialScope,
+    sha256Hex(canonicalRequest)
+  ].join("\n");
+  const kDate = hmacSha256(`AWS4${config.secretAccessKey}`, dateStamp);
+  const kRegion = hmacSha256(kDate, "auto");
+  const kService = hmacSha256(kRegion, "s3");
+  const kSigning = hmacSha256(kService, "aws4_request");
+  const signature = crypto4.createHmac("sha256", kSigning).update(stringToSign).digest("hex");
+  return {
+    url: `https://${host}${canonicalUri}`,
+    headers: {
+      ...allHeaders,
+      Authorization: `AWS4-HMAC-SHA256 Credential=${config.accessKeyId}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${signature}`
+    }
+  };
+}
+var R2PortalStorageProvider = class {
+  config;
+  constructor(config) {
+    this.config = config;
+  }
+  async putObject(storageKey, content, mimeType) {
+    const signed = signR2PortalRequest(this.config, "PUT", storageKey, sha256Hex(content), {
+      "content-type": mimeType
+    });
+    const res = await fetch(signed.url, {
+      method: "PUT",
+      headers: signed.headers,
+      body: new Uint8Array(content)
+    });
+    if (!res.ok) {
+      throw new Error(`Portal R2 PUT failed (${res.status})`);
+    }
+  }
+  async getObject(storageKey) {
+    const signed = signR2PortalRequest(this.config, "GET", storageKey, sha256Hex(""));
+    const res = await fetch(signed.url, { method: "GET", headers: signed.headers });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`Portal R2 GET failed (${res.status})`);
+    return Buffer.from(await res.arrayBuffer());
+  }
+  async getSignedDownloadUrl(params) {
+    const { token, expiresAt } = createSignedDownloadToken({
+      versionId: params.versionId,
+      companyId: params.companyId,
+      storageKey: params.storageKey,
+      ttlSeconds: 300
+    });
+    return {
+      url: `/api/portal?action=download&token=${encodeURIComponent(token)}`,
+      expiresAt: new Date(expiresAt * 1e3).toISOString()
+    };
+  }
+};
+function resolvePortalStorageFromEnv() {
+  const accountId = process.env.R2_ACCOUNT_ID?.trim();
+  const bucket = (process.env.R2_PORTAL_BUCKET || process.env.R2_MEDIA_BUCKET)?.trim();
+  const accessKeyId = process.env.R2_ACCESS_KEY_ID?.trim();
+  const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY?.trim();
+  if (accountId && bucket && accessKeyId && secretAccessKey) {
+    return new R2PortalStorageProvider({ accountId, bucket, accessKeyId, secretAccessKey });
+  }
+  if (process.env.NODE_ENV === "production" && process.env.PORTAL_ALLOW_IN_MEMORY_STORAGE !== "true") {
+    throw new Error(
+      "Portal durable storage requires R2 credentials in production (fail-closed). Set R2_ACCOUNT_ID, R2_MEDIA_BUCKET/R2_PORTAL_BUCKET, R2_ACCESS_KEY_ID, and R2_SECRET_ACCESS_KEY."
+    );
+  }
+  return new InMemoryPortalStorageProvider();
+}
 
 // src/deliverables/PortalDeliverablesRepository.ts
 var PortalDeliverablesRepository = class {
@@ -7319,7 +7423,18 @@ var PortalExternalViewsRepository = class {
 };
 
 // src/http/portalApiHandler.ts
-var sharedStorage = new InMemoryPortalStorageProvider();
+var cachedStorage = null;
+function getPortalStorage() {
+  if (!cachedStorage) {
+    cachedStorage = resolvePortalStorageFromEnv();
+  }
+  return cachedStorage;
+}
+var sharedStorage = {
+  putObject: (k, b2, m) => getPortalStorage().putObject(k, b2, m),
+  getObject: (k) => getPortalStorage().getObject?.(k) ?? Promise.resolve(null),
+  getSignedDownloadUrl: (p) => getPortalStorage().getSignedDownloadUrl(p)
+};
 async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet");

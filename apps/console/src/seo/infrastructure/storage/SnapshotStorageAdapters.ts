@@ -193,7 +193,9 @@ export class R2SnapshotStorageAdapter implements SnapshotStoragePort {
     return res.ok || res.status === 404;
   }
 
-  public async deleteExpiredBefore(_propertyId: number, _cutoffIso: string): Promise<number> {
+  public async deleteExpiredBefore(propertyId: number, cutoffIso: string): Promise<number> {
+    void propertyId;
+    void cutoffIso;
     return 0;
   }
 }

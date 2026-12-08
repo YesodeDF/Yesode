@@ -16,7 +16,7 @@ import { BudgetGuardService } from '../domain/services/BudgetGuardService.ts';
 import { ErrorFingerprinter } from '../domain/services/ErrorFingerprinter.ts';
 import { IncidentPolicy } from '../domain/services/IncidentPolicy.ts';
 import { PrivacySanitizer } from '../domain/services/PrivacySanitizer.ts';
-import { HmacRequestVerifier } from '../infrastructure/security/HmacRequestVerifier.ts';
+import type { RequestSignerPort } from './ports/RequestSignerPort.ts';
 import type { AlertDispatcherService } from './AlertDispatcherService.ts';
 import type { RunDailyRollupAndRetentionUseCase } from './RunDailyRollupAndRetentionUseCase.ts';
 
@@ -37,19 +37,22 @@ export class RunScheduledChecksUseCase {
   private readonly buffer: ITelemetryBufferPort;
   private readonly movenSync: ILegacyAnalyticsSyncPort | null;
   private readonly dailyMaintenance: RunDailyRollupAndRetentionUseCase | null;
+  private readonly requestSigner: RequestSignerPort | null;
 
   constructor(
     storage: IObservatoryStoragePort,
     alerts: AlertDispatcherService,
     buffer: ITelemetryBufferPort,
     movenSync: ILegacyAnalyticsSyncPort | null = null,
-    dailyMaintenance: RunDailyRollupAndRetentionUseCase | null = null
+    dailyMaintenance: RunDailyRollupAndRetentionUseCase | null = null,
+    requestSigner: RequestSignerPort | null = null,
   ) {
     this.storage = storage;
     this.alerts = alerts;
     this.buffer = buffer;
     this.movenSync = movenSync;
     this.dailyMaintenance = dailyMaintenance;
+    this.requestSigner = requestSigner;
   }
 
   public async execute(params: {
@@ -367,11 +370,13 @@ export class RunScheduledChecksUseCase {
     dbWarnMs: number
   ): Promise<HealthCheckInsert> {
     const start = Date.now();
-    const secret = HmacRequestVerifier.getServiceSecret(service.slug);
+    const secret = this.requestSigner?.getServiceSecret(service.slug) ?? null;
     const headers: Record<string, string> = {
       Accept: 'application/json',
       'User-Agent': 'Yesode-Observatory/1.0',
-      ...(secret ? HmacRequestVerifier.signOutgoingHeaders(service.slug, secret, '') : {}),
+      ...(secret && this.requestSigner
+        ? this.requestSigner.signOutgoingHeaders(service.slug, secret, '')
+        : {}),
     };
 
     try {

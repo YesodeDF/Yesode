@@ -15,11 +15,24 @@ import {
   isPortalCsrfSafe,
 } from '../security/PortalAuthGuard.ts';
 import {
-  InMemoryPortalStorageProvider,
+  resolvePortalStorageFromEnv,
   verifySignedDownloadToken,
+  type PortalStorageProvider,
 } from '../storage/PortalStorageProvider.ts';
 
-const sharedStorage = new InMemoryPortalStorageProvider();
+let cachedStorage: PortalStorageProvider | null = null;
+function getPortalStorage(): PortalStorageProvider {
+  if (!cachedStorage) {
+    cachedStorage = resolvePortalStorageFromEnv();
+  }
+  return cachedStorage;
+}
+const sharedStorage = {
+  putObject: (k: string, b: Buffer, m: string) => getPortalStorage().putObject(k, b, m),
+  getObject: (k: string) => getPortalStorage().getObject?.(k) ?? Promise.resolve(null),
+  getSignedDownloadUrl: (p: { versionId: number; companyId: number; storageKey: string; filename: string }) =>
+    getPortalStorage().getSignedDownloadUrl(p),
+};
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Cache-Control', 'no-store');

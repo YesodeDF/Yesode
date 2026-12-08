@@ -1,4 +1,4 @@
-﻿import test from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import { InMemoryObservatoryStorageAdapter } from '../../apps/console/src/observatory/infrastructure/db/InMemoryObservatoryStorageAdapter.ts';
 import { InMemoryTelemetryBufferAdapter } from '../../apps/console/src/observatory/infrastructure/buffer/InMemoryTelemetryBufferAdapter.ts';
@@ -565,7 +565,17 @@ test('RunScheduledChecksUseCase classifies HTTP 401 HMAC failures as degraded wi
   const buffer = new InMemoryTelemetryBufferAdapter();
   const emailer = new MockEmailAdapter();
   const alerts = new AlertDispatcherService(storage, emailer);
-  const runner = new RunScheduledChecksUseCase(storage, alerts, buffer, null, null);
+  const { HmacRequestSignerAdapter } = await import(
+    '../../apps/console/src/observatory/infrastructure/security/HmacRequestSignerAdapter.ts'
+  );
+  const runner = new RunScheduledChecksUseCase(
+    storage,
+    alerts,
+    buffer,
+    null,
+    null,
+    new HmacRequestSignerAdapter(),
+  );
 
   const originalFetch = globalThis.fetch;
   const originalKeys = process.env.OBSERVATORY_HMAC_KEYS_JSON;
@@ -811,8 +821,10 @@ test('Dual-token auth: JWT HS256 access + rotating refresh token + reuse detecti
   assert.equal(afterLogout.ok, false);
 });
 
-test('MeetingInvitation.build escapes HTML/XSS payloads and sanitizes colors', async () => {
-  const { MeetingInvitation } = await import('../../apps/console/src/meetings/domain/MeetingInvitation.ts');
+test('MeetingInvitationHtmlRenderer.build escapes HTML/XSS payloads and sanitizes colors', async () => {
+  const { MeetingInvitationHtmlRenderer: MeetingInvitation } = await import(
+    '../../apps/console/src/meetings/infrastructure/MeetingInvitationHtmlRenderer.ts'
+  );
   const result = MeetingInvitation.build(
     {
       clientName: '<script>alert(1)</script>',

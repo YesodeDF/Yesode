@@ -18,108 +18,18 @@ import {
   Zap,
 } from 'lucide-react';
 import { adminFetch } from '@/auth/adminFetch';
+import { ConfirmActionDialog } from '@/presentation/components/ConfirmActionDialog';
+import type {
+  AuditOccurrence,
+  CrawlRunSummary,
+  CrawledPageItem,
+  GroupedRecommendationItem,
+  PageDetailData,
+  SeoPropertySummary,
+  SeoTaskItem,
+} from './seoApiClient';
 
 type SeoTab = 'overview' | 'audit' | 'pages' | 'actions' | 'reports';
-
-interface SeoPropertySummary {
-  id: number;
-  name: string;
-  baseUrl: string;
-  groupKey: string;
-  defaultAccessPolicy: string;
-  defaultExpectedIndexation: string;
-  verificationStatus: string;
-  verificationToken?: string | null;
-}
-
-interface CrawlRunSummary {
-  id: number;
-  property_id: number;
-  mode: string;
-  status: string;
-  pages_discovered: number;
-  pages_crawled: number;
-  pages_failed: number;
-  dispatch_status?: string | null;
-  dispatch_error?: string | null;
-  worker_heartbeat_at?: string | null;
-  created_at: string;
-}
-
-interface AuditOccurrence {
-  id: number;
-  issue_code: string;
-  classification: 'error' | 'warning' | 'opportunity';
-  severity: string;
-  found_value: string;
-  expected_value: string;
-  fingerprint: string;
-  page_id: number | null;
-  normalized_url: string | null;
-  title: string;
-  why_it_matters: string;
-  remediation_guide: string;
-}
-
-interface GroupedRecommendationItem {
-  id: number;
-  issue_code: string;
-  title: string;
-  architectural_root_cause: string;
-  proposed_fix: string;
-  priority_score: number;
-  impact: string;
-  effort: string;
-  affected_urls_count: number;
-}
-
-interface SeoTaskItem {
-  id: number;
-  property_id: number;
-  property_name: string;
-  title: string;
-  status: string;
-  affected_urls_json: string[];
-  github_issue_url: string | null;
-  verification_evidence_json: {
-    verificationIncomplete?: boolean;
-    missingUrls?: string[];
-    reopenedRecurrence?: { detectedAtRunId: number };
-  };
-}
-
-interface CrawledPageItem {
-  snapshot_id: number;
-  page_id: number;
-  normalized_url: string;
-  http_status: number;
-  title: string | null;
-  canonical_url: string | null;
-  html_word_count: number;
-  dom_word_count: number | null;
-  is_orphan: boolean;
-}
-
-interface PageDetailData {
-  snapshot: {
-    normalized_url: string;
-    http_status: number;
-    final_url: string;
-    redirect_chain_json: Array<{ url: string; status: number; location?: string }>;
-    x_robots_tag: string | null;
-    meta_robots: string | null;
-    canonical_url: string | null;
-    title: string | null;
-    meta_description: string | null;
-    h1_list_json: string[];
-    hreflang_json: Array<{ lang: string; href: string }>;
-    jsonld_json: Array<{ valid: boolean; error?: string; types: string[] }>;
-    html_word_count: number;
-    dom_word_count: number | null;
-    html_dom_diff_score: number | null;
-  };
-  occurrences: AuditOccurrence[];
-}
 
 export const SeoRoutes: React.FC = () => {
   const [tab, setTab] = useState<SeoTab>('overview');
@@ -145,6 +55,10 @@ export const SeoRoutes: React.FC = () => {
   const [newGroup, setNewGroup] = useState('external');
   const [newAccess, setNewAccess] = useState('public');
   const [newIndexation, setNewIndexation] = useState('indexable');
+
+  // Accessible URL Probe dialog state
+  const [probeDialog, setProbeDialog] = useState<{ propertyId: number; url: string } | null>(null);
+  const [probing, setProbing] = useState(false);
 
   const loadOverview = async () => {
     setLoading(true);
@@ -331,22 +245,31 @@ export const SeoRoutes: React.FC = () => {
     }
   };
 
-  const handleUrlProbe = async (propertyId: number, baseUrl: string) => {
-    const targetUrl = window.prompt('URL da propriedade para inspeção rápida (1 URL):', baseUrl);
-    if (!targetUrl) return;
+  const handleUrlProbe = (propertyId: number, baseUrl: string) => {
+    setProbeDialog({ propertyId, url: baseUrl });
+  };
+
+  const submitUrlProbe = async () => {
+    if (!probeDialog?.url.trim()) return;
+    setProbing(true);
     setFeedback(null);
-    const res = await adminFetch('/api/seo?action=url-probe', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ propertyId, url: targetUrl }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok && data?.ok && data.probe) {
-      setFeedback(
-        `URL Probe: HTTP ${data.probe.httpStatus} · Final: ${data.probe.finalUrl} · X-Robots: ${data.probe.xRobotsTag || '—'}`,
-      );
-    } else {
-      setFeedback(data?.error || 'Erro no URL Probe.');
+    try {
+      const res = await adminFetch('/api/seo?action=url-probe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ propertyId: probeDialog.propertyId, url: probeDialog.url.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.ok && data.probe) {
+        setFeedback(
+          `URL Probe: HTTP ${data.probe.httpStatus} · Final: ${data.probe.finalUrl} · X-Robots: ${data.probe.xRobotsTag || '—'}`,
+        );
+        setProbeDialog(null);
+      } else {
+        setFeedback(data?.error || 'Erro no URL Probe.');
+      }
+    } finally {
+      setProbing(false);
     }
   };
 
@@ -449,7 +372,7 @@ export const SeoRoutes: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: '2rem', maxWidth: '1240px' }}>
+    <div style={{ maxWidth: '1240px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.3rem' }}>
@@ -551,7 +474,7 @@ export const SeoRoutes: React.FC = () => {
       )}
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem', borderBottom: '1px solid #1e293b', paddingBottom: '0.75rem', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <div className="ys-tabs-scroll">
           {(
             [
               ['overview', 'Overview'],
@@ -610,7 +533,7 @@ export const SeoRoutes: React.FC = () => {
 
       {tab === 'overview' && (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+          <div className="ys-grid-kpis" style={{ marginBottom: '1.5rem' }}>
             <div style={cardStyle}>
               <div style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase' }}>Propriedades</div>
               <div style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '0.25rem' }}>{properties.length}</div>
@@ -642,7 +565,7 @@ export const SeoRoutes: React.FC = () => {
           {loading ? (
             <p style={{ color: '#94a3b8' }}>Carregando propriedades...</p>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '1rem' }}>
+            <div className="ys-grid-cards">
               {properties.map((prop) => {
                 const isRunning = runningId === prop.id;
                 const isPending = prop.verificationStatus === 'pending';
@@ -1039,6 +962,35 @@ export const SeoRoutes: React.FC = () => {
           </div>
         </div>
       )}
+
+      <ConfirmActionDialog
+        open={Boolean(probeDialog)}
+        title="Inspecionar URL (URL Probe)"
+        description="Informe uma URL pertencente à propriedade selecionada para verificar HTTP status, redirects e X-Robots-Tag."
+        confirmLabel="Executar URL Probe"
+        loading={probing}
+        onCancel={() => {
+          if (!probing) setProbeDialog(null);
+        }}
+        onConfirm={() => void submitUrlProbe()}
+      >
+        <div>
+          <label htmlFor="ys-seo-probe-url" style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.3rem' }}>
+            URL para inspeção
+          </label>
+          <input
+            id="ys-seo-probe-url"
+            type="url"
+            inputMode="url"
+            value={probeDialog?.url || ''}
+            onChange={(e) =>
+              setProbeDialog((prev) => (prev ? { ...prev, url: e.target.value } : null))
+            }
+            className="ys-input"
+            required
+          />
+        </div>
+      </ConfirmActionDialog>
     </div>
   );
 };

@@ -14103,10 +14103,11 @@ async function handler(req, res) {
       });
     }
     const resend = new Resend(resendApiKey);
+    const contactFrom = process.env.LEADS_FROM_EMAIL?.trim() || "Yesode <contact@yesode.com>";
     try {
       await Promise.all([
         resend.emails.send({
-          from: "Yesode Gateway <leads@yesode.com>",
+          from: contactFrom,
           to: ["filipe@yesode.com", "davi@yesode.com"],
           subject: `[YESODE B2B] New High-Ticket Lead: ${safeCompany}`,
           html: `
@@ -14122,7 +14123,7 @@ async function handler(req, res) {
           `
         }),
         resend.emails.send({
-          from: "Yesode Engineering <hello@yesode.com>",
+          from: contactFrom,
           to: lead.email.value,
           subject: "Mapping your corporate software architecture",
           text: `Hello ${lead.name},

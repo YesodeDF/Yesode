@@ -57,7 +57,7 @@ export const ProjectsPage: React.FC = () => {
         </p>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem' }}>
+      <div className="ys-grid-2col">
         <section style={panelStyle}>
           <h2 style={h2Style}>Projetos ({projects.length})</h2>
           {projects.length === 0 ? (

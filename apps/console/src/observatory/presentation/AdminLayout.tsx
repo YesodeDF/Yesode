@@ -1,28 +1,64 @@
 import React, { useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Activity, Briefcase, Building2, Calendar, DollarSign, ExternalLink, LayoutDashboard, LogOut, SearchCheck, Settings, ShieldCheck, Users } from 'lucide-react';
+import {
+  Activity,
+  Briefcase,
+  Building2,
+  Calendar,
+  Copy,
+  DollarSign,
+  ExternalLink,
+  LayoutDashboard,
+  LogOut,
+  SearchCheck,
+  Settings,
+  ShieldCheck,
+  Users,
+  X,
+} from 'lucide-react';
 import QRCode from 'qrcode';
 import { useAuth } from '@/auth/AuthContext';
 import { adminFetch } from '@/auth/adminFetch';
+import { MobileTopBar } from '@/presentation/shell/MobileTopBar';
+import { MobileBottomNavigation } from '@/presentation/shell/MobileBottomNavigation';
+import { MoreNavigation } from '@/presentation/shell/MoreNavigation';
 
 interface AdminLayoutProps {
   children: React.ReactNode;
   basePath?: '' | '/admin';
 }
 
+function resolvePageTitle(pathname: string): string {
+  if (pathname.startsWith('/crm')) return 'CRM';
+  if (pathname.startsWith('/clients')) return 'Clientes';
+  if (pathname.startsWith('/projects')) return 'Projetos';
+  if (pathname.startsWith('/finance')) return 'Financeiro';
+  if (pathname.includes('/meetings')) return 'Reuniões';
+  if (pathname.includes('/monitoring')) return 'Observatory';
+  if (pathname.startsWith('/seo')) return 'Search Intelligence';
+  if (pathname.startsWith('/portal')) return 'Portal do Cliente';
+  if (pathname.startsWith('/settings')) return 'Configurações';
+  return 'Overview';
+}
+
 export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '/admin' }) => {
   const { t } = useTranslation();
   const { currentUser, logout, refreshSession } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const monitoringPath = `${basePath}/monitoring`;
   const meetingsPath = `${basePath}/meetings`;
+
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [securityModalOpen, setSecurityModalOpen] = useState(false);
   const [totpSetup, setTotpSetup] = useState<{ secret: string; otpauthUri: string; qrDataUrl: string } | null>(null);
   const [totpCode, setTotpCode] = useState('');
   const [totpFeedback, setTotpFeedback] = useState<string | null>(null);
 
   const handleSetup2fa = async () => {
     setTotpFeedback(null);
+    setSecurityModalOpen(true);
     const res = await adminFetch('/api/observatory/admin?action=setup-2fa', { method: 'POST' });
     const data = await res.json().catch(() => ({}));
     if (res.ok && data?.secret && data?.otpauthUri) {
@@ -53,11 +89,17 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
     if (res.ok) {
       setTotpSetup(null);
       setTotpCode('');
-      setTotpFeedback('2FA ativado.');
+      setTotpFeedback('2FA ativado com sucesso.');
       await refreshSession();
     } else {
       setTotpFeedback(data?.error || 'Código 2FA inválido.');
     }
+  };
+
+  const handleCopySecret = async () => {
+    if (!totpSetup?.secret) return;
+    await navigator.clipboard?.writeText(totpSetup.secret).catch(() => {});
+    setTotpFeedback('Chave secreta copiada. Guarde em local seguro e nunca compartilhe.');
   };
 
   const handleLogout = async () => {
@@ -69,7 +111,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
     display: 'flex',
     alignItems: 'center',
     gap: '0.75rem',
-    padding: '0.7rem 0.9rem',
+    padding: '0.68rem 0.9rem',
     borderRadius: '8px',
     textDecoration: 'none',
     fontSize: '0.9rem',
@@ -80,22 +122,28 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
     transition: 'all 0.15s ease',
   });
 
+  const isMoreRouteActive = ['/clients', '/meetings', '/monitoring', '/seo', '/portal', '/settings'].some(
+    (prefix) => location.pathname.includes(prefix),
+  );
+
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', background: '#070b14', color: '#f8fafc' }}>
-      <aside
-        style={{
-          width: '250px',
-          flexShrink: 0,
-          background: '#0b1120',
-          borderRight: '1px solid #1e293b',
-          padding: '1.5rem 1rem',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
+    <div className="ys-console-shell">
+      <MobileTopBar
+        title={resolvePageTitle(location.pathname)}
+        totpEnabled={currentUser?.totpEnabled}
+        onOpenMenu={() => setMoreOpen(true)}
+        onOpenSecurity={() => {
+          if (currentUser?.totpEnabled) {
+            setSecurityModalOpen(true);
+          } else {
+            void handleSetup2fa();
+          }
         }}
-      >
+      />
+
+      <aside className="ys-desktop-sidebar" aria-label="Navegação lateral desktop">
         <div>
-          <div style={{ padding: '0 0.5rem 1.5rem', borderBottom: '1px solid #1e293b', marginBottom: '1.25rem' }}>
+          <div style={{ padding: '0 0.5rem 1.25rem', borderBottom: '1px solid #1e293b', marginBottom: '1.1rem' }}>
             <div style={{ fontSize: '1.1rem', fontWeight: 700, letterSpacing: '0.04em', color: '#f8fafc' }}>
               YESODE
             </div>
@@ -104,7 +152,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
             </div>
           </div>
 
-          <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+          <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
             <NavLink to={basePath === '' ? '/' : '/admin'} end style={linkStyle}>
               <LayoutDashboard size={17} />
               <span>{t('admin.nav.overview')}</span>
@@ -140,22 +188,20 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
               <span>{t('admin.nav.observatory')}</span>
             </NavLink>
             {basePath === '' && (
-              <NavLink to="/seo" style={linkStyle}>
-                <SearchCheck size={17} />
-                <span>Search Intelligence</span>
-              </NavLink>
-            )}
-            {basePath === '' && (
-              <NavLink to="/portal" style={linkStyle}>
-                <ShieldCheck size={17} />
-                <span>Portal do Cliente</span>
-              </NavLink>
-            )}
-            {basePath === '' && (
-              <NavLink to="/settings" style={linkStyle}>
-                <Settings size={17} />
-                <span>Configurações</span>
-              </NavLink>
+              <>
+                <NavLink to="/seo" style={linkStyle}>
+                  <SearchCheck size={17} />
+                  <span>Search Intelligence</span>
+                </NavLink>
+                <NavLink to="/portal" style={linkStyle}>
+                  <ShieldCheck size={17} />
+                  <span>Portal do Cliente</span>
+                </NavLink>
+                <NavLink to="/settings" style={linkStyle}>
+                  <Settings size={17} />
+                  <span>Configurações</span>
+                </NavLink>
+              </>
             )}
             {basePath === '' ? (
               <a href="https://yesode.com" style={linkStyle({ isActive: false })}>
@@ -200,141 +246,23 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
                 <ShieldCheck size={14} />
                 <span>2FA Ativo</span>
               </div>
-            ) : !totpSetup ? (
+            ) : (
               <button
                 type="button"
-                onClick={handleSetup2fa}
-                style={{
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  padding: '0.5rem 0.75rem',
-                  borderRadius: '8px',
-                  border: '1px solid rgba(56, 189, 248, 0.3)',
-                  background: 'rgba(56, 189, 248, 0.08)',
-                  color: '#38bdf8',
-                  fontSize: '0.78rem',
-                  fontWeight: 500,
-                  cursor: 'pointer',
-                }}
+                onClick={() => void handleSetup2fa()}
+                className="ys-btn ys-btn-primary"
+                style={{ width: '100%', fontSize: '0.8rem' }}
               >
-                <ShieldCheck size={14} />
+                <ShieldCheck size={15} />
                 <span>Ativar 2FA (TOTP)</span>
               </button>
-            ) : (
-              <form
-                onSubmit={handleVerify2fa}
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.45rem',
-                  padding: '0.6rem',
-                  borderRadius: '8px',
-                  background: '#0b1120',
-                  border: '1px solid #334155',
-                }}
-              >
-                <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>
-                  Escaneie no Authenticator (Google / 1Password / Authy):
-                </div>
-                <img
-                  src={totpSetup.qrDataUrl}
-                  alt="QR Code 2FA"
-                  style={{
-                    width: '168px',
-                    height: '168px',
-                    borderRadius: '8px',
-                    background: '#ffffff',
-                    padding: '4px',
-                    alignSelf: 'center',
-                  }}
-                />
-                <details>
-                  <summary style={{ fontSize: '0.7rem', color: '#94a3b8', cursor: 'pointer' }}>
-                    Ou digite a chave manualmente
-                  </summary>
-                  <code style={{ fontSize: '0.7rem', color: '#38bdf8', wordBreak: 'break-all' }}>
-                    {totpSetup.secret}
-                  </code>
-                </details>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  placeholder="Código 6 dígitos"
-                  value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value)}
-                  style={{
-                    padding: '0.4rem 0.5rem',
-                    borderRadius: '6px',
-                    border: '1px solid #334155',
-                    background: '#0f172a',
-                    color: '#f8fafc',
-                    fontSize: '0.8rem',
-                  }}
-                />
-                <div style={{ display: 'flex', gap: '0.4rem' }}>
-                  <button
-                    type="submit"
-                    style={{
-                      flex: 1,
-                      padding: '0.4rem',
-                      borderRadius: '6px',
-                      border: 'none',
-                      background: '#0284c7',
-                      color: '#fff',
-                      fontSize: '0.76rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    Confirmar 2FA
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTotpSetup(null);
-                      setTotpCode('');
-                    }}
-                    style={{
-                      padding: '0.4rem 0.6rem',
-                      borderRadius: '6px',
-                      border: '1px solid #334155',
-                      background: 'transparent',
-                      color: '#94a3b8',
-                      fontSize: '0.76rem',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    Cancelar
-                  </button>
-                </div>
-              </form>
-            )}
-            {totpFeedback && (
-              <div style={{ fontSize: '0.72rem', color: '#cbd5e1', marginTop: '0.35rem', padding: '0 0.5rem' }}>
-                {totpFeedback}
-              </div>
             )}
           </div>
           <button
             type="button"
-            onClick={handleLogout}
-            style={{
-              width: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.65rem',
-              padding: '0.65rem 0.9rem',
-              borderRadius: '8px',
-              border: '1px solid rgba(239, 68, 68, 0.25)',
-              background: 'rgba(239, 68, 68, 0.08)',
-              color: '#fca5a5',
-              fontSize: '0.85rem',
-              fontWeight: 500,
-              cursor: 'pointer',
-            }}
+            onClick={() => void handleLogout()}
+            className="ys-btn ys-btn-danger"
+            style={{ width: '100%', fontSize: '0.85rem' }}
           >
             <LogOut size={16} />
             <span>{t('admin.nav.logout')}</span>
@@ -342,9 +270,131 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
         </div>
       </aside>
 
-      <main style={{ flex: 1, minWidth: 0, padding: '2rem', overflowY: 'auto' }}>
-        {children}
-      </main>
+      <main className="ys-console-main">{children}</main>
+
+      <MobileBottomNavigation
+        basePath={basePath}
+        moreActive={isMoreRouteActive}
+        onOpenMore={() => setMoreOpen(true)}
+      />
+
+      <MoreNavigation
+        open={moreOpen}
+        basePath={basePath}
+        userEmail={currentUser?.email}
+        totpEnabled={currentUser?.totpEnabled}
+        onClose={() => setMoreOpen(false)}
+        onOpenSecurity={() => {
+          if (currentUser?.totpEnabled) {
+            setSecurityModalOpen(true);
+          } else {
+            void handleSetup2fa();
+          }
+        }}
+        onLogout={() => void handleLogout()}
+      />
+
+      {securityModalOpen && (
+        <div
+          className="ys-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Segurança e 2FA"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSecurityModalOpen(false);
+          }}
+        >
+          <div className="ys-modal-panel">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, fontSize: '1.05rem' }}>
+                <ShieldCheck size={18} color="#38bdf8" />
+                <span>Segurança da Conta (2FA)</span>
+              </div>
+              <button
+                type="button"
+                aria-label="Fechar modal de segurança"
+                onClick={() => setSecurityModalOpen(false)}
+                className="ys-btn"
+                style={{ padding: '0.4rem', minWidth: '44px' }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {currentUser?.totpEnabled ? (
+              <p style={{ color: 'var(--color-success)', fontSize: '0.9rem', margin: 0 }}>
+                Autenticação em dois fatores (TOTP) já está ativa para {currentUser.email}.
+              </p>
+            ) : totpSetup ? (
+              <form onSubmit={(e) => void handleVerify2fa(e)} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                  Escaneie o QR Code em outro dispositivo com seu Authenticator (Google, 1Password ou Authy) ou copie a chave manual se estiver configurando neste mesmo aparelho.
+                </p>
+                <img
+                  src={totpSetup.qrDataUrl}
+                  alt="QR Code 2FA"
+                  style={{
+                    width: '184px',
+                    height: '184px',
+                    borderRadius: '10px',
+                    background: '#ffffff',
+                    padding: '6px',
+                    alignSelf: 'center',
+                  }}
+                />
+                <div className="ys-card-elevated" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Chave manual (nunca compartilhe):</div>
+                  <code style={{ fontSize: '0.78rem', color: '#38bdf8', wordBreak: 'break-all' }}>{totpSetup.secret}</code>
+                  <button type="button" onClick={() => void handleCopySecret()} className="ys-btn">
+                    <Copy size={15} />
+                    <span>Copiar chave secreta</span>
+                  </button>
+                </div>
+                <div>
+                  <label htmlFor="ys-totp-code" style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
+                    Código de 6 dígitos
+                  </label>
+                  <input
+                    id="ys-totp-code"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    placeholder="000000"
+                    value={totpCode}
+                    onChange={(e) => setTotpCode(e.target.value)}
+                    className="ys-input"
+                  />
+                </div>
+                <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    className="ys-btn"
+                    onClick={() => {
+                      setTotpSetup(null);
+                      setTotpCode('');
+                      setSecurityModalOpen(false);
+                    }}
+                  >
+                    Cancelar
+                  </button>
+                  <button type="submit" className="ys-btn ys-btn-primary">
+                    Confirmar 2FA
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>Carregando configuração 2FA...</p>
+            )}
+
+            {totpFeedback && (
+              <div style={{ fontSize: '0.84rem', color: '#cbd5e1', marginTop: '0.75rem' }}>
+                {totpFeedback}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -141,10 +141,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const resend = new Resend(resendApiKey);
+    const contactFrom = process.env.LEADS_FROM_EMAIL?.trim() || 'Yesode <contact@yesode.com>';
     try {
       await Promise.all([
         resend.emails.send({
-          from: 'Yesode Gateway <leads@yesode.com>',
+          from: contactFrom,
           to: ['filipe@yesode.com', 'davi@yesode.com'],
           subject: `[YESODE B2B] New High-Ticket Lead: ${safeCompany}`,
           html: `
@@ -160,7 +161,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           `,
         }),
         resend.emails.send({
-          from: 'Yesode Engineering <hello@yesode.com>',
+          from: contactFrom,
           to: lead.email.value,
           subject: 'Mapping your corporate software architecture',
           text: `Hello ${lead.name},\n\nWe have received your strategic consultation request for ${lead.company}.\n\nOne of our founding engineers is reviewing your context and will reach out directly to propose the architecture for your next step.\n\nBest regards,\n\nYesode Engineering Team\nyesode.com`,

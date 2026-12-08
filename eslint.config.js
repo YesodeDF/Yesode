@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', '**/dist', '**/api/**']),
+  globalIgnores(['dist', '**/dist', '**/dist-ssr', '**/api/**']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
@@ -19,7 +19,14 @@ export default defineConfig([
       ecmaVersion: 2020,
       globals: globals.browser,
     },
+    rules: {
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-explicit-any': 'warn',
+      'react-refresh/only-export-components': 'warn',
+      'react-hooks/set-state-in-effect': 'warn',
+    },
   },
+  // Boundary rules between apps
   {
     files: ['apps/site/src/**/*.{ts,tsx}'],
     rules: {
@@ -29,6 +36,7 @@ export default defineConfig([
           '@upstash/*',
           '**/apps/labs/**',
           '**/apps/console/**',
+          '**/apps/portal/**',
         ],
       }],
     },
@@ -43,6 +51,7 @@ export default defineConfig([
           'resend',
           '**/apps/site/**',
           '**/apps/console/**',
+          '**/apps/portal/**',
         ],
       }],
     },
@@ -54,6 +63,19 @@ export default defineConfig([
         patterns: [
           '**/apps/site/**',
           '**/apps/labs/**',
+          '**/apps/portal/**',
+        ],
+      }],
+    },
+  },
+  {
+    files: ['apps/portal/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [
+          '**/apps/site/**',
+          '**/apps/labs/**',
+          '**/apps/console/**',
         ],
       }],
     },
@@ -69,6 +91,43 @@ export default defineConfig([
           '**/apps/site/**',
           '**/apps/labs/**',
           '**/apps/console/**',
+          '**/apps/portal/**',
+        ],
+      }],
+    },
+  },
+  // Clean Architecture / DDD layer guardrails
+  {
+    files: ['**/domain/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [
+          '@neondatabase/*',
+          '@upstash/*',
+          'resend',
+          '@playwright/*',
+          '@vercel/node',
+          'react',
+          'react-dom',
+          '**/infrastructure/**',
+          '**/application/**',
+          '**/presentation/**',
+        ],
+      }],
+    },
+  },
+  {
+    files: ['**/application/**/*.{ts,tsx}'],
+    ignores: ['apps/console/src/observatory/application/ObservatoryContainer.ts'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [
+          '@neondatabase/*',
+          '@upstash/*',
+          'resend',
+          '@vercel/node',
+          'react',
+          'react-dom',
         ],
       }],
     },

@@ -36,7 +36,6 @@ const isSiteTarget = targetArg === 'site';
 const isLabsTarget = targetArg === 'labs';
 const LABS_BASE_URL = 'https://labs.yesode.com';
 
-const today = new Date().toISOString().slice(0, 10);
 const entries: SitemapEntry[] = [];
 
 if (isLabsTarget) {

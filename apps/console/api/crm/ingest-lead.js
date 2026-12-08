@@ -27583,6 +27583,7 @@ var Un = class Un2 extends _o.Pool {
   }
 };
 a(Un, "NeonPool");
+var On = Un;
 Ge();
 var ct = we(ot());
 h();
@@ -28143,7 +28144,7 @@ var defaultUserAgent = `resend-node:${version3}`;
 var baseUrl = typeof process !== "undefined" && process.env ? process.env.RESEND_BASE_URL || defaultBaseUrl : defaultBaseUrl;
 var userAgent = typeof process !== "undefined" && process.env ? process.env.RESEND_USER_AGENT || defaultUserAgent : defaultUserAgent;
 
-// src/observatory/application/ObservatoryContainer.ts
+// src/bootstrap/ObservatoryBootstrap.ts
 function detectNeonDatabaseEnvKey() {
   const directCandidates = [
     "OBSERVATORY_DATABASE_URL",
@@ -28178,6 +28179,77 @@ function resolveNeonDatabaseUrl() {
   return key ? (process.env[key] || "").trim() : "";
 }
 
+// src/platform/persistence/UnitOfWork.ts
+var NeonPoolUnitOfWork = class {
+  connectionString;
+  pool = null;
+  constructor(connectionString) {
+    this.connectionString = connectionString;
+  }
+  getPool() {
+    if (!this.pool) {
+      this.pool = new On({ connectionString: this.connectionString });
+    }
+    return this.pool;
+  }
+  async execute(work) {
+    const client = await this.getPool().connect();
+    try {
+      await client.query("BEGIN");
+      const tx = {
+        async query(sql, params = []) {
+          const result = await client.query(sql, params);
+          return Array.isArray(result.rows) ? result.rows : [];
+        }
+      };
+      const value = await work(tx);
+      await client.query("COMMIT");
+      return value;
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => {
+      });
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+};
+var SqlTransactionUnitOfWork = class {
+  executor;
+  queue = Promise.resolve();
+  constructor(executor) {
+    this.executor = executor;
+  }
+  execute(work) {
+    const run = this.queue.then(async () => {
+      await this.executor.query("BEGIN");
+      try {
+        const result = await work(this.executor);
+        await this.executor.query("COMMIT");
+        return result;
+      } catch (err) {
+        await this.executor.query("ROLLBACK").catch(() => {
+        });
+        throw err;
+      }
+    });
+    this.queue = run.then(
+      () => void 0,
+      () => void 0
+    );
+    return run;
+  }
+};
+function resolveUnitOfWork(sql) {
+  if (typeof sql.executeTransaction === "function") {
+    const fn = sql.executeTransaction.bind(sql);
+    return {
+      execute: (work) => fn(work)
+    };
+  }
+  return new SqlTransactionUnitOfWork(sql);
+}
+
 // src/internal-os/InternalOsDb.ts
 function createNeonSqlRunner() {
   const url2 = resolveNeonDatabaseUrl();
@@ -28185,10 +28257,14 @@ function createNeonSqlRunner() {
     throw new Error("Neon database connection not found.");
   }
   const client = ys(url2);
+  const poolUow = new NeonPoolUnitOfWork(url2);
   return {
     async query(sqlText, params = []) {
       const result = await client.query(sqlText, params);
       return Array.isArray(result) ? result : [];
+    },
+    executeTransaction(work) {
+      return poolUow.execute(work);
     }
   };
 }
@@ -28610,6 +28686,337 @@ var AuditLogService = class {
   }
 };
 
+// src/crm/domain/Opportunity.ts
+var PIPELINE_STAGES = [
+  "new_lead",
+  "triage",
+  "qualified",
+  "discovery",
+  "proposal_sent",
+  "negotiation",
+  "won",
+  "lost"
+];
+function isValidPipelineStage(value) {
+  return PIPELINE_STAGES.includes(value);
+}
+function assertPipelineStage(value) {
+  if (!isValidPipelineStage(value)) {
+    throw new Error(`Invalid pipeline stage: ${value}`);
+  }
+  return value;
+}
+var Opportunity = class _Opportunity {
+  props;
+  constructor(props) {
+    this.props = props;
+  }
+  static rehydrate(props) {
+    return new _Opportunity({ ...props });
+  }
+  get id() {
+    return this.props.id;
+  }
+  get companyId() {
+    return this.props.companyId;
+  }
+  get title() {
+    return this.props.title;
+  }
+  get estimatedValue() {
+    return this.props.estimatedValue;
+  }
+  get currency() {
+    return this.props.currency;
+  }
+  get stage() {
+    return this.props.stage;
+  }
+  get lossReason() {
+    return this.props.lossReason;
+  }
+  get nextAction() {
+    return this.props.nextAction;
+  }
+  moveToStage(rawToStage, options = {}) {
+    const toStage = assertPipelineStage(rawToStage);
+    const fromStage = this.props.stage;
+    if (fromStage === "won" && toStage !== "won") {
+      throw new Error("Cannot move a won opportunity back to an open or lost stage.");
+    }
+    this.props.stage = toStage;
+    if (options.lossReason?.trim()) {
+      this.props.lossReason = options.lossReason.trim();
+    }
+    if (options.nextAction !== void 0) {
+      this.props.nextAction = options.nextAction.trim();
+    }
+    return { fromStage, toStage };
+  }
+  markWonForConversion() {
+    const fromStage = this.props.stage;
+    if (fromStage === "lost") {
+      throw new Error("Cannot convert a lost opportunity to client without reopening it first.");
+    }
+    if (fromStage === "won") {
+      return { changed: false, fromStage };
+    }
+    this.props.stage = "won";
+    return { changed: true, fromStage };
+  }
+};
+
+// src/crm/application/CrmUseCases.ts
+var CreateOpportunityUseCase = class {
+  uow;
+  crmPort;
+  constructor(uow, crmPort) {
+    this.uow = uow;
+    this.crmPort = crmPort;
+  }
+  async execute(input, actor) {
+    const stageSlug = assertPipelineStage(input.stageSlug || "qualified");
+    const title = input.title.trim();
+    if (!title) throw new Error("Opportunity title is required.");
+    return this.uow.execute(async (tx) => {
+      const created = await this.crmPort.insertOpportunity(tx, {
+        companyId: input.companyId,
+        primaryContactId: input.primaryContactId ?? null,
+        sourceLeadId: input.sourceLeadId ?? null,
+        title,
+        estimatedValue: String(input.estimatedValue ?? "0.00"),
+        currency: (input.currency || "BRL").toUpperCase(),
+        stageSlug,
+        ownerUserId: actor.id,
+        nextAction: input.nextAction?.trim() || "",
+        nextActionDueAt: input.nextActionDueAt || null,
+        expectedCloseDate: input.expectedCloseDate || null
+      });
+      await this.crmPort.recordStageHistory(tx, {
+        opportunityId: created.id,
+        fromStage: null,
+        toStage: stageSlug,
+        actorId: actor.id,
+        actorEmail: actor.email,
+        note: "Created opportunity"
+      });
+      if (input.sourceLeadId) {
+        await this.crmPort.markLeadConverted(tx, input.sourceLeadId);
+      }
+      await AuditLogService.record(tx, {
+        actorUserId: actor.id,
+        actorEmail: actor.email,
+        entityType: "opportunity",
+        entityId: created.id,
+        action: "create",
+        summary: {
+          stageSlug,
+          estimatedValue: created.estimatedValue,
+          currency: created.currency
+        }
+      });
+      return created;
+    });
+  }
+};
+var MoveOpportunityStageUseCase = class {
+  uow;
+  crmPort;
+  constructor(uow, crmPort) {
+    this.uow = uow;
+    this.crmPort = crmPort;
+  }
+  async execute(opportunityId, input, actor) {
+    return this.uow.execute(async (tx) => {
+      const opp = await this.crmPort.findOpportunityForUpdate(tx, opportunityId);
+      if (!opp) return null;
+      const { fromStage, toStage } = opp.moveToStage(input.toStage, {
+        lossReason: input.lossReason,
+        nextAction: input.nextAction
+      });
+      const updated = await this.crmPort.saveOpportunityStage(tx, opp, actor.id);
+      await this.crmPort.recordStageHistory(tx, {
+        opportunityId,
+        fromStage,
+        toStage,
+        actorId: actor.id,
+        actorEmail: actor.email,
+        note: input.note?.trim() || null
+      });
+      await AuditLogService.record(tx, {
+        actorUserId: actor.id,
+        actorEmail: actor.email,
+        entityType: "opportunity",
+        entityId: opportunityId,
+        action: "stage_change",
+        summary: { fromStage, toStage, lossReason: opp.lossReason }
+      });
+      return updated;
+    });
+  }
+};
+
+// src/crm/infrastructure/PostgresCrmPersistenceAdapter.ts
+function mapOpportunityRow(r) {
+  return {
+    id: Number(r.id),
+    companyId: Number(r.company_id),
+    primaryContactId: r.primary_contact_id != null ? Number(r.primary_contact_id) : null,
+    sourceLeadId: r.source_lead_id != null ? Number(r.source_lead_id) : null,
+    title: String(r.title),
+    estimatedValue: String(r.estimated_value),
+    currency: String(r.currency),
+    stageSlug: String(r.stage_slug),
+    probability: r.probability != null ? Number(r.probability) : null,
+    ownerUserId: r.owner_user_id != null ? Number(r.owner_user_id) : null,
+    nextAction: String(r.next_action || ""),
+    nextActionDueAt: r.next_action_due_at ? new Date(String(r.next_action_due_at)).toISOString() : null,
+    expectedCloseDate: r.expected_close_date ? String(r.expected_close_date).slice(0, 10) : null,
+    lossReason: r.loss_reason ? String(r.loss_reason) : null,
+    createdAt: new Date(String(r.created_at)).toISOString(),
+    updatedAt: new Date(String(r.updated_at)).toISOString()
+  };
+}
+var PostgresCrmPersistenceAdapter = class {
+  async insertOpportunity(tx, input) {
+    const rows = await tx.query(
+      `INSERT INTO internal_os.opportunities (
+         company_id, primary_contact_id, source_lead_id, title, estimated_value, currency,
+         stage_slug, owner_user_id, next_action, next_action_due_at, expected_close_date, created_by, updated_by
+       ) VALUES ($1, $2, $3, $4, $5::numeric, $6, $7, $8, $9, $10, $11, $8, $8)
+       RETURNING *`,
+      [
+        input.companyId,
+        input.primaryContactId,
+        input.sourceLeadId,
+        input.title,
+        input.estimatedValue,
+        input.currency,
+        input.stageSlug,
+        input.ownerUserId,
+        input.nextAction,
+        input.nextActionDueAt,
+        input.expectedCloseDate
+      ]
+    );
+    return mapOpportunityRow(rows[0]);
+  }
+  async findOpportunityForUpdate(tx, opportunityId) {
+    const rows = await tx.query(
+      `SELECT * FROM internal_os.opportunities WHERE id = $1 LIMIT 1 FOR UPDATE`,
+      [opportunityId]
+    );
+    const r = rows[0];
+    if (!r) return null;
+    return Opportunity.rehydrate({
+      id: Number(r.id),
+      companyId: Number(r.company_id),
+      primaryContactId: r.primary_contact_id != null ? Number(r.primary_contact_id) : null,
+      sourceLeadId: r.source_lead_id != null ? Number(r.source_lead_id) : null,
+      title: String(r.title),
+      estimatedValue: String(r.estimated_value || "0.00"),
+      currency: String(r.currency || "BRL"),
+      stage: String(r.stage_slug),
+      nextAction: String(r.next_action || ""),
+      lossReason: r.loss_reason ? String(r.loss_reason) : null
+    });
+  }
+  async saveOpportunityStage(tx, opportunity, actorId) {
+    const rows = await tx.query(
+      `UPDATE internal_os.opportunities
+       SET stage_slug = $2,
+           loss_reason = $3,
+           next_action = $4,
+           won_at = CASE WHEN $2 = 'won' THEN COALESCE(won_at, NOW()) ELSE won_at END,
+           lost_at = CASE WHEN $2 = 'lost' THEN COALESCE(lost_at, NOW()) ELSE lost_at END,
+           updated_by = $5,
+           updated_at = NOW()
+       WHERE id = $1
+       RETURNING *`,
+      [opportunity.id, opportunity.stage, opportunity.lossReason, opportunity.nextAction, actorId]
+    );
+    return mapOpportunityRow(rows[0]);
+  }
+  async recordStageHistory(tx, input) {
+    await tx.query(
+      `INSERT INTO internal_os.opportunity_stage_history (
+         opportunity_id, from_stage, to_stage, changed_by, changed_by_email, note
+       ) VALUES ($1, $2, $3, $4, $5, $6)`,
+      [
+        input.opportunityId,
+        input.fromStage,
+        input.toStage,
+        input.actorId,
+        input.actorEmail,
+        input.note
+      ]
+    );
+  }
+  async markLeadConverted(tx, leadId) {
+    await tx.query(
+      `UPDATE internal_os.leads SET status = 'converted', updated_at = NOW() WHERE id = $1`,
+      [leadId]
+    );
+  }
+  async findContractIdByOpportunity(tx, opportunityId) {
+    const rows = await tx.query(
+      `SELECT id FROM internal_os.contracts WHERE opportunity_id = $1 LIMIT 1`,
+      [opportunityId]
+    );
+    return rows[0] ? Number(rows[0].id) : null;
+  }
+  async promoteCompanyToClient(tx, companyId, actorId) {
+    await tx.query(
+      `UPDATE internal_os.companies
+       SET lifecycle_stage = 'client',
+           client_since = COALESCE(client_since, NOW()),
+           updated_by = $2,
+           updated_at = NOW()
+       WHERE id = $1`,
+      [companyId, actorId]
+    );
+  }
+  async createContractIdempotent(tx, input) {
+    const inserted = await tx.query(
+      `INSERT INTO internal_os.contracts (
+         company_id, opportunity_id, title, scope_summary, contract_value, currency, status, start_date, created_by
+       ) VALUES ($1, $2, $3, $4, $5::numeric, $6, 'active', CURRENT_DATE, $7)
+       ON CONFLICT (opportunity_id) DO NOTHING
+       RETURNING id`,
+      [
+        input.companyId,
+        input.opportunityId,
+        input.title,
+        input.scopeSummary,
+        input.contractValue,
+        input.currency,
+        input.actorId
+      ]
+    );
+    if (inserted[0]) return Number(inserted[0].id);
+    const existing = await this.findContractIdByOpportunity(tx, input.opportunityId);
+    if (existing === null) throw new Error("Contract creation failed.");
+    return existing;
+  }
+  async createInitialProject(tx, input) {
+    const rows = await tx.query(
+      `INSERT INTO internal_os.projects (
+         company_id, opportunity_id, contract_id, name, scope_summary, owner_user_id, status, start_date, created_by, updated_by
+       ) VALUES ($1, $2, $3, $4, $5, $6, 'planned', CURRENT_DATE, $6, $6)
+       RETURNING id`,
+      [
+        input.companyId,
+        input.opportunityId,
+        input.contractId,
+        input.name,
+        input.scopeSummary,
+        input.actorId
+      ]
+    );
+    return Number(rows[0].id);
+  }
+};
+
 // src/crm/CrmRepository.ts
 var CrmRepository = class {
   sql;
@@ -29013,127 +29420,18 @@ var CrmRepository = class {
     };
   }
   async createOpportunity(input, actor) {
-    const stageSlug = input.stageSlug || "qualified";
-    const rows = await this.sql.query(
-      `INSERT INTO internal_os.opportunities (
-         company_id, primary_contact_id, source_lead_id, title, estimated_value, currency,
-         stage_slug, owner_user_id, next_action, next_action_due_at, expected_close_date, created_by, updated_by
-       ) VALUES ($1, $2, $3, $4, $5::numeric, $6, $7, $8, $9, $10, $11, $8, $8)
-       RETURNING *`,
-      [
-        input.companyId,
-        input.primaryContactId ?? null,
-        input.sourceLeadId ?? null,
-        input.title.trim(),
-        String(input.estimatedValue ?? "0.00"),
-        (input.currency || "BRL").toUpperCase(),
-        stageSlug,
-        actor.id,
-        input.nextAction?.trim() || "",
-        input.nextActionDueAt || null,
-        input.expectedCloseDate || null
-      ]
+    const useCase = new CreateOpportunityUseCase(
+      resolveUnitOfWork(this.sql),
+      new PostgresCrmPersistenceAdapter()
     );
-    const r = rows[0];
-    const oppId = Number(r.id);
-    await this.sql.query(
-      `INSERT INTO internal_os.opportunity_stage_history (
-         opportunity_id, from_stage, to_stage, changed_by, changed_by_email, note
-       ) VALUES ($1, NULL, $2, $3, $4, 'Created opportunity')`,
-      [oppId, stageSlug, actor.id, actor.email]
-    );
-    if (input.sourceLeadId) {
-      await this.sql.query(
-        `UPDATE internal_os.leads SET status = 'converted', updated_at = NOW() WHERE id = $1`,
-        [input.sourceLeadId]
-      );
-    }
-    await AuditLogService.record(this.sql, {
-      actorUserId: actor.id,
-      actorEmail: actor.email,
-      entityType: "opportunity",
-      entityId: oppId,
-      action: "create",
-      summary: { stageSlug, estimatedValue: String(r.estimated_value), currency: String(r.currency) }
-    });
-    return {
-      id: oppId,
-      companyId: Number(r.company_id),
-      primaryContactId: r.primary_contact_id != null ? Number(r.primary_contact_id) : null,
-      sourceLeadId: r.source_lead_id != null ? Number(r.source_lead_id) : null,
-      title: String(r.title),
-      estimatedValue: String(r.estimated_value),
-      currency: String(r.currency),
-      stageSlug: String(r.stage_slug),
-      probability: r.probability != null ? Number(r.probability) : null,
-      ownerUserId: r.owner_user_id != null ? Number(r.owner_user_id) : null,
-      nextAction: String(r.next_action || ""),
-      nextActionDueAt: r.next_action_due_at ? new Date(String(r.next_action_due_at)).toISOString() : null,
-      expectedCloseDate: r.expected_close_date ? String(r.expected_close_date).slice(0, 10) : null,
-      lossReason: r.loss_reason ? String(r.loss_reason) : null,
-      createdAt: new Date(String(r.created_at)).toISOString(),
-      updatedAt: new Date(String(r.updated_at)).toISOString()
-    };
+    return useCase.execute(input, actor);
   }
   async moveOpportunityStage(opportunityId, input, actor) {
-    const existing = await this.sql.query(
-      `SELECT * FROM internal_os.opportunities WHERE id = $1 LIMIT 1`,
-      [opportunityId]
+    const useCase = new MoveOpportunityStageUseCase(
+      resolveUnitOfWork(this.sql),
+      new PostgresCrmPersistenceAdapter()
     );
-    if (!existing[0]) return null;
-    const fromStage = String(existing[0].stage_slug);
-    const rows = await this.sql.query(
-      `UPDATE internal_os.opportunities
-       SET stage_slug = $2,
-           loss_reason = COALESCE($3, loss_reason),
-           next_action = COALESCE($4, next_action),
-           won_at = CASE WHEN $2 = 'won' THEN COALESCE(won_at, NOW()) ELSE won_at END,
-           lost_at = CASE WHEN $2 = 'lost' THEN COALESCE(lost_at, NOW()) ELSE lost_at END,
-           updated_by = $5,
-           updated_at = NOW()
-       WHERE id = $1
-       RETURNING *`,
-      [
-        opportunityId,
-        input.toStage,
-        input.lossReason?.trim() || null,
-        input.nextAction !== void 0 ? input.nextAction.trim() : null,
-        actor.id
-      ]
-    );
-    await this.sql.query(
-      `INSERT INTO internal_os.opportunity_stage_history (
-         opportunity_id, from_stage, to_stage, changed_by, changed_by_email, note
-       ) VALUES ($1, $2, $3, $4, $5, $6)`,
-      [opportunityId, fromStage, input.toStage, actor.id, actor.email, input.note?.trim() || null]
-    );
-    await AuditLogService.record(this.sql, {
-      actorUserId: actor.id,
-      actorEmail: actor.email,
-      entityType: "opportunity",
-      entityId: opportunityId,
-      action: "stage_change",
-      summary: { fromStage, toStage: input.toStage, lossReason: input.lossReason || null }
-    });
-    const r = rows[0];
-    return {
-      id: Number(r.id),
-      companyId: Number(r.company_id),
-      primaryContactId: r.primary_contact_id != null ? Number(r.primary_contact_id) : null,
-      sourceLeadId: r.source_lead_id != null ? Number(r.source_lead_id) : null,
-      title: String(r.title),
-      estimatedValue: String(r.estimated_value),
-      currency: String(r.currency),
-      stageSlug: String(r.stage_slug),
-      probability: r.probability != null ? Number(r.probability) : null,
-      ownerUserId: r.owner_user_id != null ? Number(r.owner_user_id) : null,
-      nextAction: String(r.next_action || ""),
-      nextActionDueAt: r.next_action_due_at ? new Date(String(r.next_action_due_at)).toISOString() : null,
-      expectedCloseDate: r.expected_close_date ? String(r.expected_close_date).slice(0, 10) : null,
-      lossReason: r.loss_reason ? String(r.loss_reason) : null,
-      createdAt: new Date(String(r.created_at)).toISOString(),
-      updatedAt: new Date(String(r.updated_at)).toISOString()
-    };
+    return useCase.execute(opportunityId, input, actor);
   }
   async getOpportunityHistory(opportunityId) {
     const rows = await this.sql.query(

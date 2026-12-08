@@ -16,10 +16,10 @@ import {
   Users,
 } from 'lucide-react';
 import {
-  MeetingInvitation,
+  MeetingInvitationHtmlRenderer as MeetingInvitation,
   type GeneratedMeetingInvitation,
-  type MeetingInvitationInput,
-} from '../domain/MeetingInvitation';
+} from '../infrastructure/MeetingInvitationHtmlRenderer';
+import type { MeetingInvitationInput } from '../domain/MeetingInvitation';
 import { adminFetch } from '@/auth/adminFetch';
 import './MeetingInvitePage.scss';
 

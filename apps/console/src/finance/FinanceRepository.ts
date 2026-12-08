@@ -1,25 +1,19 @@
-import { normalizePagination, type InternalSqlRunner, type PaginatedResult } from '../internal-os/InternalOsDb.ts';
+import {
+  normalizePagination,
+  resolveUnitOfWork,
+  type InternalSqlRunner,
+  type PaginatedResult,
+} from '../internal-os/InternalOsDb.ts';
 import { AuditLogService } from '../audit/AuditLogService.ts';
+import { fromCents, toCents } from './domain/Money.ts';
+import {
+  ReverseTransactionUseCase,
+  SettlePayableUseCase,
+  SettleReceivableUseCase,
+} from './application/FinanceUseCases.ts';
+import { PostgresFinancePersistenceAdapter } from './infrastructure/PostgresFinancePersistenceAdapter.ts';
 
-export function toCents(amount: string | number): number {
-  const str = String(amount).trim().replace(',', '.');
-  if (!/^-?\d+(\.\d{1,2})?$/.test(str)) {
-    throw new Error(`Invalid monetary amount: ${amount}`);
-  }
-  const negative = str.startsWith('-');
-  const abs = negative ? str.slice(1) : str;
-  const [whole, frac = ''] = abs.split('.');
-  const cents = Number(whole) * 100 + Number(frac.padEnd(2, '0'));
-  return negative ? -cents : cents;
-}
-
-export function fromCents(cents: number): string {
-  const sign = cents < 0 ? '-' : '';
-  const abs = Math.abs(Math.trunc(cents));
-  const whole = Math.floor(abs / 100);
-  const frac = String(abs % 100).padStart(2, '0');
-  return `${sign}${whole}.${frac}`;
-}
+export { fromCents, toCents };
 
 export interface ReceivableRecord {
   id: number;
@@ -204,155 +198,37 @@ export class FinanceRepository {
   public async settleReceivable(
     receivableId: number,
     input: { accountId: number; amount: string | number; description?: string },
-    actor: { id: number; email: string }
+    actor: { id: number; email: string },
   ): Promise<{ receivableId: number; transactionId: number; newStatus: string; receivedAmount: string }> {
-    const recRows = await this.sql.query(
-      `SELECT * FROM internal_os.receivables WHERE id = $1 LIMIT 1`,
-      [receivableId]
+    const useCase = new SettleReceivableUseCase(
+      resolveUnitOfWork(this.sql),
+      new PostgresFinancePersistenceAdapter(),
     );
-    if (!recRows[0]) throw new Error('Receivable not found.');
-    const rec = recRows[0];
-    if (String(rec.status) === 'cancelled') throw new Error('Cannot settle a cancelled receivable.');
+    return useCase.execute(receivableId, input, actor);
+  }
 
-    const payCents = toCents(input.amount);
-    if (payCents <= 0) throw new Error('Settlement amount must be positive.');
-
-    const expCents = toCents(String(rec.expected_amount));
-    const currentCents = toCents(String(rec.received_amount));
-    const nextReceivedCents = currentCents + payCents;
-    if (nextReceivedCents > expCents) {
-      throw new Error('Settlement exceeds remaining receivable balance.');
-    }
-
-    const newStatus = nextReceivedCents >= expCents ? 'paid' : 'partial';
-    const txRows = await this.sql.query(
-      `INSERT INTO internal_os.financial_transactions (
-         account_id, category_id, receivable_id, direction, kind, amount, currency, description, reconciled, created_by
-       ) VALUES ($1, $2, $3, 'inflow', 'settlement', $4::numeric, $5, $6, TRUE, $7)
-       RETURNING id`,
-      [
-        input.accountId,
-        rec.category_id ?? null,
-        receivableId,
-        fromCents(payCents),
-        String(rec.currency || 'BRL'),
-        input.description?.trim() || `Recebimento: ${String(rec.description)}`,
-        actor.id,
-      ]
+  public async settlePayable(
+    payableId: number,
+    input: { accountId: number; amount: string | number; description?: string },
+    actor: { id: number; email: string },
+  ): Promise<{ payableId: number; transactionId: number; newStatus: string; paidAmount: string }> {
+    const useCase = new SettlePayableUseCase(
+      resolveUnitOfWork(this.sql),
+      new PostgresFinancePersistenceAdapter(),
     );
-
-    await this.sql.query(
-      `UPDATE internal_os.receivables
-       SET received_amount = $2::numeric, status = $3, updated_at = NOW()
-       WHERE id = $1`,
-      [receivableId, fromCents(nextReceivedCents), newStatus]
-    );
-
-    await AuditLogService.record(this.sql, {
-      actorUserId: actor.id,
-      actorEmail: actor.email,
-      entityType: 'receivable',
-      entityId: receivableId,
-      action: 'settle',
-      summary: { amount: fromCents(payCents), newStatus },
-    });
-
-    return {
-      receivableId,
-      transactionId: Number(txRows[0].id),
-      newStatus,
-      receivedAmount: fromCents(nextReceivedCents),
-    };
+    return useCase.execute(payableId, input, actor);
   }
 
   public async reverseTransaction(
     transactionId: number,
     reason: string,
-    actor: { id: number; email: string }
+    actor: { id: number; email: string },
   ): Promise<{ reversalId: number }> {
-    const rows = await this.sql.query(
-      `SELECT * FROM internal_os.financial_transactions WHERE id = $1 LIMIT 1`,
-      [transactionId]
+    const useCase = new ReverseTransactionUseCase(
+      resolveUnitOfWork(this.sql),
+      new PostgresFinancePersistenceAdapter(),
     );
-    if (!rows[0]) throw new Error('Transaction not found.');
-    const tx = rows[0];
-    if (String(tx.kind) === 'reversal') throw new Error('Cannot reverse a reversal transaction.');
-
-    const existingReversal = await this.sql.query(
-      `SELECT id FROM internal_os.financial_transactions WHERE reversed_transaction_id = $1 LIMIT 1`,
-      [transactionId]
-    );
-    if (existingReversal[0]) {
-      return { reversalId: Number(existingReversal[0].id) };
-    }
-
-    const amountCents = toCents(String(tx.amount));
-    const oppositeDir = String(tx.direction) === 'inflow' ? 'outflow' : 'inflow';
-
-    const revRows = await this.sql.query(
-      `INSERT INTO internal_os.financial_transactions (
-         account_id, category_id, receivable_id, payable_id, direction, kind, amount, currency,
-         description, reconciled, reversed_transaction_id, created_by
-       ) VALUES ($1, $2, $3, $4, $5, 'reversal', $6::numeric, $7, $8, TRUE, $9, $10)
-       RETURNING id`,
-      [
-        tx.account_id,
-        tx.category_id ?? null,
-        tx.receivable_id ?? null,
-        tx.payable_id ?? null,
-        oppositeDir,
-        fromCents(amountCents),
-        String(tx.currency || 'BRL'),
-        `Estorno: ${reason.trim() || String(tx.description)}`,
-        transactionId,
-        actor.id,
-      ]
-    );
-
-    if (tx.receivable_id != null) {
-      const recRows = await this.sql.query(
-        `SELECT expected_amount, received_amount FROM internal_os.receivables WHERE id = $1`,
-        [tx.receivable_id]
-      );
-      if (recRows[0]) {
-        const expCents = toCents(String(recRows[0].expected_amount));
-        const curCents = toCents(String(recRows[0].received_amount));
-        const nextCents = Math.max(0, curCents - amountCents);
-        const nextStatus = nextCents === 0 ? 'planned' : nextCents >= expCents ? 'paid' : 'partial';
-        await this.sql.query(
-          `UPDATE internal_os.receivables SET received_amount = $2::numeric, status = $3, updated_at = NOW() WHERE id = $1`,
-          [tx.receivable_id, fromCents(nextCents), nextStatus]
-        );
-      }
-    }
-
-    if (tx.payable_id != null) {
-      const payRows = await this.sql.query(
-        `SELECT expected_amount, paid_amount FROM internal_os.payables WHERE id = $1`,
-        [tx.payable_id]
-      );
-      if (payRows[0]) {
-        const expCents = toCents(String(payRows[0].expected_amount));
-        const curCents = toCents(String(payRows[0].paid_amount));
-        const nextCents = Math.max(0, curCents - amountCents);
-        const nextStatus = nextCents === 0 ? 'planned' : nextCents >= expCents ? 'paid' : 'partial';
-        await this.sql.query(
-          `UPDATE internal_os.payables SET paid_amount = $2::numeric, status = $3, updated_at = NOW() WHERE id = $1`,
-          [tx.payable_id, fromCents(nextCents), nextStatus]
-        );
-      }
-    }
-
-    await AuditLogService.record(this.sql, {
-      actorUserId: actor.id,
-      actorEmail: actor.email,
-      entityType: 'financial_transaction',
-      entityId: transactionId,
-      action: 'reverse',
-      summary: { reversalId: Number(revRows[0].id), amount: fromCents(amountCents), reason },
-    });
-
-    return { reversalId: Number(revRows[0].id) };
+    return useCase.execute(transactionId, reason, actor);
   }
 
   public async listPayables(params: {

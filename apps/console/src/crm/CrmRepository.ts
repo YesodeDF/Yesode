@@ -1,5 +1,15 @@
-import { normalizePagination, type InternalSqlRunner, type PaginatedResult } from '../internal-os/InternalOsDb.ts';
+import {
+  normalizePagination,
+  resolveUnitOfWork,
+  type InternalSqlRunner,
+  type PaginatedResult,
+} from '../internal-os/InternalOsDb.ts';
 import { AuditLogService } from '../audit/AuditLogService.ts';
+import {
+  CreateOpportunityUseCase,
+  MoveOpportunityStageUseCase,
+} from './application/CrmUseCases.ts';
+import { PostgresCrmPersistenceAdapter } from './infrastructure/PostgresCrmPersistenceAdapter.ts';
 
 export type LifecycleStage = 'lead' | 'prospect' | 'client' | 'archived';
 export type LeadStatus = 'new' | 'reviewing' | 'qualified' | 'disqualified' | 'nurture' | 'converted';
@@ -598,139 +608,25 @@ export class CrmRepository {
       nextActionDueAt?: string | null;
       expectedCloseDate?: string | null;
     },
-    actor: { id: number; email: string }
+    actor: { id: number; email: string },
   ): Promise<OpportunityRecord> {
-    const stageSlug = input.stageSlug || 'qualified';
-    const rows = await this.sql.query(
-      `INSERT INTO internal_os.opportunities (
-         company_id, primary_contact_id, source_lead_id, title, estimated_value, currency,
-         stage_slug, owner_user_id, next_action, next_action_due_at, expected_close_date, created_by, updated_by
-       ) VALUES ($1, $2, $3, $4, $5::numeric, $6, $7, $8, $9, $10, $11, $8, $8)
-       RETURNING *`,
-      [
-        input.companyId,
-        input.primaryContactId ?? null,
-        input.sourceLeadId ?? null,
-        input.title.trim(),
-        String(input.estimatedValue ?? '0.00'),
-        (input.currency || 'BRL').toUpperCase(),
-        stageSlug,
-        actor.id,
-        input.nextAction?.trim() || '',
-        input.nextActionDueAt || null,
-        input.expectedCloseDate || null,
-      ]
+    const useCase = new CreateOpportunityUseCase(
+      resolveUnitOfWork(this.sql),
+      new PostgresCrmPersistenceAdapter(),
     );
-    const r = rows[0];
-    const oppId = Number(r.id);
-
-    await this.sql.query(
-      `INSERT INTO internal_os.opportunity_stage_history (
-         opportunity_id, from_stage, to_stage, changed_by, changed_by_email, note
-       ) VALUES ($1, NULL, $2, $3, $4, 'Created opportunity')`,
-      [oppId, stageSlug, actor.id, actor.email]
-    );
-    if (input.sourceLeadId) {
-      await this.sql.query(
-        `UPDATE internal_os.leads SET status = 'converted', updated_at = NOW() WHERE id = $1`,
-        [input.sourceLeadId]
-      );
-    }
-    await AuditLogService.record(this.sql, {
-      actorUserId: actor.id,
-      actorEmail: actor.email,
-      entityType: 'opportunity',
-      entityId: oppId,
-      action: 'create',
-      summary: { stageSlug, estimatedValue: String(r.estimated_value), currency: String(r.currency) },
-    });
-
-    return {
-      id: oppId,
-      companyId: Number(r.company_id),
-      primaryContactId: r.primary_contact_id != null ? Number(r.primary_contact_id) : null,
-      sourceLeadId: r.source_lead_id != null ? Number(r.source_lead_id) : null,
-      title: String(r.title),
-      estimatedValue: String(r.estimated_value),
-      currency: String(r.currency),
-      stageSlug: String(r.stage_slug),
-      probability: r.probability != null ? Number(r.probability) : null,
-      ownerUserId: r.owner_user_id != null ? Number(r.owner_user_id) : null,
-      nextAction: String(r.next_action || ''),
-      nextActionDueAt: r.next_action_due_at ? new Date(String(r.next_action_due_at)).toISOString() : null,
-      expectedCloseDate: r.expected_close_date ? String(r.expected_close_date).slice(0, 10) : null,
-      lossReason: r.loss_reason ? String(r.loss_reason) : null,
-      createdAt: new Date(String(r.created_at)).toISOString(),
-      updatedAt: new Date(String(r.updated_at)).toISOString(),
-    };
+    return useCase.execute(input, actor);
   }
 
   public async moveOpportunityStage(
     opportunityId: number,
     input: { toStage: string; note?: string; lossReason?: string; nextAction?: string },
-    actor: { id: number; email: string }
+    actor: { id: number; email: string },
   ): Promise<OpportunityRecord | null> {
-    const existing = await this.sql.query(
-      `SELECT * FROM internal_os.opportunities WHERE id = $1 LIMIT 1`,
-      [opportunityId]
+    const useCase = new MoveOpportunityStageUseCase(
+      resolveUnitOfWork(this.sql),
+      new PostgresCrmPersistenceAdapter(),
     );
-    if (!existing[0]) return null;
-    const fromStage = String(existing[0].stage_slug);
-
-    const rows = await this.sql.query(
-      `UPDATE internal_os.opportunities
-       SET stage_slug = $2,
-           loss_reason = COALESCE($3, loss_reason),
-           next_action = COALESCE($4, next_action),
-           won_at = CASE WHEN $2 = 'won' THEN COALESCE(won_at, NOW()) ELSE won_at END,
-           lost_at = CASE WHEN $2 = 'lost' THEN COALESCE(lost_at, NOW()) ELSE lost_at END,
-           updated_by = $5,
-           updated_at = NOW()
-       WHERE id = $1
-       RETURNING *`,
-      [
-        opportunityId,
-        input.toStage,
-        input.lossReason?.trim() || null,
-        input.nextAction !== undefined ? input.nextAction.trim() : null,
-        actor.id,
-      ]
-    );
-
-    await this.sql.query(
-      `INSERT INTO internal_os.opportunity_stage_history (
-         opportunity_id, from_stage, to_stage, changed_by, changed_by_email, note
-       ) VALUES ($1, $2, $3, $4, $5, $6)`,
-      [opportunityId, fromStage, input.toStage, actor.id, actor.email, input.note?.trim() || null]
-    );
-    await AuditLogService.record(this.sql, {
-      actorUserId: actor.id,
-      actorEmail: actor.email,
-      entityType: 'opportunity',
-      entityId: opportunityId,
-      action: 'stage_change',
-      summary: { fromStage, toStage: input.toStage, lossReason: input.lossReason || null },
-    });
-
-    const r = rows[0];
-    return {
-      id: Number(r.id),
-      companyId: Number(r.company_id),
-      primaryContactId: r.primary_contact_id != null ? Number(r.primary_contact_id) : null,
-      sourceLeadId: r.source_lead_id != null ? Number(r.source_lead_id) : null,
-      title: String(r.title),
-      estimatedValue: String(r.estimated_value),
-      currency: String(r.currency),
-      stageSlug: String(r.stage_slug),
-      probability: r.probability != null ? Number(r.probability) : null,
-      ownerUserId: r.owner_user_id != null ? Number(r.owner_user_id) : null,
-      nextAction: String(r.next_action || ''),
-      nextActionDueAt: r.next_action_due_at ? new Date(String(r.next_action_due_at)).toISOString() : null,
-      expectedCloseDate: r.expected_close_date ? String(r.expected_close_date).slice(0, 10) : null,
-      lossReason: r.loss_reason ? String(r.loss_reason) : null,
-      createdAt: new Date(String(r.created_at)).toISOString(),
-      updatedAt: new Date(String(r.updated_at)).toISOString(),
-    };
+    return useCase.execute(opportunityId, input, actor);
   }
 
   public async getOpportunityHistory(opportunityId: number): Promise<OpportunityStageHistoryRow[]> {

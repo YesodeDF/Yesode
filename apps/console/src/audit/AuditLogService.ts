@@ -1,4 +1,4 @@
-import type { InternalSqlRunner } from '../internal-os/InternalOsDb.ts';
+import type { SqlExecutor } from '../platform/persistence/UnitOfWork.ts';
 
 export interface AuditEntryInput {
   actorUserId?: number | null;
@@ -21,7 +21,7 @@ export interface AuditLogRow {
 }
 
 export class AuditLogService {
-  public static async record(sql: InternalSqlRunner, input: AuditEntryInput): Promise<void> {
+  public static async record(sql: SqlExecutor, input: AuditEntryInput): Promise<void> {
     await sql.query(
       `INSERT INTO internal_os.audit_logs (
          actor_user_id, actor_email, entity_type, entity_id, action, summary
@@ -37,7 +37,7 @@ export class AuditLogService {
     );
   }
 
-  public static async listRecent(sql: InternalSqlRunner, limit = 50): Promise<AuditLogRow[]> {
+  public static async listRecent(sql: SqlExecutor, limit = 50): Promise<AuditLogRow[]> {
     const safeLimit = Math.min(200, Math.max(1, limit));
     const rows = await sql.query(
       `SELECT id, actor_user_id, actor_email, entity_type, entity_id, action, summary, created_at

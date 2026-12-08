@@ -155,7 +155,7 @@ export async function handleSeoApiRequest(
       const latestCompleted = runs.find(
         (r) => String(r.status) === 'completed' || String(r.status) === 'completed_with_errors',
       );
-      let openCounts = { error: 0, warning: 0, opportunity: 0 };
+      const openCounts = { error: 0, warning: 0, opportunity: 0 };
       if (latestCompleted) {
         const countsRows = await sql.query(
           `SELECT classification, COUNT(*)::int AS total

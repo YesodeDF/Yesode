@@ -1,8 +1,17 @@
-import { normalizePagination, type InternalSqlRunner, type PaginatedResult } from '../internal-os/InternalOsDb.ts';
+import {
+  normalizePagination,
+  resolveUnitOfWork,
+  type InternalSqlRunner,
+  type PaginatedResult,
+} from '../internal-os/InternalOsDb.ts';
 import { AuditLogService } from '../audit/AuditLogService.ts';
+import {
+  assertProjectTransition,
+  type ProjectStatus,
+  type TaskStatus,
+} from './domain/Project.ts';
 
-export type ProjectStatus = 'planned' | 'active' | 'on_hold' | 'at_risk' | 'completed' | 'cancelled';
-export type TaskStatus = 'backlog' | 'todo' | 'in_progress' | 'blocked' | 'review' | 'done' | 'cancelled';
+export type { ProjectStatus, TaskStatus };
 
 export interface ProjectRecord {
   id: number;
@@ -155,32 +164,49 @@ export class ProjectsRepository {
 
   public async recordProjectUpdate(
     projectId: number,
-    input: { status?: ProjectStatus; scopeSummary?: string; kind: 'status' | 'blocker' | 'scope_change'; summary: string },
-    actor: { id: number; email: string }
+    input: {
+      status?: ProjectStatus;
+      scopeSummary?: string;
+      kind: 'status' | 'blocker' | 'scope_change';
+      summary: string;
+    },
+    actor: { id: number; email: string },
   ): Promise<void> {
-    if (input.status || input.scopeSummary !== undefined) {
-      await this.sql.query(
-        `UPDATE internal_os.projects
-         SET status = COALESCE($2, status),
-             scope_summary = COALESCE($3, scope_summary),
-             updated_by = $4,
-             updated_at = NOW()
-         WHERE id = $1`,
-        [projectId, input.status || null, input.scopeSummary ?? null, actor.id]
+    const uow = resolveUnitOfWork(this.sql);
+    await uow.execute(async (tx) => {
+      if (input.status) {
+        const currentRows = await tx.query(
+          `SELECT status FROM internal_os.projects WHERE id = $1 LIMIT 1 FOR UPDATE`,
+          [projectId],
+        );
+        if (!currentRows[0]) throw new Error('Project not found.');
+        assertProjectTransition(String(currentRows[0].status) as ProjectStatus, input.status);
+      }
+
+      if (input.status || input.scopeSummary !== undefined) {
+        await tx.query(
+          `UPDATE internal_os.projects
+           SET status = COALESCE($2, status),
+               scope_summary = COALESCE($3, scope_summary),
+               updated_by = $4,
+               updated_at = NOW()
+           WHERE id = $1`,
+          [projectId, input.status || null, input.scopeSummary ?? null, actor.id],
+        );
+      }
+      await tx.query(
+        `INSERT INTO internal_os.project_updates (project_id, kind, summary, actor_user_id, actor_email)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [projectId, input.kind, input.summary.trim(), actor.id, actor.email],
       );
-    }
-    await this.sql.query(
-      `INSERT INTO internal_os.project_updates (project_id, kind, summary, actor_user_id, actor_email)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [projectId, input.kind, input.summary.trim(), actor.id, actor.email]
-    );
-    await AuditLogService.record(this.sql, {
-      actorUserId: actor.id,
-      actorEmail: actor.email,
-      entityType: 'project',
-      entityId: projectId,
-      action: input.kind,
-      summary: { summary: input.summary.trim(), status: input.status || null },
+      await AuditLogService.record(tx, {
+        actorUserId: actor.id,
+        actorEmail: actor.email,
+        entityType: 'project',
+        entityId: projectId,
+        action: input.kind,
+        summary: { summary: input.summary.trim(), status: input.status || null },
+      });
     });
   }
 

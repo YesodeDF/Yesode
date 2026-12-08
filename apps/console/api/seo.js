@@ -22495,6 +22495,7 @@ var Un = class Un2 extends _o.Pool {
   }
 };
 a(Un, "NeonPool");
+var On = Un;
 Ge();
 var ct = we(ot());
 h();
@@ -29362,6 +29363,16 @@ var HmacRequestVerifier = class _HmacRequestVerifier {
   }
 };
 
+// src/observatory/infrastructure/security/HmacRequestSignerAdapter.ts
+var HmacRequestSignerAdapter = class {
+  getServiceSecret(serviceSlug) {
+    return HmacRequestVerifier.getServiceSecret(serviceSlug);
+  }
+  signOutgoingHeaders(serviceSlug, secret, body = "") {
+    return HmacRequestVerifier.signOutgoingHeaders(serviceSlug, secret, body);
+  }
+};
+
 // src/observatory/infrastructure/sync/MovenSignedAnalyticsAdapter.ts
 var MovenSignedAnalyticsAdapter = class {
   movenBaseUrl;
@@ -30360,12 +30371,14 @@ var RunScheduledChecksUseCase = class {
   buffer;
   movenSync;
   dailyMaintenance;
-  constructor(storage, alerts, buffer, movenSync = null, dailyMaintenance = null) {
+  requestSigner;
+  constructor(storage, alerts, buffer, movenSync = null, dailyMaintenance = null, requestSigner = null) {
     this.storage = storage;
     this.alerts = alerts;
     this.buffer = buffer;
     this.movenSync = movenSync;
     this.dailyMaintenance = dailyMaintenance;
+    this.requestSigner = requestSigner;
   }
   async execute(params) {
     const startMs = Date.now();
@@ -30612,11 +30625,11 @@ var RunScheduledChecksUseCase = class {
   }
   async probeRemoteService(service, triggerType, httpWarnMs, dbWarnMs) {
     const start = Date.now();
-    const secret = HmacRequestVerifier.getServiceSecret(service.slug);
+    const secret = this.requestSigner?.getServiceSecret(service.slug) ?? null;
     const headers = {
       Accept: "application/json",
       "User-Agent": "Yesode-Observatory/1.0",
-      ...secret ? HmacRequestVerifier.signOutgoingHeaders(service.slug, secret, "") : {}
+      ...secret && this.requestSigner ? this.requestSigner.signOutgoingHeaders(service.slug, secret, "") : {}
     };
     try {
       const response = await fetch(service.healthUrl, {
@@ -30703,7 +30716,7 @@ var RunScheduledChecksUseCase = class {
   }
 };
 
-// src/observatory/application/ObservatoryContainer.ts
+// src/bootstrap/ObservatoryBootstrap.ts
 var cachedRuntime = null;
 var cachedDbUrl = null;
 var cachedBuffer = null;
@@ -30768,6 +30781,7 @@ function getObservatoryRuntime() {
   const storage = new NeonHttpPostgresAdapter(dbUrl);
   const notifier = new ResendEmailNotificationAdapter();
   const movenSync = new MovenSignedAnalyticsAdapter();
+  const requestSigner = new HmacRequestSignerAdapter();
   const alerts = new AlertDispatcherService(storage, notifier);
   const runDailyMaintenance = new RunDailyRollupAndRetentionUseCase(storage, alerts, movenSync);
   cachedDbUrl = dbUrl;
@@ -30781,7 +30795,8 @@ function getObservatoryRuntime() {
       alerts,
       buffer,
       movenSync,
-      runDailyMaintenance
+      runDailyMaintenance,
+      requestSigner
     ),
     ingestBrowser: new IngestBrowserTelemetryUseCase(buffer, storage),
     ingestServer: new IngestServerEventUseCase(storage, alerts),
@@ -31502,6 +31517,42 @@ var AuditLogService = class {
   }
 };
 
+// src/platform/persistence/UnitOfWork.ts
+var NeonPoolUnitOfWork = class {
+  connectionString;
+  pool = null;
+  constructor(connectionString) {
+    this.connectionString = connectionString;
+  }
+  getPool() {
+    if (!this.pool) {
+      this.pool = new On({ connectionString: this.connectionString });
+    }
+    return this.pool;
+  }
+  async execute(work) {
+    const client = await this.getPool().connect();
+    try {
+      await client.query("BEGIN");
+      const tx = {
+        async query(sql, params = []) {
+          const result = await client.query(sql, params);
+          return Array.isArray(result.rows) ? result.rows : [];
+        }
+      };
+      const value = await work(tx);
+      await client.query("COMMIT");
+      return value;
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => {
+      });
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+};
+
 // src/internal-os/InternalOsDb.ts
 function createNeonSqlRunner() {
   const url = resolveNeonDatabaseUrl();
@@ -31509,10 +31560,14 @@ function createNeonSqlRunner() {
     throw new Error("Neon database connection not found.");
   }
   const client = ys(url);
+  const poolUow = new NeonPoolUnitOfWork(url);
   return {
     async query(sqlText, params = []) {
       const result = await client.query(sqlText, params);
       return Array.isArray(result) ? result : [];
+    },
+    executeTransaction(work) {
+      return poolUow.execute(work);
     }
   };
 }
@@ -32036,7 +32091,7 @@ var SeoRepository = class {
   }
 };
 
-// src/seo/audit/SeoAuditService.ts
+// src/seo/domain/SeoTask.ts
 var ALLOWED_MANUAL_TRANSITIONS = {
   detected: ["triaged", "planned"],
   triaged: ["planned", "in_progress"],
@@ -32044,15 +32099,20 @@ var ALLOWED_MANUAL_TRANSITIONS = {
   in_progress: ["fixed", "planned"],
   fixed: ["in_progress"],
   verified: ["reopened"],
-  reopened: ["in_progress", "planned"]
+  reopened: ["triaged", "planned", "in_progress"]
 };
 function isManualTaskTransitionAllowed(from, to2) {
   if (from === to2) return true;
   if (to2 === "verified") return false;
   return (ALLOWED_MANUAL_TRANSITIONS[from] || []).includes(to2);
 }
+
+// src/seo/audit/SeoAuditService.ts
 function escapeHtml2(input) {
-  const cleaned = String(input ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "");
+  const cleaned = String(input ?? "").split("").filter((ch) => {
+    const code = ch.charCodeAt(0);
+    return code === 9 || code === 10 || code === 13 || code >= 32 && code !== 127;
+  }).join("");
   return cleaned.slice(0, 2e3).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 var SeoAuditService = class {
@@ -32633,7 +32693,9 @@ var R2SnapshotStorageAdapter = class {
     const res = await fetch(signed.url, { method: "DELETE", headers: signed.headers });
     return res.ok || res.status === 404;
   }
-  async deleteExpiredBefore(_propertyId, _cutoffIso) {
+  async deleteExpiredBefore(propertyId, cutoffIso) {
+    void propertyId;
+    void cutoffIso;
     return 0;
   }
 };
@@ -33015,7 +33077,7 @@ async function handleSeoApiRequest(req, res, injectedSql, injectedActor, injecte
       const latestCompleted = runs.find(
         (r) => String(r.status) === "completed" || String(r.status) === "completed_with_errors"
       );
-      let openCounts = { error: 0, warning: 0, opportunity: 0 };
+      const openCounts = { error: 0, warning: 0, opportunity: 0 };
       if (latestCompleted) {
         const countsRows = await sql.query(
           `SELECT classification, COUNT(*)::int AS total

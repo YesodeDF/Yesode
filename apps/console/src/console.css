@@ -1,10 +1,12 @@
 @import "tailwindcss";
 @source "./";
 @import "primeicons/primeicons.css";
+@import "./presentation/styles/tokens.css";
+@import "./presentation/styles/primitives.css";
+@import "./presentation/styles/responsive.css";
 
 :root {
-  color-scheme: dark;
-  font-family: 'Times New Roman', Times, serif;
+  font-family: var(--font-sans);
 }
 
 html,
@@ -12,7 +14,8 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  background-color: #060a13;
-  color: #f8fafc;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }

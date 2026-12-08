@@ -232,3 +232,144 @@ export class InMemoryPortalStorageProvider implements PortalStorageProvider {
     };
   }
 }
+
+export interface PortalR2Config {
+  accountId: string;
+  bucket: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+}
+
+function hmacSha256(key: Buffer | string, data: string): Buffer {
+  return crypto.createHmac('sha256', key).update(data).digest();
+}
+
+function sha256Hex(data: Buffer | string): string {
+  return crypto.createHash('sha256').update(data).digest('hex');
+}
+
+function signR2PortalRequest(
+  config: PortalR2Config,
+  method: 'GET' | 'PUT' | 'DELETE',
+  key: string,
+  payloadHash: string,
+  extraHeaders: Record<string, string> = {},
+): { url: string; headers: Record<string, string> } {
+  const cleanKey = `portal/${key.replace(/^\/+/, '')}`;
+  const now = new Date();
+  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
+  const dateStamp = amzDate.slice(0, 8);
+  const host = `${config.accountId}.r2.cloudflarestorage.com`;
+  const canonicalUri = `/${config.bucket}/${cleanKey}`;
+
+  const allHeaders: Record<string, string> = {
+    host,
+    'x-amz-content-sha256': payloadHash,
+    'x-amz-date': amzDate,
+    ...extraHeaders,
+  };
+  const sortedKeys = Object.keys(allHeaders).sort();
+  const canonicalHeaders = sortedKeys.map((k) => `${k}:${allHeaders[k]}\n`).join('');
+  const signedHeaders = sortedKeys.join(';');
+
+  const canonicalRequest = [
+    method,
+    canonicalUri,
+    '',
+    canonicalHeaders,
+    signedHeaders,
+    payloadHash,
+  ].join('\n');
+
+  const credentialScope = `${dateStamp}/auto/s3/aws4_request`;
+  const stringToSign = [
+    'AWS4-HMAC-SHA256',
+    amzDate,
+    credentialScope,
+    sha256Hex(canonicalRequest),
+  ].join('\n');
+
+  const kDate = hmacSha256(`AWS4${config.secretAccessKey}`, dateStamp);
+  const kRegion = hmacSha256(kDate, 'auto');
+  const kService = hmacSha256(kRegion, 's3');
+  const kSigning = hmacSha256(kService, 'aws4_request');
+  const signature = crypto.createHmac('sha256', kSigning).update(stringToSign).digest('hex');
+
+  return {
+    url: `https://${host}${canonicalUri}`,
+    headers: {
+      ...allHeaders,
+      Authorization: `AWS4-HMAC-SHA256 Credential=${config.accessKeyId}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${signature}`,
+    },
+  };
+}
+
+export class R2PortalStorageProvider implements PortalStorageProvider {
+  private readonly config: PortalR2Config;
+
+  constructor(config: PortalR2Config) {
+    this.config = config;
+  }
+
+  public async putObject(storageKey: string, content: Buffer, mimeType: string): Promise<void> {
+    const signed = signR2PortalRequest(this.config, 'PUT', storageKey, sha256Hex(content), {
+      'content-type': mimeType,
+    });
+    const res = await fetch(signed.url, {
+      method: 'PUT',
+      headers: signed.headers,
+      body: new Uint8Array(content),
+    });
+    if (!res.ok) {
+      throw new Error(`Portal R2 PUT failed (${res.status})`);
+    }
+  }
+
+  public async getObject(storageKey: string): Promise<Buffer | null> {
+    const signed = signR2PortalRequest(this.config, 'GET', storageKey, sha256Hex(''));
+    const res = await fetch(signed.url, { method: 'GET', headers: signed.headers });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`Portal R2 GET failed (${res.status})`);
+    return Buffer.from(await res.arrayBuffer());
+  }
+
+  public async getSignedDownloadUrl(params: {
+    versionId: number;
+    companyId: number;
+    storageKey: string;
+    filename: string;
+  }): Promise<{ url: string; expiresAt: string }> {
+    const { token, expiresAt } = createSignedDownloadToken({
+      versionId: params.versionId,
+      companyId: params.companyId,
+      storageKey: params.storageKey,
+      ttlSeconds: 300,
+    });
+    return {
+      url: `/api/portal?action=download&token=${encodeURIComponent(token)}`,
+      expiresAt: new Date(expiresAt * 1000).toISOString(),
+    };
+  }
+}
+
+export function resolvePortalStorageFromEnv(): PortalStorageProvider {
+  const accountId = process.env.R2_ACCOUNT_ID?.trim();
+  const bucket = (process.env.R2_PORTAL_BUCKET || process.env.R2_MEDIA_BUCKET)?.trim();
+  const accessKeyId = process.env.R2_ACCESS_KEY_ID?.trim();
+  const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY?.trim();
+
+  if (accountId && bucket && accessKeyId && secretAccessKey) {
+    return new R2PortalStorageProvider({ accountId, bucket, accessKeyId, secretAccessKey });
+  }
+
+  if (
+    process.env.NODE_ENV === 'production' &&
+    process.env.PORTAL_ALLOW_IN_MEMORY_STORAGE !== 'true'
+  ) {
+    throw new Error(
+      'Portal durable storage requires R2 credentials in production (fail-closed). Set R2_ACCOUNT_ID, R2_MEDIA_BUCKET/R2_PORTAL_BUCKET, R2_ACCESS_KEY_ID, and R2_SECRET_ACCESS_KEY.',
+    );
+  }
+
+  return new InMemoryPortalStorageProvider();
+}

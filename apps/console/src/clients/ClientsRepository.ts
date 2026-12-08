@@ -1,5 +1,11 @@
-import { normalizePagination, type InternalSqlRunner, type PaginatedResult } from '../internal-os/InternalOsDb.ts';
-import { AuditLogService } from '../audit/AuditLogService.ts';
+import {
+  normalizePagination,
+  resolveUnitOfWork,
+  type InternalSqlRunner,
+  type PaginatedResult,
+} from '../internal-os/InternalOsDb.ts';
+import { ConvertWonOpportunityToClientUseCase } from '../crm/application/CrmUseCases.ts';
+import { PostgresCrmPersistenceAdapter } from '../crm/infrastructure/PostgresCrmPersistenceAdapter.ts';
 
 export interface ClientSummary {
   id: number;
@@ -89,118 +95,20 @@ export class ClientsRepository {
       createProject?: boolean;
       projectName?: string;
     },
-    actor: { id: number; email: string }
+    actor: { id: number; email: string },
   ): Promise<{
     companyId: number;
     contractId: number;
     projectId: number | null;
     alreadyConverted: boolean;
   }> {
-    const oppRows = await this.sql.query(
-      `SELECT * FROM internal_os.opportunities WHERE id = $1 LIMIT 1`,
-      [input.opportunityId]
+    const adapter = new PostgresCrmPersistenceAdapter();
+    const useCase = new ConvertWonOpportunityToClientUseCase(
+      resolveUnitOfWork(this.sql),
+      adapter,
+      adapter,
     );
-    if (!oppRows[0]) {
-      throw new Error('Opportunity not found.');
-    }
-    const opp = oppRows[0];
-    const companyId = Number(opp.company_id);
-
-    const existingContract = await this.sql.query(
-      `SELECT id FROM internal_os.contracts WHERE opportunity_id = $1 LIMIT 1`,
-      [input.opportunityId]
-    );
-    if (existingContract[0]) {
-      return {
-        companyId,
-        contractId: Number(existingContract[0].id),
-        projectId: null,
-        alreadyConverted: true,
-      };
-    }
-
-    if (String(opp.stage_slug) !== 'won') {
-      await this.sql.query(
-        `UPDATE internal_os.opportunities
-         SET stage_slug = 'won', won_at = COALESCE(won_at, NOW()), updated_by = $2, updated_at = NOW()
-         WHERE id = $1`,
-        [input.opportunityId, actor.id]
-      );
-      await this.sql.query(
-        `INSERT INTO internal_os.opportunity_stage_history (
-           opportunity_id, from_stage, to_stage, changed_by, changed_by_email, note
-         ) VALUES ($1, $2, 'won', $3, $4, 'Converted to client')`,
-        [input.opportunityId, String(opp.stage_slug), actor.id, actor.email]
-      );
-    }
-
-    await this.sql.query(
-      `UPDATE internal_os.companies
-       SET lifecycle_stage = 'client',
-           client_since = COALESCE(client_since, NOW()),
-           updated_by = $2,
-           updated_at = NOW()
-       WHERE id = $1`,
-      [companyId, actor.id]
-    );
-
-    const contractRows = await this.sql.query(
-      `INSERT INTO internal_os.contracts (
-         company_id, opportunity_id, title, scope_summary, contract_value, currency, status, start_date, created_by
-       ) VALUES ($1, $2, $3, $4, $5::numeric, $6, 'active', CURRENT_DATE, $7)
-       ON CONFLICT (opportunity_id) DO NOTHING
-       RETURNING id`,
-      [
-        companyId,
-        input.opportunityId,
-        (input.contractTitle || String(opp.title)).trim(),
-        input.scopeSummary?.trim() || '',
-        String(opp.estimated_value || '0.00'),
-        String(opp.currency || 'BRL'),
-        actor.id,
-      ]
-    );
-
-    const contractId = contractRows[0]
-      ? Number(contractRows[0].id)
-      : Number(
-          (
-            await this.sql.query(
-              `SELECT id FROM internal_os.contracts WHERE opportunity_id = $1 LIMIT 1`,
-              [input.opportunityId]
-            )
-          )[0].id
-        );
-
-    let projectId: number | null = null;
-    if (input.createProject) {
-      const projRows = await this.sql.query(
-        `INSERT INTO internal_os.projects (
-           company_id, opportunity_id, contract_id, name, scope_summary, owner_user_id, status, start_date, created_by, updated_by
-         ) VALUES ($1, $2, $3, $4, $5, $6, 'planned', CURRENT_DATE, $6, $6)
-         RETURNING id`,
-        [
-          companyId,
-          input.opportunityId,
-          contractId,
-          (input.projectName || String(opp.title)).trim(),
-          input.scopeSummary?.trim() || '',
-          actor.id,
-        ]
-      );
-      projectId = Number(projRows[0].id);
-    }
-
-    await AuditLogService.record(this.sql, {
-      actorUserId: actor.id,
-      actorEmail: actor.email,
-      entityType: 'client_conversion',
-      entityId: companyId,
-      action: 'convert_won_opportunity',
-      summary: { opportunityId: input.opportunityId, contractId, projectId },
-    });
-
-    return { companyId, contractId, projectId, alreadyConverted: false };
+    return useCase.execute(input, actor);
   }
 
   public async getClientDetail(companyId: number): Promise<Record<string, unknown> | null> {

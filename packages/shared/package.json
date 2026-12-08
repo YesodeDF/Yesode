@@ -15,7 +15,8 @@
     "./reactbits": "./src/ui/reactbits/index.tsx",
     "./telemetry": "./src/telemetry/index.ts",
     "./http-security": "./src/http-security/index.ts",
-    "./health": "./src/health/livenessHandler.ts"
+    "./health": "./src/health/livenessHandler.ts",
+    "./media": "./src/media/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

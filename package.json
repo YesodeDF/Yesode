@@ -23,6 +23,8 @@
     "db:check": "tsx scripts/check-database.ts",
     "observatory:verify": "tsx scripts/verify-ecosystem-handshake.ts",
     "admin:password": "tsx scripts/set-admin-password.ts",
+    "media:upload": "tsx scripts/upload-media-r2.ts",
+    "r2:test": "tsx scripts/test-r2-connection.ts",
     "lint": "eslint .",
     "preview": "vite preview"
   },
@@ -48,6 +50,7 @@
     "resend": "^6.9.4",
     "sass": "^1.98.0",
     "sass-embedded": "^1.97.2",
+    "sharp": "^0.35.6",
     "zod": "^4.3.6"
   },
   "devDependencies": {

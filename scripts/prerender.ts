@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { spawn } from 'child_process';
 import { chromium, type Browser } from '@playwright/test';
+import { resolveMediaUrl } from '../packages/shared/src/media/mediaUrl.ts';
 import {
   ALL_INSIGHT_SLUGS,
   ALL_SERVICE_SLUGS,
@@ -175,27 +176,27 @@ function getFallbackMetaForRoute(route: string): {
       '': {
         title: labsHomeMeta[lang].title,
         description: labsHomeMeta[lang].description,
-        ogImage: `${LABS_BASE_URL}/og-cover.png`,
+        ogImage: resolveMediaUrl('labs/og-cover.webp'),
       },
       pix: {
         title: locale.tools.seo.qr_title,
         description: locale.tools.seo.qr_desc,
-        ogImage: `${LABS_BASE_URL}/og-qr.png`,
+        ogImage: resolveMediaUrl('labs/og-qr.webp'),
       },
       media: {
         title: locale.tools.seo.media_title,
         description: locale.tools.seo.media_desc,
-        ogImage: `${LABS_BASE_URL}/og-media.png`,
+        ogImage: resolveMediaUrl('labs/og-media.webp'),
       },
       sticker: {
         title: locale.tools.seo.sticker_title,
         description: locale.tools.seo.sticker_desc,
-        ogImage: `${LABS_BASE_URL}/og-sticker.png`,
+        ogImage: resolveMediaUrl('labs/og-sticker.webp'),
       },
       observatory: {
         title: observatoryMeta[lang].title,
         description: observatoryMeta[lang].description,
-        ogImage: `${LABS_BASE_URL}/og-cover.png`,
+        ogImage: resolveMediaUrl('labs/og-cover.webp'),
       },
     };
     const picked = labsMeta[slug] || labsMeta[''];
@@ -218,7 +219,7 @@ function getFallbackMetaForRoute(route: string): {
       title: locale.enterprise_page.seo_title,
       description: locale.enterprise_page.seo_desc,
       canonical: `${BASE_URL}${getStrategicPath(lang, 'enterprise')}`,
-      ogImage: `${BASE_URL}/og-cover.png`,
+      ogImage: resolveMediaUrl('site/og-cover.webp'),
       alternates: getStrategicAlternates('enterprise'),
       semanticSummary: `<h1>${escapeHtml(locale.enterprise_page.seo_title)}</h1><p>${escapeHtml(locale.enterprise_page.seo_desc)}</p>`,
     };
@@ -231,7 +232,7 @@ function getFallbackMetaForRoute(route: string): {
       title: locale.business_page.seo_title,
       description: locale.business_page.seo_desc,
       canonical: `${BASE_URL}${getStrategicPath(lang, 'business')}`,
-      ogImage: `${BASE_URL}/og-cover.png`,
+      ogImage: resolveMediaUrl('site/og-cover.webp'),
       alternates: getStrategicAlternates('business'),
       semanticSummary: `<h1>${escapeHtml(locale.business_page.seo_title)}</h1><p>${escapeHtml(locale.business_page.seo_desc)}</p>`,
     };
@@ -244,7 +245,7 @@ function getFallbackMetaForRoute(route: string): {
       title: locale.cases_page.seo_title,
       description: locale.cases_page.seo_desc,
       canonical: `${BASE_URL}${getStrategicPath(lang, 'cases')}`,
-      ogImage: `${BASE_URL}/og-cover.png`,
+      ogImage: resolveMediaUrl('site/og-cover.webp'),
       alternates: getStrategicAlternates('cases'),
       semanticSummary: `<h1>${escapeHtml(locale.cases_page.seo_title)}</h1><p>${escapeHtml(locale.cases_page.seo_desc)}</p>`,
     };
@@ -259,7 +260,7 @@ function getFallbackMetaForRoute(route: string): {
       title: svcLocale.seo_title,
       description: svcLocale.seo_desc,
       canonical: `${BASE_URL}${getServicePath(lang, serviceSlug)}`,
-      ogImage: `${BASE_URL}/og-cover.png`,
+      ogImage: resolveMediaUrl('site/og-cover.webp'),
       alternates: getServiceAlternates(serviceSlug),
       semanticSummary: `<h1>${escapeHtml(svcLocale.h1)}</h1><p>${escapeHtml(svcLocale.subtitle)}</p>`,
     };
@@ -275,7 +276,7 @@ function getFallbackMetaForRoute(route: string): {
         title: article.seo_title,
         description: article.seo_desc,
         canonical: `${BASE_URL}${getInsightPath(lang, insightSlug)}`,
-        ogImage: `${BASE_URL}/og-cover.png`,
+        ogImage: resolveMediaUrl('site/og-cover.webp'),
         alternates: getInsightAlternates(insightSlug),
         semanticSummary: `<h1>${escapeHtml(article.h1)}</h1><p>${escapeHtml(article.subtitle)}</p>`,
       };
@@ -286,7 +287,7 @@ function getFallbackMetaForRoute(route: string): {
       title: locale.insights_page.seo_title,
       description: locale.insights_page.seo_desc,
       canonical: `${BASE_URL}${getInsightPath(lang)}`,
-      ogImage: `${BASE_URL}/og-cover.png`,
+      ogImage: resolveMediaUrl('site/og-cover.webp'),
       alternates: getInsightAlternates(),
       semanticSummary: `<h1>${escapeHtml(locale.insights_page.h1)}</h1><p>${escapeHtml(locale.insights_page.subtitle)}</p>`,
     };
@@ -301,7 +302,7 @@ function getFallbackMetaForRoute(route: string): {
       title,
       description,
       canonical: `${BASE_URL}${getLegalPath(lang, 'privacy')}`,
-      ogImage: `${BASE_URL}/og-cover.png`,
+      ogImage: resolveMediaUrl('site/og-cover.webp'),
       alternates: getLegalAlternates('privacy'),
       semanticSummary: `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(description)}</p>`,
     };
@@ -316,7 +317,7 @@ function getFallbackMetaForRoute(route: string): {
       title,
       description,
       canonical: `${BASE_URL}${getLegalPath(lang, 'terms')}`,
-      ogImage: `${BASE_URL}/og-cover.png`,
+      ogImage: resolveMediaUrl('site/og-cover.webp'),
       alternates: getLegalAlternates('terms'),
       semanticSummary: `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(description)}</p>`,
     };
@@ -340,9 +341,9 @@ function getFallbackMetaForRoute(route: string): {
     }
     const isHub = parts.length === 2;
     const ogMap: Record<ToolTab, string> = {
-      qr: `${BASE_URL}/og-qr.png`,
-      media: `${BASE_URL}/og-media.png`,
-      sticker: `${BASE_URL}/og-sticker.png`,
+      qr: resolveMediaUrl('labs/og-qr.webp'),
+      media: resolveMediaUrl('labs/og-media.webp'),
+      sticker: resolveMediaUrl('labs/og-sticker.webp'),
     };
     const steps = (locale.tools?.guides?.[tab]?.steps || [])
       .map((s: { name: string; text: string }) => `<li><strong>${escapeHtml(s.name)}</strong>: ${escapeHtml(s.text)}</li>`)
@@ -367,7 +368,7 @@ function getFallbackMetaForRoute(route: string): {
       title: isHub ? locale.tools.seo.hub_title : locale.tools.seo[`${tab}_title`],
       description: isHub ? locale.tools.seo.hub_desc : locale.tools.seo[`${tab}_desc`],
       canonical: `${BASE_URL}${isHub ? getToolPath(lang) : getToolPath(lang, tab)}`,
-      ogImage: isHub ? `${BASE_URL}/og-cover.png` : ogMap[tab],
+      ogImage: isHub ? resolveMediaUrl('site/og-cover.webp') : ogMap[tab],
       alternates: isHub ? getToolAlternates() : getToolAlternates(tab),
       semanticSummary: isHub
         ? hubSummary
@@ -381,7 +382,7 @@ function getFallbackMetaForRoute(route: string): {
     title: locale.seo.title,
     description: locale.seo.description,
     canonical: `${BASE_URL}${route}`,
-    ogImage: `${BASE_URL}/og-cover.png`,
+    ogImage: resolveMediaUrl('site/og-cover.webp'),
     alternates: getHomeAlternates(),
     semanticSummary: `<h1>${escapeHtml(locale.seo.title)}</h1><p>${escapeHtml(locale.seo.description)}</p>`,
   };

@@ -5,6 +5,7 @@ import { HeaderShell } from '@yesode/shared/ui';
 import { Footer } from '@yesode/shared/ui';
 import { SeoHead } from '@yesode/shared/ui';
 import { getLocaleCode, normalizeLang, type SupportedLang } from '@yesode/shared/i18n/routes';
+import { resolveMediaUrl } from '@yesode/shared/media';
 
 interface SimulatedService {
   id: string;
@@ -118,7 +119,7 @@ export const ObservatoryDemoPage: React.FC = () => {
         canonicalUrl={`https://labs.yesode.com/${lang}/observatory`}
         lang={lang}
         locale={getLocaleCode(lang)}
-        ogImage="https://labs.yesode.com/og-cover.png"
+        ogImage={resolveMediaUrl('labs/og-cover.webp')}
         alternates={[
           { hreflang: 'pt-BR', href: 'https://labs.yesode.com/pt/observatory' },
           { hreflang: 'pt', href: 'https://labs.yesode.com/pt/observatory' },

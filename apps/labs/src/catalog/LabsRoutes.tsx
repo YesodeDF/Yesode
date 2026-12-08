@@ -9,6 +9,7 @@ import { MediaDownloaderWorkspace } from '@/media-downloader/presentation/compon
 import { WhatsAppStickerWorkspace } from '@/whatsapp-sticker/presentation/components/WhatsAppStickerWorkspace';
 import { getLocaleCode, normalizeLang, type SupportedLang } from '@yesode/shared/i18n/routes';
 import { trackEvent, trackObservatoryPageview } from '@yesode/shared/telemetry';
+import { resolveMediaUrl } from '@yesode/shared/media';
 import { ObservatoryDemoPage } from '../observatory-demo/ObservatoryDemoPage';
 
 const LABS_CARDS: Array<{
@@ -201,7 +202,7 @@ const LabsCatalogPage: React.FC = () => {
         canonicalUrl={`https://labs.yesode.com/${lang}`}
         lang={lang}
         locale={getLocaleCode(lang)}
-        ogImage="https://labs.yesode.com/og-cover.png"
+        ogImage={resolveMediaUrl('labs/og-cover.webp')}
         alternates={[
           { hreflang: 'pt-BR', href: 'https://labs.yesode.com/pt' },
           { hreflang: 'pt', href: 'https://labs.yesode.com/pt' },
@@ -314,7 +315,7 @@ const ToolShellPage: React.FC<{ tool: 'pix' | 'media' | 'sticker' }> = ({ tool }
     descriptions: Record<SupportedLang, string>;
   }> = {
     pix: {
-      ogImage: 'https://labs.yesode.com/og-qr.png',
+      ogImage: resolveMediaUrl('labs/og-qr.webp'),
       h1s: {
         pt: 'Gerador de QR Code Pix Gratuito',
         en: 'Free Pix QR Code Generator',
@@ -332,7 +333,7 @@ const ToolShellPage: React.FC<{ tool: 'pix' | 'media' | 'sticker' }> = ({ tool }
       },
     },
     media: {
-      ogImage: 'https://labs.yesode.com/og-media.png',
+      ogImage: resolveMediaUrl('labs/og-media.webp'),
       h1s: {
         pt: 'Media Downloader Online',
         en: 'Online Media Downloader',
@@ -350,7 +351,7 @@ const ToolShellPage: React.FC<{ tool: 'pix' | 'media' | 'sticker' }> = ({ tool }
       },
     },
     sticker: {
-      ogImage: 'https://labs.yesode.com/og-sticker.png',
+      ogImage: resolveMediaUrl('labs/og-sticker.webp'),
       h1s: {
         pt: 'Criador de Figurinhas para WhatsApp',
         en: 'WhatsApp Sticker Maker',

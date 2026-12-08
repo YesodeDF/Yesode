@@ -17,6 +17,43 @@ import {
   formatSeoTaskIssueBody,
   type GithubIssuePort,
 } from '../github/GithubIssueAdapter.ts';
+import { CrawlWorker } from '../../../../worker/seo/CrawlWorker.ts';
+import type { HttpFetcherOptions } from '../../../../worker/seo/HttpFetcher.ts';
+
+function isOwnYesodeDomain(rawUrl: string): boolean {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase();
+    return host === 'yesode.com' || host.endsWith('.yesode.com');
+  } catch {
+    return false;
+  }
+}
+
+async function dispatchGithubWorkerWorkflow(runId: number): Promise<boolean> {
+  const token = process.env.SEO_GITHUB_TOKEN?.trim();
+  const ownerRepo = process.env.SEO_WORKER_REPO?.trim() || 'YesodeDF/Yesode';
+  if (!token || !ownerRepo.includes('/')) return false;
+
+  const [owner, repo] = ownerRepo.split('/');
+  const res = await fetch(
+    `https://api.github.com/repos/${owner}/${repo}/actions/workflows/seo-crawler-worker.yml/dispatches`,
+    {
+      method: 'POST',
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${token}`,
+        'User-Agent': 'Yesode-Search-Intelligence',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        ref: process.env.SEO_WORKER_REF?.trim() || 'main',
+        inputs: { run_id: String(runId) },
+      }),
+    },
+  );
+  return res.ok;
+}
 
 export async function handleSeoApiRequest(
   req: VercelRequest,
@@ -24,6 +61,7 @@ export async function handleSeoApiRequest(
   injectedSql?: InternalSqlRunner,
   injectedActor?: { id: number; email: string },
   injectedGithubAdapter?: GithubIssuePort,
+  injectedFetcherOptions?: HttpFetcherOptions,
 ) {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   res.setHeader('Pragma', 'no-cache');
@@ -76,7 +114,7 @@ export async function handleSeoApiRequest(
         `SELECT id, property_id, mode, status, pages_discovered, pages_crawled, pages_failed, created_at, finished_at
          FROM seo_intelligence.seo_crawl_runs
          ORDER BY id DESC
-         LIMIT 20`,
+         LIMIT 50`,
       );
       const latestCompleted = runs.find((r) => String(r.status) === 'completed');
       let openCounts = { error: 0, warning: 0, opportunity: 0 };
@@ -119,18 +157,27 @@ export async function handleSeoApiRequest(
       if (!name || !baseUrl) {
         return res.status(400).json({ error: 'name and baseUrl are required.' });
       }
-      const safeUrl = assertStaticUrlSafe(baseUrl);
+      const safeUrl = injectedFetcherOptions?.validateTarget
+        ? (await injectedFetcherOptions.validateTarget(baseUrl)).url
+        : assertStaticUrlSafe(baseUrl);
+
+      const crawlConfigJson =
+        body.crawlConfigJson && typeof body.crawlConfigJson === 'object'
+          ? body.crawlConfigJson
+          : {};
       const rows = await sql.query(
         `INSERT INTO seo_intelligence.seo_properties
-           (group_key, name, base_url, default_access_policy, default_expected_indexation)
-         VALUES ($1, $2, $3, $4, $5)
+           (group_key, name, base_url, default_access_policy, default_expected_indexation, verification_status, crawl_config_json)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)
          RETURNING id`,
         [
-          String(body.groupKey || 'default'),
+          String(body.groupKey || 'external'),
           name,
           safeUrl.origin,
           String(body.defaultAccessPolicy || 'public'),
           String(body.defaultExpectedIndexation || 'indexable'),
+          isOwnYesodeDomain(safeUrl.origin) ? 'verified_owner' : 'pending',
+          JSON.stringify(crawlConfigJson),
         ],
       );
       const propertyId = Number(rows[0].id);
@@ -142,7 +189,60 @@ export async function handleSeoApiRequest(
         action: 'create',
         summary: { name, baseUrl: safeUrl.origin },
       });
-      return res.status(201).json({ ok: true, id: propertyId });
+      return res.status(201).json({ ok: true, id: propertyId, baseUrl: safeUrl.origin });
+    }
+
+    if (action === 'properties' && req.method === 'PATCH') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'admin');
+      const propertyId = Number(body.id);
+      if (!Number.isInteger(propertyId) || propertyId <= 0) {
+        return res.status(400).json({ error: 'Valid property id is required.' });
+      }
+      await sql.query(
+        `UPDATE seo_intelligence.seo_properties
+         SET name = COALESCE($2, name),
+             group_key = COALESCE($3, group_key),
+             default_access_policy = COALESCE($4, default_access_policy),
+             default_expected_indexation = COALESCE($5, default_expected_indexation),
+             crawl_config_json = COALESCE($6::jsonb, crawl_config_json),
+             updated_at = NOW()
+         WHERE id = $1`,
+        [
+          propertyId,
+          body.name ? String(body.name).trim() : null,
+          body.groupKey ? String(body.groupKey).trim() : null,
+          body.defaultAccessPolicy ? String(body.defaultAccessPolicy) : null,
+          body.defaultExpectedIndexation ? String(body.defaultExpectedIndexation) : null,
+          body.crawlConfigJson ? JSON.stringify(body.crawlConfigJson) : null,
+        ],
+      );
+      await AuditLogService.record(sql, {
+        actorUserId: actor.id,
+        actorEmail: actor.email,
+        entityType: 'seo_property',
+        entityId: String(propertyId),
+        action: 'update',
+        summary: { name: body.name, groupKey: body.groupKey },
+      });
+      return res.status(200).json({ ok: true });
+    }
+
+    if (action === 'properties' && req.method === 'DELETE') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'admin');
+      const propertyId = Number(body.id || req.query.id);
+      if (!Number.isInteger(propertyId) || propertyId <= 0) {
+        return res.status(400).json({ error: 'Valid property id is required.' });
+      }
+      await sql.query(`DELETE FROM seo_intelligence.seo_properties WHERE id = $1`, [propertyId]);
+      await AuditLogService.record(sql, {
+        actorUserId: actor.id,
+        actorEmail: actor.email,
+        entityType: 'seo_property',
+        entityId: String(propertyId),
+        action: 'delete',
+        summary: {},
+      });
+      return res.status(200).json({ ok: true });
     }
 
     if (action === 'crawls' && req.method === 'POST') {
@@ -158,21 +258,50 @@ export async function handleSeoApiRequest(
       if (!propRows[0]) {
         return res.status(404).json({ error: 'Property not found.' });
       }
+      const baseUrl = String(propRows[0].base_url);
+      const mode: 'http_only' | 'http_plus_js' =
+        body.mode === 'http_plus_js' ? 'http_plus_js' : 'http_only';
+      const runNow = Boolean(body.runNow);
+
+      if (mode === 'http_plus_js' && !isOwnYesodeDomain(baseUrl) && !process.env.SEO_EGRESS_PROXY_URL?.trim()) {
+        return res.status(400).json({
+          error:
+            'Playwright (http_plus_js) on external domains requires SEO_EGRESS_PROXY_URL configured for SSRF isolation. Use http_only mode.',
+        });
+      }
+
+      const maxPages = runNow
+        ? Math.min(30, Math.max(1, Number(body.maxPages) || 25))
+        : Math.min(1000, Math.max(1, Number(body.maxPages) || 250));
+
       const runId = await repo.enqueueCrawlRun({
         propertyId,
-        mode: body.mode === 'http_plus_js' ? 'http_plus_js' : 'http_only',
-        maxPages: Math.min(1000, Math.max(1, Number(body.maxPages) || 250)),
-        seedUrls: [String(propRows[0].base_url)],
+        mode: runNow ? 'http_only' : mode,
+        maxPages,
+        seedUrls: [baseUrl],
       });
+
       await AuditLogService.record(sql, {
         actorUserId: actor.id,
         actorEmail: actor.email,
         entityType: 'seo_crawl_run',
         entityId: String(runId),
-        action: 'enqueue',
-        summary: { propertyId },
+        action: runNow ? 'run_now' : 'enqueue',
+        summary: { propertyId, maxPages, mode: runNow ? 'http_only' : mode },
       });
-      return res.status(201).json({ ok: true, runId });
+
+      if (runNow) {
+        const worker = new CrawlWorker(sql, resolveSnapshotStorageFromEnv(), {
+          requestDelayMs: 100,
+          batchSize: 5,
+          fetcherOptions: injectedFetcherOptions,
+        });
+        const report = await worker.executeRun(runId);
+        return res.status(201).json({ ok: true, runId, executedNow: true, report });
+      }
+
+      const dispatched = await dispatchGithubWorkerWorkflow(runId).catch(() => false);
+      return res.status(201).json({ ok: true, runId, executedNow: false, workerDispatched: dispatched });
     }
 
     if (action === 'crawl-cancel' && req.method === 'POST') {
@@ -419,7 +548,9 @@ export async function handleSeoApiRequest(
           propertyName: String(task.property_name),
           baseUrl: String(task.base_url),
           affectedUrls,
-          evidenceSummary: String(body.evidenceSummary || 'Ocorrência detectada pela auditoria determinística Yesode.'),
+          evidenceSummary: String(
+            body.evidenceSummary || 'Ocorrência detectada pela auditoria determinística Yesode.',
+          ),
         }),
       });
 

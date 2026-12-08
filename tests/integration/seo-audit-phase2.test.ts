@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import { PGlite } from '@electric-sql/pglite';
 import {
   evaluateSeoAuditRules,
@@ -255,4 +256,132 @@ test('Phase 2 Action Center, GitHub Issue, Diff & Strict Full-Coverage Verified 
   assert.ok(String(repRes.state.body.html).includes('Yesode Search Intelligence'));
 
   await db.close();
+});
+
+test('Phase 2 Any Site & Quick Audit (runNow): adds external site, blocks JS without egress proxy, runs HTTP audit, and deletes site', async () => {
+  const server = http.createServer((req, res) => {
+    if (req.url === '/robots.txt') {
+      res.writeHead(200, { 'Content-Type': 'text/plain' });
+      res.end('User-agent: *\nAllow: /\n');
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html' });
+    res.end('<html><head><title>External Site</title></head><body><main><h1>Hello External</h1><p>Content here.</p></main></body></html>');
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = (server.address() as { port: number }).port;
+
+  const db = new PGlite();
+  const sql = createPgliteRunner(db);
+  resetSeoSchemaCacheForTests();
+  await ensureSeoSchema(sql);
+  await db.exec(`
+    CREATE SCHEMA IF NOT EXISTS internal_os;
+    CREATE TABLE IF NOT EXISTS internal_os.roles (slug TEXT PRIMARY KEY, name TEXT, description TEXT);
+    CREATE TABLE IF NOT EXISTS internal_os.user_roles (admin_user_id INTEGER PRIMARY KEY, role_slug TEXT, assigned_by INTEGER, assigned_at TIMESTAMPTZ DEFAULT NOW());
+    CREATE TABLE IF NOT EXISTS internal_os.audit_logs (id BIGSERIAL PRIMARY KEY, actor_user_id INTEGER, actor_email TEXT, entity_type TEXT, entity_id TEXT, action TEXT, summary JSONB, created_at TIMESTAMPTZ DEFAULT NOW());
+    INSERT INTO internal_os.user_roles (admin_user_id, role_slug) VALUES (1, 'owner') ON CONFLICT DO NOTHING;
+  `);
+
+  const localTestValidate = async (rawUrl: string) => {
+    const u = new URL(rawUrl);
+    return {
+      url: u,
+      hostname: u.hostname,
+      port: Number(u.port) || 80,
+      pinnedIp: '127.0.0.1',
+      ipFamily: 4 as const,
+    };
+  };
+
+  try {
+    const addRes = createMockRes();
+    await handleSeoApiRequest(
+      {
+        method: 'POST',
+        headers: { host: 'console.yesode.com', origin: 'https://console.yesode.com' },
+        query: { action: 'properties' },
+        body: { name: 'External Test', baseUrl: `http://127.0.0.1:${port}`, groupKey: 'external' },
+      } as never,
+      addRes.res as never,
+      sql,
+      { id: 1, email: 'owner@yesode.com' },
+      undefined,
+      { validateTarget: localTestValidate },
+    );
+    assert.equal(addRes.state.statusCode, 201);
+    const propId = Number(addRes.state.body.id);
+
+    // Playwright mode on external domain without SEO_EGRESS_PROXY_URL must be blocked
+    const prevProxy = process.env.SEO_EGRESS_PROXY_URL;
+    delete process.env.SEO_EGRESS_PROXY_URL;
+    try {
+      const jsBlocked = createMockRes();
+      await handleSeoApiRequest(
+        {
+          method: 'POST',
+          headers: { host: 'console.yesode.com', origin: 'https://console.yesode.com' },
+          query: { action: 'crawls' },
+          body: { propertyId: propId, mode: 'http_plus_js', runNow: false },
+        } as never,
+        jsBlocked.res as never,
+        sql,
+        { id: 1, email: 'owner@yesode.com' },
+      );
+      assert.equal(jsBlocked.state.statusCode, 400);
+    } finally {
+      if (prevProxy !== undefined) process.env.SEO_EGRESS_PROXY_URL = prevProxy;
+    }
+
+    // Quick HTTP audit runs inline and returns report immediately
+    const runRes = createMockRes();
+    await handleSeoApiRequest(
+      {
+        method: 'POST',
+        headers: { host: 'console.yesode.com', origin: 'https://console.yesode.com' },
+        query: { action: 'crawls' },
+        body: { propertyId: propId, mode: 'http_only', runNow: true },
+      } as never,
+      runRes.res as never,
+      sql,
+      { id: 1, email: 'owner@yesode.com' },
+      undefined,
+      { validateTarget: localTestValidate },
+    );
+    assert.equal(runRes.state.statusCode, 201);
+    assert.equal(runRes.state.body.executedNow, true);
+    const runId = Number(runRes.state.body.runId);
+
+    const auditRes = createMockRes();
+    await handleSeoApiRequest(
+      {
+        method: 'GET',
+        headers: { host: 'console.yesode.com', origin: 'https://console.yesode.com' },
+        query: { action: 'audit-summary', runId: String(runId) },
+        body: {},
+      } as never,
+      auditRes.res as never,
+      sql,
+      { id: 1, email: 'owner@yesode.com' },
+    );
+    assert.equal(auditRes.state.statusCode, 200);
+    assert.ok(Array.isArray(auditRes.state.body.occurrences));
+
+    const delRes = createMockRes();
+    await handleSeoApiRequest(
+      {
+        method: 'DELETE',
+        headers: { host: 'console.yesode.com', origin: 'https://console.yesode.com' },
+        query: { action: 'properties', id: String(propId) },
+        body: {},
+      } as never,
+      delRes.res as never,
+      sql,
+      { id: 1, email: 'owner@yesode.com' },
+    );
+    assert.equal(delRes.state.statusCode, 200);
+  } finally {
+    await db.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
 });

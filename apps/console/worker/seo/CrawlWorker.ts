@@ -15,7 +15,7 @@ import type { SnapshotStoragePort } from '../../src/seo/domain/ports/SnapshotSto
 import { SeoRepository } from '../../src/seo/infrastructure/db/SeoPropertyRepository.ts';
 import { SeoAuditService } from '../../src/seo/audit/SeoAuditService.ts';
 import { fetchWithSsrfAndRedirects, type HttpFetcherOptions } from './HttpFetcher.ts';
-import { PlaywrightRenderer } from './PlaywrightRenderer.ts';
+import type { PlaywrightRenderer } from './PlaywrightRenderer.ts';
 
 export interface CrawlWorkerOptions {
   leaseOwner?: string;

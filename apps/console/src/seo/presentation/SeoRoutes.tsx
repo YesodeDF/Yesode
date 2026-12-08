@@ -4,13 +4,18 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
+  Eye,
   FileText,
+  GitBranch,
   Globe,
   Layers,
   Play,
+  Plus,
   RefreshCw,
   SearchCheck,
   ShieldCheck,
+  Trash2,
+  Zap,
 } from 'lucide-react';
 import { adminFetch } from '@/auth/adminFetch';
 
@@ -23,6 +28,7 @@ interface SeoPropertySummary {
   groupKey: string;
   defaultAccessPolicy: string;
   defaultExpectedIndexation: string;
+  verificationStatus: string;
 }
 
 interface CrawlRunSummary {
@@ -51,6 +57,18 @@ interface AuditOccurrence {
   remediation_guide: string;
 }
 
+interface GroupedRecommendationItem {
+  id: number;
+  issue_code: string;
+  title: string;
+  architectural_root_cause: string;
+  proposed_fix: string;
+  priority_score: number;
+  impact: string;
+  effort: string;
+  affected_urls_count: number;
+}
+
 interface SeoTaskItem {
   id: number;
   property_id: number;
@@ -59,7 +77,11 @@ interface SeoTaskItem {
   status: string;
   affected_urls_json: string[];
   github_issue_url: string | null;
-  verification_evidence_json: Record<string, unknown>;
+  verification_evidence_json: {
+    verificationIncomplete?: boolean;
+    missingUrls?: string[];
+    reopenedRecurrence?: { detectedAtRunId: number };
+  };
 }
 
 interface CrawledPageItem {
@@ -74,6 +96,27 @@ interface CrawledPageItem {
   is_orphan: boolean;
 }
 
+interface PageDetailData {
+  snapshot: {
+    normalized_url: string;
+    http_status: number;
+    final_url: string;
+    redirect_chain_json: Array<{ url: string; status: number; location?: string }>;
+    x_robots_tag: string | null;
+    meta_robots: string | null;
+    canonical_url: string | null;
+    title: string | null;
+    meta_description: string | null;
+    h1_list_json: string[];
+    hreflang_json: Array<{ lang: string; href: string }>;
+    jsonld_json: Array<{ valid: boolean; error?: string; types: string[] }>;
+    html_word_count: number;
+    dom_word_count: number | null;
+    html_dom_diff_score: number | null;
+  };
+  occurrences: AuditOccurrence[];
+}
+
 export const SeoRoutes: React.FC = () => {
   const [tab, setTab] = useState<SeoTab>('overview');
   const [properties, setProperties] = useState<SeoPropertySummary[]>([]);
@@ -82,11 +125,22 @@ export const SeoRoutes: React.FC = () => {
   const [verifiedCount, setVerifiedCount] = useState(0);
   const [selectedRunId, setSelectedRunId] = useState<number | null>(null);
   const [occurrences, setOccurrences] = useState<AuditOccurrence[]>([]);
+  const [recommendations, setRecommendations] = useState<GroupedRecommendationItem[]>([]);
   const [diff, setDiff] = useState<{ newCount: number; persistingCount: number; resolvedCount: number } | null>(null);
   const [pages, setPages] = useState<CrawledPageItem[]>([]);
+  const [pageDetail, setPageDetail] = useState<PageDetailData | null>(null);
   const [tasks, setTasks] = useState<SeoTaskItem[]>([]);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [runningId, setRunningId] = useState<number | null>(null);
+
+  // Add site form state
+  const [showAddSite, setShowAddSite] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newUrl, setNewUrl] = useState('');
+  const [newGroup, setNewGroup] = useState('external');
+  const [newAccess, setNewAccess] = useState('public');
+  const [newIndexation, setNewIndexation] = useState('indexable');
 
   const loadOverview = async () => {
     setLoading(true);
@@ -117,6 +171,7 @@ export const SeoRoutes: React.FC = () => {
     const pagesData = await pagesRes.json().catch(() => ({}));
     if (auditRes.ok && auditData?.ok) {
       setOccurrences(auditData.occurrences || []);
+      setRecommendations(auditData.recommendations || []);
       setDiff(auditData.diff || null);
     }
     if (pagesRes.ok && pagesData?.ok) {
@@ -136,22 +191,89 @@ export const SeoRoutes: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (selectedRunId) void loadRunDetails(selectedRunId);
+    if (selectedRunId) {
+      setPageDetail(null);
+      void loadRunDetails(selectedRunId);
+    }
   }, [selectedRunId]);
 
-  const handleEnqueueCrawl = async (propertyId: number, name: string) => {
+  const handleAddProperty = async (e: React.FormEvent) => {
+    e.preventDefault();
     setFeedback(null);
-    const res = await adminFetch('/api/seo?action=crawls', {
+    const res = await adminFetch('/api/seo?action=properties', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ propertyId, mode: 'http_only' }),
+      body: JSON.stringify({
+        name: newName,
+        baseUrl: newUrl,
+        groupKey: newGroup,
+        defaultAccessPolicy: newAccess,
+        defaultExpectedIndexation: newIndexation,
+      }),
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok && data?.ok) {
-      setFeedback(`Auditoria enfileirada para ${name} (Run #${data.runId}).`);
+      setFeedback(`Site "${newName}" (${data.baseUrl}) adicionado com sucesso.`);
+      setNewName('');
+      setNewUrl('');
+      setShowAddSite(false);
       await loadOverview();
     } else {
-      setFeedback(data?.error || 'Erro ao enfileirar auditoria.');
+      setFeedback(data?.error || 'Erro ao adicionar site.');
+    }
+  };
+
+  const handleDeleteProperty = async (id: number, name: string) => {
+    setFeedback(null);
+    const res = await adminFetch(`/api/seo?action=properties&id=${id}`, {
+      method: 'DELETE',
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data?.ok) {
+      setFeedback(`Propriedade "${name}" removida.`);
+      await loadOverview();
+    } else {
+      setFeedback(data?.error || 'Erro ao remover propriedade.');
+    }
+  };
+
+  const handleRunCrawl = async (propertyId: number, name: string, runNow: boolean) => {
+    setFeedback(null);
+    setRunningId(propertyId);
+    try {
+      const res = await adminFetch('/api/seo?action=crawls', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ propertyId, mode: 'http_only', runNow }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.ok) {
+        if (data.executedNow && data.report) {
+          setFeedback(
+            `Auditoria concluída para ${name} (Run #${data.runId}): ${data.report.pagesCrawled} páginas rastreadas.`,
+          );
+          setSelectedRunId(data.runId);
+          setTab('audit');
+        } else {
+          setFeedback(
+            `Auditoria enfileirada para ${name} (Run #${data.runId})${data.workerDispatched ? ' e worker acionado.' : '.'}`,
+          );
+        }
+        await loadOverview();
+      } else {
+        setFeedback(data?.error || 'Erro ao iniciar auditoria.');
+      }
+    } finally {
+      setRunningId(null);
+    }
+  };
+
+  const handleInspectPage = async (pageId: number) => {
+    if (!selectedRunId) return;
+    const res = await adminFetch(`/api/seo?action=page-detail&runId=${selectedRunId}&pageId=${pageId}`);
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data?.ok) {
+      setPageDetail({ snapshot: data.snapshot, occurrences: data.occurrences || [] });
     }
   };
 
@@ -187,6 +309,22 @@ export const SeoRoutes: React.FC = () => {
     }
   };
 
+  const handleOpenGithubIssue = async (taskId: number) => {
+    setFeedback(null);
+    const res = await adminFetch('/api/seo?action=task-github-issue', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ taskId }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data?.ok) {
+      setFeedback(`GitHub Issue aberta: ${data.issueUrl}`);
+      await loadTasks();
+    } else {
+      setFeedback(data?.error || 'Erro ao abrir GitHub Issue.');
+    }
+  };
+
   const handleExportReport = async (format: 'csv' | 'json' | 'html') => {
     if (!selectedRunId) return;
     const run = recentRuns.find((r) => r.id === selectedRunId);
@@ -217,6 +355,17 @@ export const SeoRoutes: React.FC = () => {
     border: '1px solid #1e293b',
   };
 
+  const inputStyle: React.CSSProperties = {
+    width: '100%',
+    padding: '0.5rem 0.7rem',
+    borderRadius: '6px',
+    border: '1px solid #334155',
+    background: '#070b14',
+    color: '#f8fafc',
+    fontSize: '0.85rem',
+    boxSizing: 'border-box',
+  };
+
   return (
     <div style={{ padding: '2rem', maxWidth: '1240px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
@@ -226,61 +375,149 @@ export const SeoRoutes: React.FC = () => {
             <h1 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0 }}>Yesode Search Intelligence</h1>
           </div>
           <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.9rem' }}>
-            Diagnóstico determinístico, comparação entre execuções e comprovação pós-deploy.
+            Diagnóstico determinístico, auditoria de qualquer site público e comprovação pós-deploy.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            void loadOverview();
-            void loadTasks();
-            if (selectedRunId) void loadRunDetails(selectedRunId);
-          }}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            padding: '0.55rem 0.9rem',
-            borderRadius: '8px',
-            border: '1px solid #1e293b',
-            background: '#0f172a',
-            color: '#e2e8f0',
-            cursor: 'pointer',
-          }}
-        >
-          <RefreshCw size={15} />
-          Atualizar
-        </button>
-      </div>
-
-      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem', borderBottom: '1px solid #1e293b', paddingBottom: '0.75rem', flexWrap: 'wrap' }}>
-        {(
-          [
-            ['overview', 'Overview'],
-            ['audit', 'Site Audit'],
-            ['pages', 'Pages & Diff'],
-            ['actions', `Actions (${tasks.length})`],
-            ['reports', 'Reports'],
-          ] as Array<[SeoTab, string]>
-        ).map(([id, label]) => (
+        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
           <button
-            key={id}
             type="button"
-            onClick={() => setTab(id)}
+            onClick={() => setShowAddSite((v) => !v)}
             style={{
-              padding: '0.5rem 0.9rem',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.45rem',
+              padding: '0.55rem 0.9rem',
               borderRadius: '8px',
-              border: tab === id ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid transparent',
-              background: tab === id ? 'rgba(56, 189, 248, 0.14)' : 'transparent',
-              color: tab === id ? '#f8fafc' : '#94a3b8',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
+              background: 'rgba(56, 189, 248, 0.16)',
+              color: '#e0f2fe',
               cursor: 'pointer',
-              fontSize: '0.88rem',
               fontWeight: 600,
+              fontSize: '0.85rem',
             }}
           >
-            {label}
+            <Plus size={15} />
+            Adicionar Site
           </button>
-        ))}
+          <button
+            type="button"
+            onClick={() => {
+              void loadOverview();
+              void loadTasks();
+              if (selectedRunId) void loadRunDetails(selectedRunId);
+            }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              padding: '0.55rem 0.9rem',
+              borderRadius: '8px',
+              border: '1px solid #1e293b',
+              background: '#0f172a',
+              color: '#e2e8f0',
+              cursor: 'pointer',
+            }}
+          >
+            <RefreshCw size={15} />
+            Atualizar
+          </button>
+        </div>
+      </div>
+
+      {showAddSite && (
+        <form onSubmit={(e) => void handleAddProperty(e)} style={{ ...cardStyle, marginBottom: '1.25rem' }}>
+          <h2 style={{ fontSize: '1rem', margin: '0 0 0.8rem 0' }}>Cadastrar Novo Site para Auditoria SEO</h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.75rem' }}>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', marginBottom: '0.25rem' }}>Nome do Site</label>
+              <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Ex: Cliente X" required style={inputStyle} />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', marginBottom: '0.25rem' }}>URL Base (https://...)</label>
+              <input value={newUrl} onChange={(e) => setNewUrl(e.target.value)} placeholder="https://exemplo.com" required style={inputStyle} />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', marginBottom: '0.25rem' }}>Grupo</label>
+              <input value={newGroup} onChange={(e) => setNewGroup(e.target.value)} placeholder="external" style={inputStyle} />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', marginBottom: '0.25rem' }}>Acesso</label>
+              <select value={newAccess} onChange={(e) => setNewAccess(e.target.value)} style={inputStyle}>
+                <option value="public">public</option>
+                <option value="authenticated">authenticated</option>
+                <option value="restricted">restricted</option>
+              </select>
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', marginBottom: '0.25rem' }}>Indexação Esperada</label>
+              <select value={newIndexation} onChange={(e) => setNewIndexation(e.target.value)} style={inputStyle}>
+                <option value="indexable">indexable</option>
+                <option value="noindex">noindex</option>
+                <option value="not_applicable">not_applicable</option>
+              </select>
+            </div>
+          </div>
+          <div style={{ marginTop: '0.85rem', display: 'flex', gap: '0.5rem' }}>
+            <button type="submit" style={{ padding: '0.5rem 1rem', borderRadius: '6px', border: 'none', background: '#0284c7', color: '#fff', fontWeight: 600, cursor: 'pointer' }}>
+              Salvar Propriedade
+            </button>
+            <button type="button" onClick={() => setShowAddSite(false)} style={{ padding: '0.5rem 0.9rem', borderRadius: '6px', border: '1px solid #334155', background: 'transparent', color: '#94a3b8', cursor: 'pointer' }}>
+              Cancelar
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem', borderBottom: '1px solid #1e293b', paddingBottom: '0.75rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          {(
+            [
+              ['overview', 'Overview'],
+              ['audit', 'Site Audit'],
+              ['pages', 'Pages & Diff'],
+              ['actions', `Actions (${tasks.length})`],
+              ['reports', 'Reports'],
+            ] as Array<[SeoTab, string]>
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setTab(id)}
+              style={{
+                padding: '0.5rem 0.9rem',
+                borderRadius: '8px',
+                border: tab === id ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid transparent',
+                background: tab === id ? 'rgba(56, 189, 248, 0.14)' : 'transparent',
+                color: tab === id ? '#f8fafc' : '#94a3b8',
+                cursor: 'pointer',
+                fontSize: '0.88rem',
+                fontWeight: 600,
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {recentRuns.length > 0 && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.82rem', color: '#94a3b8' }}>
+            <span>Execução ativa:</span>
+            <select
+              value={selectedRunId || ''}
+              onChange={(e) => setSelectedRunId(Number(e.target.value) || null)}
+              style={{ ...inputStyle, width: 'auto', padding: '0.35rem 0.6rem' }}
+            >
+              {recentRuns.map((r) => {
+                const propName = properties.find((p) => p.id === r.property_id)?.name || `Prop #${r.property_id}`;
+                return (
+                  <option key={r.id} value={r.id}>
+                    Run #{r.id} · {propName} ({r.status} · {r.pages_crawled} págs)
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+        )}
       </div>
 
       {feedback && (
@@ -323,118 +560,211 @@ export const SeoRoutes: React.FC = () => {
           {loading ? (
             <p style={{ color: '#94a3b8' }}>Carregando propriedades...</p>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
-              {properties.map((prop) => (
-                <div key={prop.id} style={{ ...cardStyle, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.8rem' }}>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}>
-                      <Globe size={16} color="#38bdf8" />
-                      {prop.name}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '1rem' }}>
+              {properties.map((prop) => {
+                const isRunning = runningId === prop.id;
+                return (
+                  <div key={prop.id} style={{ ...cardStyle, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.8rem' }}>
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}>
+                          <Globe size={16} color="#38bdf8" />
+                          {prop.name}
+                        </div>
+                        {prop.groupKey !== 'yesode-core' && (
+                          <button
+                            type="button"
+                            title="Remover propriedade"
+                            onClick={() => void handleDeleteProperty(prop.id, prop.name)}
+                            style={{ border: 'none', background: 'transparent', color: '#94a3b8', cursor: 'pointer', padding: '0.2rem' }}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </div>
+                      <div style={{ color: '#94a3b8', fontSize: '0.85rem', marginTop: '0.25rem' }}>{prop.baseUrl}</div>
+                      <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginTop: '0.6rem', fontSize: '0.75rem' }}>
+                        <span style={{ padding: '0.18rem 0.5rem', borderRadius: '999px', background: '#1e293b', color: '#cbd5e1' }}>{prop.defaultAccessPolicy}</span>
+                        <span style={{ padding: '0.18rem 0.5rem', borderRadius: '999px', background: '#1e293b', color: '#cbd5e1' }}>{prop.defaultExpectedIndexation}</span>
+                      </div>
                     </div>
-                    <div style={{ color: '#94a3b8', fontSize: '0.85rem', marginTop: '0.25rem' }}>{prop.baseUrl}</div>
-                    <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginTop: '0.6rem', fontSize: '0.75rem' }}>
-                      <span style={{ padding: '0.18rem 0.5rem', borderRadius: '999px', background: '#1e293b', color: '#cbd5e1' }}>{prop.defaultAccessPolicy}</span>
-                      <span style={{ padding: '0.18rem 0.5rem', borderRadius: '999px', background: '#1e293b', color: '#cbd5e1' }}>{prop.defaultExpectedIndexation}</span>
+                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        disabled={isRunning}
+                        onClick={() => void handleRunCrawl(prop.id, prop.name, true)}
+                        style={{
+                          flex: 1,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '0.4rem',
+                          padding: '0.5rem 0.75rem',
+                          borderRadius: '8px',
+                          border: '1px solid rgba(56, 189, 248, 0.4)',
+                          background: 'rgba(56, 189, 248, 0.16)',
+                          color: '#e0f2fe',
+                          fontSize: '0.82rem',
+                          fontWeight: 600,
+                          cursor: isRunning ? 'wait' : 'pointer',
+                        }}
+                      >
+                        <Zap size={14} />
+                        {isRunning ? 'Auditando...' : 'Auditar Agora'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isRunning}
+                        onClick={() => void handleRunCrawl(prop.id, prop.name, false)}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '0.35rem',
+                          padding: '0.5rem 0.75rem',
+                          borderRadius: '8px',
+                          border: '1px solid #334155',
+                          background: '#0f172a',
+                          color: '#cbd5e1',
+                          fontSize: '0.82rem',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Play size={13} />
+                        Worker
+                      </button>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleEnqueueCrawl(prop.id, prop.name)}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '0.45rem',
-                      padding: '0.5rem 0.85rem',
-                      borderRadius: '8px',
-                      border: '1px solid rgba(56, 189, 248, 0.35)',
-                      background: 'rgba(56, 189, 248, 0.14)',
-                      color: '#e0f2fe',
-                      fontSize: '0.85rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <Play size={14} />
-                    Enfileirar Auditoria
-                  </button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </>
       )}
 
       {tab === 'audit' && (
-        <div style={cardStyle}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-            <h2 style={{ fontSize: '1.05rem', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          {recommendations.length > 0 && (
+            <div style={cardStyle}>
+              <h2 style={{ fontSize: '1.05rem', margin: '0 0 0.8rem 0' }}>Prioridades Agrupadas por Causa-Raiz</h2>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.75rem' }}>
+                {recommendations.slice(0, 6).map((rec) => (
+                  <div key={rec.id} style={{ padding: '0.8rem', borderRadius: '8px', background: '#070b14', border: '1px solid #1e293b' }}>
+                    <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{rec.title}</div>
+                    <div style={{ fontSize: '0.78rem', color: '#38bdf8', marginTop: '0.2rem' }}>
+                      {rec.affected_urls_count} URL(s) · Impacto: {rec.impact} · Esforço: {rec.effort}
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: '0.35rem' }}>{rec.proposed_fix}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div style={cardStyle}>
+            <h2 style={{ fontSize: '1.05rem', margin: '0 0 1rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <AlertTriangle size={17} color="#fbbf24" />
               Ocorrências Auditadas {selectedRunId ? `(Run #${selectedRunId})` : ''}
             </h2>
-          </div>
-          {occurrences.length === 0 ? (
-            <p style={{ color: '#94a3b8' }}>Nenhuma ocorrência registrada para a execução selecionada.</p>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              {occurrences.map((occ) => (
-                <div key={occ.id} style={{ padding: '0.9rem', borderRadius: '8px', background: '#070b14', border: '1px solid #1e293b', display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
-                  <div style={{ flex: 1, minWidth: '280px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}>
-                      <span style={{ fontSize: '0.72rem', textTransform: 'uppercase', padding: '0.15rem 0.45rem', borderRadius: '4px', background: occ.classification === 'error' ? 'rgba(248,113,113,0.18)' : occ.classification === 'warning' ? 'rgba(251,191,36,0.18)' : 'rgba(56,189,248,0.18)', color: occ.classification === 'error' ? '#fca5a5' : occ.classification === 'warning' ? '#fde68a' : '#bae6fd' }}>
-                        {occ.classification}
-                      </span>
-                      <span>{occ.title}</span>
+            {occurrences.length === 0 ? (
+              <p style={{ color: '#94a3b8' }}>Nenhuma ocorrência registrada para a execução selecionada.</p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                {occurrences.map((occ) => (
+                  <div key={occ.id} style={{ padding: '0.9rem', borderRadius: '8px', background: '#070b14', border: '1px solid #1e293b', display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
+                    <div style={{ flex: 1, minWidth: '280px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600 }}>
+                        <span style={{ fontSize: '0.72rem', textTransform: 'uppercase', padding: '0.15rem 0.45rem', borderRadius: '4px', background: occ.classification === 'error' ? 'rgba(248,113,113,0.18)' : occ.classification === 'warning' ? 'rgba(251,191,36,0.18)' : 'rgba(56,189,248,0.18)', color: occ.classification === 'error' ? '#fca5a5' : occ.classification === 'warning' ? '#fde68a' : '#bae6fd' }}>
+                          {occ.classification}
+                        </span>
+                        <span>{occ.title}</span>
+                      </div>
+                      <div style={{ fontSize: '0.82rem', color: '#94a3b8', marginTop: '0.35rem' }}>
+                        {occ.normalized_url || 'Propriedade'} · Encontrado: <code>{occ.found_value}</code> · Esperado: <code>{occ.expected_value}</code>
+                      </div>
+                      <div style={{ fontSize: '0.82rem', color: '#cbd5e1', marginTop: '0.3rem' }}>{occ.why_it_matters}</div>
                     </div>
-                    <div style={{ fontSize: '0.82rem', color: '#94a3b8', marginTop: '0.35rem' }}>
-                      {occ.normalized_url || 'Propriedade'} · Encontrado: <code>{occ.found_value}</code> · Esperado: <code>{occ.expected_value}</code>
-                    </div>
-                    <div style={{ fontSize: '0.82rem', color: '#cbd5e1', marginTop: '0.3rem' }}>{occ.why_it_matters}</div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const run = recentRuns.find((r) => r.id === selectedRunId);
+                        if (run) void handleCreateTaskFromOcc(occ, run.property_id);
+                      }}
+                      style={{ alignSelf: 'center', padding: '0.45rem 0.75rem', borderRadius: '6px', border: '1px solid #334155', background: '#0f172a', color: '#e2e8f0', cursor: 'pointer', fontSize: '0.8rem' }}
+                    >
+                      Enviar p/ Action Center
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const run = recentRuns.find((r) => r.id === selectedRunId);
-                      if (run) void handleCreateTaskFromOcc(occ, run.property_id);
-                    }}
-                    style={{ alignSelf: 'center', padding: '0.45rem 0.75rem', borderRadius: '6px', border: '1px solid #334155', background: '#0f172a', color: '#e2e8f0', cursor: 'pointer', fontSize: '0.8rem' }}
-                  >
-                    Enviar p/ Action Center
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
       {tab === 'pages' && (
-        <div style={cardStyle}>
-          <h2 style={{ fontSize: '1.05rem', margin: '0 0 1rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Layers size={17} color="#38bdf8" />
-            Páginas Rastreadas ({pages.length})
-          </h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-              <thead>
-                <tr style={{ borderBottom: '1px solid #1e293b', color: '#94a3b8', textAlign: 'left' }}>
-                  <th style={{ padding: '0.6rem' }}>URL</th>
-                  <th style={{ padding: '0.6rem' }}>HTTP</th>
-                  <th style={{ padding: '0.6rem' }}>Palavras HTML</th>
-                  <th style={{ padding: '0.6rem' }}>Título</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pages.map((p) => (
-                  <tr key={p.snapshot_id} style={{ borderBottom: '1px solid #0f172a' }}>
-                    <td style={{ padding: '0.6rem', color: '#e2e8f0' }}>{p.normalized_url}</td>
-                    <td style={{ padding: '0.6rem' }}>{p.http_status}</td>
-                    <td style={{ padding: '0.6rem' }}>{p.html_word_count}</td>
-                    <td style={{ padding: '0.6rem', color: '#94a3b8' }}>{p.title || '—'}</td>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {pageDetail && (
+            <div style={cardStyle}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                <h3 style={{ margin: 0, fontSize: '1rem' }}>Page Inspector — {pageDetail.snapshot.normalized_url}</h3>
+                <button type="button" onClick={() => setPageDetail(null)} style={{ border: 'none', background: 'transparent', color: '#94a3b8', cursor: 'pointer' }}>
+                  Fechar
+                </button>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.75rem', fontSize: '0.82rem', color: '#cbd5e1' }}>
+                <div><strong>HTTP Status:</strong> {pageDetail.snapshot.http_status}</div>
+                <div><strong>Title:</strong> {pageDetail.snapshot.title || '—'}</div>
+                <div><strong>Canonical:</strong> {pageDetail.snapshot.canonical_url || '—'}</div>
+                <div><strong>X-Robots-Tag:</strong> {pageDetail.snapshot.x_robots_tag || '—'}</div>
+                <div><strong>Meta Robots:</strong> {pageDetail.snapshot.meta_robots || '—'}</div>
+                <div><strong>Palavras HTML / DOM:</strong> {pageDetail.snapshot.html_word_count} / {pageDetail.snapshot.dom_word_count ?? 'N/A'}</div>
+                <div><strong>H1s:</strong> {(pageDetail.snapshot.h1_list_json || []).join(' | ') || 'Nenhum'}</div>
+                <div><strong>Hreflangs:</strong> {(pageDetail.snapshot.hreflang_json || []).length}</div>
+                <div><strong>JSON-LD Blocos:</strong> {(pageDetail.snapshot.jsonld_json || []).length}</div>
+                <div><strong>Redirects:</strong> {(pageDetail.snapshot.redirect_chain_json || []).length}</div>
+              </div>
+            </div>
+          )}
+
+          <div style={cardStyle}>
+            <h2 style={{ fontSize: '1.05rem', margin: '0 0 1rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Layers size={17} color="#38bdf8" />
+              Páginas Rastreadas ({pages.length})
+            </h2>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid #1e293b', color: '#94a3b8', textAlign: 'left' }}>
+                    <th style={{ padding: '0.6rem' }}>URL</th>
+                    <th style={{ padding: '0.6rem' }}>HTTP</th>
+                    <th style={{ padding: '0.6rem' }}>Palavras HTML</th>
+                    <th style={{ padding: '0.6rem' }}>Título</th>
+                    <th style={{ padding: '0.6rem' }}>Inspecionar</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {pages.map((p) => (
+                    <tr key={p.snapshot_id} style={{ borderBottom: '1px solid #0f172a' }}>
+                      <td style={{ padding: '0.6rem', color: '#e2e8f0' }}>{p.normalized_url}</td>
+                      <td style={{ padding: '0.6rem' }}>{p.http_status}</td>
+                      <td style={{ padding: '0.6rem' }}>{p.html_word_count}</td>
+                      <td style={{ padding: '0.6rem', color: '#94a3b8' }}>{p.title || '—'}</td>
+                      <td style={{ padding: '0.6rem' }}>
+                        <button
+                          type="button"
+                          onClick={() => void handleInspectPage(p.page_id)}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.3rem 0.6rem', borderRadius: '6px', border: '1px solid #334155', background: '#0f172a', color: '#e2e8f0', cursor: 'pointer', fontSize: '0.78rem' }}
+                        >
+                          <Eye size={12} />
+                          Detalhes
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
@@ -452,7 +782,19 @@ export const SeoRoutes: React.FC = () => {
               {tasks.map((t) => (
                 <div key={t.id} style={{ padding: '0.9rem', borderRadius: '8px', background: '#070b14', border: '1px solid #1e293b', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
                   <div>
-                    <div style={{ fontWeight: 600 }}>#{t.id} · {t.title}</div>
+                    <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <span>#{t.id} · {t.title}</span>
+                      {t.verification_evidence_json?.verificationIncomplete && (
+                        <span style={{ fontSize: '0.72rem', padding: '0.12rem 0.45rem', borderRadius: '4px', background: 'rgba(251,191,36,0.2)', color: '#fde68a' }}>
+                          Cobertura Incompleta
+                        </span>
+                      )}
+                      {t.verification_evidence_json?.reopenedRecurrence && (
+                        <span style={{ fontSize: '0.72rem', padding: '0.12rem 0.45rem', borderRadius: '4px', background: 'rgba(248,113,113,0.2)', color: '#fca5a5' }}>
+                          Reincidente
+                        </span>
+                      )}
+                    </div>
                     <div style={{ fontSize: '0.82rem', color: '#94a3b8', marginTop: '0.25rem' }}>
                       {t.property_name} · Status: <strong>{t.status}</strong>
                       {t.github_issue_url && (
@@ -461,6 +803,16 @@ export const SeoRoutes: React.FC = () => {
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                    {!t.github_issue_url && (
+                      <button
+                        type="button"
+                        onClick={() => void handleOpenGithubIssue(t.id)}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.35rem 0.65rem', borderRadius: '6px', border: '1px solid #334155', background: '#0f172a', color: '#e2e8f0', cursor: 'pointer', fontSize: '0.78rem' }}
+                      >
+                        <GitBranch size={12} />
+                        Abrir GitHub Issue
+                      </button>
+                    )}
                     {(['planned', 'in_progress', 'fixed'] as const).map((st) => (
                       <button
                         key={st}

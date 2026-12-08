@@ -113,17 +113,17 @@ Cada dimensão só é exibida quando há dados suficientes para sustentá-la:
 
 **Meta do MVP:** reproduzir automaticamente a auditoria das 4 propriedades da Yesode, explicar **o que está errado, por que está errado, onde corrigir** e **provar com cobertura completa que a correção chegou à produção**.
 
-- [ ] 1. Cadastro e agrupamento das 4 propriedades da Yesode com políticas por rota (`access_policy` × `expected_indexation`).
-- [ ] 2. Crawler HTTP com `seo_crawl_frontier` persistente (`SKIP LOCKED`), descoberta controlável por sitemap/links e proteção anti-SSRF com DNS pinning.
-- [ ] 3. Verificação opcional de JavaScript com Playwright em worker isolado + proteção anti-SSRF de sub-recursos (egress proxy/firewall para domínios externos).
-- [ ] 4. Comparação estruturada entre HTML original e DOM renderizado.
-- [ ] 5. Verificação de status HTTP, cadeias/loops de redirect, canonical e hreflang.
-- [ ] 6. Análise de `robots.txt`, sitemap XML, `noindex` (HTML + header) e metadados classificados corretamente (`Erro técnico`, `Aviso`, `Oportunidade`).
-- [ ] 7. Detecção de conteúdo vazio/sinal de conteúdo curto, duplicação do conteúdo principal (`<main>`) e links internos quebrados/órfãos.
-- [ ] 8. Histórico de auditorias e comparação (diff) entre execuções.
-- [ ] 9. Agrupamento por causa-raiz e priorização com evidências (encontrado vs. esperado).
-- [ ] 10. Action Center (`Detected → Triaged → Planned → In Progress → Fixed → Verified` com validação de cobertura completa) + abertura básica de **GitHub Issue**.
-- [ ] 11. Relatório exportável por propriedade (CSV, JSON e PDF/HTML imprimível).
+- [x] 1. Cadastro e agrupamento das 4 propriedades da Yesode com políticas por rota (`access_policy` × `expected_indexation`) + cadastro de qualquer site público externo.
+- [x] 2. Crawler HTTP com `seo_crawl_frontier` persistente (`SKIP LOCKED`), descoberta controlável por sitemap/links e proteção anti-SSRF com DNS pinning.
+- [x] 3. Verificação opcional de JavaScript com Playwright em worker isolado + proteção anti-SSRF de sub-recursos (egress proxy/firewall para domínios externos).
+- [x] 4. Comparação estruturada entre HTML original e DOM renderizado.
+- [x] 5. Verificação de status HTTP, cadeias/loops de redirect, canonical e hreflang.
+- [x] 6. Análise de `robots.txt`, sitemap XML, `noindex` (HTML + header) e metadados classificados corretamente (`Erro técnico`, `Aviso`, `Oportunidade`).
+- [x] 7. Detecção de conteúdo vazio/sinal de conteúdo curto, duplicação do conteúdo principal (`<main>`) e links internos quebrados/órfãos.
+- [x] 8. Histórico de auditorias e comparação (diff) entre execuções.
+- [x] 9. Agrupamento por causa-raiz e priorização com evidências (encontrado vs. esperado).
+- [x] 10. Action Center (`Detected → Triaged → Planned → In Progress → Fixed → Verified` com validação de cobertura completa) + abertura básica de **GitHub Issue**.
+- [x] 11. Relatório exportável por propriedade (CSV, JSON e PDF/HTML imprimível).
 
 ---
 

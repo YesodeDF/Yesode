@@ -1085,10 +1085,10 @@ var init_stringify = __esm({
 });
 
 // ../../node_modules/.pnpm/uuid@10.0.0/node_modules/uuid/dist/esm-node/rng.js
-import crypto3 from "node:crypto";
+import crypto4 from "node:crypto";
 function rng() {
   if (poolPtr > rnds8Pool.length - 16) {
-    crypto3.randomFillSync(rnds8Pool);
+    crypto4.randomFillSync(rnds8Pool);
     poolPtr = 0;
   }
   return rnds8Pool.slice(poolPtr, poolPtr += 16);
@@ -1247,14 +1247,14 @@ var init_v35 = __esm({
 });
 
 // ../../node_modules/.pnpm/uuid@10.0.0/node_modules/uuid/dist/esm-node/md5.js
-import crypto4 from "node:crypto";
+import crypto5 from "node:crypto";
 function md5(bytes) {
   if (Array.isArray(bytes)) {
     bytes = Buffer.from(bytes);
   } else if (typeof bytes === "string") {
     bytes = Buffer.from(bytes, "utf8");
   }
-  return crypto4.createHash("md5").update(bytes).digest();
+  return crypto5.createHash("md5").update(bytes).digest();
 }
 var md5_default;
 var init_md5 = __esm({
@@ -1275,12 +1275,12 @@ var init_v3 = __esm({
 });
 
 // ../../node_modules/.pnpm/uuid@10.0.0/node_modules/uuid/dist/esm-node/native.js
-import crypto5 from "node:crypto";
+import crypto6 from "node:crypto";
 var native_default;
 var init_native = __esm({
   "../../node_modules/.pnpm/uuid@10.0.0/node_modules/uuid/dist/esm-node/native.js"() {
     native_default = {
-      randomUUID: crypto5.randomUUID
+      randomUUID: crypto6.randomUUID
     };
   }
 });
@@ -1314,14 +1314,14 @@ var init_v4 = __esm({
 });
 
 // ../../node_modules/.pnpm/uuid@10.0.0/node_modules/uuid/dist/esm-node/sha1.js
-import crypto6 from "node:crypto";
+import crypto7 from "node:crypto";
 function sha1(bytes) {
   if (Array.isArray(bytes)) {
     bytes = Buffer.from(bytes);
   } else if (typeof bytes === "string") {
     bytes = Buffer.from(bytes, "utf8");
   }
-  return crypto6.createHash("sha1").update(bytes).digest();
+  return crypto7.createHash("sha1").update(bytes).digest();
 }
 var sha1_default;
 var init_sha1 = __esm({
@@ -1661,7 +1661,7 @@ var require_request = __commonJS({
     }
     function sendWithRetry(url, init, retryScheduleInMs, nextInterval = 50, triesLeft = 2, fetchImpl = fetch, retryCount = 1) {
       return __awaiter(this, void 0, void 0, function* () {
-        const sleep = (interval) => new Promise((resolve) => setTimeout(resolve, interval));
+        const sleep2 = (interval) => new Promise((resolve) => setTimeout(resolve, interval));
         try {
           const response = yield fetchImpl(url, init);
           if (triesLeft <= 0 || response.status < 500) {
@@ -1672,7 +1672,7 @@ var require_request = __commonJS({
             throw e;
           }
         }
-        yield sleep(nextInterval);
+        yield sleep2(nextInterval);
         init.headers["svix-retry-count"] = retryCount.toString();
         nextInterval = (retryScheduleInMs === null || retryScheduleInMs === void 0 ? void 0 : retryScheduleInMs[retryCount]) || nextInterval * 2;
         return yield sendWithRetry(url, init, retryScheduleInMs, nextInterval, --triesLeft, fetchImpl, ++retryCount);
@@ -9373,6 +9373,7 @@ var require_dist2 = __commonJS({
 
 // ../../packages/seo-core/src/security/SsrfUrlGuard.ts
 var import_ipaddr = __toESM(require_ipaddr(), 1);
+import dns from "node:dns/promises";
 var SsrfBlockedError = class extends Error {
   code = "SSRF_BLOCKED";
   reason;
@@ -9391,6 +9392,9 @@ var BLOCKED_HOSTNAMES = /* @__PURE__ */ new Set([
   "metadata"
 ]);
 var BLOCKED_HOSTNAME_SUFFIXES = [".local", ".internal", ".localhost", ".arpa", ".home.arpa"];
+var defaultDnsResolver = async (hostname) => {
+  return dns.lookup(hostname, { all: true, verbatim: true });
+};
 function isPublicGlobalIp(rawIp) {
   const cleaned = rawIp.trim().replace(/^\[|\]$/g, "").split("%")[0];
   if (!import_ipaddr.default.isValid(cleaned)) return false;
@@ -9437,6 +9441,46 @@ function assertStaticUrlSafe(rawUrl) {
     }
   }
   return parsed;
+}
+async function validateAndPinUrlTarget(rawUrl, resolver = defaultDnsResolver) {
+  const url = assertStaticUrlSafe(rawUrl);
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  const port = url.port ? Number.parseInt(url.port, 10) : url.protocol === "https:" ? 443 : 80;
+  if (import_ipaddr.default.isValid(host)) {
+    if (!isPublicGlobalIp(host)) {
+      throw new SsrfBlockedError(`non-global IP literal: ${host}`);
+    }
+    const parsed = import_ipaddr.default.parse(host);
+    return {
+      url,
+      hostname: url.hostname,
+      port,
+      pinnedIp: parsed.toNormalizedString(),
+      ipFamily: parsed.kind() === "ipv4" ? 4 : 6
+    };
+  }
+  let records;
+  try {
+    records = await resolver(host);
+  } catch (err) {
+    throw new SsrfBlockedError(`DNS resolution failed for ${host}: ${err.message}`);
+  }
+  if (!records || records.length === 0) {
+    throw new SsrfBlockedError(`no DNS records for ${host}`);
+  }
+  for (const record of records) {
+    if (!isPublicGlobalIp(record.address)) {
+      throw new SsrfBlockedError(`DNS resolved to non-global IP ${record.address} for ${host}`);
+    }
+  }
+  const chosen = records[0];
+  return {
+    url,
+    hostname: url.hostname,
+    port,
+    pinnedIp: chosen.address,
+    ipFamily: chosen.family === 6 ? 6 : 4
+  };
 }
 
 // ../../packages/seo-core/src/security/SnapshotSanitizer.ts
@@ -9561,7 +9605,91 @@ function resolveRoutePolicy(pathname, defaults, rules) {
 }
 
 // ../../packages/seo-core/src/policy/UrlDiscoveryPolicy.ts
+var DEFAULT_TRACKING_PARAMS = /* @__PURE__ */ new Set([
+  "utm_source",
+  "utm_medium",
+  "utm_campaign",
+  "utm_term",
+  "utm_content",
+  "utm_id",
+  "fbclid",
+  "gclid",
+  "dclid",
+  "msclkid",
+  "mc_cid",
+  "mc_eid",
+  "ref",
+  "_hsenc",
+  "_hsmi"
+]);
+var DEFAULT_DENY_PATTERNS = [
+  "/assets/*",
+  "/_next/*",
+  "/static/*",
+  "/*.png",
+  "/*.jpg",
+  "/*.jpeg",
+  "/*.webp",
+  "/*.svg",
+  "/*.gif",
+  "/*.ico",
+  "/*.css",
+  "/*.js",
+  "/*.woff",
+  "/*.woff2",
+  "/*.pdf",
+  "/*.zip"
+];
 var DEFAULT_MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
+var DEFAULT_ALLOWED_CONTENT_TYPES = ["text/html", "application/xhtml+xml"];
+function normalizeCrawlUrl(rawUrl, config) {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl, config.allowedOrigin);
+  } catch {
+    return null;
+  }
+  const originUrl = new URL(config.allowedOrigin);
+  if (parsed.origin !== originUrl.origin) {
+    return null;
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return null;
+  }
+  parsed.hash = "";
+  parsed.username = "";
+  parsed.password = "";
+  if (parsed.pathname.length > 1 && parsed.pathname.endsWith("/")) {
+    parsed.pathname = parsed.pathname.slice(0, -1);
+  }
+  const denyPatterns = config.denyPathPatterns ?? DEFAULT_DENY_PATTERNS;
+  if (denyPatterns.some((pattern) => matchesPathPattern(parsed.pathname, pattern))) {
+    return null;
+  }
+  if (config.allowPathPatterns && config.allowPathPatterns.length > 0) {
+    const allowed = config.allowPathPatterns.some((p) => matchesPathPattern(parsed.pathname, p));
+    if (!allowed) return null;
+  }
+  const mode = config.queryParamMode ?? "strip_tracking";
+  if (mode === "ignore_all") {
+    parsed.search = "";
+  } else if (mode === "allow_specific") {
+    const allowedSet = new Set((config.allowedQueryParams ?? []).map((p) => p.toLowerCase()));
+    const kept = [...parsed.searchParams.entries()].filter(([k]) => allowedSet.has(k.toLowerCase())).sort(([a2], [b2]) => a2.localeCompare(b2));
+    parsed.search = "";
+    for (const [k, v2] of kept) parsed.searchParams.append(k, v2);
+  } else {
+    const kept = [...parsed.searchParams.entries()].filter(([k]) => !DEFAULT_TRACKING_PARAMS.has(k.toLowerCase())).sort(([a2], [b2]) => a2.localeCompare(b2));
+    parsed.search = "";
+    for (const [k, v2] of kept) parsed.searchParams.append(k, v2);
+  }
+  return parsed.toString();
+}
+function isAllowedHtmlContentType(contentTypeHeader, allowedTypes = DEFAULT_ALLOWED_CONTENT_TYPES) {
+  if (!contentTypeHeader) return false;
+  const mime = contentTypeHeader.split(";")[0].trim().toLowerCase();
+  return allowedTypes.includes(mime);
+}
 
 // ../../packages/seo-core/src/catalog/SeoDimensions.ts
 var SEO_DIMENSIONS = [
@@ -9893,10 +10021,293 @@ function getIssueDefinition(code) {
   return SEO_ISSUE_CATALOG.find((item) => item.code === code);
 }
 
-// ../../packages/seo-core/src/rules/SeoRuleEngine.ts
+// ../../packages/seo-core/src/extract/RobotsTxtParser.ts
+function parseRobotsTxt(raw) {
+  const groups = [];
+  const sitemaps = [];
+  let current = null;
+  let seenRuleInGroup = false;
+  for (const rawLine of raw.split(/\r?\n/)) {
+    const line = rawLine.replace(/#.*$/, "").trim();
+    if (!line) continue;
+    const colonIdx = line.indexOf(":");
+    if (colonIdx === -1) continue;
+    const directive = line.slice(0, colonIdx).trim().toLowerCase();
+    const value = line.slice(colonIdx + 1).trim();
+    if (directive === "sitemap") {
+      if (value && !sitemaps.includes(value)) sitemaps.push(value);
+      continue;
+    }
+    if (directive === "user-agent") {
+      if (!current || seenRuleInGroup) {
+        current = { userAgents: [], allow: [], disallow: [], crawlDelaySeconds: null };
+        groups.push(current);
+        seenRuleInGroup = false;
+      }
+      if (value) current.userAgents.push(value.toLowerCase());
+      continue;
+    }
+    if (!current) continue;
+    seenRuleInGroup = true;
+    if (directive === "disallow") {
+      if (value) current.disallow.push(value);
+    } else if (directive === "allow") {
+      if (value) current.allow.push(value);
+    } else if (directive === "crawl-delay") {
+      const n = Number.parseFloat(value);
+      if (Number.isFinite(n) && n >= 0) current.crawlDelaySeconds = n;
+    }
+  }
+  return { groups, sitemaps };
+}
+function matchesRobotsPattern(pathname, pattern) {
+  if (!pattern) return false;
+  const anchoredEnd = pattern.endsWith("$");
+  const body = anchoredEnd ? pattern.slice(0, -1) : pattern;
+  const escaped = body.replace(/[.+?^{}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
+  const re = new RegExp(`^${escaped}${anchoredEnd ? "$" : ""}`);
+  return re.test(pathname);
+}
+function isUrlAllowedByRobots(pathnameWithSearch, parsed, botName = "yesodesearchbot") {
+  const bot = botName.toLowerCase();
+  const specific = parsed.groups.filter((g) => g.userAgents.some((ua) => bot.includes(ua) && ua !== "*"));
+  const wildcard = parsed.groups.filter((g) => g.userAgents.includes("*"));
+  const activeGroups = specific.length > 0 ? specific : wildcard;
+  if (activeGroups.length === 0) return true;
+  let bestAllowLen = -1;
+  let bestDisallowLen = -1;
+  for (const group of activeGroups) {
+    for (const pattern of group.allow) {
+      if (matchesRobotsPattern(pathnameWithSearch, pattern)) {
+        bestAllowLen = Math.max(bestAllowLen, pattern.length);
+      }
+    }
+    for (const pattern of group.disallow) {
+      if (matchesRobotsPattern(pathnameWithSearch, pattern)) {
+        bestDisallowLen = Math.max(bestDisallowLen, pattern.length);
+      }
+    }
+  }
+  if (bestDisallowLen === -1) return true;
+  return bestAllowLen >= bestDisallowLen;
+}
+
+// ../../packages/seo-core/src/extract/SitemapParser.ts
+function decodeXmlEntities(text) {
+  return text.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+}
+function extractLocValues(xml, blockTag) {
+  const results = [];
+  const blockRegex = new RegExp(`<${blockTag}\\b[^>]*>([\\s\\S]*?)<\\/${blockTag}>`, "gi");
+  let blockMatch;
+  while ((blockMatch = blockRegex.exec(xml)) !== null) {
+    const locMatch = blockMatch[1].match(/<loc>\s*([\s\S]*?)\s*<\/loc>/i);
+    if (locMatch) {
+      const cleaned = decodeXmlEntities(locMatch[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").trim());
+      if (cleaned) results.push(cleaned);
+    }
+  }
+  return results;
+}
+function parseSitemapXml(xml) {
+  if (/<sitemapindex\b/i.test(xml)) {
+    return {
+      kind: "sitemapindex",
+      urls: [],
+      childSitemaps: extractLocValues(xml, "sitemap")
+    };
+  }
+  if (/<urlset\b/i.test(xml)) {
+    return {
+      kind: "urlset",
+      urls: extractLocValues(xml, "url"),
+      childSitemaps: []
+    };
+  }
+  return { kind: "unknown", urls: [], childSitemaps: [] };
+}
+
+// ../../packages/seo-core/src/extract/HtmlExtractor.ts
 import crypto2 from "node:crypto";
+function decodeHtmlEntities(input) {
+  return input.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ");
+}
+function stripTags(html) {
+  return decodeHtmlEntities(
+    html.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<noscript[\s\S]*?<\/noscript>/gi, " ").replace(/<[^>]+>/g, " ")
+  ).replace(/\s+/g, " ").trim();
+}
+function parseAttributes(tagHtml) {
+  const attrs = {};
+  const attrRegex = /([a-zA-Z0-9_:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g;
+  let m;
+  while ((m = attrRegex.exec(tagHtml)) !== null) {
+    attrs[m[1].toLowerCase()] = decodeHtmlEntities(m[2] ?? m[3] ?? m[4] ?? "").trim();
+  }
+  return attrs;
+}
+function extractMainHtml(html) {
+  const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  const body = bodyMatch ? bodyMatch[1] : html;
+  const mainMatch = body.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i);
+  if (mainMatch && stripTags(mainMatch[1]).length > 0) {
+    return mainMatch[1];
+  }
+  return body.replace(/<header\b[^>]*>[\s\S]*?<\/header>/gi, " ").replace(/<footer\b[^>]*>[\s\S]*?<\/footer>/gi, " ").replace(/<nav\b[^>]*>[\s\S]*?<\/nav>/gi, " ");
+}
+function collectTypes(node, out) {
+  if (!node || typeof node !== "object") return;
+  if (Array.isArray(node)) {
+    for (const item of node) collectTypes(item, out);
+    return;
+  }
+  const obj = node;
+  if (typeof obj["@type"] === "string") out.add(obj["@type"]);
+  if (Array.isArray(obj["@type"])) {
+    for (const t of obj["@type"]) {
+      if (typeof t === "string") out.add(t);
+    }
+  }
+  if (Array.isArray(obj["@graph"])) {
+    collectTypes(obj["@graph"], out);
+  }
+}
+function extractHtmlSignals(html, baseUrl2) {
+  const titleMatch = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+  const title = titleMatch ? stripTags(titleMatch[1]) : "";
+  let metaDescription = "";
+  let metaRobots = "";
+  const metaRegex = /<meta\b[^>]*>/gi;
+  let metaMatch;
+  while ((metaMatch = metaRegex.exec(html)) !== null) {
+    const attrs = parseAttributes(metaMatch[0]);
+    const name = (attrs.name || "").toLowerCase();
+    if (name === "description" && attrs.content !== void 0 && !metaDescription) {
+      metaDescription = attrs.content;
+    } else if (name === "robots" && attrs.content !== void 0) {
+      metaRobots = metaRobots ? `${metaRobots}, ${attrs.content}` : attrs.content;
+    }
+  }
+  let canonicalUrl = "";
+  const hreflangs = [];
+  const linkRegex = /<link\b[^>]*>/gi;
+  let linkMatch;
+  while ((linkMatch = linkRegex.exec(html)) !== null) {
+    const attrs = parseAttributes(linkMatch[0]);
+    const rel = (attrs.rel || "").toLowerCase().split(/\s+/);
+    if (rel.includes("canonical") && attrs.href && !canonicalUrl) {
+      canonicalUrl = attrs.href;
+    } else if (rel.includes("alternate") && attrs.hreflang && attrs.href) {
+      hreflangs.push({ lang: attrs.hreflang, href: attrs.href });
+    }
+  }
+  const h1List = [];
+  const h1Regex = /<h1\b[^>]*>([\s\S]*?)<\/h1>/gi;
+  let h1Match;
+  while ((h1Match = h1Regex.exec(html)) !== null) {
+    const text = stripTags(h1Match[1]);
+    if (text) h1List.push(text);
+  }
+  const h2List = [];
+  const h2Regex = /<h2\b[^>]*>([\s\S]*?)<\/h2>/gi;
+  let h2Match;
+  while ((h2Match = h2Regex.exec(html)) !== null) {
+    const text = stripTags(h2Match[1]);
+    if (text) h2List.push(text);
+  }
+  const jsonLdBlocks = [];
+  const jsonLdRegex = /<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let ldMatch;
+  while ((ldMatch = jsonLdRegex.exec(html)) !== null) {
+    const raw = ldMatch[1].trim();
+    try {
+      const parsed = JSON.parse(raw);
+      const types = /* @__PURE__ */ new Set();
+      collectTypes(parsed, types);
+      jsonLdBlocks.push({ raw, valid: true, types: [...types] });
+    } catch (err) {
+      jsonLdBlocks.push({ raw, valid: false, error: err.message, types: [] });
+    }
+  }
+  const mainText = stripTags(extractMainHtml(html));
+  const words = mainText ? mainText.split(" ").filter(Boolean) : [];
+  const mainContentHash = crypto2.createHash("sha256").update(mainText.toLowerCase()).digest("hex");
+  const internalLinks = /* @__PURE__ */ new Set();
+  const externalLinks = /* @__PURE__ */ new Set();
+  const baseOrigin = new URL(baseUrl2).origin;
+  const anchorRegex = /<a\b[^>]*>/gi;
+  let aMatch;
+  while ((aMatch = anchorRegex.exec(html)) !== null) {
+    const attrs = parseAttributes(aMatch[0]);
+    const href = attrs.href;
+    if (!href || href.startsWith("#") || /^(mailto:|tel:|javascript:)/i.test(href)) {
+      continue;
+    }
+    try {
+      const resolved = new URL(href, baseUrl2);
+      if (resolved.protocol !== "http:" && resolved.protocol !== "https:") continue;
+      resolved.hash = "";
+      if (resolved.origin === baseOrigin) {
+        internalLinks.add(resolved.toString());
+      } else {
+        externalLinks.add(resolved.toString());
+      }
+    } catch {
+    }
+  }
+  return {
+    title,
+    metaDescription,
+    metaRobots,
+    canonicalUrl,
+    hreflangs,
+    h1List,
+    h2List,
+    jsonLdBlocks,
+    htmlWordCount: words.length,
+    mainContentHash,
+    internalLinks: [...internalLinks],
+    externalLinks: [...externalLinks]
+  };
+}
+
+// ../../packages/seo-core/src/extract/HtmlVsDomComparator.ts
+function compareHtmlVsDom(rawSignals, domSignals) {
+  const titleChanged = rawSignals.title.trim() !== domSignals.title.trim();
+  const canonicalChanged = rawSignals.canonicalUrl.trim() !== domSignals.canonicalUrl.trim();
+  const robotsChanged = rawSignals.metaRobots.trim().toLowerCase() !== domSignals.metaRobots.trim().toLowerCase();
+  const h1Changed = JSON.stringify(rawSignals.h1List) !== JSON.stringify(domSignals.h1List);
+  const rawLinkSet = new Set(rawSignals.internalLinks);
+  const jsOnlyInternalLinks = domSignals.internalLinks.filter((l) => !rawLinkSet.has(l));
+  const domWords = domSignals.htmlWordCount;
+  const maxWords = Math.max(rawSignals.htmlWordCount, domWords, 1);
+  const wordDeltaRatio = Math.abs(domWords - rawSignals.htmlWordCount) / maxWords;
+  let penalty = 0;
+  if (titleChanged) penalty += 0.25;
+  if (canonicalChanged) penalty += 0.35;
+  if (robotsChanged) penalty += 0.4;
+  if (h1Changed) penalty += 0.25;
+  penalty += Math.min(0.4, wordDeltaRatio * 0.4);
+  if (jsOnlyInternalLinks.length > 0) penalty += 0.15;
+  const diffScore = Math.min(1, Number(penalty.toFixed(4)));
+  const criticalJsDependency = canonicalChanged || robotsChanged || rawSignals.htmlWordCount === 0 && domWords > 20 || rawSignals.h1List.length === 0 && domSignals.h1List.length > 0;
+  return {
+    titleChanged,
+    canonicalChanged,
+    robotsChanged,
+    h1Changed,
+    htmlWordCount: rawSignals.htmlWordCount,
+    domWordCount: domWords,
+    jsOnlyInternalLinks,
+    diffScore,
+    criticalJsDependency
+  };
+}
+
+// ../../packages/seo-core/src/rules/SeoRuleEngine.ts
+import crypto3 from "node:crypto";
 function buildOccurrenceFingerprint(propertyId, normalizedUrl, issueCode) {
-  return crypto2.createHash("sha256").update(`${propertyId}:${normalizedUrl}:${issueCode}`).digest("hex");
+  return crypto3.createHash("sha256").update(`${propertyId}:${normalizedUrl}:${issueCode}`).digest("hex");
 }
 function hasNoindexDirective(metaRobots, xRobotsTag) {
   const combined = `${metaRobots || ""} ${xRobotsTag || ""}`.toLowerCase();
@@ -29107,7 +29518,7 @@ var ResendEmailNotificationAdapter = class {
 };
 
 // src/observatory/infrastructure/security/HmacRequestVerifier.ts
-import crypto7 from "crypto";
+import crypto8 from "crypto";
 var HmacRequestVerifier = class _HmacRequestVerifier {
   static MAX_SKEW_SECONDS = 300;
   static NONCE_TTL_SECONDS = 600;
@@ -29134,9 +29545,9 @@ var HmacRequestVerifier = class _HmacRequestVerifier {
   }
   static signOutgoingHeaders(serviceSlug, secret, bodyString = "") {
     const timestamp = Math.floor(Date.now() / 1e3).toString();
-    const nonce = crypto7.randomBytes(16).toString("hex");
+    const nonce = crypto8.randomBytes(16).toString("hex");
     const canonical = `${timestamp}.${nonce}.${bodyString}`;
-    const signature = crypto7.createHmac("sha256", secret).update(canonical).digest("hex");
+    const signature = crypto8.createHmac("sha256", secret).update(canonical).digest("hex");
     return {
       "X-Observatory-Service": serviceSlug,
       "X-Observatory-Timestamp": timestamp,
@@ -29160,10 +29571,10 @@ var HmacRequestVerifier = class _HmacRequestVerifier {
       return { valid: false, reason: "invalid_signature_format" };
     }
     const canonical = `${ts}.${nonce}.${params.rawBody}`;
-    const expectedHex = crypto7.createHmac("sha256", params.secret).update(canonical).digest("hex");
+    const expectedHex = crypto8.createHmac("sha256", params.secret).update(canonical).digest("hex");
     const a2 = Buffer.from(providedHex.toLowerCase(), "utf8");
     const b2 = Buffer.from(expectedHex.toLowerCase(), "utf8");
-    if (a2.length !== b2.length || !crypto7.timingSafeEqual(a2, b2)) {
+    if (a2.length !== b2.length || !crypto8.timingSafeEqual(a2, b2)) {
       return { valid: false, reason: "signature_mismatch" };
     }
     return { valid: true };
@@ -29183,7 +29594,7 @@ var HmacRequestVerifier = class _HmacRequestVerifier {
     if (!sigCheck.valid) {
       return { ok: false, reason: sigCheck.reason };
     }
-    const nonceHash = crypto7.createHash("sha256").update(`${params.serviceSlug}:${params.nonceHeader}`).digest("hex").slice(0, 32);
+    const nonceHash = crypto8.createHash("sha256").update(`${params.serviceSlug}:${params.nonceHeader}`).digest("hex").slice(0, 32);
     const nonceAccepted = params.buffer && params.buffer.backendKind === "upstash_redis" ? await params.buffer.consumeReplayNonce(nonceHash, _HmacRequestVerifier.NONCE_TTL_SECONDS) : await params.storage.consumeReplayNonce(
       `nonce:${nonceHash}`,
       _HmacRequestVerifier.NONCE_TTL_SECONDS
@@ -29638,10 +30049,10 @@ var BudgetGuardService = class {
 };
 
 // src/observatory/domain/services/ErrorFingerprinter.ts
-import crypto9 from "crypto";
+import crypto10 from "crypto";
 
 // src/observatory/domain/services/PrivacySanitizer.ts
-import crypto8 from "crypto";
+import crypto9 from "crypto";
 var ALLOWED_QUERY_PARAMS = /* @__PURE__ */ new Set([
   "utm_source",
   "utm_medium",
@@ -29753,17 +30164,17 @@ var PrivacySanitizer = class _PrivacySanitizer {
    * Computes a daily-rotating HMAC-SHA256 visitor pseudonym without persisting raw IPs.
    */
   static computeDailyVisitorHmac(secret, serviceSlug, clientIp, uaSummary, utcDateString) {
-    const dailyKey = crypto8.createHmac("sha256", secret).update(`day:${utcDateString}`).digest("hex");
-    return crypto8.createHmac("sha256", dailyKey).update(`${serviceSlug}|${clientIp}|${uaSummary}`).digest("hex");
+    const dailyKey = crypto9.createHmac("sha256", secret).update(`day:${utcDateString}`).digest("hex");
+    return crypto9.createHmac("sha256", dailyKey).update(`${serviceSlug}|${clientIp}|${uaSummary}`).digest("hex");
   }
   static computeDailyIpRateHash(secret, clientIp, utcDateString) {
-    const dailyKey = crypto8.createHmac("sha256", secret).update(`day:${utcDateString}`).digest("hex");
-    return crypto8.createHmac("sha256", dailyKey).update(`rl:${clientIp}`).digest("hex").slice(0, 24);
+    const dailyKey = crypto9.createHmac("sha256", secret).update(`day:${utcDateString}`).digest("hex");
+    return crypto9.createHmac("sha256", dailyKey).update(`rl:${clientIp}`).digest("hex").slice(0, 24);
   }
   static computeEventDedupHash(params) {
     const bucketSize = Math.max(5, params.bucketSeconds ?? 30);
     const bucket = Math.floor((params.nowMs ?? Date.now()) / (bucketSize * 1e3));
-    return crypto8.createHash("sha256").update(`${params.visitorDayHmac}|${params.serviceSlug}|${params.kind}|${params.routePath}|${bucket}`).digest("hex").slice(0, 24);
+    return crypto9.createHash("sha256").update(`${params.visitorDayHmac}|${params.serviceSlug}|${params.kind}|${params.routePath}|${bucket}`).digest("hex").slice(0, 24);
   }
   static cleanToken(value) {
     if (!value || typeof value !== "string") return null;
@@ -29786,7 +30197,7 @@ var ErrorFingerprinter = class {
       params.normalizedMessage.slice(0, 240),
       (params.primaryRoute || "/").slice(0, 120)
     ].join("|");
-    return crypto9.createHash("sha256").update(canonical).digest("hex");
+    return crypto10.createHash("sha256").update(canonical).digest("hex");
   }
   /**
    * Enforces contextual severity rules so expected user actions (like denying camera
@@ -30625,10 +31036,10 @@ function getObservatoryRuntime() {
 }
 
 // src/observatory/infrastructure/security/AdminCookieSessionManager.ts
-import crypto11 from "crypto";
+import crypto12 from "crypto";
 
 // src/observatory/infrastructure/security/PasswordHasher.ts
-import crypto10 from "crypto";
+import crypto11 from "crypto";
 var SCRYPT_N = 16384;
 var SCRYPT_R = 8;
 var SCRYPT_P = 1;
@@ -30675,8 +31086,8 @@ var PasswordHasher = class {
     return { ok: true };
   }
   static hashPassword(plainPassword) {
-    const saltHex = crypto10.randomBytes(SALT_BYTES).toString("hex");
-    const derived = crypto10.scryptSync(plainPassword, saltHex, KEY_LENGTH, {
+    const saltHex = crypto11.randomBytes(SALT_BYTES).toString("hex");
+    const derived = crypto11.scryptSync(plainPassword, saltHex, KEY_LENGTH, {
       N: SCRYPT_N,
       r: SCRYPT_R,
       p: SCRYPT_P
@@ -30691,13 +31102,13 @@ var PasswordHasher = class {
     if (!saltHex || !/^[a-f0-9]{64,}$/i.test(hashHex)) return false;
     try {
       const expectedBuf = Buffer.from(hashHex, "hex");
-      const actualBuf = crypto10.scryptSync(plainPassword, saltHex, expectedBuf.length, {
+      const actualBuf = crypto11.scryptSync(plainPassword, saltHex, expectedBuf.length, {
         N: SCRYPT_N,
         r: SCRYPT_R,
         p: SCRYPT_P
       });
       if (actualBuf.length !== expectedBuf.length) return false;
-      return crypto10.timingSafeEqual(actualBuf, expectedBuf);
+      return crypto11.timingSafeEqual(actualBuf, expectedBuf);
     } catch {
       return false;
     }
@@ -30747,7 +31158,7 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
     }
     const dbSecret = await storage.getOrCreateSecuritySecret(
       "admin_session_secret",
-      () => crypto11.randomBytes(32).toString("hex")
+      () => crypto12.randomBytes(32).toString("hex")
     );
     cachedSigningSecret = dbSecret;
     return dbSecret;
@@ -30792,24 +31203,24 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
       sv: admin.sessionVersion,
       iat: Math.floor(now / 1e3),
       exp: Math.floor((now + ACCESS_DURATION_MS) / 1e3),
-      jti: crypto11.randomBytes(12).toString("hex")
+      jti: crypto12.randomBytes(12).toString("hex")
     };
     const payloadB64 = Buffer.from(JSON.stringify(payload)).toString("base64url");
     const signingInput = `${JWT_HEADER_B64}.${payloadB64}`;
-    const sig = crypto11.createHmac("sha256", secret).update(signingInput).digest("base64url");
+    const sig = crypto12.createHmac("sha256", secret).update(signingInput).digest("base64url");
     return {
       token: `${signingInput}.${sig}`,
       expiresAt: now + ACCESS_DURATION_MS
     };
   }
   static hashRefreshToken(rawToken) {
-    return crypto11.createHash("sha256").update(rawToken).digest("hex");
+    return crypto12.createHash("sha256").update(rawToken).digest("hex");
   }
   static async createAuthSessionPair(admin, storage, buffer, meta) {
     const access = await _AdminCookieSessionManager.createSessionToken(admin, storage, buffer);
-    const refreshToken = crypto11.randomBytes(32).toString("base64url");
+    const refreshToken = crypto12.randomBytes(32).toString("base64url");
     const tokenHash = _AdminCookieSessionManager.hashRefreshToken(refreshToken);
-    const familyId = crypto11.randomBytes(16).toString("hex");
+    const familyId = crypto12.randomBytes(16).toString("hex");
     const refreshExpiresAt = new Date(Date.now() + REFRESH_DURATION_MS).toISOString();
     await storage.createRefreshToken({
       adminId: admin.id,
@@ -30853,7 +31264,7 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
       await _AdminCookieSessionManager.invalidateSessionCache(buffer, existing.adminId);
       return { ok: false, reason: "inactive" };
     }
-    const nextRawRefresh = crypto11.randomBytes(32).toString("base64url");
+    const nextRawRefresh = crypto12.randomBytes(32).toString("base64url");
     const nextHash = _AdminCookieSessionManager.hashRefreshToken(nextRawRefresh);
     const nextExpiresAt = new Date(Date.now() + REFRESH_DURATION_MS).toISOString();
     const rotated = await storage.rotateRefreshToken({
@@ -30935,10 +31346,10 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
     } else {
       return { valid: false };
     }
-    const expectedSig = crypto11.createHmac("sha256", secret).update(signingInput).digest("base64url");
+    const expectedSig = crypto12.createHmac("sha256", secret).update(signingInput).digest("base64url");
     const a2 = Buffer.from(signature, "utf8");
     const b2 = Buffer.from(expectedSig, "utf8");
-    if (a2.length !== b2.length || !crypto11.timingSafeEqual(a2, b2)) {
+    if (a2.length !== b2.length || !crypto12.timingSafeEqual(a2, b2)) {
       return { valid: false };
     }
     try {
@@ -31116,7 +31527,7 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
     return storage.checkAndIncrementRateLimit(key, 8, 600);
   }
   static async checkIdentifierLoginRateLimit(storage, buffer, identifier) {
-    const idHash = crypto11.createHash("sha256").update((identifier || "").trim().toLowerCase()).digest("hex").slice(0, 24);
+    const idHash = crypto12.createHash("sha256").update((identifier || "").trim().toLowerCase()).digest("hex").slice(0, 24);
     const key = `admin_login_id:${idHash}`;
     if (buffer && buffer.backendKind === "upstash_redis") {
       return buffer.checkAndIncrementRateLimit(key, 8, 600);
@@ -32141,13 +32552,13 @@ var SeoAuditService = class {
 };
 
 // src/seo/infrastructure/storage/SnapshotStorageAdapters.ts
-import crypto12 from "node:crypto";
+import crypto13 from "node:crypto";
 import zlib from "node:zlib";
 import { promisify } from "node:util";
 var gzip = promisify(zlib.gzip);
 var gunzip = promisify(zlib.gunzip);
 function buildSnapshotObjectKey(propertyId, crawlRunId) {
-  return `seo/prop_${propertyId}/run_${crawlRunId}/${crypto12.randomUUID()}.json.gz`;
+  return `seo/prop_${propertyId}/run_${crawlRunId}/${crypto13.randomUUID()}.json.gz`;
 }
 var InMemorySnapshotStorageAdapter = class {
   store = /* @__PURE__ */ new Map();
@@ -32157,7 +32568,7 @@ var InMemorySnapshotStorageAdapter = class {
     const compressed = await gzip(jsonBytes);
     const key = buildSnapshotObjectKey(propertyId, crawlRunId);
     const uri = `memory://${key}`;
-    const sha256 = crypto12.createHash("sha256").update(compressed).digest("hex");
+    const sha256 = crypto13.createHash("sha256").update(compressed).digest("hex");
     this.store.set(uri, { compressed, createdAtIso: payload.collectedAt || (/* @__PURE__ */ new Date()).toISOString() });
     return {
       uri,
@@ -32186,10 +32597,10 @@ var InMemorySnapshotStorageAdapter = class {
   }
 };
 function hmacSha256(key, data) {
-  return crypto12.createHmac("sha256", key).update(data).digest();
+  return crypto13.createHmac("sha256", key).update(data).digest();
 }
 function sha256Hex(data) {
-  return crypto12.createHash("sha256").update(data).digest("hex");
+  return crypto13.createHash("sha256").update(data).digest("hex");
 }
 function signR2Request(config, method, key, payloadHash, extraHeaders = {}) {
   const now = /* @__PURE__ */ new Date();
@@ -32226,7 +32637,7 @@ function signR2Request(config, method, key, payloadHash, extraHeaders = {}) {
   const kRegion = hmacSha256(kDate, "auto");
   const kService = hmacSha256(kRegion, "s3");
   const kSigning = hmacSha256(kService, "aws4_request");
-  const signature = crypto12.createHmac("sha256", kSigning).update(stringToSign).digest("hex");
+  const signature = crypto13.createHmac("sha256", kSigning).update(stringToSign).digest("hex");
   return {
     url: `https://${host}${canonicalUri}`,
     headers: {
@@ -32300,19 +32711,19 @@ function resolveSnapshotStorageFromEnv() {
 }
 
 // src/seo/infrastructure/crypto/IntegrationSecretCipher.ts
-import crypto13 from "node:crypto";
+import crypto14 from "node:crypto";
 function deriveAesKey() {
   const raw = process.env.SEO_INTEGRATION_SECRET || process.env.OBSERVATORY_SESSION_SECRET || process.env.DATABASE_URL || "";
   if (!raw.trim()) {
     throw new Error("SEO_INTEGRATION_SECRET or OBSERVATORY_SESSION_SECRET is required.");
   }
-  return crypto13.createHash("sha256").update(`yesode-seo-int-v1:${raw.trim()}`).digest();
+  return crypto14.createHash("sha256").update(`yesode-seo-int-v1:${raw.trim()}`).digest();
 }
 var IntegrationSecretCipher = class {
   static encrypt(plainText) {
     const key = deriveAesKey();
-    const iv = crypto13.randomBytes(12);
-    const cipher = crypto13.createCipheriv("aes-256-gcm", key, iv);
+    const iv = crypto14.randomBytes(12);
+    const cipher = crypto14.createCipheriv("aes-256-gcm", key, iv);
     const encrypted = Buffer.concat([cipher.update(plainText, "utf8"), cipher.final()]);
     const tag = cipher.getAuthTag();
     return `${iv.toString("base64")}.${tag.toString("base64")}.${encrypted.toString("base64")}`;
@@ -32324,7 +32735,7 @@ var IntegrationSecretCipher = class {
     }
     const [ivB64, tagB64, dataB64] = parts;
     const key = deriveAesKey();
-    const decipher = crypto13.createDecipheriv(
+    const decipher = crypto14.createDecipheriv(
       "aes-256-gcm",
       key,
       Buffer.from(ivB64, "base64")
@@ -32388,8 +32799,504 @@ function formatSeoTaskIssueBody(input) {
   ].join("\n");
 }
 
+// worker/seo/CrawlWorker.ts
+import crypto15 from "node:crypto";
+
+// worker/seo/HttpFetcher.ts
+import http from "node:http";
+import https from "node:https";
+function singlePinnedRequest(target, timeoutMs, maxResponseBytes, userAgent2) {
+  return new Promise((resolve, reject) => {
+    const isHttps = target.url.protocol === "https:";
+    const lib = isHttps ? https : http;
+    const req = lib.request(
+      {
+        hostname: target.hostname,
+        port: target.port,
+        path: `${target.url.pathname}${target.url.search}`,
+        method: "GET",
+        headers: {
+          Host: target.url.host,
+          "User-Agent": userAgent2,
+          Accept: "text/html,application/xhtml+xml,application/xml,text/plain;q=0.9,*/*;q=0.8",
+          "Accept-Encoding": "identity"
+        },
+        lookup: (_host, _opts, cb) => {
+          cb(null, target.pinnedIp, target.ipFamily);
+        },
+        ...isHttps ? { servername: target.hostname } : {},
+        timeout: timeoutMs
+      },
+      (res) => {
+        const chunks = [];
+        let totalBytes = 0;
+        let truncated = false;
+        res.on("data", (chunk) => {
+          totalBytes += chunk.byteLength;
+          if (totalBytes <= maxResponseBytes) {
+            chunks.push(chunk);
+          } else {
+            truncated = true;
+            req.destroy();
+          }
+        });
+        res.on("end", () => {
+          const headers = {};
+          for (const [k, v2] of Object.entries(res.headers)) {
+            if (v2 !== void 0) {
+              headers[k.toLowerCase()] = Array.isArray(v2) ? v2.join(", ") : String(v2);
+            }
+          }
+          resolve({
+            status: res.statusCode || 0,
+            headers,
+            body: Buffer.concat(chunks).toString("utf8"),
+            truncated
+          });
+        });
+        res.on("error", (err) => {
+          if (truncated) {
+            resolve({
+              status: res.statusCode || 0,
+              headers: {},
+              body: Buffer.concat(chunks).toString("utf8"),
+              truncated: true
+            });
+          } else {
+            reject(err);
+          }
+        });
+      }
+    );
+    req.on("timeout", () => {
+      req.destroy(new Error(`HTTP timeout after ${timeoutMs}ms`));
+    });
+    req.on("error", reject);
+    req.end();
+  });
+}
+async function fetchWithSsrfAndRedirects(initialUrl, options = {}) {
+  const timeoutMs = options.timeoutMs ?? 12e3;
+  const maxResponseBytes = options.maxResponseBytes ?? 5 * 1024 * 1024;
+  const maxRedirects = options.maxRedirects ?? 10;
+  const userAgent2 = options.userAgent ?? "YesodeSearchBot/1.0 (+https://yesode.com)";
+  const validateTarget = options.validateTarget ?? ((u) => validateAndPinUrlTarget(u));
+  const visited = /* @__PURE__ */ new Set();
+  const redirectChain = [];
+  let currentUrl = initialUrl;
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    if (visited.has(currentUrl)) {
+      return {
+        requestedUrl: initialUrl,
+        finalUrl: currentUrl,
+        status: 0,
+        headers: {},
+        body: "",
+        redirectChain,
+        redirectLoop: true,
+        truncatedBySizeLimit: false
+      };
+    }
+    visited.add(currentUrl);
+    const pinnedTarget = await validateTarget(currentUrl);
+    const res = await singlePinnedRequest(pinnedTarget, timeoutMs, maxResponseBytes, userAgent2);
+    const isRedirect = res.status >= 300 && res.status < 400 && Boolean(res.headers.location);
+    if (isRedirect && hop < maxRedirects) {
+      const nextUrl = new URL(res.headers.location, currentUrl).toString();
+      redirectChain.push({ url: currentUrl, status: res.status, location: nextUrl });
+      currentUrl = nextUrl;
+      continue;
+    }
+    return {
+      requestedUrl: initialUrl,
+      finalUrl: currentUrl,
+      status: res.status,
+      headers: res.headers,
+      body: res.body,
+      redirectChain,
+      redirectLoop: false,
+      truncatedBySizeLimit: res.truncated
+    };
+  }
+  return {
+    requestedUrl: initialUrl,
+    finalUrl: currentUrl,
+    status: 0,
+    headers: {},
+    body: "",
+    redirectChain,
+    redirectLoop: true,
+    truncatedBySizeLimit: false
+  };
+}
+
+// worker/seo/CrawlWorker.ts
+function sleep(ms) {
+  return ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve();
+}
+var CrawlWorker = class {
+  sql;
+  storage;
+  repo;
+  leaseOwner;
+  batchSize;
+  requestDelayMs;
+  fetcherOptions;
+  renderer;
+  constructor(sql, storage, options = {}) {
+    this.sql = sql;
+    this.storage = storage;
+    this.repo = new SeoRepository(sql);
+    this.leaseOwner = options.leaseOwner || `worker-${process.pid}`;
+    this.batchSize = options.batchSize ?? 5;
+    this.requestDelayMs = options.requestDelayMs ?? 250;
+    this.fetcherOptions = options.fetcherOptions ?? {};
+    this.renderer = options.renderer;
+  }
+  async executeRun(runId) {
+    const runRows = await this.sql.query(
+      `SELECT r.id, r.property_id, r.mode, r.status, r.max_pages, p.base_url, p.crawl_config_json
+       FROM seo_intelligence.seo_crawl_runs r
+       JOIN seo_intelligence.seo_properties p ON p.id = r.property_id
+       WHERE r.id = $1 LIMIT 1`,
+      [runId]
+    );
+    if (!runRows[0]) {
+      throw new Error(`Crawl run ${runId} not found.`);
+    }
+    const row = runRows[0];
+    const propertyId = Number(row.property_id);
+    const mode = String(row.mode);
+    const maxPages = Number(row.max_pages) || 250;
+    const baseUrl2 = String(row.base_url);
+    const crawlConfig = row.crawl_config_json || {};
+    const maxDepth = crawlConfig.maxDepth ?? 6;
+    const respectRobots = crawlConfig.respectRobots ?? true;
+    const discoveryConfig = {
+      allowedOrigin: new URL(baseUrl2).origin,
+      allowPathPatterns: crawlConfig.allowPathPatterns,
+      denyPathPatterns: crawlConfig.denyPathPatterns,
+      queryParamMode: crawlConfig.queryParamMode ?? "strip_tracking",
+      allowedQueryParams: crawlConfig.allowedQueryParams
+    };
+    await this.sql.query(
+      `UPDATE seo_intelligence.seo_crawl_runs
+       SET status = 'running', started_at = COALESCE(started_at, NOW())
+       WHERE id = $1 AND status = 'queued'`,
+      [runId]
+    );
+    let parsedRobots = { groups: [], sitemaps: [] };
+    try {
+      const robotsRes = await fetchWithSsrfAndRedirects(`${discoveryConfig.allowedOrigin}/robots.txt`, {
+        ...this.fetcherOptions,
+        maxRedirects: 3
+      });
+      if (robotsRes.status >= 200 && robotsRes.status < 300 && robotsRes.body) {
+        parsedRobots = parseRobotsTxt(robotsRes.body);
+      }
+    } catch {
+    }
+    const sitemapUrls = new Set(parsedRobots.sitemaps);
+    if (sitemapUrls.size === 0) {
+      sitemapUrls.add(`${discoveryConfig.allowedOrigin}/sitemap.xml`);
+    }
+    await this.seedFromSitemaps(runId, [...sitemapUrls], discoveryConfig, maxPages);
+    const soft404Detected = await this.runSoft404Probe(discoveryConfig.allowedOrigin);
+    const inlinkTargets = /* @__PURE__ */ new Set();
+    let pagesCrawled = 0;
+    let pagesFailed = 0;
+    try {
+      while (true) {
+        const statusCheck = await this.sql.query(
+          `SELECT status FROM seo_intelligence.seo_crawl_runs WHERE id = $1`,
+          [runId]
+        );
+        if (String(statusCheck[0]?.status) === "cancelled") {
+          return await this.finalizeRun(runId, propertyId, "cancelled", pagesCrawled, pagesFailed, inlinkTargets, soft404Detected);
+        }
+        await this.repo.recoverExpiredLeases(runId, 3);
+        const batch = await this.repo.acquireFrontierBatch(runId, this.leaseOwner, this.batchSize, 90);
+        if (batch.length === 0) break;
+        for (const item of batch) {
+          if (pagesCrawled >= maxPages) {
+            await this.sql.query(
+              `UPDATE seo_intelligence.seo_crawl_frontier SET status = 'skipped', lease_owner = NULL WHERE id = $1`,
+              [item.id]
+            );
+            continue;
+          }
+          if (respectRobots) {
+            const u = new URL(item.normalizedUrl);
+            if (!isUrlAllowedByRobots(`${u.pathname}${u.search}`, parsedRobots)) {
+              await this.sql.query(
+                `UPDATE seo_intelligence.seo_crawl_frontier SET status = 'skipped', lease_owner = NULL, last_error = 'disallowed by robots.txt' WHERE id = $1`,
+                [item.id]
+              );
+              continue;
+            }
+          }
+          try {
+            const res = await fetchWithSsrfAndRedirects(item.normalizedUrl, this.fetcherOptions);
+            const isHtml = isAllowedHtmlContentType(res.headers["content-type"]);
+            const rawSignals = isHtml ? extractHtmlSignals(res.body, res.finalUrl) : {
+              title: "",
+              metaDescription: "",
+              metaRobots: "",
+              canonicalUrl: "",
+              hreflangs: [],
+              h1List: [],
+              h2List: [],
+              jsonLdBlocks: [],
+              htmlWordCount: 0,
+              mainContentHash: "",
+              internalLinks: [],
+              externalLinks: []
+            };
+            let domWordCount = null;
+            let diffScore = null;
+            let renderedHtml;
+            if (mode === "http_plus_js" && isHtml && res.status === 200 && this.renderer) {
+              const rendered = await this.renderer.renderPage(res.finalUrl);
+              renderedHtml = rendered.renderedHtml;
+              const domSignals = extractHtmlSignals(rendered.renderedHtml, rendered.finalUrl);
+              const diff = compareHtmlVsDom(rawSignals, domSignals);
+              domWordCount = diff.domWordCount;
+              diffScore = diff.diffScore;
+            }
+            const stored = await this.storage.putSnapshot(propertyId, runId, {
+              url: item.normalizedUrl,
+              finalUrl: res.finalUrl,
+              httpStatus: res.status,
+              headers: res.headers,
+              rawHtml: res.body,
+              renderedHtml,
+              collectedAt: (/* @__PURE__ */ new Date()).toISOString()
+            });
+            const pageRows = await this.sql.query(
+              `INSERT INTO seo_intelligence.seo_pages (property_id, normalized_url, last_seen_at)
+               VALUES ($1, $2, NOW())
+               ON CONFLICT (property_id, normalized_url) DO UPDATE SET last_seen_at = NOW()
+               RETURNING id`,
+              [propertyId, item.normalizedUrl]
+            );
+            const pageId = Number(pageRows[0].id);
+            await this.sql.query(
+              `INSERT INTO seo_intelligence.seo_page_snapshots
+                 (crawl_run_id, page_id, http_status, final_url, redirect_chain_json,
+                  x_robots_tag, meta_robots, canonical_url, title, meta_description,
+                  h1_list_json, hreflang_json, jsonld_json, html_word_count,
+                  dom_word_count, html_dom_diff_score, internal_links_count,
+                  external_links_count, main_content_hash, raw_snapshot_uri)
+               VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, $11::jsonb, $12::jsonb, $13::jsonb, $14, $15, $16, $17, $18, $19, $20)
+               ON CONFLICT (crawl_run_id, page_id) DO UPDATE SET
+                 http_status = EXCLUDED.http_status,
+                 final_url = EXCLUDED.final_url,
+                 html_word_count = EXCLUDED.html_word_count,
+                 raw_snapshot_uri = EXCLUDED.raw_snapshot_uri`,
+              [
+                runId,
+                pageId,
+                res.status,
+                res.finalUrl,
+                JSON.stringify(res.redirectChain),
+                res.headers["x-robots-tag"] || null,
+                rawSignals.metaRobots || null,
+                rawSignals.canonicalUrl || null,
+                rawSignals.title || null,
+                rawSignals.metaDescription || null,
+                JSON.stringify(rawSignals.h1List),
+                JSON.stringify(rawSignals.hreflangs),
+                JSON.stringify(rawSignals.jsonLdBlocks),
+                rawSignals.htmlWordCount,
+                domWordCount,
+                diffScore,
+                rawSignals.internalLinks.length,
+                rawSignals.externalLinks.length,
+                rawSignals.mainContentHash || null,
+                stored.uri
+              ]
+            );
+            for (const link of rawSignals.internalLinks) {
+              const normalizedLink = normalizeCrawlUrl(link, discoveryConfig);
+              if (!normalizedLink) continue;
+              inlinkTargets.add(normalizedLink);
+              if (item.depth + 1 <= maxDepth) {
+                await this.sql.query(
+                  `INSERT INTO seo_intelligence.seo_crawl_frontier
+                     (crawl_run_id, normalized_url, depth, status, discovered_by)
+                   VALUES ($1, $2, $3, 'pending', 'link')
+                   ON CONFLICT (crawl_run_id, normalized_url) DO NOTHING`,
+                  [runId, normalizedLink, item.depth + 1]
+                );
+              }
+            }
+            await this.sql.query(
+              `UPDATE seo_intelligence.seo_crawl_frontier
+               SET status = 'completed', lease_owner = NULL, lease_expires_at = NULL, updated_at = NOW()
+               WHERE id = $1`,
+              [item.id]
+            );
+            pagesCrawled++;
+          } catch (err) {
+            const outcome = await this.repo.markFrontierRetryOrFail(
+              item.id,
+              err.message,
+              3,
+              1
+            );
+            if (outcome === "failed") pagesFailed++;
+          }
+          await sleep(this.requestDelayMs);
+        }
+      }
+      return await this.finalizeRun(
+        runId,
+        propertyId,
+        "completed",
+        pagesCrawled,
+        pagesFailed,
+        inlinkTargets,
+        soft404Detected
+      );
+    } catch {
+      await this.sql.query(
+        `UPDATE seo_intelligence.seo_crawl_runs SET status = 'failed', finished_at = NOW() WHERE id = $1`,
+        [runId]
+      );
+      return {
+        runId,
+        status: "failed",
+        pagesDiscovered: 0,
+        pagesCrawled,
+        pagesFailed,
+        soft404Detected
+      };
+    }
+  }
+  async seedFromSitemaps(runId, initialSitemaps, config, maxPages) {
+    const queue = [...initialSitemaps];
+    const seenSitemaps = /* @__PURE__ */ new Set();
+    let totalQueued = 0;
+    while (queue.length > 0 && seenSitemaps.size < 10 && totalQueued < maxPages) {
+      const smUrl = queue.shift();
+      if (seenSitemaps.has(smUrl)) continue;
+      seenSitemaps.add(smUrl);
+      try {
+        const res = await fetchWithSsrfAndRedirects(smUrl, {
+          ...this.fetcherOptions,
+          maxResponseBytes: 10 * 1024 * 1024
+        });
+        if (res.status < 200 || res.status >= 300 || !res.body) continue;
+        const parsed = parseSitemapXml(res.body);
+        for (const child of parsed.childSitemaps) {
+          queue.push(child);
+        }
+        for (const url of parsed.urls) {
+          if (totalQueued >= maxPages) break;
+          const norm = normalizeCrawlUrl(url, config);
+          if (!norm) continue;
+          await this.sql.query(
+            `INSERT INTO seo_intelligence.seo_crawl_frontier
+               (crawl_run_id, normalized_url, depth, status, discovered_by)
+             VALUES ($1, $2, 0, 'pending', 'sitemap')
+             ON CONFLICT (crawl_run_id, normalized_url) DO NOTHING`,
+            [runId, norm]
+          );
+          totalQueued++;
+        }
+      } catch {
+      }
+    }
+  }
+  async runSoft404Probe(origin) {
+    try {
+      const probePath = `/__yesode-soft404-probe-${crypto15.randomUUID()}`;
+      const res = await fetchWithSsrfAndRedirects(`${origin}${probePath}`, {
+        ...this.fetcherOptions,
+        maxRedirects: 2
+      });
+      return res.status === 200;
+    } catch {
+      return false;
+    }
+  }
+  async finalizeRun(runId, propertyId, finalStatus, pagesCrawled, pagesFailed, inlinkTargets, soft404Detected) {
+    const countRows = await this.sql.query(
+      `SELECT COUNT(*)::int AS total FROM seo_intelligence.seo_crawl_frontier WHERE crawl_run_id = $1`,
+      [runId]
+    );
+    const pagesDiscovered = Number(countRows[0]?.total || pagesCrawled);
+    const pageRows = await this.sql.query(
+      `SELECT id, normalized_url FROM seo_intelligence.seo_pages WHERE property_id = $1`,
+      [propertyId]
+    );
+    for (const p of pageRows) {
+      const url = String(p.normalized_url);
+      const isRoot = new URL(url).pathname === "/";
+      const isOrphan = !isRoot && !inlinkTargets.has(url);
+      await this.sql.query(
+        `UPDATE seo_intelligence.seo_pages SET is_orphan = $1 WHERE id = $2`,
+        [isOrphan, Number(p.id)]
+      );
+    }
+    await this.sql.query(
+      `UPDATE seo_intelligence.seo_crawl_runs
+       SET status = $2,
+           pages_discovered = $3,
+           pages_crawled = $4,
+           pages_failed = $5,
+           finished_at = NOW()
+       WHERE id = $1`,
+      [runId, finalStatus, pagesDiscovered, pagesCrawled, pagesFailed]
+    );
+    if (finalStatus === "completed") {
+      await new SeoAuditService(this.sql).evaluateAndPersistRun(runId, soft404Detected);
+    }
+    return {
+      runId,
+      status: finalStatus,
+      pagesDiscovered,
+      pagesCrawled,
+      pagesFailed,
+      soft404Detected
+    };
+  }
+};
+
 // src/seo/infrastructure/http/seoApiHandler.ts
-async function handleSeoApiRequest(req, res, injectedSql, injectedActor, injectedGithubAdapter) {
+function isOwnYesodeDomain(rawUrl) {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase();
+    return host === "yesode.com" || host.endsWith(".yesode.com");
+  } catch {
+    return false;
+  }
+}
+async function dispatchGithubWorkerWorkflow(runId) {
+  const token = process.env.SEO_GITHUB_TOKEN?.trim();
+  const ownerRepo = process.env.SEO_WORKER_REPO?.trim() || "YesodeDF/Yesode";
+  if (!token || !ownerRepo.includes("/")) return false;
+  const [owner, repo] = ownerRepo.split("/");
+  const res = await fetch(
+    `https://api.github.com/repos/${owner}/${repo}/actions/workflows/seo-crawler-worker.yml/dispatches`,
+    {
+      method: "POST",
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: `Bearer ${token}`,
+        "User-Agent": "Yesode-Search-Intelligence",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        ref: process.env.SEO_WORKER_REF?.trim() || "main",
+        inputs: { run_id: String(runId) }
+      })
+    }
+  );
+  return res.ok;
+}
+async function handleSeoApiRequest(req, res, injectedSql, injectedActor, injectedGithubAdapter, injectedFetcherOptions) {
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
   res.setHeader("Pragma", "no-cache");
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -32435,7 +33342,7 @@ async function handleSeoApiRequest(req, res, injectedSql, injectedActor, injecte
         `SELECT id, property_id, mode, status, pages_discovered, pages_crawled, pages_failed, created_at, finished_at
          FROM seo_intelligence.seo_crawl_runs
          ORDER BY id DESC
-         LIMIT 20`
+         LIMIT 50`
       );
       const latestCompleted = runs.find((r) => String(r.status) === "completed");
       let openCounts = { error: 0, warning: 0, opportunity: 0 };
@@ -32476,18 +33383,21 @@ async function handleSeoApiRequest(req, res, injectedSql, injectedActor, injecte
       if (!name || !baseUrl2) {
         return res.status(400).json({ error: "name and baseUrl are required." });
       }
-      const safeUrl = assertStaticUrlSafe(baseUrl2);
+      const safeUrl = injectedFetcherOptions?.validateTarget ? (await injectedFetcherOptions.validateTarget(baseUrl2)).url : assertStaticUrlSafe(baseUrl2);
+      const crawlConfigJson = body.crawlConfigJson && typeof body.crawlConfigJson === "object" ? body.crawlConfigJson : {};
       const rows = await sql.query(
         `INSERT INTO seo_intelligence.seo_properties
-           (group_key, name, base_url, default_access_policy, default_expected_indexation)
-         VALUES ($1, $2, $3, $4, $5)
+           (group_key, name, base_url, default_access_policy, default_expected_indexation, verification_status, crawl_config_json)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)
          RETURNING id`,
         [
-          String(body.groupKey || "default"),
+          String(body.groupKey || "external"),
           name,
           safeUrl.origin,
           String(body.defaultAccessPolicy || "public"),
-          String(body.defaultExpectedIndexation || "indexable")
+          String(body.defaultExpectedIndexation || "indexable"),
+          isOwnYesodeDomain(safeUrl.origin) ? "verified_owner" : "pending",
+          JSON.stringify(crawlConfigJson)
         ]
       );
       const propertyId = Number(rows[0].id);
@@ -32499,7 +33409,58 @@ async function handleSeoApiRequest(req, res, injectedSql, injectedActor, injecte
         action: "create",
         summary: { name, baseUrl: safeUrl.origin }
       });
-      return res.status(201).json({ ok: true, id: propertyId });
+      return res.status(201).json({ ok: true, id: propertyId, baseUrl: safeUrl.origin });
+    }
+    if (action === "properties" && req.method === "PATCH") {
+      await AuthorizationGuard.requireRole(sql, actor.id, "admin");
+      const propertyId = Number(body.id);
+      if (!Number.isInteger(propertyId) || propertyId <= 0) {
+        return res.status(400).json({ error: "Valid property id is required." });
+      }
+      await sql.query(
+        `UPDATE seo_intelligence.seo_properties
+         SET name = COALESCE($2, name),
+             group_key = COALESCE($3, group_key),
+             default_access_policy = COALESCE($4, default_access_policy),
+             default_expected_indexation = COALESCE($5, default_expected_indexation),
+             crawl_config_json = COALESCE($6::jsonb, crawl_config_json),
+             updated_at = NOW()
+         WHERE id = $1`,
+        [
+          propertyId,
+          body.name ? String(body.name).trim() : null,
+          body.groupKey ? String(body.groupKey).trim() : null,
+          body.defaultAccessPolicy ? String(body.defaultAccessPolicy) : null,
+          body.defaultExpectedIndexation ? String(body.defaultExpectedIndexation) : null,
+          body.crawlConfigJson ? JSON.stringify(body.crawlConfigJson) : null
+        ]
+      );
+      await AuditLogService.record(sql, {
+        actorUserId: actor.id,
+        actorEmail: actor.email,
+        entityType: "seo_property",
+        entityId: String(propertyId),
+        action: "update",
+        summary: { name: body.name, groupKey: body.groupKey }
+      });
+      return res.status(200).json({ ok: true });
+    }
+    if (action === "properties" && req.method === "DELETE") {
+      await AuthorizationGuard.requireRole(sql, actor.id, "admin");
+      const propertyId = Number(body.id || req.query.id);
+      if (!Number.isInteger(propertyId) || propertyId <= 0) {
+        return res.status(400).json({ error: "Valid property id is required." });
+      }
+      await sql.query(`DELETE FROM seo_intelligence.seo_properties WHERE id = $1`, [propertyId]);
+      await AuditLogService.record(sql, {
+        actorUserId: actor.id,
+        actorEmail: actor.email,
+        entityType: "seo_property",
+        entityId: String(propertyId),
+        action: "delete",
+        summary: {}
+      });
+      return res.status(200).json({ ok: true });
     }
     if (action === "crawls" && req.method === "POST") {
       await AuthorizationGuard.requireRole(sql, actor.id, "member");
@@ -32514,21 +33475,40 @@ async function handleSeoApiRequest(req, res, injectedSql, injectedActor, injecte
       if (!propRows[0]) {
         return res.status(404).json({ error: "Property not found." });
       }
+      const baseUrl2 = String(propRows[0].base_url);
+      const mode = body.mode === "http_plus_js" ? "http_plus_js" : "http_only";
+      const runNow = Boolean(body.runNow);
+      if (mode === "http_plus_js" && !isOwnYesodeDomain(baseUrl2) && !process.env.SEO_EGRESS_PROXY_URL?.trim()) {
+        return res.status(400).json({
+          error: "Playwright (http_plus_js) on external domains requires SEO_EGRESS_PROXY_URL configured for SSRF isolation. Use http_only mode."
+        });
+      }
+      const maxPages = runNow ? Math.min(30, Math.max(1, Number(body.maxPages) || 25)) : Math.min(1e3, Math.max(1, Number(body.maxPages) || 250));
       const runId = await repo.enqueueCrawlRun({
         propertyId,
-        mode: body.mode === "http_plus_js" ? "http_plus_js" : "http_only",
-        maxPages: Math.min(1e3, Math.max(1, Number(body.maxPages) || 250)),
-        seedUrls: [String(propRows[0].base_url)]
+        mode: runNow ? "http_only" : mode,
+        maxPages,
+        seedUrls: [baseUrl2]
       });
       await AuditLogService.record(sql, {
         actorUserId: actor.id,
         actorEmail: actor.email,
         entityType: "seo_crawl_run",
         entityId: String(runId),
-        action: "enqueue",
-        summary: { propertyId }
+        action: runNow ? "run_now" : "enqueue",
+        summary: { propertyId, maxPages, mode: runNow ? "http_only" : mode }
       });
-      return res.status(201).json({ ok: true, runId });
+      if (runNow) {
+        const worker = new CrawlWorker(sql, resolveSnapshotStorageFromEnv(), {
+          requestDelayMs: 100,
+          batchSize: 5,
+          fetcherOptions: injectedFetcherOptions
+        });
+        const report = await worker.executeRun(runId);
+        return res.status(201).json({ ok: true, runId, executedNow: true, report });
+      }
+      const dispatched = await dispatchGithubWorkerWorkflow(runId).catch(() => false);
+      return res.status(201).json({ ok: true, runId, executedNow: false, workerDispatched: dispatched });
     }
     if (action === "crawl-cancel" && req.method === "POST") {
       await AuthorizationGuard.requireRole(sql, actor.id, "member");
@@ -32762,7 +33742,9 @@ async function handleSeoApiRequest(req, res, injectedSql, injectedActor, injecte
           propertyName: String(task.property_name),
           baseUrl: String(task.base_url),
           affectedUrls,
-          evidenceSummary: String(body.evidenceSummary || "Ocorr\xEAncia detectada pela auditoria determin\xEDstica Yesode.")
+          evidenceSummary: String(
+            body.evidenceSummary || "Ocorr\xEAncia detectada pela auditoria determin\xEDstica Yesode."
+          )
         })
       });
       await sql.query(

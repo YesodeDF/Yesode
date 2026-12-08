@@ -876,6 +876,52 @@ export async function handleSeoApiRequest(
       return res.status(200).json({ ok: true, reports });
     }
 
+    if (action === 'geo-visibility' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');
+      const checks = await sql.query(
+        `SELECT id, prompt_key, prompt_text, engine, mentioned_yesode, cited_domain, brand_accurate,
+                competitors_cited, sources_cited, notes, checked_by_email, checked_at
+         FROM seo_intelligence.geo_visibility_checks
+         ORDER BY checked_at DESC, id DESC
+         LIMIT 100`,
+      );
+      return res.status(200).json({ ok: true, checks });
+    }
+
+    if (action === 'geo-visibility' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      const promptKey = String(body.promptKey || '').trim();
+      const promptText = String(body.promptText || '').trim();
+      const engine = String(body.engine || 'chatgpt').trim().toLowerCase();
+      if (!promptKey || !promptText) {
+        return res.status(400).json({ error: 'promptKey and promptText are required.' });
+      }
+      if (!['chatgpt', 'gemini', 'perplexity', 'google_ai', 'claude'].includes(engine)) {
+        return res.status(400).json({ error: 'Invalid AI engine.' });
+      }
+      const rows = await sql.query(
+        `INSERT INTO seo_intelligence.geo_visibility_checks (
+           prompt_key, prompt_text, engine, mentioned_yesode, cited_domain, brand_accurate,
+           competitors_cited, sources_cited, notes, checked_by_email
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         RETURNING id, prompt_key, prompt_text, engine, mentioned_yesode, cited_domain, brand_accurate,
+                   competitors_cited, sources_cited, notes, checked_by_email, checked_at`,
+        [
+          promptKey,
+          promptText,
+          engine,
+          Boolean(body.mentionedYesode),
+          Boolean(body.citedDomain),
+          Boolean(body.brandAccurate),
+          String(body.competitorsCited || '').trim(),
+          String(body.sourcesCited || '').trim(),
+          String(body.notes || '').trim(),
+          actor.email,
+        ],
+      );
+      return res.status(201).json({ ok: true, item: rows[0] });
+    }
+
     return res.status(404).json({ error: `Unknown SEO action: ${action}` });
   } catch (err) {
     if (err instanceof ForbiddenRoleError) {

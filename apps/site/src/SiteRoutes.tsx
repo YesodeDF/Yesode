@@ -201,6 +201,12 @@ const SiteLanguageLayout: React.FC = () => {
           <Route path="/insights/ia-aplicada-empresas-roi-real" element={<InsightsPage insightSlug="applied-ai-roi" />} />
           <Route path="/insights/applied-ai-enterprise-roi" element={<InsightsPage insightSlug="applied-ai-roi" />} />
           <Route path="/insights/ia-aplicada-empresas-roi" element={<InsightsPage insightSlug="applied-ai-roi" />} />
+          <Route path="/insights/consultoria-engenharia-vs-software-house" element={<InsightsPage insightSlug="engineering-vs-software-house" />} />
+          <Route path="/insights/engineering-consultancy-vs-software-house" element={<InsightsPage insightSlug="engineering-vs-software-house" />} />
+          <Route path="/insights/consultoria-ingenieria-vs-software-house" element={<InsightsPage insightSlug="engineering-vs-software-house" />} />
+          <Route path="/insights/metricas-dora-observabilidade-pratica" element={<InsightsPage insightSlug="dora-observability-practice" />} />
+          <Route path="/insights/dora-metrics-observability-practice" element={<InsightsPage insightSlug="dora-observability-practice" />} />
+          <Route path="/insights/metricas-dora-observabilidad-practica" element={<InsightsPage insightSlug="dora-observability-practice" />} />
 
           {/* Legal routes across languages */}
           <Route path="/politica-de-privacidade" element={<PrivacyPolicy />} />

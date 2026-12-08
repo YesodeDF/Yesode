@@ -21,6 +21,7 @@ import { adminFetch } from '@/auth/adminFetch';
 import { ConfirmActionDialog } from '@/presentation/components/ConfirmActionDialog';
 import { useToast } from '@/presentation/components/ToastProvider';
 import { translateConsoleApiError, useConsoleLang } from '@/i18n/consoleLocale';
+import { GeoVisibilityTab } from './GeoVisibilityTab';
 import type {
   AuditOccurrence,
   CrawlRunSummary,
@@ -31,7 +32,7 @@ import type {
   SeoTaskItem,
 } from './seoApiClient';
 
-type SeoTab = 'overview' | 'audit' | 'pages' | 'actions' | 'reports';
+type SeoTab = 'overview' | 'audit' | 'pages' | 'actions' | 'reports' | 'geo';
 
 export const SeoRoutes: React.FC = () => {
   const toast = useToast();
@@ -520,6 +521,7 @@ export const SeoRoutes: React.FC = () => {
               ['pages', 'Pages & Diff'],
               ['actions', `Actions (${tasks.length})`],
               ['reports', 'Reports'],
+              ['geo', 'GEO / AI Visibility'],
             ] as Array<[SeoTab, string]>
           ).map(([id, label]) => (
             <button
@@ -1069,6 +1071,8 @@ export const SeoRoutes: React.FC = () => {
           </div>
         </div>
       )}
+
+      {tab === 'geo' && <GeoVisibilityTab />}
 
       <ConfirmActionDialog
         open={Boolean(probeDialog)}

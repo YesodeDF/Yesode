@@ -59,7 +59,7 @@ function buildRoutesList(): string[] {
     return routes;
   }
   const toolTabs: ToolTab[] = ['qr', 'media', 'sticker'];
-  const strategicPages: StrategicPage[] = ['enterprise', 'business', 'cases'];
+  const strategicPages: StrategicPage[] = ['enterprise', 'business', 'cases', 'about'];
 
   for (const lang of SUPPORTED_LANGS) {
     routes.push(`/${lang}`);
@@ -286,6 +286,34 @@ function getFallbackMetaForRoute(route: string): {
       ogImage: resolveMediaUrl('site/og-cover.webp'),
       alternates: getStrategicAlternates('cases'),
       semanticSummary: `<h1>${escapeHtml(locale.cases_page.seo_title)}</h1><p>${escapeHtml(locale.cases_page.seo_desc)}</p>`,
+    };
+  }
+
+  if (['sobre', 'about', 'nosotros'].includes(slug)) {
+    const aboutMeta: Record<SupportedLang, { title: string; desc: string }> = {
+      pt: {
+        title: 'Sobre a Yesode — Visão, Time e Propósito',
+        desc: 'Conheça a visão da Yesode, a liderança de Filipe Nogueira e Davi Ribeiro e como estruturamos tecnologia para gerar previsibilidade ao negócio.',
+      },
+      en: {
+        title: 'About Yesode — Vision, Team & Purpose',
+        desc: "Meet Yesode's vision, leadership by Filipe Nogueira and Davi Ribeiro, and how we align technology with predictable business outcomes.",
+      },
+      es: {
+        title: 'Sobre Yesode — Visión, Equipo y Propósito',
+        desc: 'Conoce la visión de Yesode, el liderazgo de Filipe Nogueira y Davi Ribeiro y cómo alineamos tecnología con resultados previsibles de negocio.',
+      },
+    };
+    const meta = aboutMeta[lang];
+    return {
+      lang,
+      localeCode,
+      title: meta.title,
+      description: meta.desc,
+      canonical: `${BASE_URL}${getStrategicPath(lang, 'about')}`,
+      ogImage: resolveMediaUrl('site/og-cover.webp'),
+      alternates: getStrategicAlternates('about'),
+      semanticSummary: `<h1>${escapeHtml(meta.title)}</h1><p>${escapeHtml(meta.desc)}</p>`,
     };
   }
 

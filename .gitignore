@@ -27,6 +27,9 @@ dist-ssr/
 *.njsproj
 *.sln
 *.sw?
+docs/
+*.docs/
+
 
 # Environment & Cache
 .env

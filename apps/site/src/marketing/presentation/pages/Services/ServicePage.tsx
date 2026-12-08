@@ -9,12 +9,14 @@ import { scrollToSection } from '@yesode/shared/telemetry';
 import { trackEvent } from '@yesode/shared/telemetry';
 import {
   BASE_URL,
+  getInsightPath,
   getLocaleCode,
   getServiceAlternates,
   getServiceFromPathname,
   getServicePath,
   getStrategicPath,
   normalizeLang,
+  type InsightSlug,
   type ServiceSlug,
 } from '@yesode/shared/i18n/routes';
 import '../StrategicPages.scss';
@@ -31,6 +33,15 @@ const RELATED_SERVICES: Record<ServiceSlug, ServiceSlug[]> = {
   architecture: ['modernization', 'devops', 'custom_software'],
   custom_software: ['architecture', 'integration', 'automation'],
   devops: ['architecture', 'modernization', 'integration'],
+};
+
+const SERVICE_CROSS_LINKS: Record<ServiceSlug, { insight: InsightSlug; labPath: string; labLabel: string }> = {
+  modernization: { insight: 'legacy-modernization', labPath: 'outbox', labLabel: 'Labs: Unit of Work & Outbox' },
+  integration: { insight: 'erp-crm-integration', labPath: 'idempotency', labLabel: 'Labs: Idempotency & Webhooks' },
+  automation: { insight: 'applied-ai-roi', labPath: 'outbox', labLabel: 'Labs: Event Outbox Sandbox' },
+  architecture: { insight: 'engineering-vs-software-house', labPath: 'outbox', labLabel: 'Labs: Architecture Sandboxes' },
+  custom_software: { insight: 'custom-architecture', labPath: 'idempotency', labLabel: 'Labs: Idempotency Lab' },
+  devops: { insight: 'dora-observability-practice', labPath: 'observatory', labLabel: 'Labs: Observatory Telemetry' },
 };
 
 export const ServicePage: React.FC<{ serviceSlug?: ServiceSlug }> = ({ serviceSlug }) => {
@@ -252,6 +263,22 @@ export const ServicePage: React.FC<{ serviceSlug?: ServiceSlug }> = ({ serviceSl
                 <ArrowRight size={15} />
               </Link>
             ))}
+            <Link
+              to={getInsightPath(lang, SERVICE_CROSS_LINKS[resolvedSlug].insight)}
+              className="ys-strategic-btn-secondary"
+            >
+              <span>{t(`insights_page.articles.${SERVICE_CROSS_LINKS[resolvedSlug].insight}.category`)}</span>
+              <ArrowRight size={15} />
+            </Link>
+            <a
+              href={`https://labs.yesode.com/${lang}/${SERVICE_CROSS_LINKS[resolvedSlug].labPath}`}
+              target="_blank"
+              rel="noreferrer"
+              className="ys-strategic-btn-secondary"
+            >
+              <span>{SERVICE_CROSS_LINKS[resolvedSlug].labLabel}</span>
+              <ArrowRight size={15} />
+            </a>
           </div>
         </section>
       </div>

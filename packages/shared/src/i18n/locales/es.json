@@ -1822,6 +1822,68 @@
           "ROI IA corporativa",
           "automatización inteligente B2B"
         ]
+      },
+      "engineering-vs-software-house": {
+        "category": "Comparativa · Decisión Ejecutiva",
+        "readTime": "Lectura: 6 min",
+        "seo_title": "Consultoría de Ingeniería vs. Software House | Yesode",
+        "seo_desc": "Diferencias prácticas entre una consultoría de ingeniería y una software house tradicional en arquitectura crítica, responsabilidad y costo total.",
+        "h1": "Consultoría de Ingeniería vs. Software House: cómo decidir en sistemas críticos",
+        "subtitle": "Comprende cuándo conviene contratar horas de desarrollo y cuándo la operación exige responsabilidad arquitectónica integral.",
+        "context": [
+          "Las software houses tradicionales suelen organizarse para vender horas de programación a partir de un backlog ya definido.",
+          "Cuando la empresa enfrenta cuellos de botella de arquitectura, legados frágiles o integraciones críticas con ERP y facturación, sumar más desarrolladores sin corregir los límites del sistema solo acelera la deuda técnica."
+        ],
+        "criteria": [
+          "¿La empresa ya cuenta con liderazgo arquitectónico interno o necesita un socio responsable por el diseño y los riesgos en producción?",
+          "¿El cuello de botella actual es capacidad simple de desarrollo o inestabilidad estructural que frena el negocio?"
+        ],
+        "architecture": [
+          "Una consultoría de ingeniería parte del Discovery con ADRs explícitos, diseño de dominios y plan incremental de entrega.",
+          "La responsabilidad continúa tras el despliegue: observabilidad, pruebas de contrato, transferencia de conocimiento y cero lock-in."
+        ],
+        "checklist": [
+          "Exigir registro explícito de decisiones arquitectónicas (ADRs) y criterios de aceptación",
+          "Evaluar si el socio mide el éxito por impacto operativo y no solo por horas facturadas",
+          "Garantizar propiedad total del código, infraestructura y documentación"
+        ],
+        "related_service": "architecture",
+        "keywords": [
+          "consultoría de ingeniería vs software house",
+          "arquitectura de software empresarial",
+          "cómo elegir consultora de software"
+        ]
+      },
+      "dora-observability-practice": {
+        "category": "Observabilidad · Confiabilidad",
+        "readTime": "Lectura: 6 min",
+        "seo_title": "Métricas DORA y Observabilidad Práctica | Yesode",
+        "seo_desc": "Cómo implementar métricas DORA y observabilidad útil para reducir incidentes, acelerar despliegues seguros y conectar telemetría con el negocio.",
+        "h1": "Métricas DORA y Observabilidad en la Práctica: qué medir antes de escalar",
+        "subtitle": "Cómo pasar de paneles decorativos a usar telemetría y métricas de entrega para proteger SLA, margen y velocidad.",
+        "context": [
+          "Muchos equipos recolectan miles de logs y gráficos de CPU, pero siguen enterándose de fallos críticos cuando reclama un cliente.",
+          "Las cuatro métricas DORA (frecuencia de despliegue, lead time de cambio, tasa de fallos y tiempo de recuperación) conectan la ingeniería con la previsibilidad del negocio."
+        ],
+        "criteria": [
+          "¿Cuánto tarda hoy llevar una corrección validada de negocio de forma segura a producción?",
+          "Cuando se degrada la base de datos o una integración externa, ¿el equipo detecta la causa raíz en minutos?"
+        ],
+        "architecture": [
+          "Instrumenta health checks estructurados (HTTP, base de datos, colas, almacenamiento), correlación por requestId y alertas con cooldown.",
+          "Combina SLOs de disponibilidad y latencia p95 en flujos críticos con seguimiento automático de versiones."
+        ],
+        "checklist": [
+          "Medir una línea base de 30 días para las 4 métricas DORA antes de optimizar",
+          "Diseñar alertas accionables con causa probable y siguiente paso recomendado",
+          "Separar la telemetría crítica de salud de los eventos analíticos de producto"
+        ],
+        "related_service": "devops",
+        "keywords": [
+          "métricas DORA en la práctica",
+          "observabilidad sistemas empresariales",
+          "MTTR y lead time de despliegue"
+        ]
       }
     }
   }

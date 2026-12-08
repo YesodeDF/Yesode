@@ -14,6 +14,59 @@ export interface SeoConfig {
   jsonLd?: Record<string, any>[];
 }
 
+export type FounderKey = 'filipe' | 'davi';
+
+export function getFounderPersonSchema(
+  founder: FounderKey,
+  lang: string = 'pt',
+): Record<string, any> {
+  const isPt = lang === 'pt';
+  const isEs = lang === 'es';
+
+  if (founder === 'filipe') {
+    return {
+      '@type': 'Person',
+      '@id': `${BASE_URL}/pt/sobre#filipe-nogueira`,
+      name: 'Filipe Nogueira',
+      jobTitle: isPt
+        ? 'Co-fundador · Arquitetura, Produto & Engenharia'
+        : isEs
+        ? 'Cofundador · Arquitectura, Producto e Ingeniería'
+        : 'Co-founder · Architecture, Product & Engineering',
+      url: `${BASE_URL}/${lang === 'en' ? 'en/about' : lang === 'es' ? 'es/nosotros' : 'pt/sobre'}`,
+      sameAs: ['https://www.linkedin.com/in/filipe-nogueira07/'],
+      worksFor: { '@id': `${BASE_URL}/#organization` },
+      knowsAbout: [
+        'Enterprise Software Architecture',
+        'Domain-Driven Design',
+        'Legacy System Modernization',
+        'Distributed Systems',
+        'Observability & DORA Metrics',
+      ],
+    };
+  }
+
+  return {
+    '@type': 'Person',
+    '@id': `${BASE_URL}/pt/sobre#davi-ribeiro`,
+    name: 'Davi Ribeiro',
+    jobTitle: isPt
+      ? 'Co-fundador · Estratégia, Operações & Negócios'
+      : isEs
+      ? 'Cofundador · Estrategia, Operaciones y Negocios'
+      : 'Co-founder · Strategy, Operations & Business',
+    url: `${BASE_URL}/${lang === 'en' ? 'en/about' : lang === 'es' ? 'es/nosotros' : 'pt/sobre'}`,
+    sameAs: ['https://www.linkedin.com/in/davi-ferreira-ribeiro-a49135204/'],
+    worksFor: { '@id': `${BASE_URL}/#organization` },
+    knowsAbout: [
+      'Enterprise Technology Strategy',
+      'Business Process Automation',
+      'Project Governance',
+      'Digital Operations',
+    ],
+  };
+}
+
 export function getBaseOrganizationSchema(lang: string = 'pt'): Record<string, any> {
   const descriptions: Record<string, string> = {
     pt: 'Consultoria de engenharia de software corporativa, arquitetura de sistemas críticos, modernização de legados, integração ERP/CRM e automação com inteligência artificial.',
@@ -25,12 +78,38 @@ export function getBaseOrganizationSchema(lang: string = 'pt'): Record<string, a
     '@type': 'Organization',
     '@id': `${BASE_URL}/#organization`,
     name: 'Yesode',
+    alternateName: 'Yesode Engineering',
     url: `${BASE_URL}/`,
     logo: {
       '@type': 'ImageObject',
       url: `${BASE_URL}/logo.svg`,
     },
     description: descriptions[lang] || descriptions.pt,
+    areaServed: ['BR', 'LATAM', 'US', 'EU'],
+    founder: [
+      getFounderPersonSchema('filipe', lang),
+      getFounderPersonSchema('davi', lang),
+    ],
+    subOrganization: [
+      {
+        '@type': 'Organization',
+        name: 'Yesode Engineering',
+        url: `${BASE_URL}/`,
+        description:
+          lang === 'pt'
+            ? 'Consultoria principal de engenharia de software, arquitetura empresarial e modernização de sistemas.'
+            : 'Core enterprise software engineering, systems architecture, and legacy modernization consultancy.',
+      },
+      {
+        '@type': 'Organization',
+        name: 'Yesode Labs',
+        url: 'https://labs.yesode.com',
+        description:
+          lang === 'pt'
+            ? 'Laboratório público de engenharia, demonstrações arquiteturais interativas e utilidades gratuitas.'
+            : 'Public engineering laboratory, interactive architectural sandboxes, and free developer utilities.',
+      },
+    ],
     knowsAbout: [
       'Software Engineering',
       'Enterprise Software Architecture',
@@ -44,18 +123,20 @@ export function getBaseOrganizationSchema(lang: string = 'pt'): Record<string, a
     sameAs: [
       'https://www.linkedin.com/company/yesode',
       'https://github.com/YesodeDF',
+      'https://www.linkedin.com/in/filipe-nogueira07/',
+      'https://www.linkedin.com/in/davi-ferreira-ribeiro-a49135204/',
     ],
     contactPoint: [
       {
         '@type': 'ContactPoint',
         contactType: 'sales',
-        email: 'contato@yesode.com',
+        email: 'contact@yesode.com',
         availableLanguage: ['Portuguese', 'English', 'Spanish'],
       },
       {
         '@type': 'ContactPoint',
         contactType: 'technical support',
-        email: 'dpo@yesode.com.br',
+        email: 'contact@yesode.com',
         availableLanguage: ['Portuguese', 'English', 'Spanish'],
       },
     ],

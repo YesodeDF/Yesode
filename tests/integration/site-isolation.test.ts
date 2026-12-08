@@ -53,12 +53,12 @@ test('Site isolation: apps/site/src/ never imports auth, admin, or FreeTools mod
   }
 });
 
-test('Site isolation: apps/site/public/sitemap.xml contains 54 institutional URLs and zero tools/admin URLs', () => {
+test('Site isolation: apps/site/public/sitemap.xml contains 63 institutional URLs and zero tools/admin URLs', () => {
   const sitemapPath = path.join(SITE_DIR, 'public/sitemap.xml');
   const xml = fs.readFileSync(sitemapPath, 'utf8');
   const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
 
-  assert.equal(locs.length, 54);
+  assert.equal(locs.length, 63);
   for (const loc of locs) {
     assert.ok(loc.startsWith('https://yesode.com/'), `Unexpected host in ${loc}`);
     assert.doesNotMatch(loc, /\/(ferramentas|tools|herramientas|admin|login)(\/|$)/i);

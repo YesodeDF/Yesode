@@ -1822,6 +1822,68 @@
           "enterprise AI ROI",
           "B2B intelligent automation"
         ]
+      },
+      "engineering-vs-software-house": {
+        "category": "Comparison · Executive Guide",
+        "readTime": "6 min read",
+        "seo_title": "Engineering Consultancy vs. Software House | Yesode",
+        "seo_desc": "Practical differences between an engineering consultancy and a traditional software house in critical architecture, ownership, and total cost.",
+        "h1": "Engineering Consultancy vs. Software House: how to choose for critical systems",
+        "subtitle": "Understand when hourly staff augmentation makes sense and when your operation requires end-to-end architectural accountability.",
+        "context": [
+          "Traditional software houses are usually optimized to sell developer hours against a pre-written specification or ticket backlog.",
+          "When an organization faces architectural bottlenecks, fragile legacy cores, or critical ERP and billing integrations, adding more coding hours without fixing system boundaries only compounds technical debt."
+        ],
+        "criteria": [
+          "Do you already have strong internal architectural leadership, or do you need a partner accountable for production design and risk?",
+          "Is the bottleneck simple feature capacity or structural instability slowing down the entire business?"
+        ],
+        "architecture": [
+          "An engineering consultancy starts in Discovery with explicit ADRs, domain boundary design, and an incremental delivery plan.",
+          "Accountability extends past code merge into observability, contract testing, handover, and zero vendor lock-in."
+        ],
+        "checklist": [
+          "Require written Architecture Decision Records (ADRs) and explicit acceptance criteria",
+          "Verify whether the partner measures success by operational outcomes rather than billed hours",
+          "Ensure full ownership of source code, infrastructure, and documentation"
+        ],
+        "related_service": "architecture",
+        "keywords": [
+          "engineering consultancy vs software house",
+          "enterprise software architecture",
+          "how to choose software engineering partner"
+        ]
+      },
+      "dora-observability-practice": {
+        "category": "Observability · Reliability",
+        "readTime": "6 min read",
+        "seo_title": "DORA Metrics & Observability in Practice | Yesode",
+        "seo_desc": "How to implement DORA metrics and actionable observability to reduce incidents, speed up safe deploys, and tie telemetry to business outcomes.",
+        "h1": "DORA Metrics and Observability in Practice: what to measure before scaling",
+        "subtitle": "Moving past decorative dashboards to connect telemetry and delivery metrics with SLA protection, margin, and velocity.",
+        "context": [
+          "Many teams collect gigabytes of logs and CPU charts yet still learn about production failures from customer support tickets.",
+          "The four DORA metrics (deployment frequency, lead time for changes, change failure rate, and time to restore service) link engineering directly to business predictability."
+        ],
+        "criteria": [
+          "How long does it currently take to move a validated business fix safely into production?",
+          "When a database or external integration degrades, can your team pinpoint the root cause in minutes?"
+        ],
+        "architecture": [
+          "Instrument structured health checks (HTTP, database, queues, storage), requestId correlation, and cooldown-protected alerts.",
+          "Pair availability and p95 latency SLOs on critical user journeys with automated release tracking."
+        ],
+        "checklist": [
+          "Establish a 30-day baseline for all four DORA metrics before optimizing",
+          "Make every alert actionable with probable cause and recommended next step",
+          "Separate critical service health telemetry from product analytics streams"
+        ],
+        "related_service": "devops",
+        "keywords": [
+          "DORA metrics in practice",
+          "enterprise system observability",
+          "MTTR and deployment lead time"
+        ]
       }
     }
   }

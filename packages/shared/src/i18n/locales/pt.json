@@ -1822,6 +1822,68 @@
           "ROI IA corporativa",
           "automação inteligente B2B"
         ]
+      },
+      "engineering-vs-software-house": {
+        "category": "Comparativo · Decisão Executiva",
+        "readTime": "Leitura: 6 min",
+        "seo_title": "Consultoria de Engenharia vs. Software House | Yesode",
+        "seo_desc": "Diferenças práticas entre consultoria de engenharia e software house tradicional em arquitetura crítica, responsabilidade técnica e custo total.",
+        "h1": "Consultoria de Engenharia vs. Software House: como decidir em sistemas críticos",
+        "subtitle": "Entenda quando faz sentido contratar alocação de horas e quando a operação exige responsabilidade arquitetural ponta a ponta.",
+        "context": [
+          "Software houses tradicionais costumam ser estruturadas para vender horas de desenvolvimento a partir de um escopo fechado ou backlog enviado pelo cliente.",
+          "Quando a empresa enfrenta gargalos de arquitetura, sistemas legados frágeis ou integrações críticas com ERP e financeiro, apenas adicionar mais desenvolvedores acelera o acúmulo de dívida técnica."
+        ],
+        "criteria": [
+          "Sua empresa já possui liderança arquitetural interna forte ou precisa de alguém assumindo decisões técnicas e riscos de produção?",
+          "O problema atual é falta de braço operacional em features simples ou instabilidade estrutural que trava toda a operação?"
+        ],
+        "architecture": [
+          "Uma consultoria de engenharia atua desde o Discovery com ADRs explícitos, desenho de fronteiras de domínio e plano incremental de entrega.",
+          "A responsabilidade não termina no merge: envolve observabilidade, testes de contrato, transferência de conhecimento e autonomia sem lock-in."
+        ],
+        "checklist": [
+          "Exigir registro explícito de decisões arquiteturais (ADRs) e critérios de aceitação",
+          "Avaliar se o parceiro mede sucesso por impacto operacional e não apenas por horas faturadas",
+          "Garantir propriedade integral de código, infraestrutura e documentação pela empresa contratante"
+        ],
+        "related_service": "architecture",
+        "keywords": [
+          "consultoria de engenharia vs software house",
+          "arquitetura de software empresarial",
+          "como escolher consultoria de tecnologia"
+        ]
+      },
+      "dora-observability-practice": {
+        "category": "Observabilidade · Confiabilidade",
+        "readTime": "Leitura: 6 min",
+        "seo_title": "Métricas DORA e Observabilidade na Prática | Yesode",
+        "seo_desc": "Como implementar métricas DORA e observabilidade útil para reduzir incidentes, acelerar deploys e conectar telemetria ao impacto no negócio.",
+        "h1": "Métricas DORA e Observabilidade na Prática: o que medir antes de escalar",
+        "subtitle": "Como sair de dashboards decorativos e usar telemetria e métricas de entrega para proteger margem, SLA e velocidade.",
+        "context": [
+          "Muitas empresas coletam milhares de logs e gráficos de CPU, mas continuam descobrindo falhas críticas apenas quando um cliente reclama.",
+          "As quatro métricas DORA (frequência de deploy, lead time de mudança, taxa de falha de mudança e tempo de recuperação) conectam engenharia diretamente à previsibilidade do negócio."
+        ],
+        "criteria": [
+          "Quanto tempo leva hoje entre aprovar uma correção de negócio e colocá-la com segurança em produção?",
+          "Quando ocorre degradação em banco ou integração externa, a equipe identifica a causa raiz em minutos ou horas?"
+        ],
+        "architecture": [
+          "Instrumente health checks estruturados (HTTP, banco, filas, storage), correlação por requestId e alertas com cooldown para evitar fadiga operacional.",
+          "Combine SLOs de disponibilidade e latência p95 por jornada crítica com rastreamento automático de deploys."
+        ],
+        "checklist": [
+          "Medir linha de base das 4 métricas DORA durante 30 dias antes de otimizar",
+          "Garantir alertas acionáveis que indiquem causa provável e próximo passo",
+          "Separar telemetria de saúde crítica de eventos analíticos de produto"
+        ],
+        "related_service": "devops",
+        "keywords": [
+          "métricas DORA na prática",
+          "observabilidade sistemas corporativos",
+          "MTTR e lead time de deploy"
+        ]
       }
     }
   }

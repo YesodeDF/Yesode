@@ -3,11 +3,19 @@
 > Yesode is a software engineering and systems architecture consultancy focused on mission-critical business operations. We help organizations modernize legacy systems, integrate enterprise platforms (ERP, CRM, billing), and build custom operational software with explicit architecture, observability, and measurable production criteria.
 
 - Official Domain: https://yesode.com ([Português](https://yesode.com/pt) | [English](https://yesode.com/en) | [Español](https://yesode.com/es))
+- About, Vision & Leadership: [Sobre (PT)](https://yesode.com/pt/sobre) | [About (EN)](https://yesode.com/en/about) | [Nosotros (ES)](https://yesode.com/es/nosotros)
 - Full Technical Reference: [llms-full.txt](https://yesode.com/llms-full.txt)
 - Sitemap: [sitemap.xml](https://yesode.com/sitemap.xml)
-- Yesode Labs (Public Utilities): https://labs.yesode.com
+- Yesode Labs (Public Engineering Lab & Utilities): https://labs.yesode.com
 - GitHub: https://github.com/YesodeDF
-- Contact: contato@yesode.com
+- LinkedIn: https://www.linkedin.com/company/yesode
+- Contact: contact@yesode.com
+
+## Entity Hierarchy
+
+- **Yesode** (Primary Entity — Enterprise Software Engineering & Technology Consultancy): Architecture, legacy modernization, ERP/CRM integration, and custom operational software.
+- **Yesode Labs** (Public Engineering Laboratory — `https://labs.yesode.com`): Interactive architectural sandboxes (Observatory telemetry, Idempotency & Webhooks, Unit of Work & Outbox) and free client-side/public utilities.
+- **Leadership**: Filipe Nogueira (Co-founder — Architecture, Product & Engineering) and Davi Ribeiro (Co-founder — Strategy, Operations & Business).
 
 ## 1. Commercial Journeys
 
@@ -26,6 +34,8 @@
 ## 3. Technical Insights & Reference Architectures
 
 - Insights Hub: [PT](https://yesode.com/pt/insights) | [EN](https://yesode.com/en/insights) | [ES](https://yesode.com/es/insights)
+- Engineering Consultancy vs. Software House: [PT](https://yesode.com/pt/insights/consultoria-engenharia-vs-software-house) | [EN](https://yesode.com/en/insights/engineering-consultancy-vs-software-house) | [ES](https://yesode.com/es/insights/consultoria-ingenieria-vs-software-house)
+- DORA Metrics & Observability: [PT](https://yesode.com/pt/insights/metricas-dora-observabilidade-pratica) | [EN](https://yesode.com/en/insights/dora-metrics-observability-practice) | [ES](https://yesode.com/es/insights/metricas-dora-observabilidad-practica)
 - Reference Architectures: [PT](https://yesode.com/pt/cases) | [EN](https://yesode.com/en/case-studies) | [ES](https://yesode.com/es/casos-de-estudio)
 
 ## 4. Yesode Labs (Public Engineering Lab & Utilities)

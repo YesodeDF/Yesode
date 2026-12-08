@@ -6,6 +6,7 @@
   "packageManager": "pnpm@10.30.0",
   "scripts": {
     "check:i18n": "tsx scripts/check-i18n.ts",
+    "verify:geo": "tsx scripts/verify-geo-crawlers.ts",
     "generate:sitemap": "tsx scripts/generate-sitemap.ts",
     "prerender": "tsx scripts/prerender.ts",
     "verify:seo": "tsx scripts/verify-seo.ts",

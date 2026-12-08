@@ -1,8 +1,8 @@
 import React from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2 } from 'lucide-react';
-import { SeoHead } from '@yesode/shared/ui';
+import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, UserCheck } from 'lucide-react';
+import { SeoHead, getFounderPersonSchema, type FounderKey } from '@yesode/shared/ui';
 import { LeadCaptureSection } from '@/leads/presentation/LeadCaptureSection.tsx';
 import {
   ALL_INSIGHT_SLUGS,
@@ -18,6 +18,16 @@ import {
   type ServiceSlug,
 } from '@yesode/shared/i18n/routes';
 import '../StrategicPages.scss';
+
+const ARTICLE_AUTHOR_MAP: Record<InsightSlug, { author: FounderKey; published: string; modified: string }> = {
+  'custom-architecture': { author: 'filipe', published: '2026-10-15', modified: '2026-12-08' },
+  'legacy-modernization': { author: 'filipe', published: '2026-10-22', modified: '2026-12-08' },
+  'automation-roi': { author: 'davi', published: '2026-11-03', modified: '2026-12-08' },
+  'erp-crm-integration': { author: 'filipe', published: '2026-11-12', modified: '2026-12-08' },
+  'applied-ai-roi': { author: 'davi', published: '2026-11-24', modified: '2026-12-08' },
+  'engineering-vs-software-house': { author: 'davi', published: '2026-12-08', modified: '2026-12-08' },
+  'dora-observability-practice': { author: 'filipe', published: '2026-12-08', modified: '2026-12-08' },
+};
 
 export const InsightsPage: React.FC<{ insightSlug?: InsightSlug }> = ({ insightSlug }) => {
   const { t } = useTranslation();
@@ -152,6 +162,8 @@ export const InsightsPage: React.FC<{ insightSlug?: InsightSlug }> = ({ insightS
   const checklistItems = t(`${keyPrefix}.checklist`, { returnObjects: true }) as string[];
   const keywords = t(`${keyPrefix}.keywords`, { returnObjects: true }) as string[];
   const relatedService = t(`${keyPrefix}.related_service`) as ServiceSlug;
+  const meta = ARTICLE_AUTHOR_MAP[resolvedSlug];
+  const authorSchema = getFounderPersonSchema(meta.author, lang);
 
   const jsonLd: Record<string, unknown>[] = [
     {
@@ -160,9 +172,9 @@ export const InsightsPage: React.FC<{ insightSlug?: InsightSlug }> = ({ insightS
       description: t(`${keyPrefix}.seo_desc`),
       url: canonical,
       inLanguage: lang,
-      author: {
-        '@id': `${BASE_URL}/#organization`,
-      },
+      datePublished: meta.published,
+      dateModified: meta.modified,
+      author: authorSchema,
       publisher: {
         '@id': `${BASE_URL}/#organization`,
       },
@@ -225,6 +237,19 @@ export const InsightsPage: React.FC<{ insightSlug?: InsightSlug }> = ({ insightS
           </div>
           <h1 className="ys-strategic-title">{t(`${keyPrefix}.h1`)}</h1>
           <p className="ys-strategic-subtitle">{t(`${keyPrefix}.subtitle`)}</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem', marginTop: '1.1rem', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+            <Link
+              to={getStrategicPath(lang, 'about')}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: 'var(--headings)', fontWeight: 600, textDecoration: 'none' }}
+            >
+              <UserCheck size={15} />
+              <span>{String(authorSchema.name)}</span>
+            </Link>
+            <span>·</span>
+            <span>{String(authorSchema.jobTitle)}</span>
+            <span>·</span>
+            <span>{`${meta.published} (${lang === 'pt' ? 'Atualizado' : lang === 'es' ? 'Actualizado' : 'Updated'}: ${meta.modified})`}</span>
+          </div>
         </header>
 
         <section className="ys-strategic-section">

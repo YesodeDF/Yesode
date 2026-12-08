@@ -318,7 +318,7 @@ export const AboutPage: React.FC = () => {
               <div className="ys-strategic-grid">
                 {copy.visionCards.map((card) => (
                   <article key={card.title} className="ys-strategic-card">
-                    <h3>{card.title}</h3>
+                    <h2>{card.title}</h2>
                     <p>{card.desc}</p>
                   </article>
                 ))}
@@ -359,7 +359,7 @@ export const AboutPage: React.FC = () => {
                           {member.initials}
                         </div>
                         <div>
-                          <h3 style={{ margin: 0 }}>{member.name}</h3>
+                          <h2 style={{ margin: 0 }}>{member.name}</h2>
                           <div style={{ fontSize: '0.85rem', color: 'var(--primary)', fontWeight: 600, marginTop: '0.15rem' }}>
                             {member.role}
                           </div>
@@ -376,7 +376,7 @@ export const AboutPage: React.FC = () => {
               <div className="ys-strategic-grid">
                 {copy.cultureCards.map((card) => (
                   <article key={card.title} className="ys-strategic-card">
-                    <h3>{card.title}</h3>
+                    <h2>{card.title}</h2>
                     <p>{card.desc}</p>
                   </article>
                 ))}

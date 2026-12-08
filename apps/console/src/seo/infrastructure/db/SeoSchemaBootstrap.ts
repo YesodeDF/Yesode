@@ -235,6 +235,20 @@ export const SEO_MVP_DDL_STATEMENTS: string[] = [
     sitemaps_json JSONB NOT NULL DEFAULT '[]'::jsonb,
     collected_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`,
+  `CREATE TABLE IF NOT EXISTS seo_intelligence.geo_visibility_checks (
+    id BIGSERIAL PRIMARY KEY,
+    prompt_key TEXT NOT NULL,
+    prompt_text TEXT NOT NULL,
+    engine TEXT NOT NULL CHECK (engine IN ('chatgpt', 'gemini', 'perplexity', 'google_ai', 'claude')),
+    mentioned_yesode BOOLEAN NOT NULL DEFAULT FALSE,
+    cited_domain BOOLEAN NOT NULL DEFAULT FALSE,
+    brand_accurate BOOLEAN NOT NULL DEFAULT FALSE,
+    competitors_cited TEXT NOT NULL DEFAULT '',
+    sources_cited TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    checked_by_email TEXT,
+    checked_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
 ];
 
 export async function ensureSeoSchema(sql: InternalSqlRunner): Promise<void> {

@@ -109,6 +109,33 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://yesode.com/pt/cases"/>
   </url>
   <url>
+    <loc>https://yesode.com/pt/sobre</loc>
+    <lastmod>2026-12-08</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://yesode.com/pt/sobre"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://yesode.com/pt/sobre"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://yesode.com/en/about"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://yesode.com/es/nosotros"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://yesode.com/pt/sobre"/>
+  </url>
+  <url>
+    <loc>https://yesode.com/en/about</loc>
+    <lastmod>2026-12-08</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://yesode.com/pt/sobre"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://yesode.com/pt/sobre"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://yesode.com/en/about"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://yesode.com/es/nosotros"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://yesode.com/pt/sobre"/>
+  </url>
+  <url>
+    <loc>https://yesode.com/es/nosotros</loc>
+    <lastmod>2026-12-08</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://yesode.com/pt/sobre"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://yesode.com/pt/sobre"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://yesode.com/en/about"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://yesode.com/es/nosotros"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://yesode.com/pt/sobre"/>
+  </url>
+  <url>
     <loc>https://yesode.com/pt/servicos/modernizacao-de-sistemas</loc>
     <lastmod>2026-12-07</lastmod>
     <xhtml:link rel="alternate" hreflang="pt-BR" href="https://yesode.com/pt/servicos/modernizacao-de-sistemas"/>
@@ -431,6 +458,60 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://yesode.com/en/insights/applied-ai-enterprise-roi"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://yesode.com/es/insights/ia-aplicada-empresas-roi"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://yesode.com/pt/insights/ia-aplicada-empresas-roi-real"/>
+  </url>
+  <url>
+    <loc>https://yesode.com/pt/insights/consultoria-engenharia-vs-software-house</loc>
+    <lastmod>2026-12-04</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://yesode.com/pt/insights/consultoria-engenharia-vs-software-house"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://yesode.com/pt/insights/consultoria-engenharia-vs-software-house"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://yesode.com/en/insights/engineering-consultancy-vs-software-house"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://yesode.com/es/insights/consultoria-ingenieria-vs-software-house"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://yesode.com/pt/insights/consultoria-engenharia-vs-software-house"/>
+  </url>
+  <url>
+    <loc>https://yesode.com/en/insights/engineering-consultancy-vs-software-house</loc>
+    <lastmod>2026-12-04</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://yesode.com/pt/insights/consultoria-engenharia-vs-software-house"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://yesode.com/pt/insights/consultoria-engenharia-vs-software-house"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://yesode.com/en/insights/engineering-consultancy-vs-software-house"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://yesode.com/es/insights/consultoria-ingenieria-vs-software-house"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://yesode.com/pt/insights/consultoria-engenharia-vs-software-house"/>
+  </url>
+  <url>
+    <loc>https://yesode.com/es/insights/consultoria-ingenieria-vs-software-house</loc>
+    <lastmod>2026-12-04</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://yesode.com/pt/insights/consultoria-engenharia-vs-software-house"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://yesode.com/pt/insights/consultoria-engenharia-vs-software-house"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://yesode.com/en/insights/engineering-consultancy-vs-software-house"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://yesode.com/es/insights/consultoria-ingenieria-vs-software-house"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://yesode.com/pt/insights/consultoria-engenharia-vs-software-house"/>
+  </url>
+  <url>
+    <loc>https://yesode.com/pt/insights/metricas-dora-observabilidade-pratica</loc>
+    <lastmod>2026-12-04</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://yesode.com/pt/insights/metricas-dora-observabilidade-pratica"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://yesode.com/pt/insights/metricas-dora-observabilidade-pratica"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://yesode.com/en/insights/dora-metrics-observability-practice"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://yesode.com/es/insights/metricas-dora-observabilidad-practica"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://yesode.com/pt/insights/metricas-dora-observabilidade-pratica"/>
+  </url>
+  <url>
+    <loc>https://yesode.com/en/insights/dora-metrics-observability-practice</loc>
+    <lastmod>2026-12-04</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://yesode.com/pt/insights/metricas-dora-observabilidade-pratica"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://yesode.com/pt/insights/metricas-dora-observabilidade-pratica"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://yesode.com/en/insights/dora-metrics-observability-practice"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://yesode.com/es/insights/metricas-dora-observabilidad-practica"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://yesode.com/pt/insights/metricas-dora-observabilidade-pratica"/>
+  </url>
+  <url>
+    <loc>https://yesode.com/es/insights/metricas-dora-observabilidad-practica</loc>
+    <lastmod>2026-12-04</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://yesode.com/pt/insights/metricas-dora-observabilidade-pratica"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://yesode.com/pt/insights/metricas-dora-observabilidade-pratica"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://yesode.com/en/insights/dora-metrics-observability-practice"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://yesode.com/es/insights/metricas-dora-observabilidad-practica"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://yesode.com/pt/insights/metricas-dora-observabilidade-pratica"/>
   </url>
   <url>
     <loc>https://yesode.com/pt/politica-de-privacidade</loc>

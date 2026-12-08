@@ -15,6 +15,32 @@ Allow: /es/sticker
 Allow: /pt/observatory
 Allow: /en/observatory
 Allow: /es/observatory
+Allow: /pt/idempotency
+Allow: /en/idempotency
+Allow: /es/idempotency
+Allow: /pt/outbox
+Allow: /en/outbox
+Allow: /es/outbox
+Disallow: /api/*
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api/*
+
+User-agent: GPTBot
+Allow: /
+Disallow: /api/*
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /api/*
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /api/*
+
+User-agent: Google-Extended
+Allow: /
 Disallow: /api/*
 
 Sitemap: https://labs.yesode.com/sitemap.xml

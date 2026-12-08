@@ -13,7 +13,9 @@ export type InsightSlug =
   | 'legacy-modernization'
   | 'automation-roi'
   | 'erp-crm-integration'
-  | 'applied-ai-roi';
+  | 'applied-ai-roi'
+  | 'engineering-vs-software-house'
+  | 'dora-observability-practice';
 
 export const BASE_URL = 'https://yesode.com';
 export const DEFAULT_LANG: SupportedLang = 'pt';
@@ -159,6 +161,16 @@ export const INSIGHT_SLUGS: Record<InsightSlug, Record<SupportedLang, string>> =
     en: 'applied-ai-enterprise-roi',
     es: 'ia-aplicada-empresas-roi',
   },
+  'engineering-vs-software-house': {
+    pt: 'consultoria-engenharia-vs-software-house',
+    en: 'engineering-consultancy-vs-software-house',
+    es: 'consultoria-ingenieria-vs-software-house',
+  },
+  'dora-observability-practice': {
+    pt: 'metricas-dora-observabilidade-pratica',
+    en: 'dora-metrics-observability-practice',
+    es: 'metricas-dora-observabilidad-practica',
+  },
 };
 
 export const ALL_INSIGHT_SLUGS: InsightSlug[] = [
@@ -167,6 +179,8 @@ export const ALL_INSIGHT_SLUGS: InsightSlug[] = [
   'automation-roi',
   'erp-crm-integration',
   'applied-ai-roi',
+  'engineering-vs-software-house',
+  'dora-observability-practice',
 ];
 
 export function normalizeLang(lang?: string): SupportedLang {

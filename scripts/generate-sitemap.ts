@@ -69,8 +69,8 @@ for (const lang of SUPPORTED_LANGS) {
   });
 }
 
-// 2. Strategic Commercial Journeys & Case Studies (Enterprise, Business, Cases)
-const strategicPages: StrategicPage[] = ['enterprise', 'business', 'cases'];
+// 2. Strategic Commercial Journeys, Case Studies & Institutional About
+const strategicPages: StrategicPage[] = ['enterprise', 'business', 'cases', 'about'];
 for (const page of strategicPages) {
   for (const lang of SUPPORTED_LANGS) {
     entries.push({

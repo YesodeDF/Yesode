@@ -6,5 +6,7 @@ export {
   SeoHead,
   getBaseOrganizationSchema,
   getBaseWebSiteSchema,
+  getFounderPersonSchema,
+  type FounderKey,
   type SeoConfig,
 } from './SeoHead.tsx';

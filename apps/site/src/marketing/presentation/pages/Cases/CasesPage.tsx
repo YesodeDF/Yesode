@@ -221,6 +221,21 @@ export const CasesPage: React.FC = () => {
                   </div>
                 </div>
 
+                <div style={{ marginTop: '0.85rem', padding: '0.75rem 0.9rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                  <strong style={{ color: 'var(--headings)' }}>
+                    {lang === 'pt'
+                      ? 'Escopo & Limitações do Cenário de Referência: '
+                      : lang === 'es'
+                      ? 'Alcance y Limitaciones del Escenario de Referencia: '
+                      : 'Reference Scenario Scope & Limitations: '}
+                  </strong>
+                  {lang === 'pt'
+                    ? 'Cenário arquitetural ilustrativo para fins de metodologia técnica. Métricas reais dependem de linha de base auditada antes do Discovery e condições específicas de tráfego e equipe.'
+                    : lang === 'es'
+                    ? 'Escenario arquitectónico ilustrativo con fines metodológicos. Los resultados reales dependen de una línea base auditada en el Discovery y de condiciones específicas de operación.'
+                    : 'Illustrative architectural scenario for methodological reference. Actual production outcomes depend on an audited Discovery baseline and specific operational conditions.'}
+                </div>
+
                 <div className="ys-cs-stack-row">
                   <div className="ys-cs-stack-tags">
                     {Array.isArray(cs.stack) &&

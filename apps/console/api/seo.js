@@ -31953,7 +31953,7 @@ var SEO_MVP_DDL_STATEMENTS = [
   )`,
   `CREATE TABLE IF NOT EXISTS seo_intelligence.geo_benchmark_runs (
     id BIGSERIAL PRIMARY KEY,
-    company_id BIGINT,
+    company_id UUID,
     property_id BIGINT NOT NULL REFERENCES seo_intelligence.seo_properties(id) ON DELETE CASCADE,
     title TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'running'

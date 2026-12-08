@@ -580,18 +580,16 @@ const ToolShellPage: React.FC<{ tool: 'pix' | 'media' | 'sticker' }> = ({ tool }
         </section>
 
         <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-5">
-          <div className="flex flex-wrap gap-3 text-sm">
-            {(['pix', 'media', 'sticker', 'observatory'] as const)
-              .filter((s) => s !== tool)
-              .map((s) => (
-                <Link
-                  key={s}
-                  to={`/${lang}/${s}`}
-                  className="text-[var(--accent-gold)] hover:underline font-medium"
-                >
-                  /{lang}/{s}
-                </Link>
-              ))}
+          <div className="flex flex-wrap items-center gap-2.5 text-sm">
+            {LABS_CARDS.filter((c) => c.slug !== tool).map((card) => (
+              <Link
+                key={card.slug}
+                to={`/${lang}/${card.slug}`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-1.5 text-[var(--accent-gold)] hover:border-[var(--accent-gold)]/50 transition-colors font-medium"
+              >
+                {card.titles[lang]}
+              </Link>
+            ))}
           </div>
           <a
             href={`https://yesode.com/${lang}`}

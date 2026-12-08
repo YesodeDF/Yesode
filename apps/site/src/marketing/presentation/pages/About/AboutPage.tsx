@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowRight, Compass, Layers, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Compass, ExternalLink, Layers, Users } from 'lucide-react';
 import { SeoHead } from '@yesode/shared/ui';
+import { AuroraBackground, BlurText, ShinyText } from '@yesode/shared/reactbits';
+import { LeadCaptureSection } from '@/leads/presentation/LeadCaptureSection.tsx';
 import {
   BASE_URL,
   getLocaleCode,
@@ -23,10 +25,16 @@ const ABOUT_COPY: Record<
     h1: string;
     subtitle: string;
     tabs: Record<AboutTab, string>;
-    visionCards: Array<{ title: string; desc: string }>;
+    visionCards: Array<{ tag: string; title: string; desc: string }>;
     teamIntro: string;
-    teamMembers: Array<{ initials: string; name: string; role: string; focus: string }>;
-    cultureCards: Array<{ title: string; desc: string }>;
+    teamMembers: Array<{
+      initials: string;
+      name: string;
+      role: string;
+      focus: string;
+      linkedin: string;
+    }>;
+    cultureCards: Array<{ tag: string; title: string; desc: string }>;
     ctaTitle: string;
     ctaDesc: string;
     ctaBtn: string;
@@ -48,14 +56,17 @@ const ABOUT_COPY: Record<
     },
     visionCards: [
       {
+        tag: '01 · Propósito',
         title: 'Negócio antes de complexidade',
         desc: 'Cada decisão tecnológica precisa responder a um objetivo real de operação: reduzir gargalos, evitar retrabalho e dar previsibilidade à liderança.',
       },
       {
+        tag: '02 · Governança',
         title: 'Transparência como padrão',
         desc: 'Operamos nossos próprios processos, entregas e acompanhamento no mesmo ecossistema que defendemos para nossos clientes.',
       },
       {
+        tag: '03 · Independência',
         title: 'Autonomia de longo prazo',
         desc: 'Não criamos dependência artificial. Documentamos decisões, estruturamos bases limpas e preparamos o terreno para a evolução do negócio.',
       },
@@ -69,6 +80,7 @@ const ABOUT_COPY: Record<
         role: 'Co-fundador · Arquitetura, Produto & Engenharia',
         focus:
           'Atua diretamente na definição de arquitetura de sistemas, modernização de plataformas e condução técnica das entregas.',
+        linkedin: 'https://www.linkedin.com/in/filipe-nogueira07/',
       },
       {
         initials: 'DR',
@@ -76,18 +88,22 @@ const ABOUT_COPY: Record<
         role: 'Co-fundador · Estratégia, Operações & Negócios',
         focus:
           'Lidera o alinhamento com objetivos de negócio, estruturação comercial, governança de projetos e relacionamento com clientes.',
+        linkedin: 'https://www.linkedin.com/in/davi-ferreira-ribeiro-a49135204/',
       },
     ],
     cultureCards: [
       {
+        tag: '01 · Clareza',
         title: 'Diagnóstico honesto',
         desc: 'Antes de propor qualquer construção, mapeamos o cenário real, riscos e alternativas — inclusive quando a melhor decisão é simplificar.',
       },
       {
+        tag: '02 · Cadência',
         title: 'Entregas visíveis',
         desc: 'Marcos claros, comunicação direta com quem decide e visibilidade contínua de progresso sem surpresas no fim do ciclo.',
       },
       {
+        tag: '03 · Solidez',
         title: 'Qualidade sustentável',
         desc: 'Preferimos soluções sólidas, fáceis de manter e escaláveis no ritmo da empresa em vez de atalhos que cobram juros depois.',
       },
@@ -112,14 +128,17 @@ const ABOUT_COPY: Record<
     },
     visionCards: [
       {
+        tag: '01 · Purpose',
         title: 'Business clarity before complexity',
         desc: 'Every technical choice must serve a concrete operational goal: remove bottlenecks, eliminate rework, and give leadership predictability.',
       },
       {
+        tag: '02 · Governance',
         title: 'Transparency by default',
         desc: 'We run our own operations, delivery tracking, and client portal on the same governance principles we bring to client engagements.',
       },
       {
+        tag: '03 · Ownership',
         title: 'Long-term ownership',
         desc: 'No artificial lock-in. We document decisions, keep foundations clean, and enable your business to evolve independently.',
       },
@@ -133,6 +152,7 @@ const ABOUT_COPY: Record<
         role: 'Co-founder · Architecture, Product & Engineering',
         focus:
           'Leads system architecture, platform modernization, and hands-on technical execution across client deliveries.',
+        linkedin: 'https://www.linkedin.com/in/filipe-nogueira07/',
       },
       {
         initials: 'DR',
@@ -140,18 +160,22 @@ const ABOUT_COPY: Record<
         role: 'Co-founder · Strategy, Operations & Business',
         focus:
           'Leads business alignment, commercial structure, project governance, and long-term client partnerships.',
+        linkedin: 'https://www.linkedin.com/in/davi-ferreira-ribeiro-a49135204/',
       },
     ],
     cultureCards: [
       {
+        tag: '01 · Clarity',
         title: 'Honest diagnosis',
         desc: 'Before proposing any build, we map the real operational context, risks, and options — including when simplification is the smartest path.',
       },
       {
+        tag: '02 · Cadence',
         title: 'Visible milestones',
         desc: 'Clear checkpoints, direct communication with decision-makers, and continuous visibility without end-of-cycle surprises.',
       },
       {
+        tag: '03 · Reliability',
         title: 'Sustainable quality',
         desc: 'We favor dependable, maintainable solutions that scale at your company’s pace over shortcuts that create future debt.',
       },
@@ -176,14 +200,17 @@ const ABOUT_COPY: Record<
     },
     visionCards: [
       {
+        tag: '01 · Propósito',
         title: 'Negocio antes que complejidad',
         desc: 'Cada decisión tecnológica debe responder a un objetivo operativo real: eliminar cuellos de botella, evitar retrabajos y dar previsibilidad.',
       },
       {
+        tag: '02 · Gobernanza',
         title: 'Transparencia por defecto',
         desc: 'Operamos nuestros propios procesos y seguimiento de entregas bajo los mismos principios de gobernanza que ofrecemos a nuestros clientes.',
       },
       {
+        tag: '03 · Independencia',
         title: 'Autonomía a largo plazo',
         desc: 'Sin dependencias artificiales. Documentamos decisiones, mantenemos bases limpias y preparamos el camino para crecer.',
       },
@@ -197,6 +224,7 @@ const ABOUT_COPY: Record<
         role: 'Cofundador · Arquitectura, Producto e Ingeniería',
         focus:
           'Lidera la arquitectura de sistemas, modernización de plataformas y ejecución técnica de las entregas.',
+        linkedin: 'https://www.linkedin.com/in/filipe-nogueira07/',
       },
       {
         initials: 'DR',
@@ -204,18 +232,22 @@ const ABOUT_COPY: Record<
         role: 'Cofundador · Estrategia, Operaciones y Negocios',
         focus:
           'Lidera la alineación con objetivos de negocio, estructura comercial, gobernanza de proyectos y relación con clientes.',
+        linkedin: 'https://www.linkedin.com/in/davi-ferreira-ribeiro-a49135204/',
       },
     ],
     cultureCards: [
       {
+        tag: '01 · Claridad',
         title: 'Diagnóstico honesto',
         desc: 'Antes de proponer cualquier desarrollo, mapeamos el escenario real, riesgos y alternativas — incluso cuando simplificar es la mejor decisión.',
       },
       {
+        tag: '02 · Cadencia',
         title: 'Entregas visibles',
         desc: 'Hitos claros, comunicación directa con quienes deciden y visibilidad continua sin sorpresas al final del ciclo.',
       },
       {
+        tag: '03 · Solidez',
         title: 'Calidad sostenible',
         desc: 'Preferimos soluciones sólidas, fáciles de mantener y escalables al ritmo de la empresa frente a atajos con deuda futura.',
       },
@@ -235,7 +267,7 @@ export const AboutPage: React.FC = () => {
   const canonical = `${BASE_URL}${getStrategicPath(lang, 'about')}`;
 
   return (
-    <>
+    <div className="ys-strategic-page">
       <SeoHead
         title={copy.seoTitle}
         description={copy.seoDesc}
@@ -254,23 +286,28 @@ export const AboutPage: React.FC = () => {
         ]}
       />
 
-      <div className="ys-strategic-page">
-        <section className="ys-strategic-hero">
-          <div className="container">
-            <span className="ys-eyebrow">{copy.eyebrow}</span>
-            <h1>{copy.h1}</h1>
-            <p className="ys-lead">{copy.subtitle}</p>
+      <div className="container">
+        <nav className="ys-strategic-breadcrumb" aria-label="Breadcrumb">
+          <Link to={`/${lang}`}>
+            <ArrowLeft size={14} />
+            <span>{copy.homeLabel}</span>
+          </Link>
+          <span>/</span>
+          <span className="ys-breadcrumb-current">{copy.eyebrow}</span>
+        </nav>
 
-            <div
-              role="tablist"
-              aria-label={copy.eyebrow}
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: '0.6rem',
-                marginTop: '2rem',
-              }}
-            >
+        <AuroraBackground>
+          <header className="ys-strategic-hero">
+            <div className="ys-strategic-badge">
+              <Users size={14} />
+              <ShinyText>{copy.eyebrow}</ShinyText>
+            </div>
+            <h1 className="ys-strategic-title">
+              <BlurText text={copy.h1} />
+            </h1>
+            <p className="ys-strategic-subtitle">{copy.subtitle}</p>
+
+            <div className="ys-about-tabs" role="tablist" aria-label={copy.eyebrow}>
               {(
                 [
                   ['vision', copy.tabs.vision, Compass],
@@ -286,22 +323,7 @@ export const AboutPage: React.FC = () => {
                     role="tab"
                     aria-selected={selected}
                     onClick={() => setActiveTab(key)}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                      padding: '0.65rem 1.15rem',
-                      borderRadius: '999px',
-                      border: selected
-                        ? '1px solid var(--primary)'
-                        : '1px solid var(--border-strong)',
-                      background: selected ? 'rgba(196, 169, 98, 0.14)' : 'transparent',
-                      color: selected ? 'var(--headings)' : 'var(--text-muted)',
-                      fontWeight: 600,
-                      fontSize: '0.9rem',
-                      cursor: 'pointer',
-                      transition: 'all 0.2s ease',
-                    }}
+                    className={`ys-about-tab ${selected ? 'is-active' : ''}`}
                   >
                     <Icon size={16} />
                     <span>{label}</span>
@@ -309,107 +331,83 @@ export const AboutPage: React.FC = () => {
                 );
               })}
             </div>
-          </div>
-        </section>
+          </header>
+        </AuroraBackground>
 
         <section className="ys-strategic-section">
-          <div className="container">
-            {activeTab === 'vision' && (
-              <div className="ys-strategic-grid">
-                {copy.visionCards.map((card) => (
-                  <article key={card.title} className="ys-strategic-card">
-                    <h2>{card.title}</h2>
-                    <p>{card.desc}</p>
-                  </article>
-                ))}
-              </div>
-            )}
+          {activeTab === 'vision' && (
+            <div className="ys-about-grid-3">
+              {copy.visionCards.map((card) => (
+                <article key={card.title} className="ys-service-card">
+                  <span className="ys-service-tag">{card.tag}</span>
+                  <h2 className="ys-service-title">{card.title}</h2>
+                  <p className="ys-service-desc">{card.desc}</p>
+                </article>
+              ))}
+            </div>
+          )}
 
-            {activeTab === 'team' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                <p style={{ color: 'var(--text-muted)', maxWidth: '680px', margin: 0, fontSize: '1.02rem', lineHeight: 1.65 }}>
-                  {copy.teamIntro}
-                </p>
-                <div className="ys-strategic-grid">
-                  {copy.teamMembers.map((member) => (
-                    <article
-                      key={member.name}
-                      className="ys-strategic-card"
-                      style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem' }}>
-                        <div
-                          aria-hidden="true"
-                          style={{
-                            width: '52px',
-                            height: '52px',
-                            borderRadius: '14px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontWeight: 700,
-                            fontSize: '1rem',
-                            letterSpacing: '0.04em',
-                            color: 'var(--headings)',
-                            background: 'rgba(196, 169, 98, 0.14)',
-                            border: '1px solid rgba(196, 169, 98, 0.35)',
-                            flexShrink: 0,
-                          }}
-                        >
-                          {member.initials}
-                        </div>
-                        <div>
-                          <h2 style={{ margin: 0 }}>{member.name}</h2>
-                          <div style={{ fontSize: '0.85rem', color: 'var(--primary)', fontWeight: 600, marginTop: '0.15rem' }}>
-                            {member.role}
-                          </div>
-                        </div>
+          {activeTab === 'team' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+              <p className="ys-strategic-subtitle" style={{ margin: 0 }}>
+                {copy.teamIntro}
+              </p>
+              <div className="ys-services-grid">
+                {copy.teamMembers.map((member) => (
+                  <article key={member.name} className="ys-service-card">
+                    <div className="ys-about-member-head">
+                      <div className="ys-about-avatar" aria-hidden="true">
+                        {member.initials}
                       </div>
-                      <p style={{ margin: 0 }}>{member.focus}</p>
-                    </article>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {activeTab === 'culture' && (
-              <div className="ys-strategic-grid">
-                {copy.cultureCards.map((card) => (
-                  <article key={card.title} className="ys-strategic-card">
-                    <h2>{card.title}</h2>
-                    <p>{card.desc}</p>
+                      <div>
+                        <h2 className="ys-service-title">{member.name}</h2>
+                        <div className="ys-about-role">{member.role}</div>
+                      </div>
+                    </div>
+                    <p className="ys-service-desc">{member.focus}</p>
+                    <a
+                      href={member.linkedin}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="ys-about-social-link"
+                    >
+                      <span>LinkedIn</span>
+                      <ExternalLink size={13} />
+                    </a>
                   </article>
                 ))}
               </div>
-            )}
-          </div>
+            </div>
+          )}
+
+          {activeTab === 'culture' && (
+            <div className="ys-about-grid-3">
+              {copy.cultureCards.map((card) => (
+                <article key={card.title} className="ys-service-card">
+                  <span className="ys-service-tag">{card.tag}</span>
+                  <h2 className="ys-service-title">{card.title}</h2>
+                  <p className="ys-service-desc">{card.desc}</p>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
 
         <section className="ys-strategic-section">
-          <div className="container">
-            <div className="ys-strategic-cta-box">
+          <div className="ys-about-cta">
+            <div>
               <h2>{copy.ctaTitle}</h2>
               <p>{copy.ctaDesc}</p>
-              <Link
-                to={`/${lang}#contact`}
-                className="ys-btn-primary"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  textDecoration: 'none',
-                  padding: '0.8rem 1.4rem',
-                  borderRadius: '10px',
-                  fontWeight: 600,
-                }}
-              >
-                <span>{copy.ctaBtn}</span>
-                <ArrowRight size={16} />
-              </Link>
             </div>
+            <Link to={`/${lang}#contact`} className="ys-strategic-btn-primary">
+              <span>{copy.ctaBtn}</span>
+              <ArrowRight size={16} />
+            </Link>
           </div>
         </section>
       </div>
-    </>
+
+      <LeadCaptureSection />
+    </div>
   );
 };

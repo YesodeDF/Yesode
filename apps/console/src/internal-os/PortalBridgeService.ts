@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { InternalSqlRunner } from './InternalOsDb.ts';
 import { AuditLogService } from '../audit/AuditLogService.ts';
+import { HttpDomainError } from '../observatory/infrastructure/http/httpUtils.ts';
 
 function hashToken(raw: string): string {
   return crypto.createHash('sha256').update(raw).digest('hex');
@@ -174,10 +175,38 @@ export class PortalBridgeService {
   }
 
   public async createInvitation(
-    input: { companyId: number; email: string; fullName?: string; role: string },
+    input: { companyId: number; email: string; fullName?: string; role: string; projectIds?: number[] },
     actor: { id: number; email: string }
   ) {
     await this.ensurePortalTables();
+    if (!Number.isInteger(input.companyId) || input.companyId <= 0) {
+      throw new HttpDomainError(400, 'INVALID_COMPANY', 'Selecione uma empresa/cliente válida.');
+    }
+    const companyRows = await this.sql.query(
+      `SELECT id, name FROM internal_os.companies WHERE id = $1 LIMIT 1`,
+      [input.companyId],
+    );
+    if (!companyRows[0]) {
+      throw new HttpDomainError(
+        404,
+        'COMPANY_NOT_FOUND',
+        'Empresa/Cliente não encontrado.',
+        'Cadastre o cliente em Clientes ou CRM antes de enviar o convite.',
+      );
+    }
+
+    const requestedProjectIds = Array.from(
+      new Set((input.projectIds || []).map(Number).filter((id) => Number.isInteger(id) && id > 0)),
+    );
+    let validProjects: Array<{ id: number; name: string }> = [];
+    if (requestedProjectIds.length > 0) {
+      const projRows = await this.sql.query(
+        `SELECT id, name FROM internal_os.projects WHERE company_id = $1 AND id = ANY($2::bigint[])`,
+        [input.companyId, requestedProjectIds],
+      );
+      validProjects = projRows.map((p) => ({ id: Number(p.id), name: String(p.name) }));
+    }
+
     const rawToken = crypto.randomBytes(32).toString('base64url');
     const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
     const bytes = crypto.randomBytes(8);
@@ -188,14 +217,15 @@ export class PortalBridgeService {
     const expiresAt = new Date(Date.now() + 72 * 3600_000).toISOString();
     const rows = await this.sql.query(
       `INSERT INTO client_portal.invitations (
-         company_id, email, full_name, role, token_hash, activation_code_hash, status, invited_by_user_id, invited_by_email, expires_at
-       ) VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8, $9::timestamptz)
+         company_id, email, full_name, role, project_ids, token_hash, activation_code_hash, status, invited_by_user_id, invited_by_email, expires_at
+       ) VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, 'pending', $8, $9, $10::timestamptz)
        RETURNING id, expires_at`,
       [
         input.companyId,
         input.email.trim().toLowerCase(),
         (input.fullName || '').trim(),
         input.role || 'client_member',
+        JSON.stringify(validProjects.map((p) => p.id)),
         hashToken(rawToken),
         hashToken(activationCode),
         actor.id,
@@ -203,13 +233,25 @@ export class PortalBridgeService {
         expiresAt,
       ]
     );
+
+    for (const proj of validProjects) {
+      await this.sql.query(
+        `INSERT INTO client_portal.project_access (
+           company_id, project_id, is_enabled, public_name, external_status, updated_by_email
+         ) VALUES ($1, $2, TRUE, $3, 'in_progress', $4)
+         ON CONFLICT (project_id) DO UPDATE
+           SET is_enabled = TRUE, updated_by_email = EXCLUDED.updated_by_email, updated_at = NOW()`,
+        [input.companyId, proj.id, proj.name, actor.email],
+      );
+    }
+
     await AuditLogService.record(this.sql, {
       actorUserId: actor.id,
       actorEmail: actor.email,
       entityType: 'portal_invitation',
       entityId: Number(rows[0].id),
       action: 'create',
-      summary: { companyId: input.companyId, email: input.email },
+      summary: { companyId: input.companyId, email: input.email, projectIds: validProjects.map((p) => p.id) },
     });
     const portalUrl = process.env.PORTAL_PUBLIC_URL?.trim() || 'https://portal.yesode.com';
     return {
@@ -261,7 +303,14 @@ export class PortalBridgeService {
       `SELECT company_id, name FROM internal_os.projects WHERE id = $1 LIMIT 1`,
       [input.projectId]
     );
-    if (!proj[0]) throw new Error('Project not found.');
+    if (!proj[0]) {
+      throw new HttpDomainError(
+        404,
+        'PROJECT_NOT_FOUND',
+        'Projeto não encontrado.',
+        'Selecione um projeto válido cadastrado em Projetos.',
+      );
+    }
     const companyId = Number(proj[0].company_id);
     await this.sql.query(
       `INSERT INTO client_portal.project_access (
@@ -297,7 +346,14 @@ export class PortalBridgeService {
       `SELECT company_id FROM internal_os.projects WHERE id = $1 LIMIT 1`,
       [input.projectId]
     );
-    if (!proj[0]) throw new Error('Project not found.');
+    if (!proj[0]) {
+      throw new HttpDomainError(
+        404,
+        'PROJECT_NOT_FOUND',
+        'Projeto não encontrado.',
+        'Selecione um projeto válido cadastrado em Projetos.',
+      );
+    }
     const rows = await this.sql.query(
       `INSERT INTO client_portal.project_updates (
          company_id, project_id, title, body, next_steps, publish_status,

@@ -649,6 +649,7 @@ export async function handleInternalOsRequest(
           email: String(body.email || ''),
           fullName: body.fullName ? String(body.fullName) : undefined,
           role: String(body.role || 'client_member'),
+          projectIds: Array.isArray(body.projectIds) ? body.projectIds.map(Number) : [],
         },
         actor
       );

@@ -461,3 +461,117 @@
     max-width: 60ch;
   }
 }
+
+.ys-about-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 1.75rem;
+}
+
+.ys-about-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.2rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--cards);
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+
+  &:hover {
+    border-color: rgba($primary, 0.5);
+    color: var(--headings);
+  }
+
+  &.is-active {
+    border-color: $primary;
+    background: rgba($primary, 0.14);
+    color: var(--headings);
+  }
+}
+
+.ys-about-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem;
+
+  @media (max-width: 960px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ys-about-member-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.ys-about-avatar {
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+  color: var(--headings);
+  background: rgba($primary, 0.14);
+  border: 1px solid rgba($primary, 0.35);
+  flex-shrink: 0;
+}
+
+.ys-about-role {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: $primary;
+  margin-top: 0.2rem;
+}
+
+.ys-about-social-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--headings);
+  text-decoration: none;
+  margin-top: 0.35rem;
+  transition: color 0.2s ease;
+
+  &:hover {
+    color: $primary;
+  }
+}
+
+.ys-about-cta {
+  padding: 2.25rem;
+  border-radius: $radius-lg;
+  background: var(--cards);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+
+  h2 {
+    font-size: clamp(1.3rem, 2.4vw, 1.7rem);
+    font-weight: 700;
+    color: var(--headings);
+    margin: 0 0 0.4rem;
+  }
+
+  p {
+    font-size: 0.95rem;
+    color: var(--text);
+    margin: 0;
+    max-width: 58ch;
+  }
+}

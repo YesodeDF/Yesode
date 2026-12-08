@@ -1,4 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Copy, FolderKanban, Send, UserPlus } from 'lucide-react';
+import { adminFetch } from '@/auth/adminFetch';
+import { useToast } from '@/presentation/components/ToastProvider';
 
 interface PortalQueueRequest {
   id: number;
@@ -13,228 +17,410 @@ interface PortalQueueRequest {
   created_by_email: string;
 }
 
-export const PortalOpsPage: React.FC = () => {
-  const [requests, setRequests] = useState<PortalQueueRequest[]>([]);
-  const [companyId, setCompanyId] = useState('');
-  const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState<'client_owner' | 'client_member' | 'client_viewer'>('client_member');
-  const [inviteResult, setInviteResult] = useState<string | null>(null);
+interface CompanyOption {
+  id: number;
+  name: string;
+  lifecycleStage: string;
+}
 
-  const [projectId, setProjectId] = useState('');
+interface ProjectOption {
+  id: number;
+  companyId: number;
+  companyName: string;
+  name: string;
+  status: string;
+}
+
+export const PortalOpsPage: React.FC = () => {
+  const toast = useToast();
+  const [requests, setRequests] = useState<PortalQueueRequest[]>([]);
+  const [companies, setCompanies] = useState<CompanyOption[]>([]);
+  const [projects, setProjects] = useState<ProjectOption[]>([]);
+
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string>('');
+  const [selectedInviteProjectIds, setSelectedInviteProjectIds] = useState<number[]>([]);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteFullName, setInviteFullName] = useState('');
+  const [inviteRole, setInviteRole] = useState<'client_owner' | 'client_member' | 'client_viewer'>('client_member');
+  const [inviteResult, setInviteResult] = useState<{ activationCode: string; inviteUrl: string } | null>(null);
+  const [inviting, setInviting] = useState(false);
+
+  const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [publicName, setPublicName] = useState('');
   const [publicSummary, setPublicSummary] = useState('');
   const [updateTitle, setUpdateTitle] = useState('');
   const [updateBody, setUpdateBody] = useState('');
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  const loadQueue = useCallback(() => {
-    fetch('/api/internal/os?action=portal-requests')
-      .then((r) => (r.ok ? r.json() : { items: [] }))
-      .then((d) => setRequests(d.items || []));
+  const loadAll = useCallback(async () => {
+    const [reqRes, coRes, prRes] = await Promise.all([
+      adminFetch('/api/internal/os?action=portal-requests'),
+      adminFetch('/api/internal/os?action=crm-companies&pageSize=100'),
+      adminFetch('/api/internal/os?action=projects&pageSize=100'),
+    ]);
+    if (reqRes.ok) {
+      const d = (await reqRes.json()) as { items?: PortalQueueRequest[] };
+      setRequests(d.items || []);
+    }
+    if (coRes.ok) {
+      const d = (await coRes.json()) as { items?: CompanyOption[] };
+      const list = d.items || [];
+      setCompanies(list);
+      setSelectedCompanyId((prev) => (prev || (list[0] ? String(list[0].id) : '')));
+    }
+    if (prRes.ok) {
+      const d = (await prRes.json()) as { items?: ProjectOption[] };
+      const list = d.items || [];
+      setProjects(list);
+      setSelectedProjectId((prev) => (prev || (list[0] ? String(list[0].id) : '')));
+    }
   }, []);
 
   useEffect(() => {
-    loadQueue();
-  }, [loadQueue]);
+    void loadAll();
+  }, [loadAll]);
+
+  const companyProjects = useMemo(() => {
+    const cid = Number(selectedCompanyId);
+    if (!cid) return [];
+    return projects.filter((p) => p.companyId === cid);
+  }, [projects, selectedCompanyId]);
+
+  const toggleInviteProject = (projectId: number) => {
+    setSelectedInviteProjectIds((prev) =>
+      prev.includes(projectId) ? prev.filter((id) => id !== projectId) : [...prev, projectId],
+    );
+  };
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!selectedCompanyId) {
+      toast.warning('Selecione um cliente', 'Cadastre ou selecione uma empresa antes de gerar o convite.');
+      return;
+    }
     setInviteResult(null);
-    const res = await fetch('/api/internal/os?action=portal-invite', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        companyId: Number(companyId),
-        email: inviteEmail,
-        role: inviteRole,
-      }),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      setInviteResult(`Codigo de Ativacao: ${data.activationCode} | Link: ${data.inviteUrl}`);
-      setInviteEmail('');
-    } else {
-      setInviteResult(data.error || 'Erro ao gerar convite.');
+    setInviting(true);
+    try {
+      const res = await adminFetch('/api/internal/os?action=portal-invite', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          companyId: Number(selectedCompanyId),
+          email: inviteEmail,
+          fullName: inviteFullName || undefined,
+          role: inviteRole,
+          projectIds: selectedInviteProjectIds,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.ok) {
+        setInviteResult({
+          activationCode: String(data.activationCode),
+          inviteUrl: String(data.inviteUrl),
+        });
+        toast.success('Convite seguro gerado', `Código: ${data.activationCode}`);
+        setInviteEmail('');
+        setInviteFullName('');
+        setSelectedInviteProjectIds([]);
+      } else {
+        toast.error(data?.error || 'Erro ao gerar convite.', undefined, data?.hint);
+      }
+    } finally {
+      setInviting(false);
     }
   };
 
   const handleEnableProject = async (e: React.FormEvent) => {
     e.preventDefault();
-    setStatusMsg(null);
-    const res = await fetch('/api/internal/os?action=portal-project-access', {
+    if (!selectedProjectId) {
+      toast.warning('Selecione um projeto vigente');
+      return;
+    }
+    const res = await adminFetch('/api/internal/os?action=portal-project-access', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        projectId: Number(projectId),
+        projectId: Number(selectedProjectId),
         isEnabled: true,
         publicName: publicName || undefined,
         publicSummary: publicSummary || undefined,
       }),
     });
-    const data = await res.json();
-    setStatusMsg(res.ok ? 'Projeto compartilhado no Portal.' : data.error || 'Erro ao compartilhar.');
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      toast.success('Projeto compartilhado no Portal');
+      setPublicName('');
+      setPublicSummary('');
+    } else {
+      toast.error(data?.error || 'Erro ao compartilhar projeto.', undefined, data?.hint);
+    }
   };
 
   const handlePublishUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
-    setStatusMsg(null);
-    const res = await fetch('/api/internal/os?action=portal-project-update', {
+    if (!selectedProjectId) {
+      toast.warning('Selecione um projeto vigente');
+      return;
+    }
+    const res = await adminFetch('/api/internal/os?action=portal-project-update', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        projectId: Number(projectId),
+        projectId: Number(selectedProjectId),
         title: updateTitle,
         body: updateBody,
       }),
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
-      setStatusMsg('Atualizacao publicada no Portal.');
+      toast.success('Atualização publicada no Portal');
       setUpdateTitle('');
       setUpdateBody('');
     } else {
-      setStatusMsg(data.error || 'Erro ao publicar atualizacao.');
+      toast.error(data?.error || 'Erro ao publicar atualização.', undefined, data?.hint);
     }
   };
 
   const handleConvertTask = async (requestId: number) => {
-    await fetch('/api/internal/os?action=portal-request-task', {
+    const res = await adminFetch('/api/internal/os?action=portal-request-task', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ requestId }),
     });
-    loadQueue();
+    if (res.ok) {
+      toast.success('Solicitação convertida em tarefa');
+      void loadAll();
+    } else {
+      toast.error('Erro ao converter solicitação em tarefa');
+    }
+  };
+
+  const copyInviteText = async () => {
+    if (!inviteResult) return;
+    try {
+      await navigator.clipboard.writeText(
+        `Link de ativação: ${inviteResult.inviteUrl}\nCódigo: ${inviteResult.activationCode}`,
+      );
+      toast.info('Convite copiado');
+    } catch {
+      toast.error('Falha ao copiar convite');
+    }
   };
 
   return (
-    <div className="space-y-6 text-slate-100">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       <div>
-        <h1 className="text-2xl font-semibold text-white">Portal do Cliente (Operacao Interna)</h1>
-        <p className="text-sm text-slate-400">
-          Gerencie convites externos, compartilhamento de projetos, publicacoes e fila de solicitacoes.
+        <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700, color: '#f8fafc' }}>
+          Portal do Cliente (Operação Interna)
+        </h1>
+        <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: '#94a3b8' }}>
+          Selecione o cliente e os projetos vigentes para gerar convites seguros, compartilhar entregas e publicar atualizações.
         </p>
       </div>
 
-      {statusMsg && (
-        <div className="p-3 rounded-lg bg-slate-800 border border-slate-700 text-xs text-amber-200">{statusMsg}</div>
-      )}
+      <div className="ys-grid-2col">
+        <form onSubmit={handleInvite} className="ys-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+            <UserPlus size={16} color="#38bdf8" /> Convidar Membro Externo
+          </h2>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <form onSubmit={handleInvite} className="bg-[#0b1120] border border-slate-800 rounded-xl p-5 space-y-3">
-          <h2 className="text-base font-semibold text-white">Convidar Membro Externo</h2>
-          <div className="grid grid-cols-2 gap-3">
+          {companies.length === 0 ? (
+            <div style={{ padding: '0.75rem', borderRadius: '8px', background: 'rgba(251, 191, 36, 0.1)', border: '1px solid rgba(251, 191, 36, 0.35)', fontSize: '0.82rem', color: '#fde68a' }}>
+              Nenhum cliente/empresa cadastrado ainda.{' '}
+              <Link to="/clients" style={{ color: '#38bdf8', fontWeight: 700 }}>
+                Cadastrar Cliente primeiro →
+              </Link>
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '0.55rem' }}>
+              <select
+                aria-label="Cliente / Empresa"
+                value={selectedCompanyId}
+                onChange={(e) => {
+                  setSelectedCompanyId(e.target.value);
+                  setSelectedInviteProjectIds([]);
+                }}
+                required
+                className="ys-select"
+              >
+                {companies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.lifecycleStage})
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Perfil no Portal"
+                value={inviteRole}
+                onChange={(e) => setInviteRole(e.target.value as typeof inviteRole)}
+                className="ys-select"
+                style={{ width: 'auto' }}
+              >
+                <option value="client_owner">client_owner</option>
+                <option value="client_member">client_member</option>
+                <option value="client_viewer">client_viewer</option>
+              </select>
+            </div>
+          )}
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.55rem' }}>
             <input
-              type="number"
-              required
-              value={companyId}
-              onChange={(e) => setCompanyId(e.target.value)}
-              placeholder="ID da Empresa"
-              className="bg-[#070B14] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"
+              type="text"
+              value={inviteFullName}
+              onChange={(e) => setInviteFullName(e.target.value)}
+              placeholder="Nome completo do membro (opcional)"
+              className="ys-input"
             />
-            <select
-              value={inviteRole}
-              onChange={(e) => setInviteRole(e.target.value as typeof inviteRole)}
-              className="bg-[#070B14] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"
-            >
-              <option value="client_owner">client_owner</option>
-              <option value="client_member">client_member</option>
-              <option value="client_viewer">client_viewer</option>
-            </select>
+            <input
+              type="email"
+              required
+              value={inviteEmail}
+              onChange={(e) => setInviteEmail(e.target.value)}
+              placeholder="E-mail do cliente *"
+              className="ys-input"
+            />
           </div>
-          <input
-            type="email"
-            required
-            value={inviteEmail}
-            onChange={(e) => setInviteEmail(e.target.value)}
-            placeholder="E-mail do cliente"
-            className="w-full bg-[#070B14] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"
-          />
-          <button type="submit" className="bg-amber-400 text-slate-950 font-semibold text-xs px-4 py-2 rounded-lg">
-            Gerar Convite Seguro
+
+          <div>
+            <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginBottom: '0.35rem' }}>
+              Projetos vigentes para compartilhar neste convite:
+            </div>
+            {companyProjects.length === 0 ? (
+              <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                Nenhum projeto cadastrado para esta empresa.{' '}
+                <Link to="/projects" style={{ color: '#38bdf8' }}>Criar Projeto →</Link>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                {companyProjects.map((p) => {
+                  const checked = selectedInviteProjectIds.includes(p.id);
+                  return (
+                    <label
+                      key={p.id}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.35rem',
+                        padding: '0.35rem 0.6rem',
+                        borderRadius: '8px',
+                        border: checked ? '1px solid rgba(56,189,248,0.55)' : '1px solid #334155',
+                        background: checked ? 'rgba(56,189,248,0.14)' : '#0b1120',
+                        fontSize: '0.78rem',
+                        color: '#e2e8f0',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleInviteProject(p.id)}
+                      />
+                      <span>{p.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <button type="submit" disabled={inviting || companies.length === 0} className="ys-btn ys-btn-primary">
+            <Send size={14} /> {inviting ? 'Gerando...' : 'Gerar Convite Seguro'}
           </button>
-          {inviteResult && <div className="text-xs text-emerald-300 break-all">{inviteResult}</div>}
+
+          {inviteResult && (
+            <div style={{ padding: '0.75rem', borderRadius: '8px', background: 'rgba(52, 211, 153, 0.1)', border: '1px solid rgba(52, 211, 153, 0.35)', fontSize: '0.8rem', color: '#a7f3d0', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+              <div><strong>Código de Ativação:</strong> {inviteResult.activationCode}</div>
+              <div style={{ wordBreak: 'break-all' }}><strong>Link:</strong> {inviteResult.inviteUrl}</div>
+              <button type="button" onClick={() => void copyInviteText()} className="ys-btn" style={{ alignSelf: 'flex-start', marginTop: '0.2rem' }}>
+                <Copy size={13} /> Copiar Convite
+              </button>
+            </div>
+          )}
         </form>
 
-        <div className="bg-[#0b1120] border border-slate-800 rounded-xl p-5 space-y-3">
-          <h2 className="text-base font-semibold text-white">Compartilhar Projeto e Publicar Atualizacao</h2>
-          <form onSubmit={handleEnableProject} className="space-y-2.5">
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="number"
-                required
-                value={projectId}
-                onChange={(e) => setProjectId(e.target.value)}
-                placeholder="ID do Projeto"
-                className="bg-[#070B14] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"
-              />
-              <input
-                type="text"
-                value={publicName}
-                onChange={(e) => setPublicName(e.target.value)}
-                placeholder="Nome publico (opcional)"
-                className="bg-[#070B14] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"
-              />
-            </div>
+        <div className="ys-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+            <FolderKanban size={16} color="#38bdf8" /> Compartilhar Projeto e Publicar Atualização
+          </h2>
+
+          <form onSubmit={handleEnableProject} style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+            <select
+              aria-label="Projeto vigente"
+              value={selectedProjectId}
+              onChange={(e) => setSelectedProjectId(e.target.value)}
+              required
+              className="ys-select"
+            >
+              {projects.length === 0 ? (
+                <option value="">Nenhum projeto vigente cadastrado</option>
+              ) : (
+                projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} — {p.companyName} ({p.status})
+                  </option>
+                ))
+              )}
+            </select>
+            <input
+              type="text"
+              value={publicName}
+              onChange={(e) => setPublicName(e.target.value)}
+              placeholder="Nome público no Portal (opcional)"
+              className="ys-input"
+            />
             <input
               type="text"
               value={publicSummary}
               onChange={(e) => setPublicSummary(e.target.value)}
-              placeholder="Resumo compartilhavel para o cliente"
-              className="w-full bg-[#070B14] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"
+              placeholder="Resumo para o cliente (opcional)"
+              className="ys-input"
             />
-            <button type="submit" className="bg-slate-800 hover:bg-slate-700 text-white text-xs px-3 py-1.5 rounded-lg">
-              Habilitar Projeto no Portal
+            <button type="submit" disabled={projects.length === 0} className="ys-btn">
+              Habilitar / Atualizar Visibilidade no Portal
             </button>
           </form>
 
-          <form onSubmit={handlePublishUpdate} className="pt-3 border-t border-slate-800 space-y-2">
+          <form onSubmit={handlePublishUpdate} style={{ borderTop: '1px solid #1e293b', paddingTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
             <input
               type="text"
               required
               value={updateTitle}
               onChange={(e) => setUpdateTitle(e.target.value)}
-              placeholder="Titulo da atualizacao"
-              className="w-full bg-[#070B14] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"
+              placeholder="Título da atualização *"
+              className="ys-input"
             />
             <textarea
-              rows={2}
               required
+              rows={2}
               value={updateBody}
               onChange={(e) => setUpdateBody(e.target.value)}
-              placeholder="Conteudo aprovado para o cliente..."
-              className="w-full bg-[#070B14] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"
+              placeholder="Resumo do marco ou entrega concluída *"
+              className="ys-input"
             />
-            <button type="submit" className="bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 text-xs px-3 py-1.5 rounded-lg">
-              Publicar Atualizacao
+            <button type="submit" disabled={projects.length === 0} className="ys-btn ys-btn-primary">
+              Publicar Atualização no Portal
             </button>
           </form>
         </div>
       </div>
 
-      <div className="bg-[#0b1120] border border-slate-800 rounded-xl p-5 space-y-3">
-        <h2 className="text-base font-semibold text-white">Fila de Solicitacoes de Clientes</h2>
+      <section className="ys-card">
+        <h2 style={{ margin: '0 0 0.75rem', fontSize: '1rem', fontWeight: 700, color: '#f8fafc' }}>
+          Fila de Solicitações Externas ({requests.length})
+        </h2>
         {requests.length === 0 ? (
-          <p className="text-sm text-slate-400">Nenhuma solicitacao na fila.</p>
+          <div style={{ fontSize: '0.84rem', color: '#64748b' }}>Nenhuma solicitação aberta no Portal.</div>
         ) : (
-          <div className="space-y-2">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
             {requests.map((r) => (
-              <div key={r.id} className="flex items-center justify-between p-3 rounded-lg bg-[#070B14] border border-slate-800">
+              <div key={r.id} className="ys-card-elevated" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
                 <div>
-                  <div className="text-sm font-medium text-white">
-                    #{r.id} — {r.title}
-                  </div>
-                  <div className="text-xs text-slate-400">
-                    {r.company_name || r.legal_name} • {r.category} • Status: {r.external_status}
+                  <div style={{ fontWeight: 600, color: '#f8fafc', fontSize: '0.88rem' }}>{r.title}</div>
+                  <div style={{ fontSize: '0.76rem', color: '#94a3b8' }}>
+                    {r.company_name || `Empresa #${r.company_id}`} · {r.category} · {r.external_status} · {r.created_by_email}
                   </div>
                 </div>
-                {r.linked_task_id ? (
-                  <span className="text-xs text-emerald-300">Tarefa #{r.linked_task_id}</span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => handleConvertTask(r.id)}
-                    className="text-xs px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-200"
-                  >
+                {!r.linked_task_id && (
+                  <button type="button" onClick={() => void handleConvertTask(r.id)} className="ys-btn">
                     Converter em Tarefa
                   </button>
                 )}
@@ -242,7 +428,7 @@ export const PortalOpsPage: React.FC = () => {
             ))}
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 };

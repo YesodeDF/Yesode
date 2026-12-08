@@ -209,10 +209,10 @@ function getFallbackMetaForRoute(route: string): {
       idempotency: {
         title:
           lang === 'pt'
-            ? 'Laboratório de Idempotência e Webhooks Resilientes | Yesode Labs'
+            ? 'Lab de Idempotência & Webhooks | Yesode Labs'
             : lang === 'en'
               ? 'Idempotency & Resilient Webhook Lab | Yesode Labs'
-              : 'Laboratorio de Idempotencia y Webhooks Resilientes | Yesode Labs',
+              : 'Lab de Idempotencia y Webhooks | Yesode Labs',
         description:
           lang === 'pt'
             ? 'Simulação interativa de webhooks duplicados, Idempotency-Key, retry com backoff exponencial e Dead-Letter Queue.'
@@ -224,10 +224,10 @@ function getFallbackMetaForRoute(route: string): {
       outbox: {
         title:
           lang === 'pt'
-            ? 'Laboratório de Unit of Work & Transactional Outbox | Yesode Labs'
+            ? 'Lab de Unit of Work & Outbox | Yesode Labs'
             : lang === 'en'
               ? 'Unit of Work & Transactional Outbox Lab | Yesode Labs'
-              : 'Laboratorio de Unit of Work y Transactional Outbox | Yesode Labs',
+              : 'Lab de Unit of Work y Outbox | Yesode Labs',
         description:
           lang === 'pt'
             ? 'Simulação interativa de consistência transacional: falha parcial sem Unit of Work vs. rollback atômico com Outbox Pattern.'

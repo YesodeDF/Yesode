@@ -32,7 +32,7 @@ const COPY: Record<
   }
 > = {
   pt: {
-    title: 'Laboratório de Idempotência e Webhooks Resilientes | Yesode Labs',
+    title: 'Lab de Idempotência & Webhooks | Yesode Labs',
     description:
       'Simulação interativa de webhooks duplicados, Idempotency-Key, retry com backoff exponencial e Dead-Letter Queue (dados sintéticos no navegador).',
     badge: 'Simulação Didática · Dados Sintéticos no Navegador',
@@ -68,7 +68,7 @@ const COPY: Record<
     dlqLabel: 'Dead-Letter Queue (DLQ)',
   },
   es: {
-    title: 'Laboratorio de Idempotencia y Webhooks Resilientes | Yesode Labs',
+    title: 'Lab de Idempotencia y Webhooks | Yesode Labs',
     description:
       'Simulación interactiva en navegador de webhooks duplicados, Idempotency-Key, reintentos con backoff exponencial y Dead-Letter Queue.',
     badge: 'Simulación Didáctica · Datos Sintéticos en Navegador',

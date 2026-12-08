@@ -55524,7 +55524,7 @@ async function handler(req, res) {
     const resendKey = (process.env.RESEND_API_KEY || "").trim();
     if (resendKey) {
       const resend = new Resend(resendKey);
-      const fromAddr = (process.env.OBSERVATORY_ALERT_FROM || "Yesode Engineering <hello@yesode.com>").trim();
+      const fromAddr = (process.env.MEETINGS_FROM_EMAIL || process.env.LEADS_FROM_EMAIL || "Yesode <contact@yesode.com>").trim();
       const sendRes = await resend.emails.send({
         from: fromAddr,
         to: to2,

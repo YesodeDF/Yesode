@@ -103,7 +103,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (resendKey) {
       const resend = new Resend(resendKey);
       const fromAddr = (
-        process.env.OBSERVATORY_ALERT_FROM || 'Yesode Engineering <hello@yesode.com>'
+        process.env.MEETINGS_FROM_EMAIL ||
+        process.env.LEADS_FROM_EMAIL ||
+        'Yesode <contact@yesode.com>'
       ).trim();
       const sendRes = await resend.emails.send({
         from: fromAddr,

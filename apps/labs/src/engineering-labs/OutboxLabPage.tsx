@@ -22,7 +22,7 @@ const COPY: Record<
   }
 > = {
   pt: {
-    title: 'Laboratório de Unit of Work & Transactional Outbox | Yesode Labs',
+    title: 'Lab de Unit of Work & Outbox | Yesode Labs',
     description:
       'Simulação interativa de consistência transacional: falha parcial sem Unit of Work vs. rollback atômico com Outbox Pattern.',
     badge: 'Simulação Didática · Dados Sintéticos no Navegador',
@@ -54,7 +54,7 @@ const COPY: Record<
     reset: 'Reset',
   },
   es: {
-    title: 'Laboratorio de Unit of Work y Transactional Outbox | Yesode Labs',
+    title: 'Lab de Unit of Work y Outbox | Yesode Labs',
     description:
       'Simulación interactiva de consistencia transaccional: falla parcial vs. rollback atómico con Outbox Pattern.',
     badge: 'Simulación Didáctica · Datos Sintéticos en Navegador',

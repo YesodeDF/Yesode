@@ -52,6 +52,7 @@ export const SeoRoutes: React.FC = () => {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [runningId, setRunningId] = useState<number | null>(null);
+  const [crawlMode, setCrawlMode] = useState<'http_only' | 'http_plus_js'>('http_only');
 
   // Add site form state
   const [showAddSite, setShowAddSite] = useState(false);
@@ -195,7 +196,7 @@ export const SeoRoutes: React.FC = () => {
       const res = await adminFetch('/api/seo?action=crawls', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ propertyId, mode: 'http_only' }),
+        body: JSON.stringify({ propertyId, mode: crawlMode }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data?.ok) {
@@ -670,7 +671,21 @@ export const SeoRoutes: React.FC = () => {
             </div>
           </div>
 
-          <h2 style={{ fontSize: '1.05rem', fontWeight: 600, marginBottom: '0.75rem' }}>Propriedades Monitoradas</h2>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.75rem' }}>
+            <h2 style={{ fontSize: '1.05rem', fontWeight: 600, margin: 0 }}>Propriedades Monitoradas</h2>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: '#94a3b8' }}>
+              <span>Modo de auditoria:</span>
+              <select
+                aria-label="Modo de auditoria"
+                value={crawlMode}
+                onChange={(e) => setCrawlMode(e.target.value as 'http_only' | 'http_plus_js')}
+                style={{ ...inputStyle, width: 'auto', padding: '0.32rem 0.6rem' }}
+              >
+                <option value="http_only">HTTP Rápido (HTML inicial)</option>
+                <option value="http_plus_js">Renderizado (Playwright JS)</option>
+              </select>
+            </div>
+          </div>
           {loading ? (
             <p style={{ color: '#94a3b8' }}>Carregando propriedades...</p>
           ) : (
@@ -1072,7 +1087,7 @@ export const SeoRoutes: React.FC = () => {
         </div>
       )}
 
-      {tab === 'geo' && <GeoVisibilityTab />}
+      {tab === 'geo' && <GeoVisibilityTab properties={properties} />}
 
       <ConfirmActionDialog
         open={Boolean(probeDialog)}

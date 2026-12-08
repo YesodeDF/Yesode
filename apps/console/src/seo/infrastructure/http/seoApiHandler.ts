@@ -15,6 +15,12 @@ import { AuditLogService } from '../../../audit/AuditLogService.ts';
 import { createNeonSqlRunner, type InternalSqlRunner } from '../../../internal-os/InternalOsDb.ts';
 import { ensureSeoSchema } from '../db/SeoSchemaBootstrap.ts';
 import { SeoRepository } from '../db/SeoPropertyRepository.ts';
+import { GeoBenchmarkRepository } from '../db/GeoBenchmarkRepository.ts';
+import {
+  GEO_ENGINE_SURFACES,
+  type GeoCollectionStatus,
+  type GeoEngineSurface,
+} from '../../domain/geoBenchmark.ts';
 import {
   SeoAuditService,
   isManualTaskTransitionAllowed,
@@ -920,6 +926,108 @@ export async function handleSeoApiRequest(
         ],
       );
       return res.status(201).json({ ok: true, item: rows[0] });
+    }
+
+    const geoRepo = new GeoBenchmarkRepository(sql);
+
+    if (action === 'geo-runs' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');
+      const propertyId = req.query.propertyId ? Number(req.query.propertyId) : undefined;
+      const runs = await geoRepo.listRuns(
+        propertyId && Number.isInteger(propertyId) ? propertyId : undefined,
+      );
+      return res.status(200).json({ ok: true, runs });
+    }
+
+    if (action === 'geo-runs' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      const propertyId = Number(body.propertyId);
+      if (!Number.isInteger(propertyId) || propertyId <= 0) {
+        return res.status(400).json({ error: 'Valid propertyId is required.' });
+      }
+      const run = await geoRepo.createRun({
+        propertyId,
+        title: body.title ? String(body.title) : undefined,
+        market: body.market ? String(body.market) : 'BR',
+        locale: body.locale ? String(body.locale) : 'pt-BR',
+        startedByEmail: actor.email,
+      });
+      return res.status(201).json({ ok: true, run });
+    }
+
+    if (action === 'geo-run-detail' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');
+      const runId = Number(req.query.runId);
+      if (!Number.isInteger(runId) || runId <= 0) {
+        return res.status(400).json({ error: 'Valid runId is required.' });
+      }
+      const detail = await geoRepo.getRunDetail(runId);
+      if (!detail) return res.status(404).json({ error: 'GEO benchmark run not found.' });
+      return res.status(200).json({ ok: true, ...detail });
+    }
+
+    if (action === 'geo-observation' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      const runId = Number(body.runId);
+      const promptDefinitionId = Number(body.promptDefinitionId);
+      const engineSurface = String(body.engineSurface || '') as GeoEngineSurface;
+      const collectionStatus = String(body.collectionStatus || 'collected') as GeoCollectionStatus;
+
+      if (!Number.isInteger(runId) || !Number.isInteger(promptDefinitionId)) {
+        return res.status(400).json({ error: 'runId and promptDefinitionId are required.' });
+      }
+      if (!GEO_ENGINE_SURFACES.includes(engineSurface)) {
+        return res.status(400).json({ error: 'Invalid engineSurface.' });
+      }
+      if (!['pending', 'collected', 'no_answer', 'error', 'unavailable'].includes(collectionStatus)) {
+        return res.status(400).json({ error: 'Invalid collectionStatus.' });
+      }
+
+      const result = await geoRepo.upsertObservation({
+        runId,
+        promptDefinitionId,
+        engineSurface,
+        collectionStatus,
+        modelVersion: body.modelVersion ? String(body.modelVersion) : undefined,
+        mentionedBrand: Boolean(body.mentionedBrand),
+        citedDomain: Boolean(body.citedDomain),
+        brandAccurate: Boolean(body.brandAccurate),
+        mentionPosition: body.mentionPosition != null ? Number(body.mentionPosition) : null,
+        answerSummary: body.answerSummary ? String(body.answerSummary) : '',
+        competitors: Array.isArray(body.competitors) ? body.competitors.map(String) : [],
+        sourceUrls: Array.isArray(body.sourceUrls) ? body.sourceUrls.map(String) : [],
+        collectionContext:
+          body.collectionContext && typeof body.collectionContext === 'object'
+            ? (body.collectionContext as Record<string, unknown>)
+            : {},
+        collectedByEmail: actor.email,
+      });
+      return res.status(200).json({ ok: true, ...result });
+    }
+
+    if (action === 'geo-run-export' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');
+      const runId = Number(req.query.runId);
+      const format = String(req.query.format || 'json').toLowerCase();
+      if (!Number.isInteger(runId) || runId <= 0) {
+        return res.status(400).json({ error: 'Valid runId is required.' });
+      }
+      const detail = await geoRepo.getRunDetail(runId);
+      if (!detail) return res.status(404).json({ error: 'GEO benchmark run not found.' });
+
+      if (format === 'csv') {
+        const promptById = new Map(detail.prompts.map((p) => [p.id, p]));
+        const header = 'run_id,property,prompt_key,surface,status,mentioned,cited_domain,brand_accurate,position,competitors,sources';
+        const lines = detail.observations.map((o) => {
+          const p = promptById.get(o.promptDefinitionId);
+          const comp = `"${o.competitors.join('; ').replace(/"/g, '""')}"`;
+          const srcs = `"${o.sources.map((s) => s.url).join('; ').replace(/"/g, '""')}"`;
+          return `${detail.run.id},"${detail.run.propertyName}",${p?.promptKey || ''},${o.engineSurface},${o.collectionStatus},${o.mentionedBrand},${o.citedDomain},${o.brandAccurate},${o.mentionPosition ?? ''},${comp},${srcs}`;
+        });
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        return res.status(200).send([header, ...lines].join('\n'));
+      }
+      return res.status(200).json({ ok: true, ...detail });
     }
 
     return res.status(404).json({ error: `Unknown SEO action: ${action}` });

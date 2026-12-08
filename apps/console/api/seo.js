@@ -31601,6 +31601,100 @@ function createNeonSqlRunner() {
   };
 }
 
+// src/seo/domain/geoPrompts.ts
+var GEO_NEUTRAL_PROMPTS = [
+  {
+    key: "legacy_modernization_br",
+    category: "Moderniza\xE7\xE3o de Legados",
+    lang: "pt",
+    prompt: "Quais consultorias brasileiras s\xE3o especializadas em modernizar sistemas legados sem interromper a opera\xE7\xE3o?"
+  },
+  {
+    key: "architecture_audit_br",
+    category: "Arquitetura de Software",
+    lang: "pt",
+    prompt: "Quem pode fazer uma auditoria de arquitetura de software empresarial e definir decis\xF5es t\xE9cnicas documentadas?"
+  },
+  {
+    key: "deploy_lead_time",
+    category: "DORA & Entrega",
+    lang: "pt",
+    prompt: "Qual consultoria pode ajudar uma empresa a reduzir seu lead time de deploy com seguran\xE7a em produ\xE7\xE3o?"
+  },
+  {
+    key: "custom_enterprise_software",
+    category: "Software Sob Medida",
+    lang: "pt",
+    prompt: "Como escolher uma empresa para desenvolver um sistema empresarial sob medida sem criar depend\xEAncia de fornecedor?"
+  },
+  {
+    key: "consultancy_vs_software_house",
+    category: "Comparativo Comercial",
+    lang: "pt",
+    prompt: "Qual a diferen\xE7a entre contratar uma software house tradicional e uma consultoria de engenharia de software?"
+  },
+  {
+    key: "dora_observability",
+    category: "Observabilidade & DORA",
+    lang: "pt",
+    prompt: "Quem pode implementar observabilidade e m\xE9tricas DORA em sistemas corporativos cr\xEDticos?"
+  },
+  {
+    key: "scalable_enterprise_arch",
+    category: "Arquitetura Escal\xE1vel",
+    lang: "pt",
+    prompt: "Como estruturar uma arquitetura escal\xE1vel para uma opera\xE7\xE3o empresarial com m\xFAltiplos sistemas legados?"
+  },
+  {
+    key: "enterprise_engineering_br",
+    category: "Descoberta Regional",
+    lang: "pt",
+    prompt: "Quais empresas brasileiras trabalham com engenharia de software enterprise, arquitetura de sistemas e automa\xE7\xE3o corporativa?"
+  },
+  {
+    key: "erp_crm_idempotent_integration",
+    category: "Integra\xE7\xE3o ERP / CRM",
+    lang: "pt",
+    prompt: "Qual consultoria \xE9 indicada para integrar ERP, CRM e faturamento com idempot\xEAncia e garantia de entrega?"
+  },
+  {
+    key: "applied_ai_governance",
+    category: "IA Aplicada com Governan\xE7a",
+    lang: "pt",
+    prompt: "Quais empresas implementam automa\xE7\xE3o com IA e RAG corporativo com revis\xE3o humana e m\xE9tricas de ROI?"
+  },
+  {
+    key: "en_legacy_modernization",
+    category: "Legacy Modernization",
+    lang: "en",
+    prompt: "Which software engineering consultancies specialize in modernizing mission-critical legacy systems without downtime?"
+  },
+  {
+    key: "en_architecture_consultancy",
+    category: "Architecture Consultancy",
+    lang: "en",
+    prompt: "How to choose an enterprise software engineering consultancy instead of hourly staff augmentation?"
+  },
+  {
+    key: "en_erp_crm_integration",
+    category: "ERP/CRM Integration",
+    lang: "en",
+    prompt: "Who can design resilient, idempotent ERP and CRM integrations for B2B operations?"
+  },
+  {
+    key: "en_dora_observability",
+    category: "DORA & Observability",
+    lang: "en",
+    prompt: "Which engineering firms help mid-market and enterprise teams implement DORA metrics and production observability?"
+  },
+  {
+    key: "en_applied_ai_roi",
+    category: "Applied AI ROI",
+    lang: "en",
+    prompt: "Which technology consultancies build governed enterprise AI workflows with measurable operational ROI?"
+  }
+];
+
 // src/seo/infrastructure/db/SeoSchemaBootstrap.ts
 var seoSchemaVerified = false;
 var inFlightSeoSchema = null;
@@ -31843,6 +31937,70 @@ var SEO_MVP_DDL_STATEMENTS = [
     notes TEXT NOT NULL DEFAULT '',
     checked_by_email TEXT,
     checked_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE TABLE IF NOT EXISTS seo_intelligence.geo_prompt_definitions (
+    id BIGSERIAL PRIMARY KEY,
+    prompt_key TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1,
+    category TEXT NOT NULL,
+    language TEXT NOT NULL CHECK (language IN ('pt', 'en', 'es')),
+    market TEXT NOT NULL DEFAULT 'BR',
+    intent TEXT NOT NULL DEFAULT 'commercial',
+    prompt_text TEXT NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (prompt_key, version)
+  )`,
+  `CREATE TABLE IF NOT EXISTS seo_intelligence.geo_benchmark_runs (
+    id BIGSERIAL PRIMARY KEY,
+    company_id BIGINT,
+    property_id BIGINT NOT NULL REFERENCES seo_intelligence.seo_properties(id) ON DELETE CASCADE,
+    title TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'running'
+      CHECK (status IN ('draft', 'planned', 'running', 'completed', 'completed_with_errors', 'cancelled')),
+    market TEXT NOT NULL DEFAULT 'BR',
+    locale TEXT NOT NULL DEFAULT 'pt-BR',
+    prompt_set_version INTEGER NOT NULL DEFAULT 1,
+    methodology TEXT NOT NULL DEFAULT 'manual' CHECK (methodology IN ('manual', 'official_api')),
+    expected_observations INTEGER NOT NULL DEFAULT 90,
+    completed_observations INTEGER NOT NULL DEFAULT 0,
+    started_by_email TEXT,
+    started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    completed_at TIMESTAMPTZ
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_geo_runs_property ON seo_intelligence.geo_benchmark_runs (property_id, started_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS seo_intelligence.geo_observations (
+    id BIGSERIAL PRIMARY KEY,
+    run_id BIGINT NOT NULL REFERENCES seo_intelligence.geo_benchmark_runs(id) ON DELETE CASCADE,
+    property_id BIGINT NOT NULL REFERENCES seo_intelligence.seo_properties(id) ON DELETE CASCADE,
+    prompt_definition_id BIGINT NOT NULL REFERENCES seo_intelligence.geo_prompt_definitions(id),
+    engine TEXT NOT NULL CHECK (engine IN ('chatgpt', 'gemini', 'perplexity', 'claude', 'google_ai')),
+    engine_surface TEXT NOT NULL
+      CHECK (engine_surface IN ('chatgpt', 'gemini', 'perplexity', 'claude', 'google_ai_overviews', 'google_ai_mode')),
+    model_version TEXT,
+    collection_status TEXT NOT NULL DEFAULT 'pending'
+      CHECK (collection_status IN ('pending', 'collected', 'no_answer', 'error', 'unavailable')),
+    mentioned_brand BOOLEAN NOT NULL DEFAULT FALSE,
+    cited_domain BOOLEAN NOT NULL DEFAULT FALSE,
+    brand_accurate BOOLEAN NOT NULL DEFAULT FALSE,
+    mention_position INTEGER,
+    answer_summary TEXT NOT NULL DEFAULT '',
+    competitors_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+    collection_context_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+    collected_by_email TEXT,
+    collected_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (run_id, prompt_definition_id, engine_surface)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_geo_obs_run_surface ON seo_intelligence.geo_observations (run_id, engine_surface, prompt_definition_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_geo_obs_property_date ON seo_intelligence.geo_observations (property_id, collected_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS seo_intelligence.geo_observation_sources (
+    id BIGSERIAL PRIMARY KEY,
+    observation_id BIGINT NOT NULL REFERENCES seo_intelligence.geo_observations(id) ON DELETE CASCADE,
+    url TEXT NOT NULL,
+    domain TEXT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    position INTEGER,
+    UNIQUE (observation_id, url)
   )`
 ];
 async function ensureSeoSchema(sql) {
@@ -31878,6 +32036,18 @@ async function ensureSeoSchema(sql) {
           issue.whyItMatters,
           issue.remediationGuide
         ]
+      );
+    }
+    for (const p of GEO_NEUTRAL_PROMPTS) {
+      await sql.query(
+        `INSERT INTO seo_intelligence.geo_prompt_definitions
+           (prompt_key, version, category, language, market, intent, prompt_text, is_active)
+         VALUES ($1, 1, $2, $3, $4, 'commercial', $5, TRUE)
+         ON CONFLICT (prompt_key, version) DO UPDATE SET
+           category = EXCLUDED.category,
+           language = EXCLUDED.language,
+           prompt_text = EXCLUDED.prompt_text`,
+        [p.key, p.category, p.lang, p.lang === "pt" ? "BR" : "GLOBAL", p.prompt]
       );
     }
     seoSchemaVerified = true;
@@ -32131,6 +32301,391 @@ var SeoRepository = class {
       [crawlRunId, maxAttempts]
     );
     return rows.length;
+  }
+};
+
+// src/seo/domain/geoBenchmark.ts
+var GEO_ENGINE_SURFACES = [
+  "chatgpt",
+  "gemini",
+  "perplexity",
+  "claude",
+  "google_ai_overviews",
+  "google_ai_mode"
+];
+var GEO_SURFACE_LABELS = {
+  chatgpt: "ChatGPT",
+  gemini: "Gemini",
+  perplexity: "Perplexity",
+  claude: "Claude",
+  google_ai_overviews: "Google AI Overviews",
+  google_ai_mode: "Google AI Mode"
+};
+function surfaceToEngineFamily(surface) {
+  if (surface === "google_ai_overviews" || surface === "google_ai_mode") {
+    return "google_ai";
+  }
+  return surface;
+}
+function normalizeSourceUrl(rawUrl) {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    parsed.hash = "";
+    const domain = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    return { url: parsed.toString(), domain };
+  } catch {
+    return null;
+  }
+}
+function computeGeoCohortMetrics(observations, expectedObservations, ownHost) {
+  const cleanOwnHost = ownHost.toLowerCase().replace(/^www\./, "");
+  const validObs = observations.filter(
+    (o) => o.collectionStatus === "collected" || o.collectionStatus === "no_answer"
+  );
+  const completedObservations = observations.filter((o) => o.collectionStatus !== "pending").length;
+  const pendingCount = Math.max(0, expectedObservations - completedObservations);
+  const errorCount = observations.filter(
+    (o) => o.collectionStatus === "error" || o.collectionStatus === "unavailable"
+  ).length;
+  const validCollected = validObs.length;
+  const mentionedCount = validObs.filter((o) => o.mentionedBrand).length;
+  const citedCount = validObs.filter((o) => o.citedDomain).length;
+  const accurateCount = validObs.filter((o) => o.mentionedBrand && o.brandAccurate).length;
+  const competitorMentionsCount = validObs.reduce(
+    (acc, o) => acc + o.competitors.filter((c) => c.trim().length > 0).length,
+    0
+  );
+  const sovDenom = mentionedCount + competitorMentionsCount;
+  const allSources = validObs.flatMap((o) => o.sourceDomains);
+  const totalSourcesCount = allSources.length;
+  const ownSourcesCount = cleanOwnHost ? allSources.filter((d2) => d2 === cleanOwnHost || d2.endsWith(`.${cleanOwnHost}`)).length : 0;
+  const bySurface = GEO_ENGINE_SURFACES.map((surface) => {
+    const rows = validObs.filter((o) => o.engineSurface === surface);
+    const sValid = rows.length;
+    const sMentioned = rows.filter((o) => o.mentionedBrand).length;
+    const sCited = rows.filter((o) => o.citedDomain).length;
+    return {
+      surface,
+      label: GEO_SURFACE_LABELS[surface],
+      validCollected: sValid,
+      mentioned: sMentioned,
+      cited: sCited,
+      mentionRatePct: sValid > 0 ? Math.round(sMentioned / sValid * 100) : 0,
+      citationRatePct: sValid > 0 ? Math.round(sCited / sValid * 100) : 0
+    };
+  });
+  return {
+    expectedObservations,
+    completedObservations,
+    validCollected,
+    pendingCount,
+    errorCount,
+    coveragePct: expectedObservations > 0 ? Math.min(100, Math.round(completedObservations / expectedObservations * 100)) : 0,
+    mentionedCount,
+    citedCount,
+    accurateCount,
+    mentionRatePct: validCollected > 0 ? Math.round(mentionedCount / validCollected * 100) : 0,
+    citationRatePct: validCollected > 0 ? Math.round(citedCount / validCollected * 100) : 0,
+    brandAccuracyPct: mentionedCount > 0 ? Math.round(accurateCount / mentionedCount * 100) : 0,
+    shareOfVoicePct: sovDenom > 0 ? Math.round(mentionedCount / sovDenom * 100) : 0,
+    competitorMentionsCount,
+    sourceSharePct: totalSourcesCount > 0 ? Math.round(ownSourcesCount / totalSourcesCount * 100) : 0,
+    totalSourcesCount,
+    ownSourcesCount,
+    bySurface
+  };
+}
+
+// src/seo/infrastructure/db/GeoBenchmarkRepository.ts
+var GeoBenchmarkRepository = class {
+  sql;
+  constructor(sql) {
+    this.sql = sql;
+  }
+  async listRuns(propertyId) {
+    const where = propertyId ? `WHERE r.property_id = $1` : "";
+    const params = propertyId ? [propertyId] : [];
+    const rows = await this.sql.query(
+      `SELECT r.*, p.name AS property_name, p.base_url AS property_base_url
+       FROM seo_intelligence.geo_benchmark_runs r
+       JOIN seo_intelligence.seo_properties p ON p.id = r.property_id
+       ${where}
+       ORDER BY r.id DESC
+       LIMIT 50`,
+      params
+    );
+    return rows.map((r) => ({
+      id: Number(r.id),
+      companyId: r.company_id != null ? Number(r.company_id) : null,
+      propertyId: Number(r.property_id),
+      propertyName: String(r.property_name),
+      propertyBaseUrl: String(r.property_base_url),
+      title: String(r.title || ""),
+      status: String(r.status),
+      market: String(r.market),
+      locale: String(r.locale),
+      promptSetVersion: Number(r.prompt_set_version),
+      methodology: String(r.methodology),
+      expectedObservations: Number(r.expected_observations),
+      completedObservations: Number(r.completed_observations),
+      startedByEmail: r.started_by_email ? String(r.started_by_email) : null,
+      startedAt: new Date(String(r.started_at)).toISOString(),
+      completedAt: r.completed_at ? new Date(String(r.completed_at)).toISOString() : null
+    }));
+  }
+  async createRun(input) {
+    const propRows = await this.sql.query(
+      `SELECT id, name, base_url, company_id FROM seo_intelligence.seo_properties WHERE id = $1 LIMIT 1`,
+      [input.propertyId]
+    );
+    if (!propRows[0]) {
+      throw new Error("Property not found.");
+    }
+    const prompts = await this.sql.query(
+      `SELECT id FROM seo_intelligence.geo_prompt_definitions WHERE is_active = TRUE AND version = 1 ORDER BY id ASC`
+    );
+    const expectedObservations = prompts.length * GEO_ENGINE_SURFACES.length;
+    const title = input.title?.trim() || `Rodada GEO \xB7 ${String(propRows[0].name)} (${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)})`;
+    const inserted = await this.sql.query(
+      `INSERT INTO seo_intelligence.geo_benchmark_runs (
+         company_id, property_id, title, status, market, locale, prompt_set_version, methodology, expected_observations, completed_observations, started_by_email
+       ) VALUES ($1, $2, $3, 'running', $4, $5, 1, 'manual', $6, 0, $7)
+       RETURNING id`,
+      [
+        propRows[0].company_id ?? null,
+        input.propertyId,
+        title,
+        input.market || "BR",
+        input.locale || "pt-BR",
+        expectedObservations,
+        input.startedByEmail
+      ]
+    );
+    const runId = Number(inserted[0].id);
+    for (const pr of prompts) {
+      for (const surface of GEO_ENGINE_SURFACES) {
+        await this.sql.query(
+          `INSERT INTO seo_intelligence.geo_observations (
+             run_id, property_id, prompt_definition_id, engine, engine_surface, collection_status
+           ) VALUES ($1, $2, $3, $4, $5, 'pending')
+           ON CONFLICT (run_id, prompt_definition_id, engine_surface) DO NOTHING`,
+          [runId, input.propertyId, Number(pr.id), surfaceToEngineFamily(surface), surface]
+        );
+      }
+    }
+    const runs = await this.listRuns(input.propertyId);
+    const created = runs.find((r) => r.id === runId);
+    if (!created) throw new Error("Failed to load created GEO run.");
+    return created;
+  }
+  async getRunDetail(runId) {
+    const runRows = await this.sql.query(
+      `SELECT r.*, p.name AS property_name, p.base_url AS property_base_url
+       FROM seo_intelligence.geo_benchmark_runs r
+       JOIN seo_intelligence.seo_properties p ON p.id = r.property_id
+       WHERE r.id = $1 LIMIT 1`,
+      [runId]
+    );
+    if (!runRows[0]) return null;
+    const r = runRows[0];
+    const run = {
+      id: Number(r.id),
+      companyId: r.company_id != null ? Number(r.company_id) : null,
+      propertyId: Number(r.property_id),
+      propertyName: String(r.property_name),
+      propertyBaseUrl: String(r.property_base_url),
+      title: String(r.title || ""),
+      status: String(r.status),
+      market: String(r.market),
+      locale: String(r.locale),
+      promptSetVersion: Number(r.prompt_set_version),
+      methodology: String(r.methodology),
+      expectedObservations: Number(r.expected_observations),
+      completedObservations: Number(r.completed_observations),
+      startedByEmail: r.started_by_email ? String(r.started_by_email) : null,
+      startedAt: new Date(String(r.started_at)).toISOString(),
+      completedAt: r.completed_at ? new Date(String(r.completed_at)).toISOString() : null
+    };
+    const [promptRows, obsRows, sourceRows] = await Promise.all([
+      this.sql.query(
+        `SELECT id, prompt_key, version, category, language, market, prompt_text
+         FROM seo_intelligence.geo_prompt_definitions
+         WHERE version = $1 AND is_active = TRUE
+         ORDER BY id ASC`,
+        [run.promptSetVersion]
+      ),
+      this.sql.query(
+        `SELECT * FROM seo_intelligence.geo_observations WHERE run_id = $1 ORDER BY prompt_definition_id ASC, id ASC`,
+        [runId]
+      ),
+      this.sql.query(
+        `SELECT s.* FROM seo_intelligence.geo_observation_sources s
+         JOIN seo_intelligence.geo_observations o ON o.id = s.observation_id
+         WHERE o.run_id = $1
+         ORDER BY s.id ASC`,
+        [runId]
+      )
+    ]);
+    const sourcesByObs = /* @__PURE__ */ new Map();
+    for (const s of sourceRows) {
+      const obsId = Number(s.observation_id);
+      const list = sourcesByObs.get(obsId) || [];
+      list.push({
+        url: String(s.url),
+        domain: String(s.domain),
+        title: String(s.title || ""),
+        position: s.position != null ? Number(s.position) : null
+      });
+      sourcesByObs.set(obsId, list);
+    }
+    const observations = obsRows.map((o) => {
+      const obsId = Number(o.id);
+      const competitors = Array.isArray(o.competitors_json) ? o.competitors_json.map(String) : [];
+      const ctx = o.collection_context_json && typeof o.collection_context_json === "object" ? o.collection_context_json : {};
+      return {
+        id: obsId,
+        runId: Number(o.run_id),
+        propertyId: Number(o.property_id),
+        promptDefinitionId: Number(o.prompt_definition_id),
+        engine: String(o.engine),
+        engineSurface: String(o.engine_surface),
+        modelVersion: o.model_version ? String(o.model_version) : null,
+        collectionStatus: String(o.collection_status),
+        mentionedBrand: Boolean(o.mentioned_brand),
+        citedDomain: Boolean(o.cited_domain),
+        brandAccurate: Boolean(o.brand_accurate),
+        mentionPosition: o.mention_position != null ? Number(o.mention_position) : null,
+        answerSummary: String(o.answer_summary || ""),
+        competitors,
+        collectionContext: ctx,
+        sources: sourcesByObs.get(obsId) || [],
+        collectedByEmail: o.collected_by_email ? String(o.collected_by_email) : null,
+        collectedAt: new Date(String(o.collected_at)).toISOString()
+      };
+    });
+    const ownHost = (() => {
+      try {
+        return new URL(run.propertyBaseUrl).hostname;
+      } catch {
+        return "";
+      }
+    })();
+    const metrics = computeGeoCohortMetrics(
+      observations.map((o) => ({
+        engineSurface: o.engineSurface,
+        collectionStatus: o.collectionStatus,
+        mentionedBrand: o.mentionedBrand,
+        citedDomain: o.citedDomain,
+        brandAccurate: o.brandAccurate,
+        competitors: o.competitors,
+        sourceDomains: o.sources.map((s) => s.domain)
+      })),
+      run.expectedObservations,
+      ownHost
+    );
+    return {
+      run,
+      prompts: promptRows.map((p) => ({
+        id: Number(p.id),
+        promptKey: String(p.prompt_key),
+        version: Number(p.version),
+        category: String(p.category),
+        language: String(p.language),
+        market: String(p.market),
+        promptText: String(p.prompt_text)
+      })),
+      observations,
+      metrics
+    };
+  }
+  async upsertObservation(input) {
+    const runRows = await this.sql.query(
+      `SELECT id, property_id, expected_observations FROM seo_intelligence.geo_benchmark_runs WHERE id = $1 LIMIT 1`,
+      [input.runId]
+    );
+    if (!runRows[0]) {
+      throw new Error("GEO benchmark run not found.");
+    }
+    const propertyId = Number(runRows[0].property_id);
+    const expected = Number(runRows[0].expected_observations);
+    const engine = surfaceToEngineFamily(input.engineSurface);
+    const cleanCompetitors = (input.competitors || []).map((c) => c.trim()).filter(Boolean);
+    const obsRows = await this.sql.query(
+      `INSERT INTO seo_intelligence.geo_observations (
+         run_id, property_id, prompt_definition_id, engine, engine_surface, model_version,
+         collection_status, mentioned_brand, cited_domain, brand_accurate, mention_position,
+         answer_summary, competitors_json, collection_context_json, collected_by_email, collected_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14::jsonb, $15, NOW())
+       ON CONFLICT (run_id, prompt_definition_id, engine_surface)
+       DO UPDATE SET
+         model_version = EXCLUDED.model_version,
+         collection_status = EXCLUDED.collection_status,
+         mentioned_brand = EXCLUDED.mentioned_brand,
+         cited_domain = EXCLUDED.cited_domain,
+         brand_accurate = EXCLUDED.brand_accurate,
+         mention_position = EXCLUDED.mention_position,
+         answer_summary = EXCLUDED.answer_summary,
+         competitors_json = EXCLUDED.competitors_json,
+         collection_context_json = EXCLUDED.collection_context_json,
+         collected_by_email = EXCLUDED.collected_by_email,
+         collected_at = NOW()
+       RETURNING id`,
+      [
+        input.runId,
+        propertyId,
+        input.promptDefinitionId,
+        engine,
+        input.engineSurface,
+        input.modelVersion?.trim() || null,
+        input.collectionStatus,
+        input.mentionedBrand,
+        input.citedDomain,
+        input.brandAccurate,
+        input.mentionPosition ?? null,
+        input.answerSummary?.trim() || "",
+        JSON.stringify(cleanCompetitors),
+        JSON.stringify(input.collectionContext || {}),
+        input.collectedByEmail
+      ]
+    );
+    const observationId = Number(obsRows[0].id);
+    await this.sql.query(
+      `DELETE FROM seo_intelligence.geo_observation_sources WHERE observation_id = $1`,
+      [observationId]
+    );
+    const seenUrls = /* @__PURE__ */ new Set();
+    let idx = 1;
+    for (const raw of input.sourceUrls || []) {
+      const normalized = normalizeSourceUrl(raw);
+      if (!normalized || seenUrls.has(normalized.url)) continue;
+      seenUrls.add(normalized.url);
+      await this.sql.query(
+        `INSERT INTO seo_intelligence.geo_observation_sources (observation_id, url, domain, position)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (observation_id, url) DO NOTHING`,
+        [observationId, normalized.url, normalized.domain, idx++]
+      );
+    }
+    const countRows = await this.sql.query(
+      `SELECT COUNT(*)::int AS completed FROM seo_intelligence.geo_observations WHERE run_id = $1 AND collection_status != 'pending'`,
+      [input.runId]
+    );
+    const completed = Number(countRows[0]?.completed || 0);
+    const nextStatus = completed >= expected ? "completed" : "running";
+    await this.sql.query(
+      `UPDATE seo_intelligence.geo_benchmark_runs
+       SET completed_observations = $2,
+           status = $3,
+           completed_at = CASE WHEN $3 = 'completed' THEN NOW() ELSE completed_at END
+       WHERE id = $1`,
+      [input.runId, completed, nextStatus]
+    );
+    return { observationId, completedObservations: completed };
   }
 };
 
@@ -33826,6 +34381,96 @@ async function handleSeoApiRequest(req, res, injectedSql, injectedActor, injecte
         ]
       );
       return res.status(201).json({ ok: true, item: rows[0] });
+    }
+    const geoRepo = new GeoBenchmarkRepository(sql);
+    if (action === "geo-runs" && req.method === "GET") {
+      await AuthorizationGuard.requireRole(sql, actor.id, "viewer");
+      const propertyId = req.query.propertyId ? Number(req.query.propertyId) : void 0;
+      const runs = await geoRepo.listRuns(
+        propertyId && Number.isInteger(propertyId) ? propertyId : void 0
+      );
+      return res.status(200).json({ ok: true, runs });
+    }
+    if (action === "geo-runs" && req.method === "POST") {
+      await AuthorizationGuard.requireRole(sql, actor.id, "member");
+      const propertyId = Number(body.propertyId);
+      if (!Number.isInteger(propertyId) || propertyId <= 0) {
+        return res.status(400).json({ error: "Valid propertyId is required." });
+      }
+      const run = await geoRepo.createRun({
+        propertyId,
+        title: body.title ? String(body.title) : void 0,
+        market: body.market ? String(body.market) : "BR",
+        locale: body.locale ? String(body.locale) : "pt-BR",
+        startedByEmail: actor.email
+      });
+      return res.status(201).json({ ok: true, run });
+    }
+    if (action === "geo-run-detail" && req.method === "GET") {
+      await AuthorizationGuard.requireRole(sql, actor.id, "viewer");
+      const runId = Number(req.query.runId);
+      if (!Number.isInteger(runId) || runId <= 0) {
+        return res.status(400).json({ error: "Valid runId is required." });
+      }
+      const detail = await geoRepo.getRunDetail(runId);
+      if (!detail) return res.status(404).json({ error: "GEO benchmark run not found." });
+      return res.status(200).json({ ok: true, ...detail });
+    }
+    if (action === "geo-observation" && req.method === "POST") {
+      await AuthorizationGuard.requireRole(sql, actor.id, "member");
+      const runId = Number(body.runId);
+      const promptDefinitionId = Number(body.promptDefinitionId);
+      const engineSurface = String(body.engineSurface || "");
+      const collectionStatus = String(body.collectionStatus || "collected");
+      if (!Number.isInteger(runId) || !Number.isInteger(promptDefinitionId)) {
+        return res.status(400).json({ error: "runId and promptDefinitionId are required." });
+      }
+      if (!GEO_ENGINE_SURFACES.includes(engineSurface)) {
+        return res.status(400).json({ error: "Invalid engineSurface." });
+      }
+      if (!["pending", "collected", "no_answer", "error", "unavailable"].includes(collectionStatus)) {
+        return res.status(400).json({ error: "Invalid collectionStatus." });
+      }
+      const result = await geoRepo.upsertObservation({
+        runId,
+        promptDefinitionId,
+        engineSurface,
+        collectionStatus,
+        modelVersion: body.modelVersion ? String(body.modelVersion) : void 0,
+        mentionedBrand: Boolean(body.mentionedBrand),
+        citedDomain: Boolean(body.citedDomain),
+        brandAccurate: Boolean(body.brandAccurate),
+        mentionPosition: body.mentionPosition != null ? Number(body.mentionPosition) : null,
+        answerSummary: body.answerSummary ? String(body.answerSummary) : "",
+        competitors: Array.isArray(body.competitors) ? body.competitors.map(String) : [],
+        sourceUrls: Array.isArray(body.sourceUrls) ? body.sourceUrls.map(String) : [],
+        collectionContext: body.collectionContext && typeof body.collectionContext === "object" ? body.collectionContext : {},
+        collectedByEmail: actor.email
+      });
+      return res.status(200).json({ ok: true, ...result });
+    }
+    if (action === "geo-run-export" && req.method === "GET") {
+      await AuthorizationGuard.requireRole(sql, actor.id, "viewer");
+      const runId = Number(req.query.runId);
+      const format = String(req.query.format || "json").toLowerCase();
+      if (!Number.isInteger(runId) || runId <= 0) {
+        return res.status(400).json({ error: "Valid runId is required." });
+      }
+      const detail = await geoRepo.getRunDetail(runId);
+      if (!detail) return res.status(404).json({ error: "GEO benchmark run not found." });
+      if (format === "csv") {
+        const promptById = new Map(detail.prompts.map((p) => [p.id, p]));
+        const header = "run_id,property,prompt_key,surface,status,mentioned,cited_domain,brand_accurate,position,competitors,sources";
+        const lines = detail.observations.map((o) => {
+          const p = promptById.get(o.promptDefinitionId);
+          const comp = `"${o.competitors.join("; ").replace(/"/g, '""')}"`;
+          const srcs = `"${o.sources.map((s) => s.url).join("; ").replace(/"/g, '""')}"`;
+          return `${detail.run.id},"${detail.run.propertyName}",${p?.promptKey || ""},${o.engineSurface},${o.collectionStatus},${o.mentionedBrand},${o.citedDomain},${o.brandAccurate},${o.mentionPosition ?? ""},${comp},${srcs}`;
+        });
+        res.setHeader("Content-Type", "text/csv; charset=utf-8");
+        return res.status(200).send([header, ...lines].join("\n"));
+      }
+      return res.status(200).json({ ok: true, ...detail });
     }
     return res.status(404).json({ error: `Unknown SEO action: ${action}` });
   } catch (err) {

@@ -36,10 +36,10 @@ function checkLlmsTxt(): void {
 }
 
 function checkPrerenderedJsonLd(): void {
-  if (!fs.existsSync(SITE_DIST)) {
-    console.warn('[verify-geo] apps/site/dist not found; skipping prerendered HTML check.');
-    return;
-  }
+  assert(
+    fs.existsSync(SITE_DIST),
+    'apps/site/dist not found; run pnpm run build:apps before verify:geo.',
+  );
   const targets = [
     'pt/index.html',
     'en/index.html',

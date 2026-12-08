@@ -1,5 +1,6 @@
 import { SEO_ISSUE_CATALOG } from '@yesode/seo-core';
 import type { InternalSqlRunner } from '../../../internal-os/InternalOsDb.ts';
+import { GEO_NEUTRAL_PROMPTS } from '../../domain/geoPrompts.ts';
 
 let seoSchemaVerified = false;
 let inFlightSeoSchema: Promise<void> | null = null;
@@ -249,6 +250,70 @@ export const SEO_MVP_DDL_STATEMENTS: string[] = [
     checked_by_email TEXT,
     checked_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`,
+  `CREATE TABLE IF NOT EXISTS seo_intelligence.geo_prompt_definitions (
+    id BIGSERIAL PRIMARY KEY,
+    prompt_key TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1,
+    category TEXT NOT NULL,
+    language TEXT NOT NULL CHECK (language IN ('pt', 'en', 'es')),
+    market TEXT NOT NULL DEFAULT 'BR',
+    intent TEXT NOT NULL DEFAULT 'commercial',
+    prompt_text TEXT NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (prompt_key, version)
+  )`,
+  `CREATE TABLE IF NOT EXISTS seo_intelligence.geo_benchmark_runs (
+    id BIGSERIAL PRIMARY KEY,
+    company_id UUID,
+    property_id BIGINT NOT NULL REFERENCES seo_intelligence.seo_properties(id) ON DELETE CASCADE,
+    title TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'running'
+      CHECK (status IN ('draft', 'planned', 'running', 'completed', 'completed_with_errors', 'cancelled')),
+    market TEXT NOT NULL DEFAULT 'BR',
+    locale TEXT NOT NULL DEFAULT 'pt-BR',
+    prompt_set_version INTEGER NOT NULL DEFAULT 1,
+    methodology TEXT NOT NULL DEFAULT 'manual' CHECK (methodology IN ('manual', 'official_api')),
+    expected_observations INTEGER NOT NULL DEFAULT 90,
+    completed_observations INTEGER NOT NULL DEFAULT 0,
+    started_by_email TEXT,
+    started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    completed_at TIMESTAMPTZ
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_geo_runs_property ON seo_intelligence.geo_benchmark_runs (property_id, started_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS seo_intelligence.geo_observations (
+    id BIGSERIAL PRIMARY KEY,
+    run_id BIGINT NOT NULL REFERENCES seo_intelligence.geo_benchmark_runs(id) ON DELETE CASCADE,
+    property_id BIGINT NOT NULL REFERENCES seo_intelligence.seo_properties(id) ON DELETE CASCADE,
+    prompt_definition_id BIGINT NOT NULL REFERENCES seo_intelligence.geo_prompt_definitions(id),
+    engine TEXT NOT NULL CHECK (engine IN ('chatgpt', 'gemini', 'perplexity', 'claude', 'google_ai')),
+    engine_surface TEXT NOT NULL
+      CHECK (engine_surface IN ('chatgpt', 'gemini', 'perplexity', 'claude', 'google_ai_overviews', 'google_ai_mode')),
+    model_version TEXT,
+    collection_status TEXT NOT NULL DEFAULT 'pending'
+      CHECK (collection_status IN ('pending', 'collected', 'no_answer', 'error', 'unavailable')),
+    mentioned_brand BOOLEAN NOT NULL DEFAULT FALSE,
+    cited_domain BOOLEAN NOT NULL DEFAULT FALSE,
+    brand_accurate BOOLEAN NOT NULL DEFAULT FALSE,
+    mention_position INTEGER,
+    answer_summary TEXT NOT NULL DEFAULT '',
+    competitors_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+    collection_context_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+    collected_by_email TEXT,
+    collected_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (run_id, prompt_definition_id, engine_surface)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_geo_obs_run_surface ON seo_intelligence.geo_observations (run_id, engine_surface, prompt_definition_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_geo_obs_property_date ON seo_intelligence.geo_observations (property_id, collected_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS seo_intelligence.geo_observation_sources (
+    id BIGSERIAL PRIMARY KEY,
+    observation_id BIGINT NOT NULL REFERENCES seo_intelligence.geo_observations(id) ON DELETE CASCADE,
+    url TEXT NOT NULL,
+    domain TEXT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    position INTEGER,
+    UNIQUE (observation_id, url)
+  )`,
 ];
 
 export async function ensureSeoSchema(sql: InternalSqlRunner): Promise<void> {
@@ -285,6 +350,18 @@ export async function ensureSeoSchema(sql: InternalSqlRunner): Promise<void> {
           issue.whyItMatters,
           issue.remediationGuide,
         ],
+      );
+    }
+    for (const p of GEO_NEUTRAL_PROMPTS) {
+      await sql.query(
+        `INSERT INTO seo_intelligence.geo_prompt_definitions
+           (prompt_key, version, category, language, market, intent, prompt_text, is_active)
+         VALUES ($1, 1, $2, $3, $4, 'commercial', $5, TRUE)
+         ON CONFLICT (prompt_key, version) DO UPDATE SET
+           category = EXCLUDED.category,
+           language = EXCLUDED.language,
+           prompt_text = EXCLUDED.prompt_text`,
+        [p.key, p.category, p.lang, p.lang === 'pt' ? 'BR' : 'GLOBAL', p.prompt],
       );
     }
     seoSchemaVerified = true;

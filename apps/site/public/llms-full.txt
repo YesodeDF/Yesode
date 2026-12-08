@@ -1,14 +1,15 @@
 # Yesode — Full Technical & Reference Documentation
 
 > **Yesode** is a software engineering and systems architecture consultancy focused on mission-critical business operations.
-> Last Updated: 2026-12-04
+> Last Updated: 2026-12-08
 
 ## 1. Identity & Scope
-- **Brand:** Yesode
+- **Brand:** Yesode (Primary Entity: Yesode Engineering)
 - **Canonical Website:** https://yesode.com
 - **Languages:** Portuguese (`/pt`, primary), English (`/en`), Spanish (`/es`)
-- **Public Contact:** `contato@yesode.com`
-- **Public Utilities Subdomain:** https://labs.yesode.com
+- **Public Contact:** `contact@yesode.com`
+- **Leadership:** Filipe Nogueira (Co-founder — Architecture, Product & Engineering) & Davi Ribeiro (Co-founder — Strategy, Operations & Business)
+- **Public Utilities & Lab Subdomain:** https://labs.yesode.com
 - **Core Specialty:** Software engineering consultancy and systems architecture for operations that cannot stop.
 
 ## 2. Target Clients & Problems Solved

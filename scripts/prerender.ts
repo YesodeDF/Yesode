@@ -46,7 +46,15 @@ function buildRoutesList(): string[] {
   const routes: string[] = [];
   if (IS_LABS_TARGET) {
     for (const lang of SUPPORTED_LANGS) {
-      routes.push(`/${lang}`, `/${lang}/pix`, `/${lang}/media`, `/${lang}/sticker`, `/${lang}/observatory`);
+      routes.push(
+        `/${lang}`,
+        `/${lang}/pix`,
+        `/${lang}/media`,
+        `/${lang}/sticker`,
+        `/${lang}/observatory`,
+        `/${lang}/idempotency`,
+        `/${lang}/outbox`,
+      );
     }
     return routes;
   }
@@ -196,6 +204,36 @@ function getFallbackMetaForRoute(route: string): {
       observatory: {
         title: observatoryMeta[lang].title,
         description: observatoryMeta[lang].description,
+        ogImage: resolveMediaUrl('labs/og-cover.webp'),
+      },
+      idempotency: {
+        title:
+          lang === 'pt'
+            ? 'Laboratório de Idempotência e Webhooks Resilientes | Yesode Labs'
+            : lang === 'en'
+              ? 'Idempotency & Resilient Webhook Lab | Yesode Labs'
+              : 'Laboratorio de Idempotencia y Webhooks Resilientes | Yesode Labs',
+        description:
+          lang === 'pt'
+            ? 'Simulação interativa de webhooks duplicados, Idempotency-Key, retry com backoff exponencial e Dead-Letter Queue.'
+            : lang === 'en'
+              ? 'Interactive simulation of duplicate webhooks, Idempotency-Key, exponential backoff, and Dead-Letter Queue.'
+              : 'Simulación interactiva de webhooks duplicados, Idempotency-Key, reintentos con backoff exponencial y DLQ.',
+        ogImage: resolveMediaUrl('labs/og-cover.webp'),
+      },
+      outbox: {
+        title:
+          lang === 'pt'
+            ? 'Laboratório de Unit of Work & Transactional Outbox | Yesode Labs'
+            : lang === 'en'
+              ? 'Unit of Work & Transactional Outbox Lab | Yesode Labs'
+              : 'Laboratorio de Unit of Work y Transactional Outbox | Yesode Labs',
+        description:
+          lang === 'pt'
+            ? 'Simulação interativa de consistência transacional: falha parcial sem Unit of Work vs. rollback atômico com Outbox Pattern.'
+            : lang === 'en'
+              ? 'Interactive simulation comparing partial failure without transactions against atomic Unit of Work + Outbox.'
+              : 'Simulación interactiva de consistencia transaccional: falla parcial vs. rollback atómico con Outbox Pattern.',
         ogImage: resolveMediaUrl('labs/og-cover.webp'),
       },
     };

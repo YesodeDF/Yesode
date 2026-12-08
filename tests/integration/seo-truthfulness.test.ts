@@ -83,6 +83,15 @@ test('Promise vs Evidence Matrix: locales avoid unverified absolute claims and l
       'Zero Per-Seat',
       'cero costo por usuario',
       'status.yesode.com.br',
+      'Projetos reais anonimizados',
+      'Proyectos reales anonimizados',
+      'Real-world engagements anonymized',
+      'Estudos de Caso Auditados',
+      'Audited Case Studies',
+      'Casos de Estudio Auditados',
+      'Auditado pelos relatórios',
+      'Audited through financial',
+      'Auditado mediante reportes',
     ]) {
       assert.equal(
         content.includes(token),

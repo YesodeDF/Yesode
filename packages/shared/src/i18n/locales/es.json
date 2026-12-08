@@ -486,9 +486,9 @@
       "cta": "Solicitar Diagnóstico de Eficiencia Operativa →"
     },
     "cases_bar": {
-      "title": "¿Cómo comprobamos 62% menos lead time y 93% menos cancelaciones?",
-      "desc": "Explore la arquitectura, el escenario previo, el stack tecnológico y la metodología de medición de nuestros casos de estudio y artículos técnicos.",
-      "cta": "Explorar Casos de Estudio e Insights"
+      "title": "¿Cómo estructuramos metas de lead time y estabilidad en arquitecturas complejas?",
+      "desc": "Explore la arquitectura de referencia, el escenario previo, el stack tecnológico y los criterios reales de medición de nuestros escenarios ilustrativos e insights técnicos.",
+      "cta": "Explorar Escenarios de Referencia e Insights"
     }
   },
   "enterprise_page": {
@@ -508,7 +508,7 @@
     "title_highlight": "operaciones críticas.",
     "subtitle": "Diseñamos, modernizamos y escalamos plataformas corporativas de alta exigencia. Trabajamos directamente con CTOs, VPs de Ingeniería y Directores de Tecnología para eliminar cuellos de botella estructurales.",
     "cta_primary": "Solicitar Diagnóstico de Arquitectura",
-    "cta_secondary": "Ver Casos de Estudio Auditados",
+    "cta_secondary": "Ver Arquitecturas de Referencia",
     "services_eyebrow": "Capacidades Enterprise",
     "services_title": "Especialidades para medianas y grandes empresas",
     "services_desc": "Cada frente combina rigor arquitectónico (DDD, Hexagonal, Event-Driven) con objetivos financieros y operativos auditables.",
@@ -682,33 +682,33 @@
       "ROI automatización empresarial con IA",
       "consultoría de software resultados"
     ],
-    "badge": "Evidencia Verificable e Investigación Técnica",
-    "title_1": "Casos de Estudio Auditados e",
-    "title_highlight": "Insights de Ingeniería.",
-    "subtitle": "Los números sólidos requieren contexto técnico y metodología transparente. A continuación detallamos el problema, el escenario anterior, la arquitectura implementada y cómo se midió cada indicador en producción.",
+    "badge": "Escenarios de Referencia e Investigación Técnica",
+    "title_1": "Escenarios de referencia y ",
+    "title_highlight": "decisiones de arquitectura.",
+    "subtitle": "Ejemplos ilustrativos de cómo estructuramos diagnóstico, diseño arquitectónico, criterios de medición y entrega segura en producción.",
     "cta_primary": "Agendar Diagnóstico de Su Escenario",
-    "studies_eyebrow": "Casos de Estudio Documentados",
-    "studies_title": "Metodología, Arquitectura y Resultados en Producción",
-    "studies_desc": "Proyectos reales anonimizados por acuerdo de confidencialidad (NDA), con métricas auditadas antes y después de la intervención.",
+    "studies_eyebrow": "Arquitecturas de Referencia Ilustrativas",
+    "studies_title": "Metodología, Arquitectura y Criterios de Medición",
+    "studies_desc": "Escenarios ilustrativos de referencia arquitectónica (no representan clientes específicos auditados), detallando problemas típicos, arquitectura objetivo y cómo medir indicadores en producción.",
     "labels": {
       "problem": "1. Problema y Cuello de Botella del Negocio",
       "baseline": "2. Escenario y Arquitectura Anterior",
       "solution": "3. Solución Arquitectónica Implementada",
-      "measurement": "4. Resultado y Metodología de Medición",
+      "measurement": "4. Impacto de Referencia y Criterio de Medición",
       "takeaway": "Decisión Recomendada:"
     },
     "studies": [
       {
         "id": "fintech-latam",
-        "industry": "Fintech LATAM · Pagos B2B",
-        "period": "Ventana de ejecución: 16 semanas",
+        "industry": "Escenario Ilustrativo · Pagos B2B",
+        "period": "Ventana de referencia: 16 semanas",
         "title": "Desacoplamiento de monolito legado hacia malla de microservicios orientada a eventos",
         "kpiValue": "-62%",
-        "kpiLabel": "en lead time de producción (14 días → 3h)",
+        "kpiLabel": "meta ilustrativa de lead time (14 días → 3h)",
         "problem": "La operación de liquidación financiera sufría ventanas de despliegue semanales que exigían congelamiento de código y generaban rollbacks frecuentes, frenando el lanzamiento de nuevos productos de crédito.",
         "baseline": "Monolito fuertemente acoplado con base de datos compartida por 14 módulos, pruebas manuales lentas, 1 deploy por semana y lead time promedio de 14 días entre commit y producción.",
         "solution": "Aplicación del patrón Strangler Fig para extraer los dominios de Liquidación, Conciliación y Riesgo en servicios independientes en Go y TypeScript, con contratos asíncronos vía Kafka y pipeline CI/CD Blue/Green automatizado.",
-        "measurement": "Medido continuamente durante 90 días post-migración vía telemetría DORA en GitHub Actions y ArgoCD: la frecuencia de despliegue subió a 32×/día y el lead time cayó un 62% global (llegando a 3h en servicios críticos).",
+        "measurement": "Criterio de medición recomendado en producción (90 días post-migración vía telemetría DORA en GitHub Actions y ArgoCD): seguir frecuencia de despliegue y reducción de lead time en servicios críticos.",
         "stack": [
           "Go",
           "TypeScript",
@@ -719,15 +719,15 @@
       },
       {
         "id": "healthtech-br",
-        "industry": "Healthtech BR · Historial Clínico Electrónico Nacional",
-        "period": "Ventana de ejecución: 12 semanas",
-        "title": "Orquestación de alto rendimiento y resiliencia para más de 12M de solicitudes diarias",
+        "industry": "Escenario Ilustrativo · Historial Clínico Electrónico",
+        "period": "Ventana de referencia: 12 semanas",
+        "title": "Orquestación de alto rendimiento y resiliencia para cargas críticas",
         "kpiValue": "6.6×",
-        "kpiLabel": "más velocidad (p95 de 1.200ms → 180ms)",
+        "kpiLabel": "mejora ilustrativa de latencia (p95 1.200ms → 180ms)",
         "problem": "Hospitales y clínicas enfrentaban lentitud crítica en horas pico (08h a 11h) y un promedio de 4 incidentes mensuales de caída al abrir historiales médicos.",
         "baseline": "Consultas N+1 directas a la base relacional primaria sin caché distribuido, ausencia de circuit breakers y falta de trazabilidad distribuida para aislar cuellos de botella.",
         "solution": "Reingeniería de la capa de lectura con CQRS, caché inteligente en Redis invalidado por eventos, paginación basada en cursores, índices compuestos en PostgreSQL y observabilidad completa con OpenTelemetry.",
-        "measurement": "Verificado vía Prometheus y Grafana sobre el 100% del tráfico productivo durante 6 meses consecutivos: latencia p95 reducida de 1.200ms a 180ms (mejora de 6,6×) y cero incidentes severos en el semestre.",
+        "measurement": "Criterio de medición recomendado vía Prometheus y Grafana sobre el tráfico productivo: monitorear caída de latencia p95 y eliminación de incidentes SEV-1/SEV-2.",
         "stack": [
           "TypeScript",
           "PostgreSQL",
@@ -738,15 +738,15 @@
       },
       {
         "id": "retail-omnichannel",
-        "industry": "Retail Omnichannel · 140+ Tiendas y E-commerce",
-        "period": "Ventana de ejecución: 10 semanas",
+        "industry": "Escenario Ilustrativo · Retail Omnichannel",
+        "period": "Ventana de referencia: 10 semanas",
         "title": "OMS unificado y sincronización en tiempo real entre ERP, centros de distribución y canales",
         "kpiValue": "-93%",
-        "kpiLabel": "en cancelaciones por quiebre de stock (3,0% → 0,2%)",
+        "kpiLabel": "meta ilustrativa en quiebres (3,0% → 0,2%)",
         "problem": "El retraso de sincronización por lotes (45 minutos) entre el ERP corporativo y el e-commerce hacía que los clientes compraran artículos ya vendidos en tiendas físicas, generando un 3% de cancelaciones.",
         "baseline": "Integraciones punto a punto vía cronjobs y llamadas XML/REST síncronas sin cola de reintentos, perdiendo actualizaciones de inventario durante picos promocionales.",
         "solution": "Construcción de un motor de reserva y conciliación de stock en tiempo real (Change Data Capture + colas idempotentes), garantizando visibilidad sub-segundo del saldo disponible en las 140+ tiendas y almacenes.",
-        "measurement": "Auditado mediante reportes financieros de facturación vs. reembolsos durante 2 trimestres: la tasa de pedidos cancelados por desajuste de stock cayó del 3,0% al 0,2% (-93%), recuperando margen directo en el P&L.",
+        "measurement": "Criterio de medición recomendado mediante conciliación de facturación vs. reembolsos: monitorear la reducción de pedidos cancelados por desajuste de inventario.",
         "stack": [
           "Node.js",
           "TypeScript",

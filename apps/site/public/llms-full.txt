@@ -34,10 +34,18 @@ The `/pt/cases` page presents **illustrative reference scenarios** demonstrating
 - **DORA Metrics & SLOs:** Measuring deployment frequency, lead time for changes, change failure rate, MTTR, and reliability targets.
 - **Human-in-the-Loop AI:** Applying AI to classification, extraction, and drafting while keeping human approval on financial, legal, or contractual commitments.
 
-## 6. Canonical Links
+## 6. Ecosystem Architecture & Client Governance
+- **Yesode Site (`yesode.com`):** Discovery, architectural authority, and initial consultation.
+- **Yesode Labs (`labs.yesode.com`):** Public engineering lab (`/pt/observatory`, `/pt/idempotency`, `/pt/outbox` — explicitly labeled browser simulations) and client-side utilities (`/pt/pix`, `/pt/media`, `/pt/sticker`).
+- **Yesode Console (`console.yesode.com`):** Internal governance, CRM, transactional finance, project delivery, Observatory, and Search Intelligence.
+- **Yesode Client Portal (`portal.yesode.com`):** Post-contracting transparency and retention — milestones, deliverables with version history, approval gates, requests, and financial visibility.
+
+## 7. Canonical Links
 - Home: https://yesode.com/pt
 - Enterprise: https://yesode.com/pt/enterprise
 - Business: https://yesode.com/pt/business
 - Reference Architectures: https://yesode.com/pt/cases
 - Technical Insights: https://yesode.com/pt/insights
 - Yesode Labs: https://labs.yesode.com/pt
+- Idempotency Lab: https://labs.yesode.com/pt/idempotency
+- Outbox & Unit of Work Lab: https://labs.yesode.com/pt/outbox

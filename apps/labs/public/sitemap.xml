@@ -135,4 +135,58 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/observatory"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/observatory"/>
   </url>
+  <url>
+    <loc>https://labs.yesode.com/pt/idempotency</loc>
+    <lastmod>2026-12-08</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://labs.yesode.com/pt/idempotency"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://labs.yesode.com/pt/idempotency"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en/idempotency"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/idempotency"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/idempotency"/>
+  </url>
+  <url>
+    <loc>https://labs.yesode.com/en/idempotency</loc>
+    <lastmod>2026-12-08</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://labs.yesode.com/pt/idempotency"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://labs.yesode.com/pt/idempotency"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en/idempotency"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/idempotency"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/idempotency"/>
+  </url>
+  <url>
+    <loc>https://labs.yesode.com/es/idempotency</loc>
+    <lastmod>2026-12-08</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://labs.yesode.com/pt/idempotency"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://labs.yesode.com/pt/idempotency"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en/idempotency"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/idempotency"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/idempotency"/>
+  </url>
+  <url>
+    <loc>https://labs.yesode.com/pt/outbox</loc>
+    <lastmod>2026-12-08</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://labs.yesode.com/pt/outbox"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://labs.yesode.com/pt/outbox"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en/outbox"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/outbox"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/outbox"/>
+  </url>
+  <url>
+    <loc>https://labs.yesode.com/en/outbox</loc>
+    <lastmod>2026-12-08</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://labs.yesode.com/pt/outbox"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://labs.yesode.com/pt/outbox"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en/outbox"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/outbox"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/outbox"/>
+  </url>
+  <url>
+    <loc>https://labs.yesode.com/es/outbox</loc>
+    <lastmod>2026-12-08</lastmod>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://labs.yesode.com/pt/outbox"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://labs.yesode.com/pt/outbox"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en/outbox"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/outbox"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/outbox"/>
+  </url>
 </urlset>

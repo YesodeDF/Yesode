@@ -39,7 +39,7 @@ const LABS_BASE_URL = 'https://labs.yesode.com';
 const entries: SitemapEntry[] = [];
 
 if (isLabsTarget) {
-  const labsSlugs = ['', 'pix', 'media', 'sticker', 'observatory'] as const;
+  const labsSlugs = ['', 'pix', 'media', 'sticker', 'observatory', 'idempotency', 'outbox'] as const;
   for (const slug of labsSlugs) {
     const suffix = slug ? `/${slug}` : '';
     const alternates: AlternateLink[] = [

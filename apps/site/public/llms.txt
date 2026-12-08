@@ -28,9 +28,12 @@
 - Insights Hub: [PT](https://yesode.com/pt/insights) | [EN](https://yesode.com/en/insights) | [ES](https://yesode.com/es/insights)
 - Reference Architectures: [PT](https://yesode.com/pt/cases) | [EN](https://yesode.com/en/case-studies) | [ES](https://yesode.com/es/casos-de-estudio)
 
-## 4. Yesode Labs (Public Engineering Utilities)
+## 4. Yesode Labs (Public Engineering Lab & Utilities)
 
 - [Yesode Labs (PT)](https://labs.yesode.com/pt) | [EN](https://labs.yesode.com/en) | [ES](https://labs.yesode.com/es)
+- [Observatory Live Demo (Synthetic)](https://labs.yesode.com/pt/observatory)
+- [Idempotency & Webhook Lab (Simulated)](https://labs.yesode.com/pt/idempotency)
+- [Unit of Work & Outbox Lab (Simulated)](https://labs.yesode.com/pt/outbox)
 - [Pix EMV QR Code Generator](https://labs.yesode.com/pt/pix)
 - [Media Downloader](https://labs.yesode.com/pt/media)
 - [WhatsApp Sticker Studio](https://labs.yesode.com/pt/sticker)

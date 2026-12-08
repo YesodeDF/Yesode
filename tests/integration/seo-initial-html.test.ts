@@ -74,9 +74,9 @@ function decodeHtmlEntities(text: string): string {
 
 test('SEO Initial HTML (no-JS): Labs routes deliver SSR content, localization, >= 250 words on Home, and zero cross-domain broken links', () => {
   const labsRoutes = [
-    'pt', 'pt/pix', 'pt/media', 'pt/sticker', 'pt/observatory',
-    'en', 'en/pix', 'en/media', 'en/sticker', 'en/observatory',
-    'es', 'es/pix', 'es/media', 'es/sticker', 'es/observatory',
+    'pt', 'pt/pix', 'pt/media', 'pt/sticker', 'pt/observatory', 'pt/idempotency', 'pt/outbox',
+    'en', 'en/pix', 'en/media', 'en/sticker', 'en/observatory', 'en/idempotency', 'en/outbox',
+    'es', 'es/pix', 'es/media', 'es/sticker', 'es/observatory', 'es/idempotency', 'es/outbox',
   ];
   for (const rel of labsRoutes) {
     const htmlPath = path.join(ROOT, 'apps/labs/dist', rel, 'index.html');

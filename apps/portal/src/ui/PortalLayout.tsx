@@ -1,15 +1,23 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Calendar,
+  Eye,
   FileText,
   FolderKanban,
   LayoutDashboard,
   LogOut,
   MessageSquare,
+  Newspaper,
+  Star,
   UserCircle,
   Wallet,
 } from 'lucide-react';
+
+export interface PortalCompanyOption {
+  id: number;
+  name: string;
+}
 
 export interface PortalUserSummary {
   userId: number;
@@ -18,28 +26,45 @@ export interface PortalUserSummary {
   companyId: number;
   companyName: string;
   role: 'client_owner' | 'client_member' | 'client_viewer';
+  isAdminPreview?: boolean;
+  availableCompanies?: PortalCompanyOption[];
 }
 
 interface PortalLayoutProps {
   user: PortalUserSummary;
   onLogout: () => Promise<void>;
+  onSwitchCompany?: (companyId: number) => Promise<void>;
 }
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Visao Geral', icon: LayoutDashboard, end: true },
-  { to: '/projects', label: 'Projetos', icon: FolderKanban },
-  { to: '/requests', label: 'Solicitacoes', icon: MessageSquare },
-  { to: '/meetings', label: 'Reunioes', icon: Calendar },
-  { to: '/finance', label: 'Financeiro', icon: Wallet },
+  { to: '/', label: 'Visão Geral', icon: LayoutDashboard, end: true },
+  { to: '/projects', label: 'Projetos & Entregas', icon: FolderKanban },
+  { to: '/requests', label: 'Chamados', icon: MessageSquare },
+  { to: '/news', label: 'Notícias', icon: Newspaper },
+  { to: '/feedback', label: 'Avaliações & Feedback', icon: Star },
+  { to: '/finance', label: 'Pagamentos', icon: Wallet },
+  { to: '/meetings', label: 'Reuniões', icon: Calendar },
   { to: '/profile', label: 'Perfil', icon: UserCircle },
 ];
 
-export const PortalLayout: React.FC<PortalLayoutProps> = ({ user, onLogout }) => {
+export const PortalLayout: React.FC<PortalLayoutProps> = ({ user, onLogout, onSwitchCompany }) => {
   const navigate = useNavigate();
+  const [switching, setSwitching] = useState(false);
 
   const handleLogout = async () => {
     await onLogout();
     navigate('/login');
+  };
+
+  const handleCompanyChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const targetId = Number(e.target.value);
+    if (!targetId || !onSwitchCompany || targetId === user.companyId) return;
+    setSwitching(true);
+    try {
+      await onSwitchCompany(targetId);
+    } finally {
+      setSwitching(false);
+    }
   };
 
   return (
@@ -95,6 +120,41 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ user, onLogout }) =>
       </aside>
 
       <main className="flex-1 p-5 md:p-8 max-w-6xl w-full mx-auto">
+        {user.isAdminPreview && (
+          <div className="mb-6 rounded-xl bg-amber-500/10 border border-amber-400/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="flex items-center gap-2.5 text-amber-200 text-xs sm:text-sm">
+              <Eye className="w-4 h-4 text-amber-300 shrink-0" />
+              <span>
+                <strong>Modo Administrador</strong> · Visualizando visão do cliente:{' '}
+                <span className="text-white font-semibold">{user.companyName}</span>
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              {user.availableCompanies && user.availableCompanies.length > 0 && (
+                <select
+                  aria-label="Alternar cliente no Modo Administrador"
+                  value={user.companyId}
+                  disabled={switching}
+                  onChange={handleCompanyChange}
+                  className="bg-[#070B14] border border-amber-400/40 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-300"
+                >
+                  {user.availableCompanies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="px-3 py-1.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 text-xs font-medium text-amber-100 whitespace-nowrap transition-colors"
+              >
+                Sair do Preview
+              </button>
+            </div>
+          </div>
+        )}
         <div className="flex items-center justify-between md:hidden mb-4 pb-3 border-b border-slate-800">
           <div className="text-xs text-slate-400 flex items-center gap-1.5">
             <FileText className="w-3.5 h-3.5 text-amber-300" />
@@ -108,7 +168,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ user, onLogout }) =>
             Sair
           </button>
         </div>
-        <Outlet />
+        <Outlet key={user.companyId} />
       </main>
     </div>
   );

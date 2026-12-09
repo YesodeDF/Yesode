@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Plus, Send } from 'lucide-react';
 
 interface RequestSummary {
@@ -25,8 +25,8 @@ export const PortalRequestsListPage: React.FC<{ canWrite: boolean }> = ({ canWri
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-white">Solicitacoes</h1>
-          <p className="text-sm text-slate-400">Pedidos formais enviados para a equipe Yesode.</p>
+          <h1 className="text-2xl font-semibold text-white">Chamados</h1>
+          <p className="text-sm text-slate-400">Chamados e solicitações formais enviadas para a equipe Yesode.</p>
         </div>
         {canWrite && (
           <Link
@@ -34,14 +34,14 @@ export const PortalRequestsListPage: React.FC<{ canWrite: boolean }> = ({ canWri
             className="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-sm px-4 py-2 rounded-lg"
           >
             <Plus className="w-4 h-4" />
-            Nova Solicitacao
+            Abrir Chamado
           </Link>
         )}
       </div>
 
       {items.length === 0 ? (
         <div className="bg-[#0B1120] border border-slate-800 rounded-xl p-6 text-sm text-slate-400">
-          Nenhuma solicitacao aberta ate o momento.
+          Nenhum chamado aberto até o momento.
         </div>
       ) : (
         <div className="space-y-2.5">
@@ -72,35 +72,46 @@ export const PortalRequestsListPage: React.FC<{ canWrite: boolean }> = ({ canWri
 
 export const PortalNewRequestPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [title, setTitle] = useState('');
-  const [category, setCategory] = useState('support');
+  const [category, setCategory] = useState(searchParams.get('category') || 'support');
+  const [projectId, setProjectId] = useState('');
+  const [projects, setProjects] = useState<Array<{ id: number; name: string }>>([]);
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch('/api/portal?resource=projects')
+      .then((r) => (r.ok ? r.json() : { items: [] }))
+      .then((d) => setProjects(d.items || []))
+      .catch(() => {});
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!title.trim()) {
-      setError('Informe o título da solicitação.');
+    if (title.trim().length < 3) {
+      setError('Informe o título do chamado (mín. 3 caracteres).');
       return;
     }
-    if (!description.trim()) {
-      setError('Informe os detalhes da solicitação.');
+    if (description.trim().length < 5) {
+      setError('Informe os detalhes do chamado (mín. 5 caracteres).');
       return;
     }
     const res = await fetch('/api/portal?resource=requests', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        title,
+        title: title.trim(),
         category,
-        description,
+        projectId: projectId ? Number(projectId) : null,
+        description: description.trim(),
         idempotencyKey: `req-${Date.now()}`,
       }),
     });
     const data = await res.json();
     if (!res.ok) {
-      setError(data.error || 'Erro ao criar solicitacao.');
+      setError(data.error || 'Erro ao abrir chamado.');
       return;
     }
     navigate(`/requests/${data.id}`);
@@ -108,26 +119,43 @@ export const PortalNewRequestPage: React.FC = () => {
 
   return (
     <div className="max-w-2xl space-y-6">
-      <h1 className="text-2xl font-semibold text-white">Nova Solicitacao</h1>
+      <h1 className="text-2xl font-semibold text-white">Abrir Chamado</h1>
       {error && <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-200 text-sm">{error}</div>}
       <form noValidate onSubmit={handleSubmit} className="bg-[#0B1120] border border-slate-800 rounded-xl p-6 space-y-4">
-        <div>
-          <label className="block text-xs text-slate-300 mb-1">Categoria</label>
-          <select
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className="w-full bg-[#070B14] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"
-          >
-            <option value="support">Suporte</option>
-            <option value="deliverable_question">Duvida sobre Entregavel</option>
-            <option value="scope_change">Pedido de Mudanca de Escopo</option>
-            <option value="access">Acesso / Credenciais</option>
-            <option value="billing">Financeiro / Cobranca</option>
-            <option value="other">Outro</option>
-          </select>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs text-slate-300 mb-1">Categoria</label>
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="w-full bg-[#070B14] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"
+            >
+              <option value="support">Suporte</option>
+              <option value="deliverable_question">Dúvida sobre Entregável</option>
+              <option value="scope_change">Pedido de Mudança de Escopo</option>
+              <option value="access">Acesso / Credenciais</option>
+              <option value="billing">Financeiro / Cobrança</option>
+              <option value="other">Outro</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs text-slate-300 mb-1">Projeto Relacionado (opcional)</label>
+            <select
+              value={projectId}
+              onChange={(e) => setProjectId(e.target.value)}
+              className="w-full bg-[#070B14] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"
+            >
+              <option value="">Geral / Sem projeto específico</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
         <div>
-          <label className="block text-xs text-slate-300 mb-1">Titulo</label>
+          <label className="block text-xs text-slate-300 mb-1">Título</label>
           <input
             type="text"
             required

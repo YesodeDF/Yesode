@@ -714,6 +714,32 @@ export async function handleInternalOsRequest(
       const converted = await portalBridge.convertRequestToTask(Number(body.requestId), actor);
       return res.status(201).json({ ok: true, ...converted });
     }
+    if (action === 'portal-admin-preview' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'admin');
+      const preview = await portalBridge.createAdminPreviewToken(Number(body.companyId), actor);
+      return res.status(201).json({ ok: true, ...preview });
+    }
+    if (action === 'portal-announcements' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      return res.status(200).json({ ok: true, items: await portalBridge.listAnnouncements() });
+    }
+    if (action === 'portal-announcement-create' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      const created = await portalBridge.createAnnouncement(
+        {
+          companyId: body.companyId != null && body.companyId !== '' ? Number(body.companyId) : null,
+          category: body.category ? String(body.category) : 'news',
+          title: String(body.title || ''),
+          body: String(body.body || ''),
+        },
+        actor
+      );
+      return res.status(201).json({ ok: true, ...created });
+    }
+    if (action === 'portal-feedbacks' && req.method === 'GET') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      return res.status(200).json({ ok: true, items: await portalBridge.listFeedbackRatings() });
+    }
 
     return res.status(400).json({ error: 'Unknown Internal OS action.' });
   } catch (err: unknown) {

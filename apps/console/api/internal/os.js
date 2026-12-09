@@ -32287,6 +32287,42 @@ var PortalBridgeService = class {
         ADD COLUMN IF NOT EXISTS is_client_visible BOOLEAN NOT NULL DEFAULT FALSE,
         ADD COLUMN IF NOT EXISTS client_notes TEXT NOT NULL DEFAULT ''
     `);
+    await this.sql.query(`
+      CREATE TABLE IF NOT EXISTS client_portal.admin_preview_tokens (
+        id BIGSERIAL PRIMARY KEY,
+        company_id BIGINT NOT NULL REFERENCES internal_os.companies(id) ON DELETE CASCADE,
+        admin_email TEXT NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE,
+        expires_at TIMESTAMPTZ NOT NULL,
+        used_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await this.sql.query(`
+      CREATE TABLE IF NOT EXISTS client_portal.feedback_ratings (
+        id BIGSERIAL PRIMARY KEY,
+        company_id BIGINT NOT NULL REFERENCES internal_os.companies(id) ON DELETE CASCADE,
+        project_id BIGINT REFERENCES internal_os.projects(id) ON DELETE SET NULL,
+        user_id BIGINT REFERENCES client_portal.users(id) ON DELETE SET NULL,
+        author_email TEXT NOT NULL,
+        category TEXT NOT NULL CHECK (category IN ('delivery', 'support', 'platform', 'general')),
+        rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+        comment TEXT NOT NULL DEFAULT '',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await this.sql.query(`
+      CREATE TABLE IF NOT EXISTS client_portal.announcements (
+        id BIGSERIAL PRIMARY KEY,
+        company_id BIGINT REFERENCES internal_os.companies(id) ON DELETE CASCADE,
+        category TEXT NOT NULL DEFAULT 'news' CHECK (category IN ('news', 'release', 'maintenance', 'milestone')),
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        published_by_email TEXT NOT NULL DEFAULT '',
+        published_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
   }
   async listCompanyPortalAccess(companyId) {
     await this.ensurePortalTables();
@@ -32537,6 +32573,97 @@ var PortalBridgeService = class {
       [requestId, taskId]
     );
     return { taskId };
+  }
+  async createAdminPreviewToken(companyId, actor) {
+    await this.ensurePortalTables();
+    if (!Number.isInteger(companyId) || companyId <= 0) {
+      throw new HttpDomainError(400, "INVALID_COMPANY", "Selecione uma empresa/cliente v\xE1lida.");
+    }
+    const companyRows = await this.sql.query(
+      `SELECT id, COALESCE(NULLIF(name, ''), legal_name, 'Empresa #' || id::text) AS display_name
+       FROM internal_os.companies
+       WHERE id = $1
+       LIMIT 1`,
+      [companyId]
+    );
+    if (!companyRows[0]) {
+      throw new HttpDomainError(404, "COMPANY_NOT_FOUND", "Empresa/Cliente n\xE3o encontrado.");
+    }
+    const rawToken = crypto12.randomBytes(32).toString("base64url");
+    const expiresAt = new Date(Date.now() + 5 * 6e4).toISOString();
+    await this.sql.query(
+      `INSERT INTO client_portal.admin_preview_tokens (company_id, admin_email, token_hash, expires_at)
+       VALUES ($1, $2, $3, $4::timestamptz)`,
+      [companyId, actor.email.trim().toLowerCase(), hashToken(rawToken), expiresAt]
+    );
+    await AuditLogService.record(this.sql, {
+      actorUserId: actor.id,
+      actorEmail: actor.email,
+      action: "portal_admin_preview_issue",
+      entityType: "company",
+      entityId: companyId,
+      summary: { companyName: String(companyRows[0].display_name) }
+    });
+    const portalOrigin = process.env.PORTAL_PUBLIC_URL?.trim() || "https://portal.yesode.com";
+    return {
+      previewUrl: `${portalOrigin}/admin-preview?token=${encodeURIComponent(rawToken)}`,
+      expiresAt,
+      companyName: String(companyRows[0].display_name)
+    };
+  }
+  async createAnnouncement(input, actor) {
+    await this.ensurePortalTables();
+    const title = input.title.trim();
+    const body = input.body.trim();
+    if (title.length < 3 || body.length < 5) {
+      throw new HttpDomainError(400, "INVALID_ANNOUNCEMENT", "Informe t\xEDtulo (m\xEDn. 3) e conte\xFAdo (m\xEDn. 5) da not\xEDcia.");
+    }
+    const category = ["news", "release", "maintenance", "milestone"].includes(input.category || "") ? String(input.category) : "news";
+    const companyId = input.companyId && Number(input.companyId) > 0 ? Number(input.companyId) : null;
+    if (companyId !== null) {
+      const cRows = await this.sql.query(`SELECT id FROM internal_os.companies WHERE id = $1 LIMIT 1`, [companyId]);
+      if (!cRows[0]) {
+        throw new HttpDomainError(404, "COMPANY_NOT_FOUND", "Empresa/Cliente n\xE3o encontrado.");
+      }
+    }
+    const rows = await this.sql.query(
+      `INSERT INTO client_portal.announcements (company_id, category, title, body, published_by_email, published_at)
+       VALUES ($1, $2, $3, $4, $5, NOW())
+       RETURNING id`,
+      [companyId, category, title, body, actor.email]
+    );
+    await AuditLogService.record(this.sql, {
+      actorUserId: actor.id,
+      actorEmail: actor.email,
+      action: "portal_announcement_create",
+      entityType: "announcement",
+      entityId: Number(rows[0].id),
+      summary: { companyId, category, title }
+    });
+    return { id: Number(rows[0].id) };
+  }
+  async listAnnouncements() {
+    await this.ensurePortalTables();
+    return this.sql.query(
+      `SELECT a.id, a.company_id, COALESCE(c.name, 'Comunicado Geral (Todos os Clientes)') AS company_name,
+              a.category, a.title, a.body, a.published_by_email, a.published_at
+       FROM client_portal.announcements a
+       LEFT JOIN internal_os.companies c ON c.id = a.company_id
+       ORDER BY a.published_at DESC, a.id DESC
+       LIMIT 50`
+    );
+  }
+  async listFeedbackRatings() {
+    await this.ensurePortalTables();
+    return this.sql.query(
+      `SELECT f.id, f.company_id, c.name AS company_name, f.project_id, p.name AS project_name,
+              f.author_email, f.category, f.rating, f.comment, f.created_at
+       FROM client_portal.feedback_ratings f
+       INNER JOIN internal_os.companies c ON c.id = f.company_id
+       LEFT JOIN internal_os.projects p ON p.id = f.project_id
+       ORDER BY f.created_at DESC, f.id DESC
+       LIMIT 100`
+    );
   }
 };
 
@@ -33598,6 +33725,32 @@ async function handleInternalOsRequest(req, res, injectedSql, injectedActor) {
       await AuthorizationGuard.requireRole(sql, actor.id, "member");
       const converted = await portalBridge.convertRequestToTask(Number(body.requestId), actor);
       return res.status(201).json({ ok: true, ...converted });
+    }
+    if (action === "portal-admin-preview" && req.method === "POST") {
+      await AuthorizationGuard.requireRole(sql, actor.id, "admin");
+      const preview = await portalBridge.createAdminPreviewToken(Number(body.companyId), actor);
+      return res.status(201).json({ ok: true, ...preview });
+    }
+    if (action === "portal-announcements" && req.method === "GET") {
+      await AuthorizationGuard.requireRole(sql, actor.id, "member");
+      return res.status(200).json({ ok: true, items: await portalBridge.listAnnouncements() });
+    }
+    if (action === "portal-announcement-create" && req.method === "POST") {
+      await AuthorizationGuard.requireRole(sql, actor.id, "member");
+      const created = await portalBridge.createAnnouncement(
+        {
+          companyId: body.companyId != null && body.companyId !== "" ? Number(body.companyId) : null,
+          category: body.category ? String(body.category) : "news",
+          title: String(body.title || ""),
+          body: String(body.body || "")
+        },
+        actor
+      );
+      return res.status(201).json({ ok: true, ...created });
+    }
+    if (action === "portal-feedbacks" && req.method === "GET") {
+      await AuthorizationGuard.requireRole(sql, actor.id, "member");
+      return res.status(200).json({ ok: true, items: await portalBridge.listFeedbackRatings() });
     }
     return res.status(400).json({ error: "Unknown Internal OS action." });
   } catch (err) {

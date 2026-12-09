@@ -14200,7 +14200,39 @@ var PORTAL_DDL_STATEMENTS = [
     ADD COLUMN IF NOT EXISTS password_hash TEXT,
     ADD COLUMN IF NOT EXISTS activated_at TIMESTAMPTZ`,
   `ALTER TABLE client_portal.invitations
-    ADD COLUMN IF NOT EXISTS activation_code_hash TEXT UNIQUE`
+    ADD COLUMN IF NOT EXISTS activation_code_hash TEXT UNIQUE`,
+  `CREATE TABLE IF NOT EXISTS client_portal.admin_preview_tokens (
+    id BIGSERIAL PRIMARY KEY,
+    company_id BIGINT NOT NULL REFERENCES internal_os.companies(id) ON DELETE CASCADE,
+    admin_email TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE TABLE IF NOT EXISTS client_portal.feedback_ratings (
+    id BIGSERIAL PRIMARY KEY,
+    company_id BIGINT NOT NULL REFERENCES internal_os.companies(id) ON DELETE CASCADE,
+    project_id BIGINT REFERENCES internal_os.projects(id) ON DELETE SET NULL,
+    user_id BIGINT REFERENCES client_portal.users(id) ON DELETE SET NULL,
+    author_email TEXT NOT NULL,
+    category TEXT NOT NULL CHECK (category IN ('delivery', 'support', 'platform', 'general')),
+    rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    comment TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_portal_feedback_company ON client_portal.feedback_ratings (company_id, created_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS client_portal.announcements (
+    id BIGSERIAL PRIMARY KEY,
+    company_id BIGINT REFERENCES internal_os.companies(id) ON DELETE CASCADE,
+    category TEXT NOT NULL DEFAULT 'news' CHECK (category IN ('news', 'release', 'maintenance', 'milestone')),
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    published_by_email TEXT NOT NULL DEFAULT '',
+    published_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_portal_announcements_company ON client_portal.announcements (company_id, published_at DESC)`
 ];
 var bootstrappedRunners = /* @__PURE__ */ new WeakSet();
 async function ensurePortalSchema(sql) {
@@ -14323,6 +14355,39 @@ async function authenticatePortalRequest(sql, cookieHeader) {
   if (!rawAccess) return null;
   const payload = verifyPortalAccessJwt(rawAccess);
   if (!payload) return null;
+  if (payload.adm === true) {
+    const adminRows = await sql.query(
+      `SELECT id, username, email, session_version, is_active
+       FROM public.observatory_admin_users
+       WHERE id = $1 AND is_active = TRUE
+       LIMIT 1`,
+      [payload.sub]
+    );
+    const admin = adminRows[0];
+    if (!admin || Number(admin.session_version || 1) !== payload.sv) return null;
+    const companiesRows = await sql.query(
+      `SELECT id, COALESCE(NULLIF(name, ''), legal_name, 'Empresa #' || id::text) AS display_name
+       FROM internal_os.companies
+       ORDER BY id ASC`
+    );
+    if (companiesRows.length === 0) return null;
+    const availableCompanies = companiesRows.map((c) => ({
+      id: Number(c.id),
+      name: String(c.display_name)
+    }));
+    const activeCompany = availableCompanies.find((c) => c.id === payload.cid) || availableCompanies[0];
+    return {
+      userId: Number(admin.id),
+      email: String(admin.email || payload.admEmail || ""),
+      fullName: `Admin (${String(admin.username || admin.email)})`,
+      companyId: activeCompany.id,
+      companyName: activeCompany.name,
+      role: "client_owner",
+      sessionVersion: Number(admin.session_version || 1),
+      isAdminPreview: true,
+      availableCompanies
+    };
+  }
   const rows = await sql.query(
     `SELECT u.id, u.email, u.full_name, u.session_version, u.is_active,
             m.company_id, m.role, m.status AS membership_status,
@@ -14373,6 +14438,25 @@ function verifyPortalPassword(password, storedHash) {
   const expectedBuf = Buffer.from(expectedHex, "hex");
   if (actualBuf.length !== expectedBuf.length) return false;
   return crypto3.timingSafeEqual(actualBuf, expectedBuf);
+}
+function verifyConsoleAdminPassword(plainPassword, storedHash) {
+  if (!plainPassword || !storedHash) return false;
+  const parts = storedHash.split("$");
+  if (parts.length !== 3 || parts[0] !== "scrypt") return false;
+  const [, saltHex, hashHex] = parts;
+  if (!saltHex || !/^[a-f0-9]{64,}$/i.test(hashHex)) return false;
+  try {
+    const expectedBuf = Buffer.from(hashHex, "hex");
+    const actualBuf = crypto3.scryptSync(plainPassword, saltHex, expectedBuf.length, {
+      N: 16384,
+      r: 8,
+      p: 1
+    });
+    if (actualBuf.length !== expectedBuf.length) return false;
+    return crypto3.timingSafeEqual(actualBuf, expectedBuf);
+  } catch {
+    return false;
+  }
 }
 var PortalAuthService = class {
   constructor(sql) {
@@ -14683,7 +14767,18 @@ var PortalAuthService = class {
     );
     return tokens;
   }
-  async logout(userId, companyId, rawRefreshToken) {
+  async logout(userId, companyId, rawRefreshToken, isAdminPreview = false) {
+    if (isAdminPreview) {
+      await PortalAuditService.record(this.sql, {
+        companyId,
+        actorType: "console_user",
+        actorId: userId,
+        entityType: "admin_preview_session",
+        entityId: userId,
+        action: "logout"
+      });
+      return;
+    }
     if (rawRefreshToken) {
       const tokenHash = hashToken(rawRefreshToken);
       const fam = await this.sql.query(
@@ -14796,6 +14891,145 @@ var PortalAuthService = class {
       entityId: userId,
       action: "update"
     });
+  }
+  async loginAsAdminPreview(identifier, password, requestedCompanyId) {
+    const normalized = identifier.trim().toLowerCase();
+    if (!normalized || !password) {
+      throw new Error("Informe usu\xE1rio/e-mail e senha de administrador.");
+    }
+    const adminRows = await this.sql.query(
+      `SELECT id, username, email, password_hash, session_version, is_active
+       FROM public.observatory_admin_users
+       WHERE is_active = TRUE AND (LOWER(email) = $1 OR LOWER(username) = $1)
+       LIMIT 1`,
+      [normalized]
+    );
+    const admin = adminRows[0];
+    if (!admin || !admin.password_hash) {
+      crypto3.scryptSync(password || "dummy", "yesode-admin-timing-salt", 64, { N: 16384, r: 8, p: 1 });
+      throw new Error("Credenciais administrativas inv\xE1lidas ou usu\xE1rio inativo.");
+    }
+    const valid = verifyConsoleAdminPassword(password, String(admin.password_hash));
+    if (!valid) {
+      throw new Error("Credenciais administrativas inv\xE1lidas ou usu\xE1rio inativo.");
+    }
+    return this.issueAdminPreviewTokens(
+      {
+        id: Number(admin.id),
+        username: String(admin.username || ""),
+        email: String(admin.email || ""),
+        sessionVersion: Number(admin.session_version || 1)
+      },
+      requestedCompanyId,
+      "admin_preview_login"
+    );
+  }
+  async exchangeAdminPreviewToken(rawToken) {
+    const tokenHash = hashToken(rawToken.trim());
+    const rows = await this.sql.query(
+      `UPDATE client_portal.admin_preview_tokens
+       SET used_at = NOW()
+       WHERE token_hash = $1 AND used_at IS NULL AND expires_at > NOW()
+       RETURNING company_id, admin_email`,
+      [tokenHash]
+    );
+    const row = rows[0];
+    if (!row) {
+      throw new Error("Token de preview administrativo inv\xE1lido, expirado ou j\xE1 utilizado.");
+    }
+    const adminEmail = String(row.admin_email || "").trim().toLowerCase();
+    const adminRows = await this.sql.query(
+      `SELECT id, username, email, session_version, is_active
+       FROM public.observatory_admin_users
+       WHERE is_active = TRUE AND LOWER(email) = $1
+       LIMIT 1`,
+      [adminEmail]
+    );
+    const admin = adminRows[0];
+    if (!admin) {
+      throw new Error("Administrador n\xE3o encontrado ou inativo.");
+    }
+    return this.issueAdminPreviewTokens(
+      {
+        id: Number(admin.id),
+        username: String(admin.username || ""),
+        email: String(admin.email || ""),
+        sessionVersion: Number(admin.session_version || 1)
+      },
+      Number(row.company_id),
+      "admin_preview_exchange"
+    );
+  }
+  async switchAdminPreviewCompany(adminUser, targetCompanyId) {
+    const adminRows = await this.sql.query(
+      `SELECT id, username, email, session_version, is_active
+       FROM public.observatory_admin_users
+       WHERE id = $1 AND is_active = TRUE
+       LIMIT 1`,
+      [adminUser.id]
+    );
+    const admin = adminRows[0];
+    if (!admin || Number(admin.session_version || 1) !== adminUser.sessionVersion) {
+      throw new Error("Sess\xE3o administrativa inv\xE1lida ou expirada.");
+    }
+    return this.issueAdminPreviewTokens(
+      {
+        id: Number(admin.id),
+        username: String(admin.username || ""),
+        email: String(admin.email || ""),
+        sessionVersion: Number(admin.session_version || 1)
+      },
+      targetCompanyId,
+      "admin_preview_switch_company"
+    );
+  }
+  async issueAdminPreviewTokens(admin, requestedCompanyId, auditAction) {
+    const companiesRows = await this.sql.query(
+      `SELECT id, COALESCE(NULLIF(name, ''), legal_name, 'Empresa #' || id::text) AS display_name
+       FROM internal_os.companies
+       ORDER BY id ASC`
+    );
+    if (companiesRows.length === 0) {
+      throw new Error("Nenhum cliente/empresa cadastrado no sistema para visualizar.");
+    }
+    const availableCompanies = companiesRows.map((c) => ({
+      id: Number(c.id),
+      name: String(c.display_name)
+    }));
+    const selected = (requestedCompanyId ? availableCompanies.find((c) => c.id === requestedCompanyId) : void 0) || availableCompanies[0];
+    const accessToken = signPortalAccessJwt({
+      sub: admin.id,
+      cid: selected.id,
+      role: "client_owner",
+      sv: admin.sessionVersion,
+      adm: true,
+      admEmail: admin.email
+    });
+    await PortalAuditService.record(this.sql, {
+      companyId: selected.id,
+      actorType: "console_user",
+      actorId: admin.id,
+      actorEmail: admin.email,
+      entityType: "admin_preview_session",
+      entityId: selected.id,
+      action: auditAction,
+      summary: { companyName: selected.name }
+    });
+    return {
+      accessToken,
+      refreshToken: "",
+      user: {
+        id: admin.id,
+        userId: admin.id,
+        email: admin.email,
+        fullName: `Admin (${admin.username || admin.email})`,
+        companyId: selected.id,
+        companyName: selected.name,
+        role: "client_owner",
+        isAdminPreview: true,
+        availableCompanies
+      }
+    };
   }
   async issueTokensForUser(userId, companyId, existingFamilyId) {
     const rows = await this.sql.query(
@@ -19788,11 +20022,52 @@ async function handler(req, res) {
         res.setHeader("Set-Cookie", buildPortalAuthCookies(result.accessToken, result.refreshToken));
         return res.status(200).json({ user: result.user });
       }
+      if (action === "admin-login") {
+        const identifier = String(body.email || body.identifier || "");
+        const password = String(body.password || "");
+        const companyId = body.companyId != null ? Number(body.companyId) : void 0;
+        if (!identifier || !password) {
+          return res.status(400).json({ error: "E-mail/usu\xE1rio e senha de administrador s\xE3o obrigat\xF3rios." });
+        }
+        const result = await authService.loginAsAdminPreview(identifier, password, companyId);
+        res.setHeader("Set-Cookie", buildPortalAuthCookies(result.accessToken, result.refreshToken));
+        return res.status(200).json({ user: result.user });
+      }
+      if (action === "admin-preview-exchange") {
+        const token = String(body.token || "");
+        if (!token) {
+          return res.status(400).json({ error: "Token de preview administrativo \xE9 obrigat\xF3rio." });
+        }
+        const result = await authService.exchangeAdminPreviewToken(token);
+        res.setHeader("Set-Cookie", buildPortalAuthCookies(result.accessToken, result.refreshToken));
+        return res.status(200).json({ user: result.user });
+      }
+      if (action === "admin-switch-company") {
+        const session = await authenticatePortalRequest(sql, req.headers.cookie);
+        if (!session || !session.isAdminPreview) {
+          return res.status(403).json({ error: "Apenas sess\xF5es em Modo Administrador podem trocar de empresa." });
+        }
+        const targetCompanyId = Number(body.companyId);
+        if (!Number.isInteger(targetCompanyId) || targetCompanyId <= 0) {
+          return res.status(400).json({ error: "Informe um ID de empresa v\xE1lido." });
+        }
+        const result = await authService.switchAdminPreviewCompany(
+          { id: session.userId, email: session.email, sessionVersion: session.sessionVersion },
+          targetCompanyId
+        );
+        res.setHeader("Set-Cookie", buildPortalAuthCookies(result.accessToken, result.refreshToken));
+        return res.status(200).json({ user: result.user });
+      }
       if (action === "logout") {
         const session = await authenticatePortalRequest(sql, req.headers.cookie);
         const cookies = parseCookieHeader(req.headers.cookie);
         if (session) {
-          await authService.logout(session.userId, session.companyId, cookies[PORTAL_REFRESH_COOKIE]);
+          await authService.logout(
+            session.userId,
+            session.companyId,
+            cookies[PORTAL_REFRESH_COOKIE],
+            Boolean(session.isAdminPreview)
+          );
         }
         res.setHeader("Set-Cookie", buildPortalClearCookies());
         return res.status(200).json({ ok: true });

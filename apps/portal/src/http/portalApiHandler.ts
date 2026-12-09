@@ -11,6 +11,10 @@ import {
 } from '../requests/PortalRequestsRepository.ts';
 import { PortalExternalViewsRepository } from '../finance/PortalExternalViewsRepository.ts';
 import {
+  PortalCommunityRepository,
+  type FeedbackCategory,
+} from '../community/PortalCommunityRepository.ts';
+import {
   authenticatePortalRequest,
   isPortalCsrfSafe,
 } from '../security/PortalAuthGuard.ts';
@@ -63,6 +67,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const deliverablesRepo = new PortalDeliverablesRepository(sql);
     const requestsRepo = new PortalRequestsRepository(sql);
     const externalRepo = new PortalExternalViewsRepository(sql);
+    const communityRepo = new PortalCommunityRepository(sql);
 
     if (req.method === 'GET') {
       if (action === 'download') {
@@ -81,17 +86,40 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       if (resource === 'overview') {
-        const [projects, updates, requests] = await Promise.all([
+        const [projects, updates, requests, news, allDeliverables, finance] = await Promise.all([
           projectsRepo.listClientProjects(companyId),
           projectsRepo.listRecentPublishedUpdates(companyId, 8),
           requestsRepo.listClientRequests(companyId),
+          communityRepo.listNewsFeed(companyId),
+          communityRepo.listAllCompanyDeliverables(companyId),
+          externalRepo.getClientFinanceSummary(companyId),
         ]);
         return res.status(200).json({
           organization: { id: companyId, name: session.companyName },
           projects,
           recentUpdates: updates,
           openRequestsCount: requests.filter((r) => !['resolved', 'closed'].includes(r.externalStatus)).length,
+          latestNews: news.slice(0, 4),
+          pendingDeliverables: allDeliverables.filter((d) => d.needsApproval).slice(0, 5),
+          totalDeliverablesCount: allDeliverables.length,
+          openFinanceTotals: finance.totals,
+          upcomingPaymentsCount: finance.items.filter((i) => i.status !== 'paid').length,
         });
+      }
+
+      if (resource === 'feedback') {
+        const items = await communityRepo.listFeedback(companyId);
+        return res.status(200).json({ items });
+      }
+
+      if (resource === 'news') {
+        const items = await communityRepo.listNewsFeed(companyId);
+        return res.status(200).json({ items });
+      }
+
+      if (resource === 'deliverables-all') {
+        const items = await communityRepo.listAllCompanyDeliverables(companyId);
+        return res.status(200).json({ items });
       }
 
       if (resource === 'projects') {
@@ -196,6 +224,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           description: String(body.description || ''),
           idempotencyKey: typeof body.idempotencyKey === 'string' ? body.idempotencyKey : undefined,
         });
+        return res.status(201).json(created);
+      }
+
+      if (resource === 'feedback') {
+        const created = await communityRepo.submitFeedback(
+          companyId,
+          userId,
+          email,
+          role,
+          {
+            projectId: body.projectId != null && body.projectId !== '' ? Number(body.projectId) : null,
+            category: String(body.category || 'general') as FeedbackCategory,
+            rating: Number(body.rating),
+            comment: String(body.comment || ''),
+          },
+          Boolean(session.isAdminPreview)
+        );
         return res.status(201).json(created);
       }
 

@@ -3,6 +3,11 @@ import type { PortalSqlRunner } from '../db/PortalDb.ts';
 
 export type PortalRole = 'client_owner' | 'client_member' | 'client_viewer';
 
+export interface PortalCompanyOption {
+  id: number;
+  name: string;
+}
+
 export interface PortalSessionContext {
   userId: number;
   email: string;
@@ -11,6 +16,8 @@ export interface PortalSessionContext {
   companyName: string;
   role: PortalRole;
   sessionVersion: number;
+  isAdminPreview?: boolean;
+  availableCompanies?: PortalCompanyOption[];
 }
 
 export const PORTAL_ACCESS_COOKIE = '__Host-yesode_portal_access';
@@ -48,6 +55,8 @@ export interface PortalJwtPayload {
   cid: number;
   role: PortalRole;
   sv: number;
+  adm?: boolean;
+  admEmail?: string;
   iss: 'yesode-portal';
   aud: 'portal.yesode.com';
   iat: number;
@@ -170,6 +179,44 @@ export async function authenticatePortalRequest(
   if (!rawAccess) return null;
   const payload = verifyPortalAccessJwt(rawAccess);
   if (!payload) return null;
+
+  if (payload.adm === true) {
+    const adminRows = await sql.query(
+      `SELECT id, username, email, session_version, is_active
+       FROM public.observatory_admin_users
+       WHERE id = $1 AND is_active = TRUE
+       LIMIT 1`,
+      [payload.sub]
+    );
+    const admin = adminRows[0];
+    if (!admin || Number(admin.session_version || 1) !== payload.sv) return null;
+
+    const companiesRows = await sql.query(
+      `SELECT id, COALESCE(NULLIF(name, ''), legal_name, 'Empresa #' || id::text) AS display_name
+       FROM internal_os.companies
+       ORDER BY id ASC`
+    );
+    if (companiesRows.length === 0) return null;
+
+    const availableCompanies: PortalCompanyOption[] = companiesRows.map((c) => ({
+      id: Number(c.id),
+      name: String(c.display_name),
+    }));
+    const activeCompany =
+      availableCompanies.find((c) => c.id === payload.cid) || availableCompanies[0];
+
+    return {
+      userId: Number(admin.id),
+      email: String(admin.email || payload.admEmail || ''),
+      fullName: `Admin (${String(admin.username || admin.email)})`,
+      companyId: activeCompany.id,
+      companyName: activeCompany.name,
+      role: 'client_owner',
+      sessionVersion: Number(admin.session_version || 1),
+      isAdminPreview: true,
+      availableCompanies,
+    };
+  }
 
   const rows = await sql.query(
     `SELECT u.id, u.email, u.full_name, u.session_version, u.is_active,

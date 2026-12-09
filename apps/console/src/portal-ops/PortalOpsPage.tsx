@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Copy, FolderKanban, Send, UserPlus } from 'lucide-react';
+import { Copy, ExternalLink, FolderKanban, Megaphone, Send, Star, UserPlus } from 'lucide-react';
 import { adminFetch } from '@/auth/adminFetch';
 import { useConsoleLang } from '@/i18n/consoleLocale';
 import { useToast } from '@/presentation/components/ToastProvider';
@@ -41,6 +41,27 @@ interface ProjectOption {
   status: string;
 }
 
+interface PortalFeedbackSummary {
+  id: number;
+  company_id: number;
+  company_name: string;
+  project_name: string | null;
+  author_email: string;
+  category: string;
+  rating: number;
+  comment: string;
+  created_at: string;
+}
+
+interface PortalAnnouncementSummary {
+  id: number;
+  company_name: string;
+  category: string;
+  title: string;
+  body: string;
+  published_at: string;
+}
+
 export const PortalOpsPage: React.FC = () => {
   const toast = useToast();
   const { lang } = useConsoleLang();
@@ -63,11 +84,22 @@ export const PortalOpsPage: React.FC = () => {
   const [updateTitle, setUpdateTitle] = useState('');
   const [updateBody, setUpdateBody] = useState('');
 
+  const [feedbacks, setFeedbacks] = useState<PortalFeedbackSummary[]>([]);
+  const [announcements, setAnnouncements] = useState<PortalAnnouncementSummary[]>([]);
+  const [newsCompanyId, setNewsCompanyId] = useState<string>('');
+  const [newsCategory, setNewsCategory] = useState<'news' | 'release' | 'maintenance' | 'milestone'>('news');
+  const [newsTitle, setNewsTitle] = useState('');
+  const [newsBody, setNewsBody] = useState('');
+  const [openingPreview, setOpeningPreview] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
   const loadAll = useCallback(async () => {
-    const [reqRes, coRes, prRes] = await Promise.all([
+    const [reqRes, coRes, prRes, fbRes, annRes] = await Promise.all([
       adminFetch('/api/internal/os?action=portal-requests'),
       adminFetch('/api/internal/os?action=crm-companies&pageSize=100'),
       adminFetch('/api/internal/os?action=projects&pageSize=100'),
+      adminFetch('/api/internal/os?action=portal-feedbacks'),
+      adminFetch('/api/internal/os?action=portal-announcements'),
     ]);
     if (reqRes.ok) {
       const d = (await reqRes.json()) as { items?: PortalQueueRequest[] };
@@ -84,6 +116,14 @@ export const PortalOpsPage: React.FC = () => {
       const list = d.items || [];
       setProjects(list);
       setSelectedProjectId((prev) => resolveInitialSelectValue(prev, list));
+    }
+    if (fbRes.ok) {
+      const d = (await fbRes.json()) as { items?: PortalFeedbackSummary[] };
+      setFeedbacks(d.items || []);
+    }
+    if (annRes.ok) {
+      const d = (await annRes.json()) as { items?: PortalAnnouncementSummary[] };
+      setAnnouncements(d.items || []);
     }
   }, []);
 
@@ -222,6 +262,65 @@ export const PortalOpsPage: React.FC = () => {
     }
   };
 
+  const handleOpenAdminPreview = async () => {
+    const effectiveCompanyId = resolveInitialSelectValue(selectedCompanyId, companies);
+    if (!effectiveCompanyId) {
+      toast.warning('Selecione um cliente/empresa para abrir o Portal.');
+      return;
+    }
+    setOpeningPreview(true);
+    setPreviewUrl(null);
+    try {
+      const res = await adminFetch('/api/internal/os?action=portal-admin-preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ companyId: Number(effectiveCompanyId) }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.previewUrl) {
+        setPreviewUrl(String(data.previewUrl));
+        window.open(String(data.previewUrl), '_blank', 'noopener,noreferrer');
+        toast.success('Preview do Portal gerado', `Visualizando: ${data.companyName}`);
+      } else {
+        toast.error(data?.error || 'Não foi possível gerar o preview administrativo.');
+      }
+    } finally {
+      setOpeningPreview(false);
+    }
+  };
+
+  const handlePublishAnnouncement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const errs = {
+      newsTitle: validateRequiredText(newsTitle, 'o título da notícia', lang),
+      newsBody: validateRequiredText(newsBody, 'o conteúdo da notícia', lang),
+    };
+    setFormErrors((p) => ({ ...p, ...errs }));
+    if (hasValidationErrors(errs)) {
+      toast.warning(getValidationSummaryTitle(lang), errs.newsTitle || errs.newsBody || undefined);
+      return;
+    }
+    const res = await adminFetch('/api/internal/os?action=portal-announcement-create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        companyId: newsCompanyId ? Number(newsCompanyId) : null,
+        category: newsCategory,
+        title: newsTitle.trim(),
+        body: newsBody.trim(),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      toast.success('Notícia publicada no Portal');
+      setNewsTitle('');
+      setNewsBody('');
+      void loadAll();
+    } else {
+      toast.error(data?.error || 'Erro ao publicar notícia.');
+    }
+  };
+
   const copyInviteText = async () => {
     if (!inviteResult) return;
     try {
@@ -236,13 +335,38 @@ export const PortalOpsPage: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      <div>
-        <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700, color: '#f8fafc' }}>
-          Portal do Cliente (Operação Interna)
-        </h1>
-        <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: '#94a3b8' }}>
-          Selecione o cliente e os projetos vigentes para gerar convites seguros, compartilhar entregas e publicar atualizações.
-        </p>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
+        <div>
+          <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700, color: '#f8fafc' }}>
+            Portal do Cliente (Operação Interna)
+          </h1>
+          <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: '#94a3b8' }}>
+            Selecione o cliente e os projetos vigentes para gerar convites seguros, compartilhar entregas e publicar atualizações.
+          </p>
+        </div>
+
+        <div className="ys-card-elevated" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', padding: '0.55rem 0.75rem' }}>
+          <button
+            type="button"
+            disabled={openingPreview || companies.length === 0}
+            onClick={() => void handleOpenAdminPreview()}
+            className="ys-btn ys-btn-primary"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+          >
+            <ExternalLink size={14} />
+            {openingPreview ? 'Abrindo...' : 'Abrir Portal como Cliente'}
+          </button>
+          {previewUrl && (
+            <a
+              href={previewUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ fontSize: '0.76rem', color: '#fcd34d', textDecoration: 'underline' }}
+            >
+              Abrir link direto
+            </a>
+          )}
+        </div>
       </div>
 
       <div className="ys-grid-2col">
@@ -440,6 +564,115 @@ export const PortalOpsPage: React.FC = () => {
               Publicar Atualização no Portal
             </button>
           </form>
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem' }}>
+        <div className="ys-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Megaphone size={16} color="#fbbf24" />
+            <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#f8fafc' }}>
+              Publicar Notícia / Comunicado no Portal
+            </h2>
+          </div>
+
+          <form noValidate onSubmit={handlePublishAnnouncement} style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+              <select
+                aria-label="Destino da notícia"
+                value={newsCompanyId}
+                onChange={(e) => setNewsCompanyId(e.target.value)}
+                className="ys-select"
+              >
+                <option value="">Todos os clientes (Comunicado Geral)</option>
+                {companies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Categoria da notícia"
+                value={newsCategory}
+                onChange={(e) => setNewsCategory(e.target.value as 'news' | 'release' | 'maintenance' | 'milestone')}
+                className="ys-select"
+              >
+                <option value="news">Novidade</option>
+                <option value="release">Lançamento</option>
+                <option value="milestone">Marco</option>
+                <option value="maintenance">Manutenção</option>
+              </select>
+            </div>
+            <div>
+              <input
+                type="text"
+                value={newsTitle}
+                onChange={(e) => { setNewsTitle(e.target.value); if (formErrors.newsTitle) setFormErrors((p) => ({ ...p, newsTitle: null })); }}
+                placeholder="Título da notícia ou comunicado *"
+                className="ys-input"
+                style={{ borderColor: formErrors.newsTitle ? '#f87171' : undefined }}
+              />
+              <FieldError message={formErrors.newsTitle} />
+            </div>
+            <div>
+              <textarea
+                rows={2}
+                value={newsBody}
+                onChange={(e) => { setNewsBody(e.target.value); if (formErrors.newsBody) setFormErrors((p) => ({ ...p, newsBody: null })); }}
+                placeholder="Mensagem que será exibida na aba Notícias do Portal *"
+                className="ys-input"
+                style={{ borderColor: formErrors.newsBody ? '#f87171' : undefined }}
+              />
+              <FieldError message={formErrors.newsBody} />
+            </div>
+            <button type="submit" className="ys-btn ys-btn-primary">
+              Publicar Notícia no Portal
+            </button>
+          </form>
+
+          {announcements.length > 0 && (
+            <div style={{ borderTop: '1px solid #1e293b', paddingTop: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+              <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 600 }}>Últimas notícias publicadas</div>
+              {announcements.slice(0, 4).map((a) => (
+                <div key={a.id} style={{ fontSize: '0.78rem', color: '#cbd5e1' }}>
+                  <strong>{a.title}</strong> · <span style={{ color: '#94a3b8' }}>{a.company_name}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="ys-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Star size={16} color="#fbbf24" />
+              <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#f8fafc' }}>
+                Avaliações e Feedbacks Recebidos ({feedbacks.length})
+              </h2>
+            </div>
+          </div>
+          {feedbacks.length === 0 ? (
+            <div style={{ fontSize: '0.84rem', color: '#64748b' }}>Nenhuma avaliação enviada pelos clientes até o momento.</div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', maxHeight: 300, overflowY: 'auto' }}>
+              {feedbacks.map((fb) => (
+                <div key={fb.id} className="ys-card-elevated" style={{ padding: '0.65rem 0.75rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                    <span style={{ fontWeight: 600, color: '#f8fafc', fontSize: '0.84rem' }}>
+                      {fb.company_name} {fb.project_name ? `· ${fb.project_name}` : ''}
+                    </span>
+                    <span style={{ color: '#fbbf24', fontSize: '0.82rem', fontWeight: 700 }}>
+                      {'★'.repeat(fb.rating)}{'☆'.repeat(Math.max(0, 5 - fb.rating))} ({fb.rating}/5)
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '0.8rem', color: '#cbd5e1', marginTop: '0.25rem' }}>{fb.comment}</div>
+                  <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.2rem' }}>
+                    {fb.category} · {fb.author_email}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

@@ -5642,7 +5642,39 @@ var PORTAL_DDL_STATEMENTS = [
     ADD COLUMN IF NOT EXISTS password_hash TEXT,
     ADD COLUMN IF NOT EXISTS activated_at TIMESTAMPTZ`,
   `ALTER TABLE client_portal.invitations
-    ADD COLUMN IF NOT EXISTS activation_code_hash TEXT UNIQUE`
+    ADD COLUMN IF NOT EXISTS activation_code_hash TEXT UNIQUE`,
+  `CREATE TABLE IF NOT EXISTS client_portal.admin_preview_tokens (
+    id BIGSERIAL PRIMARY KEY,
+    company_id BIGINT NOT NULL REFERENCES internal_os.companies(id) ON DELETE CASCADE,
+    admin_email TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE TABLE IF NOT EXISTS client_portal.feedback_ratings (
+    id BIGSERIAL PRIMARY KEY,
+    company_id BIGINT NOT NULL REFERENCES internal_os.companies(id) ON DELETE CASCADE,
+    project_id BIGINT REFERENCES internal_os.projects(id) ON DELETE SET NULL,
+    user_id BIGINT REFERENCES client_portal.users(id) ON DELETE SET NULL,
+    author_email TEXT NOT NULL,
+    category TEXT NOT NULL CHECK (category IN ('delivery', 'support', 'platform', 'general')),
+    rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    comment TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_portal_feedback_company ON client_portal.feedback_ratings (company_id, created_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS client_portal.announcements (
+    id BIGSERIAL PRIMARY KEY,
+    company_id BIGINT REFERENCES internal_os.companies(id) ON DELETE CASCADE,
+    category TEXT NOT NULL DEFAULT 'news' CHECK (category IN ('news', 'release', 'maintenance', 'milestone')),
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    published_by_email TEXT NOT NULL DEFAULT '',
+    published_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_portal_announcements_company ON client_portal.announcements (company_id, published_at DESC)`
 ];
 var bootstrappedRunners = /* @__PURE__ */ new WeakSet();
 async function ensurePortalSchema(sql) {
@@ -5748,6 +5780,39 @@ async function authenticatePortalRequest(sql, cookieHeader) {
   if (!rawAccess) return null;
   const payload = verifyPortalAccessJwt(rawAccess);
   if (!payload) return null;
+  if (payload.adm === true) {
+    const adminRows = await sql.query(
+      `SELECT id, username, email, session_version, is_active
+       FROM public.observatory_admin_users
+       WHERE id = $1 AND is_active = TRUE
+       LIMIT 1`,
+      [payload.sub]
+    );
+    const admin = adminRows[0];
+    if (!admin || Number(admin.session_version || 1) !== payload.sv) return null;
+    const companiesRows = await sql.query(
+      `SELECT id, COALESCE(NULLIF(name, ''), legal_name, 'Empresa #' || id::text) AS display_name
+       FROM internal_os.companies
+       ORDER BY id ASC`
+    );
+    if (companiesRows.length === 0) return null;
+    const availableCompanies = companiesRows.map((c) => ({
+      id: Number(c.id),
+      name: String(c.display_name)
+    }));
+    const activeCompany = availableCompanies.find((c) => c.id === payload.cid) || availableCompanies[0];
+    return {
+      userId: Number(admin.id),
+      email: String(admin.email || payload.admEmail || ""),
+      fullName: `Admin (${String(admin.username || admin.email)})`,
+      companyId: activeCompany.id,
+      companyName: activeCompany.name,
+      role: "client_owner",
+      sessionVersion: Number(admin.session_version || 1),
+      isAdminPreview: true,
+      availableCompanies
+    };
+  }
   const rows = await sql.query(
     `SELECT u.id, u.email, u.full_name, u.session_version, u.is_active,
             m.company_id, m.role, m.status AS membership_status,
@@ -5801,6 +5866,25 @@ function verifyPortalPassword(password, storedHash) {
   const expectedBuf = Buffer.from(expectedHex, "hex");
   if (actualBuf.length !== expectedBuf.length) return false;
   return crypto3.timingSafeEqual(actualBuf, expectedBuf);
+}
+function verifyConsoleAdminPassword(plainPassword, storedHash) {
+  if (!plainPassword || !storedHash) return false;
+  const parts = storedHash.split("$");
+  if (parts.length !== 3 || parts[0] !== "scrypt") return false;
+  const [, saltHex, hashHex] = parts;
+  if (!saltHex || !/^[a-f0-9]{64,}$/i.test(hashHex)) return false;
+  try {
+    const expectedBuf = Buffer.from(hashHex, "hex");
+    const actualBuf = crypto3.scryptSync(plainPassword, saltHex, expectedBuf.length, {
+      N: 16384,
+      r: 8,
+      p: 1
+    });
+    if (actualBuf.length !== expectedBuf.length) return false;
+    return crypto3.timingSafeEqual(actualBuf, expectedBuf);
+  } catch {
+    return false;
+  }
 }
 var PortalAuthService = class {
   constructor(sql) {
@@ -6111,7 +6195,18 @@ var PortalAuthService = class {
     );
     return tokens;
   }
-  async logout(userId, companyId, rawRefreshToken) {
+  async logout(userId, companyId, rawRefreshToken, isAdminPreview = false) {
+    if (isAdminPreview) {
+      await PortalAuditService.record(this.sql, {
+        companyId,
+        actorType: "console_user",
+        actorId: userId,
+        entityType: "admin_preview_session",
+        entityId: userId,
+        action: "logout"
+      });
+      return;
+    }
     if (rawRefreshToken) {
       const tokenHash = hashToken(rawRefreshToken);
       const fam = await this.sql.query(
@@ -6224,6 +6319,145 @@ var PortalAuthService = class {
       entityId: userId,
       action: "update"
     });
+  }
+  async loginAsAdminPreview(identifier, password, requestedCompanyId) {
+    const normalized = identifier.trim().toLowerCase();
+    if (!normalized || !password) {
+      throw new Error("Informe usu\xE1rio/e-mail e senha de administrador.");
+    }
+    const adminRows = await this.sql.query(
+      `SELECT id, username, email, password_hash, session_version, is_active
+       FROM public.observatory_admin_users
+       WHERE is_active = TRUE AND (LOWER(email) = $1 OR LOWER(username) = $1)
+       LIMIT 1`,
+      [normalized]
+    );
+    const admin = adminRows[0];
+    if (!admin || !admin.password_hash) {
+      crypto3.scryptSync(password || "dummy", "yesode-admin-timing-salt", 64, { N: 16384, r: 8, p: 1 });
+      throw new Error("Credenciais administrativas inv\xE1lidas ou usu\xE1rio inativo.");
+    }
+    const valid = verifyConsoleAdminPassword(password, String(admin.password_hash));
+    if (!valid) {
+      throw new Error("Credenciais administrativas inv\xE1lidas ou usu\xE1rio inativo.");
+    }
+    return this.issueAdminPreviewTokens(
+      {
+        id: Number(admin.id),
+        username: String(admin.username || ""),
+        email: String(admin.email || ""),
+        sessionVersion: Number(admin.session_version || 1)
+      },
+      requestedCompanyId,
+      "admin_preview_login"
+    );
+  }
+  async exchangeAdminPreviewToken(rawToken) {
+    const tokenHash = hashToken(rawToken.trim());
+    const rows = await this.sql.query(
+      `UPDATE client_portal.admin_preview_tokens
+       SET used_at = NOW()
+       WHERE token_hash = $1 AND used_at IS NULL AND expires_at > NOW()
+       RETURNING company_id, admin_email`,
+      [tokenHash]
+    );
+    const row = rows[0];
+    if (!row) {
+      throw new Error("Token de preview administrativo inv\xE1lido, expirado ou j\xE1 utilizado.");
+    }
+    const adminEmail = String(row.admin_email || "").trim().toLowerCase();
+    const adminRows = await this.sql.query(
+      `SELECT id, username, email, session_version, is_active
+       FROM public.observatory_admin_users
+       WHERE is_active = TRUE AND LOWER(email) = $1
+       LIMIT 1`,
+      [adminEmail]
+    );
+    const admin = adminRows[0];
+    if (!admin) {
+      throw new Error("Administrador n\xE3o encontrado ou inativo.");
+    }
+    return this.issueAdminPreviewTokens(
+      {
+        id: Number(admin.id),
+        username: String(admin.username || ""),
+        email: String(admin.email || ""),
+        sessionVersion: Number(admin.session_version || 1)
+      },
+      Number(row.company_id),
+      "admin_preview_exchange"
+    );
+  }
+  async switchAdminPreviewCompany(adminUser, targetCompanyId) {
+    const adminRows = await this.sql.query(
+      `SELECT id, username, email, session_version, is_active
+       FROM public.observatory_admin_users
+       WHERE id = $1 AND is_active = TRUE
+       LIMIT 1`,
+      [adminUser.id]
+    );
+    const admin = adminRows[0];
+    if (!admin || Number(admin.session_version || 1) !== adminUser.sessionVersion) {
+      throw new Error("Sess\xE3o administrativa inv\xE1lida ou expirada.");
+    }
+    return this.issueAdminPreviewTokens(
+      {
+        id: Number(admin.id),
+        username: String(admin.username || ""),
+        email: String(admin.email || ""),
+        sessionVersion: Number(admin.session_version || 1)
+      },
+      targetCompanyId,
+      "admin_preview_switch_company"
+    );
+  }
+  async issueAdminPreviewTokens(admin, requestedCompanyId, auditAction) {
+    const companiesRows = await this.sql.query(
+      `SELECT id, COALESCE(NULLIF(name, ''), legal_name, 'Empresa #' || id::text) AS display_name
+       FROM internal_os.companies
+       ORDER BY id ASC`
+    );
+    if (companiesRows.length === 0) {
+      throw new Error("Nenhum cliente/empresa cadastrado no sistema para visualizar.");
+    }
+    const availableCompanies = companiesRows.map((c) => ({
+      id: Number(c.id),
+      name: String(c.display_name)
+    }));
+    const selected = (requestedCompanyId ? availableCompanies.find((c) => c.id === requestedCompanyId) : void 0) || availableCompanies[0];
+    const accessToken = signPortalAccessJwt({
+      sub: admin.id,
+      cid: selected.id,
+      role: "client_owner",
+      sv: admin.sessionVersion,
+      adm: true,
+      admEmail: admin.email
+    });
+    await PortalAuditService.record(this.sql, {
+      companyId: selected.id,
+      actorType: "console_user",
+      actorId: admin.id,
+      actorEmail: admin.email,
+      entityType: "admin_preview_session",
+      entityId: selected.id,
+      action: auditAction,
+      summary: { companyName: selected.name }
+    });
+    return {
+      accessToken,
+      refreshToken: "",
+      user: {
+        id: admin.id,
+        userId: admin.id,
+        email: admin.email,
+        fullName: `Admin (${admin.username || admin.email})`,
+        companyId: selected.id,
+        companyName: selected.name,
+        role: "client_owner",
+        isAdminPreview: true,
+        availableCompanies
+      }
+    };
   }
   async issueTokensForUser(userId, companyId, existingFamilyId) {
     const rows = await this.sql.query(
@@ -7422,6 +7656,186 @@ var PortalExternalViewsRepository = class {
   }
 };
 
+// src/community/PortalCommunityRepository.ts
+var PortalCommunityRepository = class {
+  constructor(sql) {
+    this.sql = sql;
+  }
+  sql;
+  async listFeedback(companyId) {
+    const rows = await this.sql.query(
+      `SELECT f.id, f.project_id, COALESCE(NULLIF(pa.public_name, ''), p.name) AS project_name,
+              f.author_email, f.category, f.rating, f.comment, f.created_at
+       FROM client_portal.feedback_ratings f
+       LEFT JOIN internal_os.projects p ON p.id = f.project_id
+       LEFT JOIN client_portal.project_access pa ON pa.project_id = f.project_id
+       WHERE f.company_id = $1
+       ORDER BY f.created_at DESC, f.id DESC
+       LIMIT 100`,
+      [companyId]
+    );
+    return rows.map((r) => ({
+      id: Number(r.id),
+      projectId: r.project_id != null ? Number(r.project_id) : null,
+      projectName: r.project_name ? String(r.project_name) : null,
+      authorEmail: String(r.author_email),
+      category: String(r.category),
+      rating: Number(r.rating),
+      comment: String(r.comment || ""),
+      createdAt: String(r.created_at)
+    }));
+  }
+  async submitFeedback(companyId, userId, authorEmail, role, input, isAdminPreview = false) {
+    if (!canPortalUserWrite(role)) {
+      throw new Error("Seu perfil possui acesso apenas de visualiza\xE7\xE3o.");
+    }
+    const rating = Math.round(Number(input.rating));
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      throw new Error("Selecione uma nota entre 1 e 5 estrelas.");
+    }
+    const category = ["delivery", "support", "platform", "general"].includes(
+      input.category
+    ) ? input.category : "general";
+    const comment = input.comment.trim();
+    if (comment.length < 3) {
+      throw new Error("Escreva um coment\xE1rio curto sobre a sua avalia\xE7\xE3o (m\xEDn. 3 caracteres).");
+    }
+    let validProjectId = null;
+    if (input.projectId != null && Number.isFinite(input.projectId) && input.projectId > 0) {
+      const pRows = await this.sql.query(
+        `SELECT project_id FROM client_portal.project_access
+         WHERE company_id = $1 AND project_id = $2 AND is_enabled = TRUE
+         LIMIT 1`,
+        [companyId, input.projectId]
+      );
+      if (pRows[0]) {
+        validProjectId = Number(pRows[0].project_id);
+      }
+    }
+    const safeUserId = isAdminPreview ? null : userId;
+    const rows = await this.sql.query(
+      `INSERT INTO client_portal.feedback_ratings (
+         company_id, project_id, user_id, author_email, category, rating, comment
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING id`,
+      [companyId, validProjectId, safeUserId, authorEmail, category, rating, comment]
+    );
+    const feedbackId = Number(rows[0].id);
+    await PortalAuditService.record(this.sql, {
+      companyId,
+      actorType: isAdminPreview ? "console_user" : "portal_user",
+      actorId: userId,
+      actorEmail: authorEmail,
+      entityType: "feedback",
+      entityId: feedbackId,
+      action: "create",
+      summary: { category, rating }
+    });
+    return { id: feedbackId };
+  }
+  async listNewsFeed(companyId) {
+    const [annRows, updateRows] = await Promise.all([
+      this.sql.query(
+        `SELECT id, company_id, category, title, body, published_by_email, published_at
+         FROM client_portal.announcements
+         WHERE company_id IS NULL OR company_id = $1
+         ORDER BY published_at DESC, id DESC
+         LIMIT 40`,
+        [companyId]
+      ),
+      this.sql.query(
+        `SELECT u.id, u.project_id, COALESCE(NULLIF(pa.public_name, ''), p.name) AS project_name,
+                u.title, u.body, u.published_by_email, u.published_at
+         FROM client_portal.project_updates u
+         INNER JOIN client_portal.project_access pa ON pa.project_id = u.project_id
+         INNER JOIN internal_os.projects p ON p.id = u.project_id
+         WHERE u.company_id = $1
+           AND pa.company_id = $1
+           AND pa.is_enabled = TRUE
+           AND u.publish_status = 'published'
+         ORDER BY u.published_at DESC NULLS LAST, u.id DESC
+         LIMIT 40`,
+        [companyId]
+      )
+    ]);
+    const items = [
+      ...annRows.map((a2) => ({
+        id: `ann-${Number(a2.id)}`,
+        source: "announcement",
+        category: String(a2.category || "news"),
+        title: String(a2.title),
+        body: String(a2.body),
+        projectId: null,
+        projectName: null,
+        isGlobal: a2.company_id == null,
+        publishedBy: String(a2.published_by_email || "Equipe Yesode"),
+        publishedAt: String(a2.published_at)
+      })),
+      ...updateRows.map((u) => ({
+        id: `upd-${Number(u.id)}`,
+        source: "project_update",
+        category: "project_update",
+        title: String(u.title),
+        body: String(u.body),
+        projectId: Number(u.project_id),
+        projectName: String(u.project_name || ""),
+        isGlobal: false,
+        publishedBy: String(u.published_by_email || "Engenharia Yesode"),
+        publishedAt: String(u.published_at || "")
+      }))
+    ];
+    items.sort((a2, b2) => new Date(b2.publishedAt).getTime() - new Date(a2.publishedAt).getTime());
+    return items;
+  }
+  async listAllCompanyDeliverables(companyId) {
+    const rows = await this.sql.query(
+      `SELECT DISTINCT ON (d.id)
+              d.id AS deliverable_id,
+              d.project_id,
+              COALESCE(NULLIF(pa.public_name, ''), p.name) AS project_name,
+              d.title,
+              v.id AS version_id,
+              v.version_number,
+              v.original_filename,
+              v.published_at,
+              (
+                SELECT r.decision
+                FROM client_portal.deliverable_reviews r
+                WHERE r.version_id = v.id AND r.company_id = $1
+                ORDER BY r.created_at DESC
+                LIMIT 1
+              ) AS latest_decision
+       FROM client_portal.deliverables d
+       INNER JOIN client_portal.project_access pa ON pa.project_id = d.project_id
+       INNER JOIN internal_os.projects p ON p.id = d.project_id
+       INNER JOIN client_portal.deliverable_versions v ON v.deliverable_id = d.id
+       WHERE d.company_id = $1
+         AND pa.company_id = $1
+         AND pa.is_enabled = TRUE
+         AND v.company_id = $1
+         AND v.publish_status = 'published'
+       ORDER BY d.id DESC, v.version_number DESC
+       LIMIT 50`,
+      [companyId]
+    );
+    return rows.map((r) => {
+      const latestDecision = r.latest_decision ? String(r.latest_decision) : null;
+      return {
+        deliverableId: Number(r.deliverable_id),
+        projectId: Number(r.project_id),
+        projectName: String(r.project_name || ""),
+        title: String(r.title),
+        versionId: Number(r.version_id),
+        versionNumber: Number(r.version_number),
+        originalFilename: String(r.original_filename),
+        publishedAt: r.published_at ? String(r.published_at) : null,
+        latestDecision,
+        needsApproval: latestDecision !== "approved"
+      };
+    });
+  }
+};
+
 // src/http/portalApiHandler.ts
 var cachedStorage = null;
 function getPortalStorage() {
@@ -7457,6 +7871,7 @@ async function handler(req, res) {
     const deliverablesRepo = new PortalDeliverablesRepository(sql);
     const requestsRepo = new PortalRequestsRepository(sql);
     const externalRepo = new PortalExternalViewsRepository(sql);
+    const communityRepo = new PortalCommunityRepository(sql);
     if (req.method === "GET") {
       if (action === "download") {
         const token = String(req.query.token || "");
@@ -7473,17 +7888,37 @@ async function handler(req, res) {
         return res.status(200).send(buf);
       }
       if (resource === "overview") {
-        const [projects, updates, requests] = await Promise.all([
+        const [projects, updates, requests, news, allDeliverables, finance] = await Promise.all([
           projectsRepo.listClientProjects(companyId),
           projectsRepo.listRecentPublishedUpdates(companyId, 8),
-          requestsRepo.listClientRequests(companyId)
+          requestsRepo.listClientRequests(companyId),
+          communityRepo.listNewsFeed(companyId),
+          communityRepo.listAllCompanyDeliverables(companyId),
+          externalRepo.getClientFinanceSummary(companyId)
         ]);
         return res.status(200).json({
           organization: { id: companyId, name: session.companyName },
           projects,
           recentUpdates: updates,
-          openRequestsCount: requests.filter((r) => !["resolved", "closed"].includes(r.externalStatus)).length
+          openRequestsCount: requests.filter((r) => !["resolved", "closed"].includes(r.externalStatus)).length,
+          latestNews: news.slice(0, 4),
+          pendingDeliverables: allDeliverables.filter((d2) => d2.needsApproval).slice(0, 5),
+          totalDeliverablesCount: allDeliverables.length,
+          openFinanceTotals: finance.totals,
+          upcomingPaymentsCount: finance.items.filter((i) => i.status !== "paid").length
         });
+      }
+      if (resource === "feedback") {
+        const items = await communityRepo.listFeedback(companyId);
+        return res.status(200).json({ items });
+      }
+      if (resource === "news") {
+        const items = await communityRepo.listNewsFeed(companyId);
+        return res.status(200).json({ items });
+      }
+      if (resource === "deliverables-all") {
+        const items = await communityRepo.listAllCompanyDeliverables(companyId);
+        return res.status(200).json({ items });
       }
       if (resource === "projects") {
         const projects = await projectsRepo.listClientProjects(companyId);
@@ -7576,6 +8011,22 @@ async function handler(req, res) {
           description: String(body.description || ""),
           idempotencyKey: typeof body.idempotencyKey === "string" ? body.idempotencyKey : void 0
         });
+        return res.status(201).json(created);
+      }
+      if (resource === "feedback") {
+        const created = await communityRepo.submitFeedback(
+          companyId,
+          userId,
+          email,
+          role,
+          {
+            projectId: body.projectId != null && body.projectId !== "" ? Number(body.projectId) : null,
+            category: String(body.category || "general"),
+            rating: Number(body.rating),
+            comment: String(body.comment || "")
+          },
+          Boolean(session.isAdminPreview)
+        );
         return res.status(201).json(created);
       }
       if (resource === "request-message") {

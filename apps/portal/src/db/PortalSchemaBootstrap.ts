@@ -236,6 +236,38 @@ const PORTAL_DDL_STATEMENTS: string[] = [
     ADD COLUMN IF NOT EXISTS activated_at TIMESTAMPTZ`,
   `ALTER TABLE client_portal.invitations
     ADD COLUMN IF NOT EXISTS activation_code_hash TEXT UNIQUE`,
+  `CREATE TABLE IF NOT EXISTS client_portal.admin_preview_tokens (
+    id BIGSERIAL PRIMARY KEY,
+    company_id BIGINT NOT NULL REFERENCES internal_os.companies(id) ON DELETE CASCADE,
+    admin_email TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE TABLE IF NOT EXISTS client_portal.feedback_ratings (
+    id BIGSERIAL PRIMARY KEY,
+    company_id BIGINT NOT NULL REFERENCES internal_os.companies(id) ON DELETE CASCADE,
+    project_id BIGINT REFERENCES internal_os.projects(id) ON DELETE SET NULL,
+    user_id BIGINT REFERENCES client_portal.users(id) ON DELETE SET NULL,
+    author_email TEXT NOT NULL,
+    category TEXT NOT NULL CHECK (category IN ('delivery', 'support', 'platform', 'general')),
+    rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    comment TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_portal_feedback_company ON client_portal.feedback_ratings (company_id, created_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS client_portal.announcements (
+    id BIGSERIAL PRIMARY KEY,
+    company_id BIGINT REFERENCES internal_os.companies(id) ON DELETE CASCADE,
+    category TEXT NOT NULL DEFAULT 'news' CHECK (category IN ('news', 'release', 'maintenance', 'milestone')),
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    published_by_email TEXT NOT NULL DEFAULT '',
+    published_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_portal_announcements_company ON client_portal.announcements (company_id, published_at DESC)`,
 ];
 
 const bootstrappedRunners = new WeakSet<object>();

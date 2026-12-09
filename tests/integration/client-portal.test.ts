@@ -15,11 +15,17 @@ import { PortalDeliverablesRepository } from '../../apps/portal/src/deliverables
 import { PortalRequestsRepository } from '../../apps/portal/src/requests/PortalRequestsRepository.ts';
 import { PortalExternalViewsRepository } from '../../apps/portal/src/finance/PortalExternalViewsRepository.ts';
 import { PortalNotificationService } from '../../apps/portal/src/notifications/PortalNotificationService.ts';
+import { PortalCommunityRepository } from '../../apps/portal/src/community/PortalCommunityRepository.ts';
+import { PasswordHasher } from '../../apps/console/src/observatory/infrastructure/security/PasswordHasher.ts';
 import {
   InMemoryPortalStorageProvider,
   verifySignedDownloadToken,
 } from '../../apps/portal/src/storage/PortalStorageProvider.ts';
-import { verifyPortalAccessJwt } from '../../apps/portal/src/security/PortalAuthGuard.ts';
+import {
+  authenticatePortalRequest,
+  PORTAL_ACCESS_COOKIE,
+  verifyPortalAccessJwt,
+} from '../../apps/portal/src/security/PortalAuthGuard.ts';
 
 async function setupPortalTestDb(): Promise<{ db: PGlite; sql: PortalSqlRunner }> {
   resetInternalOsSchemaCacheForTests();
@@ -289,6 +295,74 @@ test('Phase 4 Portal: Invite, Magic Link, IDOR/BOLA isolation (Org A vs Org B), 
       [members.members[0].id]
     );
     assert.equal(revokedRows[0].status, 'revoked');
+
+    // Community: Feedbacks, News & Consolidated Deliverables strictly isolated between Org A and Org B
+    const communityRepo = new PortalCommunityRepository(sql);
+    await communityRepo.submitFeedback(orgA, authA.user.id, authA.user.email, 'client_member', {
+      projectId: projA,
+      category: 'delivery',
+      rating: 5,
+      comment: 'Excelente entrega da Org A',
+    });
+    const fbA = await communityRepo.listFeedback(orgA);
+    const fbB = await communityRepo.listFeedback(orgB);
+    assert.equal(fbA.length, 1);
+    assert.equal(fbA[0].rating, 5);
+    assert.equal(fbB.length, 0);
+
+    await sql.query(
+      `INSERT INTO client_portal.announcements (company_id, category, title, body, published_by_email)
+       VALUES (NULL, 'news', 'Comunicado Global', 'Novidade para todos.', 'admin@yesode.com'),
+              ($1, 'milestone', 'Exclusivo Org A', 'Marco da Org A.', 'admin@yesode.com'),
+              ($2, 'milestone', 'Exclusivo Org B', 'Segredo Org B.', 'admin@yesode.com')`,
+      [orgA, orgB]
+    );
+    const newsA = await communityRepo.listNewsFeed(orgA);
+    const newsB = await communityRepo.listNewsFeed(orgB);
+    assert.ok(newsA.some((n) => n.title === 'Comunicado Global'));
+    assert.ok(newsA.some((n) => n.title === 'Exclusivo Org A'));
+    assert.ok(!newsA.some((n) => n.title === 'Exclusivo Org B'));
+    assert.ok(newsB.some((n) => n.title === 'Exclusivo Org B'));
+
+    const delivAllA = await communityRepo.listAllCompanyDeliverables(orgA);
+    assert.equal(delivAllA.length, 1);
+    assert.equal(delivAllA[0].needsApproval, true);
+
+    // Admin Preview: login with console admin credentials + switch company + single-use token exchange
+    await sql.query(`
+      CREATE TABLE IF NOT EXISTS public.observatory_admin_users (
+        id BIGSERIAL PRIMARY KEY,
+        username TEXT NOT NULL UNIQUE,
+        email TEXT NOT NULL,
+        password_hash TEXT NOT NULL,
+        session_version INTEGER NOT NULL DEFAULT 1,
+        is_active BOOLEAN NOT NULL DEFAULT TRUE
+      )
+    `);
+    const adminHash = PasswordHasher.hashPassword('YesodeAdmin#2026');
+    await sql.query(
+      `INSERT INTO public.observatory_admin_users (username, email, password_hash, session_version, is_active)
+       VALUES ('filipe', 'filipe@yesode.com', $1, 1, TRUE)`,
+      [adminHash]
+    );
+
+    const adminAuth = await authService.loginAsAdminPreview('filipe@yesode.com', 'YesodeAdmin#2026', orgA);
+    assert.equal(adminAuth.user.isAdminPreview, true);
+    assert.equal(adminAuth.user.companyId, orgA);
+    assert.ok((adminAuth.user.availableCompanies || []).length >= 2);
+
+    const switched = await authService.switchAdminPreviewCompany(
+      { id: adminAuth.user.id, email: adminAuth.user.email, sessionVersion: 1 },
+      orgB
+    );
+    assert.equal(switched.user.companyId, orgB);
+
+    const verifiedAdminCtx = await authenticatePortalRequest(
+      sql,
+      `${PORTAL_ACCESS_COOKIE}=${encodeURIComponent(switched.accessToken)}`
+    );
+    assert.equal(verifiedAdminCtx?.isAdminPreview, true);
+    assert.equal(verifiedAdminCtx?.companyId, orgB);
   } finally {
     await db.close();
   }

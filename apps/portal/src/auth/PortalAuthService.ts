@@ -6,6 +6,7 @@ import {
   hashToken,
   PORTAL_REFRESH_TTL_SECONDS,
   signPortalAccessJwt,
+  type PortalCompanyOption,
   type PortalRole,
 } from '../security/PortalAuthGuard.ts';
 
@@ -37,16 +38,39 @@ export function verifyPortalPassword(password: string, storedHash: string): bool
   return crypto.timingSafeEqual(actualBuf, expectedBuf);
 }
 
+export function verifyConsoleAdminPassword(plainPassword: string, storedHash: string): boolean {
+  if (!plainPassword || !storedHash) return false;
+  const parts = storedHash.split('$');
+  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
+  const [, saltHex, hashHex] = parts;
+  if (!saltHex || !/^[a-f0-9]{64,}$/i.test(hashHex)) return false;
+  try {
+    const expectedBuf = Buffer.from(hashHex, 'hex');
+    const actualBuf = crypto.scryptSync(plainPassword, saltHex, expectedBuf.length, {
+      N: 16384,
+      r: 8,
+      p: 1,
+    });
+    if (actualBuf.length !== expectedBuf.length) return false;
+    return crypto.timingSafeEqual(actualBuf, expectedBuf);
+  } catch {
+    return false;
+  }
+}
+
 export interface PortalAuthTokens {
   accessToken: string;
   refreshToken: string;
   user: {
     id: number;
+    userId?: number;
     email: string;
     fullName: string;
     companyId: number;
     companyName: string;
     role: PortalRole;
+    isAdminPreview?: boolean;
+    availableCompanies?: PortalCompanyOption[];
   };
 }
 
@@ -419,7 +443,23 @@ export class PortalAuthService {
     return tokens;
   }
 
-  public async logout(userId: number, companyId: number, rawRefreshToken?: string): Promise<void> {
+  public async logout(
+    userId: number,
+    companyId: number,
+    rawRefreshToken?: string,
+    isAdminPreview = false
+  ): Promise<void> {
+    if (isAdminPreview) {
+      await PortalAuditService.record(this.sql, {
+        companyId,
+        actorType: 'console_user',
+        actorId: userId,
+        entityType: 'admin_preview_session',
+        entityId: userId,
+        action: 'logout',
+      });
+      return;
+    }
     if (rawRefreshToken) {
       const tokenHash = hashToken(rawRefreshToken);
       const fam = await this.sql.query(
@@ -562,6 +602,174 @@ export class PortalAuthService {
       entityId: userId,
       action: 'update',
     });
+  }
+
+  public async loginAsAdminPreview(
+    identifier: string,
+    password: string,
+    requestedCompanyId?: number
+  ): Promise<PortalAuthTokens> {
+    const normalized = identifier.trim().toLowerCase();
+    if (!normalized || !password) {
+      throw new Error('Informe usuário/e-mail e senha de administrador.');
+    }
+
+    const adminRows = await this.sql.query(
+      `SELECT id, username, email, password_hash, session_version, is_active
+       FROM public.observatory_admin_users
+       WHERE is_active = TRUE AND (LOWER(email) = $1 OR LOWER(username) = $1)
+       LIMIT 1`,
+      [normalized]
+    );
+    const admin = adminRows[0];
+    if (!admin || !admin.password_hash) {
+      crypto.scryptSync(password || 'dummy', 'yesode-admin-timing-salt', 64, { N: 16384, r: 8, p: 1 });
+      throw new Error('Credenciais administrativas inválidas ou usuário inativo.');
+    }
+
+    const valid = verifyConsoleAdminPassword(password, String(admin.password_hash));
+    if (!valid) {
+      throw new Error('Credenciais administrativas inválidas ou usuário inativo.');
+    }
+
+    return this.issueAdminPreviewTokens(
+      {
+        id: Number(admin.id),
+        username: String(admin.username || ''),
+        email: String(admin.email || ''),
+        sessionVersion: Number(admin.session_version || 1),
+      },
+      requestedCompanyId,
+      'admin_preview_login'
+    );
+  }
+
+  public async exchangeAdminPreviewToken(rawToken: string): Promise<PortalAuthTokens> {
+    const tokenHash = hashToken(rawToken.trim());
+    const rows = await this.sql.query(
+      `UPDATE client_portal.admin_preview_tokens
+       SET used_at = NOW()
+       WHERE token_hash = $1 AND used_at IS NULL AND expires_at > NOW()
+       RETURNING company_id, admin_email`,
+      [tokenHash]
+    );
+    const row = rows[0];
+    if (!row) {
+      throw new Error('Token de preview administrativo inválido, expirado ou já utilizado.');
+    }
+
+    const adminEmail = String(row.admin_email || '').trim().toLowerCase();
+    const adminRows = await this.sql.query(
+      `SELECT id, username, email, session_version, is_active
+       FROM public.observatory_admin_users
+       WHERE is_active = TRUE AND LOWER(email) = $1
+       LIMIT 1`,
+      [adminEmail]
+    );
+    const admin = adminRows[0];
+    if (!admin) {
+      throw new Error('Administrador não encontrado ou inativo.');
+    }
+
+    return this.issueAdminPreviewTokens(
+      {
+        id: Number(admin.id),
+        username: String(admin.username || ''),
+        email: String(admin.email || ''),
+        sessionVersion: Number(admin.session_version || 1),
+      },
+      Number(row.company_id),
+      'admin_preview_exchange'
+    );
+  }
+
+  public async switchAdminPreviewCompany(
+    adminUser: { id: number; email: string; sessionVersion: number },
+    targetCompanyId: number
+  ): Promise<PortalAuthTokens> {
+    const adminRows = await this.sql.query(
+      `SELECT id, username, email, session_version, is_active
+       FROM public.observatory_admin_users
+       WHERE id = $1 AND is_active = TRUE
+       LIMIT 1`,
+      [adminUser.id]
+    );
+    const admin = adminRows[0];
+    if (!admin || Number(admin.session_version || 1) !== adminUser.sessionVersion) {
+      throw new Error('Sessão administrativa inválida ou expirada.');
+    }
+
+    return this.issueAdminPreviewTokens(
+      {
+        id: Number(admin.id),
+        username: String(admin.username || ''),
+        email: String(admin.email || ''),
+        sessionVersion: Number(admin.session_version || 1),
+      },
+      targetCompanyId,
+      'admin_preview_switch_company'
+    );
+  }
+
+  private async issueAdminPreviewTokens(
+    admin: { id: number; username: string; email: string; sessionVersion: number },
+    requestedCompanyId: number | undefined,
+    auditAction: string
+  ): Promise<PortalAuthTokens> {
+    const companiesRows = await this.sql.query(
+      `SELECT id, COALESCE(NULLIF(name, ''), legal_name, 'Empresa #' || id::text) AS display_name
+       FROM internal_os.companies
+       ORDER BY id ASC`
+    );
+    if (companiesRows.length === 0) {
+      throw new Error('Nenhum cliente/empresa cadastrado no sistema para visualizar.');
+    }
+
+    const availableCompanies: PortalCompanyOption[] = companiesRows.map((c) => ({
+      id: Number(c.id),
+      name: String(c.display_name),
+    }));
+
+    const selected =
+      (requestedCompanyId
+        ? availableCompanies.find((c) => c.id === requestedCompanyId)
+        : undefined) || availableCompanies[0];
+
+    const accessToken = signPortalAccessJwt({
+      sub: admin.id,
+      cid: selected.id,
+      role: 'client_owner',
+      sv: admin.sessionVersion,
+      adm: true,
+      admEmail: admin.email,
+    });
+
+    await PortalAuditService.record(this.sql, {
+      companyId: selected.id,
+      actorType: 'console_user',
+      actorId: admin.id,
+      actorEmail: admin.email,
+      entityType: 'admin_preview_session',
+      entityId: selected.id,
+      action: auditAction,
+      summary: { companyName: selected.name },
+    });
+
+    return {
+      accessToken,
+      refreshToken: '',
+      user: {
+        id: admin.id,
+        userId: admin.id,
+        email: admin.email,
+        fullName: `Admin (${admin.username || admin.email})`,
+        companyId: selected.id,
+        companyName: selected.name,
+        role: 'client_owner',
+        isAdminPreview: true,
+        availableCompanies,
+      },
+    };
   }
 
   private async issueTokensForUser(

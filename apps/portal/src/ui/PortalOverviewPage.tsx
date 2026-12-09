@@ -1,6 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Bell, FolderKanban, MessageSquare } from 'lucide-react';
+import {
+  ArrowRight,
+  FolderKanban,
+  MessageSquare,
+  Newspaper,
+  PackageCheck,
+  Star,
+  Wallet,
+} from 'lucide-react';
 
 interface OverviewPayload {
   organization: { id: number; name: string };
@@ -20,6 +28,28 @@ interface OverviewPayload {
     publishedAt: string | null;
   }>;
   openRequestsCount: number;
+  latestNews?: Array<{
+    id: string;
+    title: string;
+    body: string;
+    projectName: string | null;
+    publishedAt: string;
+  }>;
+  pendingDeliverables?: Array<{
+    deliverableId: number;
+    projectId: number;
+    projectName: string;
+    title: string;
+    versionNumber: number;
+    latestDecision: string | null;
+  }>;
+  totalDeliverablesCount?: number;
+  openFinanceTotals?: {
+    totalExpectedBrl: string;
+    totalPaidBrl: string;
+    totalOpenBrl: string;
+  };
+  upcomingPaymentsCount?: number;
 }
 
 export const PortalOverviewPage: React.FC = () => {
@@ -30,79 +60,128 @@ export const PortalOverviewPage: React.FC = () => {
     fetch('/api/portal?resource=overview')
       .then((r) => r.json().then((d) => ({ ok: r.ok, d })))
       .then(({ ok, d }) => {
-        if (!ok) throw new Error(d.error || 'Erro ao carregar visao geral.');
+        if (!ok) throw new Error(d.error || 'Erro ao carregar visão geral.');
         setData(d);
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Erro desconhecido.'));
   }, []);
 
   if (error) {
-    return <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-sm">{error}</div>;
+    return (
+      <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-sm">
+        {error}
+      </div>
+    );
   }
   if (!data) {
-    return <div className="text-slate-400 text-sm">Carregando visao geral da organizacao...</div>;
+    return <div className="text-slate-400 text-sm">Carregando visão geral da organização...</div>;
   }
+
+  const pendingDeliverables = data.pendingDeliverables || [];
+  const latestNews = data.latestNews || [];
 
   return (
     <div className="space-y-6">
       <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-white">{data.organization.name}</h1>
-          <p className="text-sm text-slate-400">Acompanhe projetos, marcos publicados, entregas e solicitacoes.</p>
+          <p className="text-sm text-slate-400">
+            Acompanhe projetos, entregas, pagamentos, notícias e chamados em um só lugar.
+          </p>
         </div>
-        <Link
-          to="/requests/new"
-          className="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-sm px-4 py-2 rounded-lg"
-        >
-          Nova Solicitacao
-          <ArrowRight className="w-4 h-4" />
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/feedback"
+            className="inline-flex items-center gap-2 bg-[#0B1120] hover:bg-slate-800 border border-slate-700 text-slate-200 font-medium text-sm px-3.5 py-2 rounded-lg transition-colors"
+          >
+            <Star className="w-4 h-4 text-amber-300" />
+            Enviar Avaliação
+          </Link>
+          <Link
+            to="/requests/new"
+            className="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-sm px-4 py-2 rounded-lg transition-colors"
+          >
+            + Abrir Chamado
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
       </header>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-[#0B1120] border border-slate-800 rounded-xl p-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Link
+          to="/projects"
+          className="bg-[#0B1120] border border-slate-800 hover:border-amber-400/40 rounded-xl p-5 transition-colors"
+        >
           <div className="flex items-center gap-2 text-xs text-slate-400 uppercase tracking-wider">
             <FolderKanban className="w-4 h-4 text-amber-300" />
-            Projetos Compartilhados
+            Projetos Ativos
           </div>
           <div className="text-3xl font-semibold text-white mt-2">{data.projects.length}</div>
-        </div>
-        <div className="bg-[#0B1120] border border-slate-800 rounded-xl p-5">
+        </Link>
+        <Link
+          to="/projects"
+          className="bg-[#0B1120] border border-slate-800 hover:border-amber-400/40 rounded-xl p-5 transition-colors"
+        >
           <div className="flex items-center gap-2 text-xs text-slate-400 uppercase tracking-wider">
-            <Bell className="w-4 h-4 text-emerald-300" />
-            Atualizacoes Recentes
+            <PackageCheck className="w-4 h-4 text-emerald-300" />
+            Entregas Pendentes
           </div>
-          <div className="text-3xl font-semibold text-white mt-2">{data.recentUpdates.length}</div>
-        </div>
-        <div className="bg-[#0B1120] border border-slate-800 rounded-xl p-5">
+          <div className="text-3xl font-semibold text-white mt-2">{pendingDeliverables.length}</div>
+        </Link>
+        <Link
+          to="/finance"
+          className="bg-[#0B1120] border border-slate-800 hover:border-amber-400/40 rounded-xl p-5 transition-colors"
+        >
+          <div className="flex items-center gap-2 text-xs text-slate-400 uppercase tracking-wider">
+            <Wallet className="w-4 h-4 text-amber-300" />
+            A Pagar (BRL)
+          </div>
+          <div className="text-2xl font-semibold text-amber-300 mt-2">
+            R$ {data.openFinanceTotals?.totalOpenBrl || '0.00'}
+          </div>
+          <div className="text-[11px] text-slate-500 mt-0.5">
+            {data.upcomingPaymentsCount || 0} lançamento(s) em aberto
+          </div>
+        </Link>
+        <Link
+          to="/requests"
+          className="bg-[#0B1120] border border-slate-800 hover:border-amber-400/40 rounded-xl p-5 transition-colors"
+        >
           <div className="flex items-center gap-2 text-xs text-slate-400 uppercase tracking-wider">
             <MessageSquare className="w-4 h-4 text-sky-300" />
-            Solicitacoes em Aberto
+            Chamados em Aberto
           </div>
           <div className="text-3xl font-semibold text-white mt-2">{data.openRequestsCount}</div>
-        </div>
+        </Link>
       </div>
 
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-[#0B1120] border border-slate-800 rounded-xl p-5 space-y-4">
-          <h2 className="text-base font-semibold text-white">Projetos Ativos</h2>
-          {data.projects.length === 0 ? (
-            <p className="text-sm text-slate-400">Nenhum projeto publicado no Portal ate o momento.</p>
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-white">Entregas Aguardando Revisão</h2>
+            <Link to="/projects" className="text-xs text-amber-300 hover:underline">
+              Ver projetos →
+            </Link>
+          </div>
+          {pendingDeliverables.length === 0 ? (
+            <p className="text-sm text-slate-400">
+              Nenhuma entrega pendente de aprovação no momento.
+            </p>
           ) : (
             <div className="space-y-3">
-              {data.projects.map((p) => (
+              {pendingDeliverables.map((d) => (
                 <Link
-                  key={p.id}
-                  to={`/projects/${p.id}`}
+                  key={`${d.deliverableId}-${d.versionNumber}`}
+                  to={`/projects/${d.projectId}/deliverables`}
                   className="block p-4 rounded-lg bg-[#070B14] border border-slate-800/80 hover:border-amber-400/40 transition-colors"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-white">{p.name}</span>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-amber-300">
-                      {p.externalStatus}
+                    <span className="font-medium text-white">{d.title}</span>
+                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-200 border border-amber-400/30">
+                      v{d.versionNumber} • Aguardando
                     </span>
                   </div>
-                  {p.summary && <p className="text-xs text-slate-400 mt-1.5 line-clamp-2">{p.summary}</p>}
+                  <p className="text-xs text-slate-400 mt-1">{d.projectName}</p>
                 </Link>
               ))}
             </div>
@@ -110,24 +189,66 @@ export const PortalOverviewPage: React.FC = () => {
         </div>
 
         <div className="bg-[#0B1120] border border-slate-800 rounded-xl p-5 space-y-4">
-          <h2 className="text-base font-semibold text-white">Ultimas Atualizacoes Publicadas</h2>
-          {data.recentUpdates.length === 0 ? (
-            <p className="text-sm text-slate-400">Nenhuma atualizacao publicada recentemente.</p>
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-white flex items-center gap-2">
+              <Newspaper className="w-4 h-4 text-amber-300" />
+              Últimas Notícias & Novidades
+            </h2>
+            <Link to="/news" className="text-xs text-amber-300 hover:underline">
+              Ver todas →
+            </Link>
+          </div>
+          {latestNews.length === 0 ? (
+            <p className="text-sm text-slate-400">
+              Nenhuma notícia ou atualização publicada recentemente.
+            </p>
           ) : (
             <div className="space-y-3">
-              {data.recentUpdates.map((u) => (
+              {latestNews.map((n) => (
                 <Link
-                  key={u.id}
-                  to={`/projects/${u.projectId}`}
-                  className="block p-4 rounded-lg bg-[#070B14] border border-slate-800/80 hover:border-slate-700"
+                  key={n.id}
+                  to="/news"
+                  className="block p-4 rounded-lg bg-[#070B14] border border-slate-800/80 hover:border-amber-400/40 transition-colors"
                 >
-                  <div className="font-medium text-sm text-white">{u.title}</div>
-                  <p className="text-xs text-slate-400 mt-1 line-clamp-2">{u.body}</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-white text-sm">{n.title}</span>
+                    {n.projectName && (
+                      <span className="text-[11px] text-amber-300 shrink-0">{n.projectName}</span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-400 mt-1 line-clamp-2">{n.body}</p>
                 </Link>
               ))}
             </div>
           )}
         </div>
+      </section>
+
+      <section className="bg-[#0B1120] border border-slate-800 rounded-xl p-5 space-y-4">
+        <h2 className="text-base font-semibold text-white">Projetos Compartilhados</h2>
+        {data.projects.length === 0 ? (
+          <p className="text-sm text-slate-400">Nenhum projeto publicado no Portal até o momento.</p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {data.projects.map((p) => (
+              <Link
+                key={p.id}
+                to={`/projects/${p.id}`}
+                className="block p-4 rounded-lg bg-[#070B14] border border-slate-800/80 hover:border-amber-400/40 transition-colors"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-white">{p.name}</span>
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-amber-300">
+                    {p.externalStatus}
+                  </span>
+                </div>
+                {p.summary && (
+                  <p className="text-xs text-slate-400 mt-1.5 line-clamp-2">{p.summary}</p>
+                )}
+              </Link>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

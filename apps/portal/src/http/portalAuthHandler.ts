@@ -121,11 +121,55 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(200).json({ user: result.user });
       }
 
+      if (action === 'admin-login') {
+        const identifier = String(body.email || body.identifier || '');
+        const password = String(body.password || '');
+        const companyId = body.companyId != null ? Number(body.companyId) : undefined;
+        if (!identifier || !password) {
+          return res.status(400).json({ error: 'E-mail/usuário e senha de administrador são obrigatórios.' });
+        }
+        const result = await authService.loginAsAdminPreview(identifier, password, companyId);
+        res.setHeader('Set-Cookie', buildPortalAuthCookies(result.accessToken, result.refreshToken));
+        return res.status(200).json({ user: result.user });
+      }
+
+      if (action === 'admin-preview-exchange') {
+        const token = String(body.token || '');
+        if (!token) {
+          return res.status(400).json({ error: 'Token de preview administrativo é obrigatório.' });
+        }
+        const result = await authService.exchangeAdminPreviewToken(token);
+        res.setHeader('Set-Cookie', buildPortalAuthCookies(result.accessToken, result.refreshToken));
+        return res.status(200).json({ user: result.user });
+      }
+
+      if (action === 'admin-switch-company') {
+        const session = await authenticatePortalRequest(sql, req.headers.cookie);
+        if (!session || !session.isAdminPreview) {
+          return res.status(403).json({ error: 'Apenas sessões em Modo Administrador podem trocar de empresa.' });
+        }
+        const targetCompanyId = Number(body.companyId);
+        if (!Number.isInteger(targetCompanyId) || targetCompanyId <= 0) {
+          return res.status(400).json({ error: 'Informe um ID de empresa válido.' });
+        }
+        const result = await authService.switchAdminPreviewCompany(
+          { id: session.userId, email: session.email, sessionVersion: session.sessionVersion },
+          targetCompanyId
+        );
+        res.setHeader('Set-Cookie', buildPortalAuthCookies(result.accessToken, result.refreshToken));
+        return res.status(200).json({ user: result.user });
+      }
+
       if (action === 'logout') {
         const session = await authenticatePortalRequest(sql, req.headers.cookie);
         const cookies = parseCookieHeader(req.headers.cookie);
         if (session) {
-          await authService.logout(session.userId, session.companyId, cookies[PORTAL_REFRESH_COOKIE]);
+          await authService.logout(
+            session.userId,
+            session.companyId,
+            cookies[PORTAL_REFRESH_COOKIE],
+            Boolean(session.isAdminPreview)
+          );
         }
         res.setHeader('Set-Cookie', buildPortalClearCookies());
         return res.status(200).json({ ok: true });

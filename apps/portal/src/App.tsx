@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { PortalLayout, type PortalUserSummary } from './ui/PortalLayout';
-import { PortalLoginPage } from './ui/PortalAuthPages';
+import { PortalAdminPreviewHandlerPage, PortalLoginPage } from './ui/PortalAuthPages';
 import { PortalOverviewPage } from './ui/PortalOverviewPage';
+import { PortalNewsPage } from './ui/PortalNewsPage';
+import { PortalFeedbackPage } from './ui/PortalFeedbackPage';
 import {
   PortalDeliverablesPage,
   PortalProjectDetailPage,
@@ -38,6 +40,18 @@ export default function App() {
     setUser(null);
   };
 
+  const handleSwitchCompany = async (companyId: number) => {
+    const res = await fetch('/api/portal/auth?action=admin-switch-company', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ companyId }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.user) setUser(data.user);
+    }
+  };
+
   if (booting) {
     return (
       <div className="min-h-screen bg-[#070B14] text-slate-400 flex items-center justify-center text-sm">
@@ -54,8 +68,20 @@ export default function App() {
         <Route path="/login" element={<PortalLoginPage onAuthenticated={setUser} />} />
         <Route path="/activate" element={<PortalLoginPage onAuthenticated={setUser} initialMode="activate" />} />
         <Route path="/invite/:token" element={<PortalLoginPage onAuthenticated={setUser} initialMode="activate" />} />
+        <Route
+          path="/admin-preview"
+          element={<PortalAdminPreviewHandlerPage onAuthenticated={setUser} />}
+        />
         {user ? (
-          <Route element={<PortalLayout user={user} onLogout={handleLogout} />}>
+          <Route
+            element={
+              <PortalLayout
+                user={user}
+                onLogout={handleLogout}
+                onSwitchCompany={handleSwitchCompany}
+              />
+            }
+          >
             <Route path="/" element={<PortalOverviewPage />} />
             <Route path="/projects" element={<PortalProjectsListPage />} />
             <Route path="/projects/:projectId" element={<PortalProjectDetailPage />} />
@@ -69,6 +95,8 @@ export default function App() {
               element={canWrite ? <PortalNewRequestPage /> : <Navigate to="/requests" replace />}
             />
             <Route path="/requests/:requestId" element={<PortalRequestDetailPage canWrite={canWrite} />} />
+            <Route path="/news" element={<PortalNewsPage />} />
+            <Route path="/feedback" element={<PortalFeedbackPage canWrite={canWrite} />} />
             <Route path="/meetings" element={<PortalMeetingsPage />} />
             <Route path="/finance" element={<PortalFinancePage />} />
             <Route path="/profile" element={<PortalProfilePage user={user} />} />

@@ -20022,17 +20022,6 @@ async function handler(req, res) {
         res.setHeader("Set-Cookie", buildPortalAuthCookies(result.accessToken, result.refreshToken));
         return res.status(200).json({ user: result.user });
       }
-      if (action === "admin-login") {
-        const identifier = String(body.email || body.identifier || "");
-        const password = String(body.password || "");
-        const companyId = body.companyId != null ? Number(body.companyId) : void 0;
-        if (!identifier || !password) {
-          return res.status(400).json({ error: "E-mail/usu\xE1rio e senha de administrador s\xE3o obrigat\xF3rios." });
-        }
-        const result = await authService.loginAsAdminPreview(identifier, password, companyId);
-        res.setHeader("Set-Cookie", buildPortalAuthCookies(result.accessToken, result.refreshToken));
-        return res.status(200).json({ user: result.user });
-      }
       if (action === "admin-preview-exchange") {
         const token = String(body.token || "");
         if (!token) {

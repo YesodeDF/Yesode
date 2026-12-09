@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { Briefcase, DollarSign, LayoutDashboard, MoreHorizontal, Users } from 'lucide-react';
+import { Briefcase, Building2, DollarSign, LayoutDashboard, MoreHorizontal } from 'lucide-react';
 
 interface MobileBottomNavigationProps {
   basePath: '' | '/admin';
@@ -44,11 +44,11 @@ export const MobileBottomNavigation: React.FC<MobileBottomNavigationProps> = ({
           </span>
         )}
       </NavLink>
-      <NavLink to="/crm" className="ys-mobile-bottom-item">
+      <NavLink to="/clients" className="ys-mobile-bottom-item">
         {({ isActive }) => (
           <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.2rem', color: isActive ? 'var(--accent-primary)' : 'inherit' }}>
-            <Users size={19} />
-            <span>CRM</span>
+            <Building2 size={19} />
+            <span>Clientes</span>
           </span>
         )}
       </NavLink>

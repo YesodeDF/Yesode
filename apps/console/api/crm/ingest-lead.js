@@ -28641,7 +28641,42 @@ var INTERNAL_OS_DDL_STATEMENTS = [
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     UNIQUE (category_name, month_key)
-  )`
+  )`,
+  `CREATE TABLE IF NOT EXISTS internal_os.client_reports (
+    id BIGSERIAL PRIMARY KEY,
+    company_id BIGINT NOT NULL REFERENCES internal_os.companies(id) ON DELETE CASCADE,
+    project_id BIGINT REFERENCES internal_os.projects(id) ON DELETE SET NULL,
+    report_type TEXT NOT NULL DEFAULT 'weekly' CHECK (report_type IN ('weekly', 'biweekly', 'monthly', 'executive', 'incident')),
+    health_status TEXT NOT NULL DEFAULT 'on_track' CHECK (health_status IN ('on_track', 'attention', 'critical')),
+    period_label TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    highlights TEXT NOT NULL DEFAULT '',
+    risks TEXT NOT NULL DEFAULT '',
+    next_steps TEXT NOT NULL DEFAULT '',
+    author_user_id INTEGER,
+    author_email TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_internal_os_client_reports_company ON internal_os.client_reports (company_id, created_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS internal_os.client_decisions (
+    id BIGSERIAL PRIMARY KEY,
+    company_id BIGINT NOT NULL REFERENCES internal_os.companies(id) ON DELETE CASCADE,
+    project_id BIGINT REFERENCES internal_os.projects(id) ON DELETE SET NULL,
+    category TEXT NOT NULL DEFAULT 'architecture' CHECK (category IN ('architecture', 'scope', 'commercial', 'timeline', 'product', 'operations')),
+    status TEXT NOT NULL DEFAULT 'approved' CHECK (status IN ('proposed', 'approved', 'superseded', 'cancelled')),
+    title TEXT NOT NULL,
+    context TEXT NOT NULL DEFAULT '',
+    decision_text TEXT NOT NULL,
+    impact TEXT NOT NULL DEFAULT '',
+    decided_by TEXT NOT NULL DEFAULT '',
+    decided_at DATE NOT NULL DEFAULT CURRENT_DATE,
+    created_by_email TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_internal_os_client_decisions_company ON internal_os.client_decisions (company_id, decided_at DESC, id DESC)`
 ];
 async function ensureInternalOsSchema(sql) {
   if (internalSchemaVerified) return;
@@ -28650,7 +28685,7 @@ async function ensureInternalOsSchema(sql) {
     const check2 = await sql.query(
       `SELECT EXISTS (
          SELECT 1 FROM information_schema.tables
-         WHERE table_schema = 'internal_os' AND table_name = 'finance_budgets'
+         WHERE table_schema = 'internal_os' AND table_name = 'client_decisions'
        ) AS ready`
     );
     if (!check2[0]?.ready) {

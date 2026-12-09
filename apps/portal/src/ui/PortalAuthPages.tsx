@@ -6,18 +6,14 @@ import type { PortalUserSummary } from './PortalLayout';
 
 export const PortalLoginPage: React.FC<{
   onAuthenticated: (user: PortalUserSummary) => void;
-  initialMode?: 'login' | 'activate' | 'admin';
+  initialMode?: 'login' | 'activate';
 }> = ({ onAuthenticated, initialMode = 'login' }) => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
   const initialModeFromQuery =
-    searchParams.get('mode') === 'activate'
-      ? 'activate'
-      : searchParams.get('mode') === 'admin'
-        ? 'admin'
-        : initialMode;
-  const [mode, setMode] = useState<'login' | 'activate' | 'admin'>(initialModeFromQuery);
+    searchParams.get('mode') === 'activate' ? 'activate' : initialMode;
+  const [mode, setMode] = useState<'login' | 'activate'>(initialModeFromQuery);
   const [email, setEmail] = useState(searchParams.get('email') || '');
   const [fullName, setFullName] = useState('');
   const [activationCode, setActivationCode] = useState(searchParams.get('code') || '');
@@ -48,35 +44,6 @@ export const PortalLoginPage: React.FC<{
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Falha na autenticação.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleAdminLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const password = passwordRef.current?.value || '';
-    if (!email.trim() || !password) {
-      setError('Informe seu e-mail ou usuário administrativo e a senha.');
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch('/api/portal/auth?action=admin-login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), password }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Credenciais administrativas inválidas.');
-      if (passwordRef.current) passwordRef.current.value = '';
-      if (data.user) {
-        onAuthenticated(data.user);
-        navigate('/');
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Falha ao entrar no Modo Administrador.');
     } finally {
       setLoading(false);
     }
@@ -141,7 +108,7 @@ export const PortalLoginPage: React.FC<{
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#070B14] border border-slate-800 mb-6">
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#070B14] border border-slate-800 mb-6">
           <button
             type="button"
             onClick={() => {
@@ -170,20 +137,6 @@ export const PortalLoginPage: React.FC<{
           >
             Ativar Acesso
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode('admin');
-              setError(null);
-            }}
-            className={`py-2 text-xs font-semibold rounded-lg transition-colors ${
-              mode === 'admin'
-                ? 'bg-amber-400 text-slate-950'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            Sou Admin
-          </button>
         </div>
 
         {error && (
@@ -192,54 +145,7 @@ export const PortalLoginPage: React.FC<{
           </div>
         )}
 
-        {mode === 'admin' ? (
-          <form noValidate onSubmit={handleAdminLogin} className="space-y-4">
-            <div className="p-3 rounded-lg bg-amber-400/10 border border-amber-400/25 text-xs text-amber-200 flex items-start gap-2">
-              <Eye className="w-4 h-4 shrink-0 mt-0.5 text-amber-300" />
-              <span>
-                Entre com suas credenciais de administrador Yesode para visualizar o Portal exatamente como qualquer cliente vê.
-              </span>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                E-mail ou usuário admin
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
-                <input
-                  type="text"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="filipe.nogueira@yesode.com"
-                  className="w-full bg-[#070B14] border border-slate-700 rounded-lg pl-9 pr-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
-                />
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                Senha administrativa
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
-                <input
-                  ref={passwordRef}
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  placeholder="Sua senha do Console"
-                  className="w-full bg-[#070B14] border border-slate-700 rounded-lg pl-9 pr-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
-                />
-              </div>
-            </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-slate-950 font-semibold py-2.5 rounded-lg text-sm transition-colors"
-            >
-              {loading ? 'Autenticando Admin...' : 'Entrar em Modo Administrador'}
-            </button>
-          </form>
-        ) : mode === 'login' ? (
+        {mode === 'login' ? (
           <form noValidate onSubmit={handleLogin} className="space-y-4">
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1.5">
@@ -422,10 +328,10 @@ export const PortalAdminPreviewHandlerPage: React.FC<{
           <>
             <p className="text-sm text-rose-300">{error}</p>
             <Link
-              to="/login?mode=admin"
-              className="inline-block px-4 py-2 rounded-lg bg-amber-400 text-slate-950 font-semibold text-xs"
+              to="/login"
+              className="inline-block px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs"
             >
-              Entrar manualmente como Admin
+              Voltar ao Login do Portal
             </Link>
           </>
         ) : (

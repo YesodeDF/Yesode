@@ -4,7 +4,7 @@ import {
   Activity,
   Briefcase,
   Building2,
-  Calendar,
+  CornerDownRight,
   DollarSign,
   ExternalLink,
   Globe,
@@ -16,6 +16,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { useActiveClientTabs } from '@/clients/ActiveClientContext';
 import { useConsoleLang, type ConsoleLang } from '@/i18n/consoleLocale';
 
 interface MoreNavigationProps {
@@ -38,6 +39,7 @@ export const MoreNavigation: React.FC<MoreNavigationProps> = ({
   onLogout,
 }) => {
   const { lang, setLang } = useConsoleLang();
+  const { openClients } = useActiveClientTabs();
   if (!open) return null;
 
   const itemStyle = ({ isActive }: { isActive: boolean }): React.CSSProperties => ({
@@ -83,13 +85,19 @@ export const MoreNavigation: React.FC<MoreNavigationProps> = ({
           </NavLink>
           {basePath === '' && (
             <>
-              <NavLink to="/crm" style={itemStyle} onClick={onClose}>
-                <Users size={18} />
-                <span>CRM</span>
-              </NavLink>
-              <NavLink to="/clients" style={itemStyle} onClick={onClose}>
+              <NavLink to="/clients" end style={itemStyle} onClick={onClose}>
                 <Building2 size={18} />
                 <span>Clientes</span>
+              </NavLink>
+              {openClients.map((client) => (
+                <NavLink key={client.id} to={`/clients/${client.id}`} style={itemStyle} onClick={onClose}>
+                  <CornerDownRight size={16} />
+                  <span>{client.name}</span>
+                </NavLink>
+              ))}
+              <NavLink to="/crm" style={itemStyle} onClick={onClose}>
+                <Users size={18} />
+                <span>Comercial & Reuniões</span>
               </NavLink>
               <NavLink to="/projects" style={itemStyle} onClick={onClose}>
                 <Briefcase size={18} />
@@ -101,10 +109,6 @@ export const MoreNavigation: React.FC<MoreNavigationProps> = ({
               </NavLink>
             </>
           )}
-          <NavLink to={`${basePath}/meetings`} style={itemStyle} onClick={onClose}>
-            <Calendar size={18} />
-            <span>Reuniões</span>
-          </NavLink>
           <NavLink to={`${basePath}/monitoring`} style={itemStyle} onClick={onClose}>
             <Activity size={18} />
             <span>Observatory</span>
@@ -113,11 +117,7 @@ export const MoreNavigation: React.FC<MoreNavigationProps> = ({
             <>
               <NavLink to="/seo" style={itemStyle} onClick={onClose}>
                 <SearchCheck size={18} />
-                <span>Search Intelligence</span>
-              </NavLink>
-              <NavLink to="/portal" style={itemStyle} onClick={onClose}>
-                <ShieldCheck size={18} />
-                <span>Portal do Cliente</span>
+                <span>Search & GEO</span>
               </NavLink>
               <NavLink to="/settings" style={itemStyle} onClick={onClose}>
                 <Settings size={18} />

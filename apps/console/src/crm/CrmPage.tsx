@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Building2, Plus, Search, Target, UserPlus } from 'lucide-react';
+import { Building2, Calendar, Plus, Search, Target, UserPlus } from 'lucide-react';
 import { adminFetch } from '@/auth/adminFetch';
+import { MeetingsPage } from '@/meetings/presentation/MeetingsPage';
 import { useConsoleLang } from '@/i18n/consoleLocale';
 import { useToast } from '@/presentation/components/ToastProvider';
 import { FieldError } from '@/presentation/forms/FieldError';
@@ -17,13 +18,14 @@ import {
 } from '@/presentation/forms/formValidation';
 import type { CompanyRecord, ContactRecord, LeadRecord, OpportunityRecord } from './CrmRepository';
 
-type CrmTab = 'leads' | 'opportunities' | 'companies' | 'contacts';
+type CrmTab = 'leads' | 'opportunities' | 'companies' | 'contacts' | 'meetings';
 
 const TAB_DESCRIPTIONS: Record<CrmTab, string> = {
   leads: 'Contatos iniciais capturados pelo site ou cadastrados manualmente para qualificação.',
   opportunities: 'Negociações comerciais com valor estimado, estágio do funil e próxima ação.',
   companies: 'Empresas prospectadas, em negociação ou já convertidas em clientes.',
   contacts: 'Pessoas de contato vinculadas às empresas cadastradas no CRM.',
+  meetings: 'Reuniões de diagnóstico, alinhamento comercial e acompanhamento (com prospects ou clientes).',
 };
 
 export const CrmPage: React.FC = () => {
@@ -254,9 +256,9 @@ export const CrmPage: React.FC = () => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem', alignItems: 'center' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700, color: '#f8fafc' }}>CRM & Pipeline</h1>
+          <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700, color: '#f8fafc' }}>Comercial & Reuniões</h1>
           <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: '#94a3b8' }}>
-            Triagem de leads do Site, empresas, contatos e oportunidades comerciais.
+            Triagem de leads do Site, empresas, contatos, pipeline comercial e agenda de reuniões.
           </p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#0f172a', border: '1px solid #334155', borderRadius: '8px', padding: '0.4rem 0.7rem' }}>
@@ -277,6 +279,7 @@ export const CrmPage: React.FC = () => {
             ['opportunities', `Oportunidades (${opps.length})`, Target],
             ['companies', `Empresas (${companies.length})`, Building2],
             ['contacts', `Contatos (${contacts.length})`, UserPlus],
+            ['meetings', 'Reuniões', Calendar],
           ] as const
         ).map(([key, label, Icon]) => (
           <button
@@ -307,6 +310,8 @@ export const CrmPage: React.FC = () => {
 
       {loading && <div style={{ color: '#94a3b8', fontSize: '0.85rem' }}>Carregando...</div>}
       {error && <div style={{ color: '#fca5a5', fontSize: '0.85rem' }}>{error}</div>}
+
+      {tab === 'meetings' && <MeetingsPage />}
 
       {tab === 'leads' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>

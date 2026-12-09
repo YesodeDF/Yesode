@@ -263,6 +263,81 @@ export async function handleInternalOsRequest(
       const detail = await clients.getClientDetail(Number(req.query.id));
       return res.status(detail ? 200 : 404).json(detail || { error: 'Client not found.' });
     }
+    if (action === 'client-update' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      await clients.updateClient(
+        Number(body.companyId),
+        {
+          name: body.name ? String(body.name) : undefined,
+          domain: typeof body.domain === 'string' ? body.domain : undefined,
+          segment: typeof body.segment === 'string' ? body.segment : undefined,
+          notes: typeof body.notes === 'string' ? body.notes : undefined,
+        },
+        actor
+      );
+      return res.status(200).json({ ok: true });
+    }
+    if (action === 'client-note-create' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      const created = await clients.createClientNote(
+        Number(body.companyId),
+        {
+          kind: body.kind ? String(body.kind) : 'note',
+          title: String(body.title || ''),
+          body: body.body ? String(body.body) : '',
+        },
+        actor
+      );
+      return res.status(201).json({ ok: true, ...created });
+    }
+    if (action === 'client-report-create' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      const created = await clients.createClientReport(
+        Number(body.companyId),
+        {
+          projectId: body.projectId ? Number(body.projectId) : null,
+          reportType: body.reportType ? String(body.reportType) : 'weekly',
+          healthStatus: body.healthStatus ? String(body.healthStatus) : 'on_track',
+          periodLabel: body.periodLabel ? String(body.periodLabel) : '',
+          title: String(body.title || ''),
+          summary: String(body.summary || ''),
+          highlights: body.highlights ? String(body.highlights) : '',
+          risks: body.risks ? String(body.risks) : '',
+          nextSteps: body.nextSteps ? String(body.nextSteps) : '',
+        },
+        actor
+      );
+      return res.status(201).json({ ok: true, ...created });
+    }
+    if (action === 'client-decision-create' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      const created = await clients.createClientDecision(
+        Number(body.companyId),
+        {
+          projectId: body.projectId ? Number(body.projectId) : null,
+          category: body.category ? String(body.category) : 'architecture',
+          status: body.status ? String(body.status) : 'approved',
+          title: String(body.title || ''),
+          context: body.context ? String(body.context) : '',
+          decisionText: String(body.decisionText || ''),
+          impact: body.impact ? String(body.impact) : '',
+          decidedBy: body.decidedBy ? String(body.decidedBy) : undefined,
+          decidedAt: body.decidedAt ? String(body.decidedAt) : undefined,
+        },
+        actor
+      );
+      return res.status(201).json({ ok: true, ...created });
+    }
+    if (action === 'client-decision-status' && req.method === 'POST') {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'member');
+      await clients.updateClientDecisionStatus(
+        Number(body.companyId),
+        Number(body.decisionId),
+        String(body.status || 'approved'),
+        actor
+      );
+      return res.status(200).json({ ok: true });
+    }
     if (action === 'client-convert' && req.method === 'POST') {
       await AuthorizationGuard.requireRole(sql, actor.id, 'admin');
       const converted = await clients.convertWonOpportunityToClient(

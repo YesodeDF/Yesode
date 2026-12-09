@@ -5,8 +5,10 @@ import {
   Activity,
   Briefcase,
   Building2,
-  Calendar,
+  ChevronDown,
+  ChevronRight,
   Copy,
+  CornerDownRight,
   DollarSign,
   ExternalLink,
   Globe,
@@ -21,6 +23,7 @@ import {
 import QRCode from 'qrcode';
 import { useAuth } from '@/auth/AuthContext';
 import { adminFetch } from '@/auth/adminFetch';
+import { useActiveClientTabs } from '@/clients/ActiveClientContext';
 import { useConsoleLang, type ConsoleLang } from '@/i18n/consoleLocale';
 import { MobileTopBar } from '@/presentation/shell/MobileTopBar';
 import { MobileBottomNavigation } from '@/presentation/shell/MobileBottomNavigation';
@@ -32,14 +35,14 @@ interface AdminLayoutProps {
 }
 
 function resolvePageTitle(pathname: string): string {
-  if (pathname.startsWith('/crm')) return 'CRM';
+  if (pathname.startsWith('/crm')) return 'Comercial & Reuniões';
+  if (/^\/clients\/\d+/.test(pathname)) return 'Workspace do Cliente';
   if (pathname.startsWith('/clients')) return 'Clientes';
   if (pathname.startsWith('/projects')) return 'Projetos';
   if (pathname.startsWith('/finance')) return 'Financeiro';
   if (pathname.includes('/meetings')) return 'Reuniões';
   if (pathname.includes('/monitoring')) return 'Observatory';
-  if (pathname.startsWith('/seo')) return 'Search Intelligence';
-  if (pathname.startsWith('/portal')) return 'Portal do Cliente';
+  if (pathname.startsWith('/seo')) return 'Search & GEO';
   if (pathname.startsWith('/settings')) return 'Configurações';
   return 'Overview';
 }
@@ -48,10 +51,15 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
   const { t } = useTranslation();
   const { lang, setLang } = useConsoleLang();
   const { currentUser, logout, refreshSession } = useAuth();
+  const { openClients, closeClient } = useActiveClientTabs();
   const navigate = useNavigate();
   const location = useLocation();
   const monitoringPath = `${basePath}/monitoring`;
-  const meetingsPath = `${basePath}/meetings`;
+
+  const isEngineeringRoute = ['/monitoring', '/seo', '/settings'].some((p) =>
+    location.pathname.includes(p),
+  );
+  const [engOpen, setEngOpen] = useState(isEngineeringRoute);
 
   const [moreOpen, setMoreOpen] = useState(false);
   const [securityModalOpen, setSecurityModalOpen] = useState(false);
@@ -125,7 +133,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
     transition: 'all 0.15s ease',
   });
 
-  const isMoreRouteActive = ['/clients', '/meetings', '/monitoring', '/seo', '/portal', '/settings'].some(
+  const isMoreRouteActive = ['/crm', '/meetings', '/monitoring', '/seo', '/settings'].some(
     (prefix) => location.pathname.includes(prefix),
   );
 
@@ -155,57 +163,153 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
             </div>
           </div>
 
-          <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+          <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem' }}>
             <NavLink to={basePath === '' ? '/' : '/admin'} end style={linkStyle}>
               <LayoutDashboard size={17} />
               <span>{t('admin.nav.overview')}</span>
             </NavLink>
             {basePath === '' && (
               <>
-                <NavLink to="/crm" style={linkStyle}>
-                  <Users size={17} />
-                  <span>CRM</span>
-                </NavLink>
-                <NavLink to="/clients" style={linkStyle}>
+                <NavLink to="/clients" end style={linkStyle}>
                   <Building2 size={17} />
                   <span>Clientes</span>
+                </NavLink>
+
+                {openClients.length > 0 && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.2rem',
+                      paddingLeft: '0.65rem',
+                      marginBottom: '0.2rem',
+                      borderLeft: '1px solid rgba(56, 189, 248, 0.25)',
+                      marginLeft: '0.7rem',
+                    }}
+                  >
+                    {openClients.map((client) => {
+                      const targetPath = `/clients/${client.id}`;
+                      const isCurrent = location.pathname === targetPath;
+                      return (
+                        <div
+                          key={client.id}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.25rem',
+                            borderRadius: '7px',
+                            background: isCurrent ? 'rgba(56, 189, 248, 0.14)' : 'transparent',
+                            border: isCurrent
+                              ? '1px solid rgba(56, 189, 248, 0.35)'
+                              : '1px solid transparent',
+                          }}
+                        >
+                          <NavLink
+                            to={targetPath}
+                            style={{
+                              flex: 1,
+                              minWidth: 0,
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '0.45rem',
+                              padding: '0.45rem 0.55rem',
+                              textDecoration: 'none',
+                              fontSize: '0.82rem',
+                              fontWeight: isCurrent ? 600 : 500,
+                              color: isCurrent ? '#f8fafc' : '#cbd5e1',
+                            }}
+                          >
+                            <CornerDownRight size={13} style={{ flexShrink: 0, color: '#38bdf8' }} />
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {client.name}
+                            </span>
+                          </NavLink>
+                          <button
+                            type="button"
+                            aria-label={`Fechar aba de ${client.name}`}
+                            onClick={() => {
+                              closeClient(client.id);
+                              if (isCurrent) navigate('/clients');
+                            }}
+                            style={{
+                              background: 'transparent',
+                              border: 'none',
+                              color: '#64748b',
+                              cursor: 'pointer',
+                              padding: '0.35rem 0.45rem',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                            }}
+                          >
+                            <X size={13} />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <NavLink to="/crm" style={linkStyle}>
+                  <Users size={17} />
+                  <span>Comercial</span>
                 </NavLink>
                 <NavLink to="/projects" style={linkStyle}>
                   <Briefcase size={17} />
                   <span>Projetos</span>
                 </NavLink>
-              </>
-            )}
-            <NavLink to={meetingsPath} style={linkStyle}>
-              <Calendar size={17} />
-              <span>{t('admin.nav.meetings')}</span>
-            </NavLink>
-            {basePath === '' && (
-              <NavLink to="/finance" style={linkStyle}>
-                <DollarSign size={17} />
-                <span>Financeiro</span>
-              </NavLink>
-            )}
-            <NavLink to={monitoringPath} style={linkStyle}>
-              <Activity size={17} />
-              <span>{t('admin.nav.observatory')}</span>
-            </NavLink>
-            {basePath === '' && (
-              <>
-                <NavLink to="/seo" style={linkStyle}>
-                  <SearchCheck size={17} />
-                  <span>Search Intelligence</span>
-                </NavLink>
-                <NavLink to="/portal" style={linkStyle}>
-                  <ShieldCheck size={17} />
-                  <span>Portal do Cliente</span>
-                </NavLink>
-                <NavLink to="/settings" style={linkStyle}>
-                  <Settings size={17} />
-                  <span>Configurações</span>
+                <NavLink to="/finance" style={linkStyle}>
+                  <DollarSign size={17} />
+                  <span>Financeiro</span>
                 </NavLink>
               </>
             )}
+
+            <div style={{ marginTop: '0.45rem', paddingTop: '0.45rem', borderTop: '1px solid #1e293b' }}>
+              <button
+                type="button"
+                onClick={() => setEngOpen((prev) => !prev)}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '0.45rem 0.65rem',
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#64748b',
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  cursor: 'pointer',
+                }}
+              >
+                <span>Engenharia & Sistema</span>
+                {engOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+              </button>
+
+              {engOpen && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', marginTop: '0.2rem' }}>
+                  <NavLink to={monitoringPath} style={linkStyle}>
+                    <Activity size={16} />
+                    <span>{t('admin.nav.observatory')}</span>
+                  </NavLink>
+                  {basePath === '' && (
+                    <>
+                      <NavLink to="/seo" style={linkStyle}>
+                        <SearchCheck size={16} />
+                        <span>Search & GEO</span>
+                      </NavLink>
+                      <NavLink to="/settings" style={linkStyle}>
+                        <Settings size={16} />
+                        <span>Configurações</span>
+                      </NavLink>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+
             {basePath === '' ? (
               <a href="https://yesode.com" style={linkStyle({ isActive: false })}>
                 <ExternalLink size={17} />

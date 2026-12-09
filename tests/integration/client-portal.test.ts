@@ -16,6 +16,8 @@ import { PortalRequestsRepository } from '../../apps/portal/src/requests/PortalR
 import { PortalExternalViewsRepository } from '../../apps/portal/src/finance/PortalExternalViewsRepository.ts';
 import { PortalNotificationService } from '../../apps/portal/src/notifications/PortalNotificationService.ts';
 import { PortalCommunityRepository } from '../../apps/portal/src/community/PortalCommunityRepository.ts';
+import { PortalBridgeService } from '../../apps/console/src/internal-os/PortalBridgeService.ts';
+import { ClientsRepository } from '../../apps/console/src/clients/ClientsRepository.ts';
 import { PasswordHasher } from '../../apps/console/src/observatory/infrastructure/security/PasswordHasher.ts';
 import {
   InMemoryPortalStorageProvider,
@@ -351,8 +353,20 @@ test('Phase 4 Portal: Invite, Magic Link, IDOR/BOLA isolation (Org A vs Org B), 
     assert.equal(adminAuth.user.companyId, orgA);
     assert.ok((adminAuth.user.availableCompanies || []).length >= 2);
 
+    // Console-issued single-use admin preview token
+    const bridge = new PortalBridgeService(sql);
+    const issuedPreview = await bridge.createAdminPreviewToken(orgA, {
+      id: 1,
+      email: 'filipe@yesode.com',
+    });
+    const previewToken = new URL(issuedPreview.previewUrl).searchParams.get('token')!;
+    const exchanged = await authService.exchangeAdminPreviewToken(previewToken);
+    assert.equal(exchanged.user.isAdminPreview, true);
+    assert.equal(exchanged.user.companyId, orgA);
+    await assert.rejects(() => authService.exchangeAdminPreviewToken(previewToken), /inválido|expirado|utilizado/);
+
     const switched = await authService.switchAdminPreviewCompany(
-      { id: adminAuth.user.id, email: adminAuth.user.email, sessionVersion: 1 },
+      { id: exchanged.user.id, email: exchanged.user.email, sessionVersion: 1 },
       orgB
     );
     assert.equal(switched.user.companyId, orgB);
@@ -363,6 +377,53 @@ test('Phase 4 Portal: Invite, Magic Link, IDOR/BOLA isolation (Org A vs Org B), 
     );
     assert.equal(verifiedAdminCtx?.isAdminPreview, true);
     assert.equal(verifiedAdminCtx?.companyId, orgB);
+
+    // Portal login page must not expose a "Sou Admin" tab (admin preview enters exclusively via Console)
+    const portalAuthPagesSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'apps/portal/src/ui/PortalAuthPages.tsx'),
+      'utf8'
+    );
+    assert.equal(portalAuthPagesSrc.includes('Sou Admin'), false);
+
+    // Console Client Workspace: Reports (100% internal), Notes & Decisions + 360° Detail
+    const clientsRepo = new ClientsRepository(sql);
+    await clientsRepo.createClientNote(
+      orgA,
+      { kind: 'meeting', title: 'Alinhamento inicial', body: 'Cliente priorizou API de pedidos.' },
+      consoleActor
+    );
+    await clientsRepo.createClientReport(
+      orgA,
+      {
+        projectId: projA,
+        reportType: 'weekly',
+        healthStatus: 'on_track',
+        periodLabel: 'Semana 1',
+        title: 'Report Semanal #1',
+        summary: 'Entregas dentro do prazo previsto.',
+        highlights: 'Auth e pipeline concluídos.',
+      },
+      consoleActor
+    );
+    const dec = await clientsRepo.createClientDecision(
+      orgA,
+      {
+        projectId: projA,
+        category: 'architecture',
+        status: 'proposed',
+        title: 'Adotar fila assíncrona',
+        decisionText: 'Processar webhooks em worker separado.',
+        impact: 'Reduz latência p95 do checkout.',
+      },
+      consoleActor
+    );
+    await clientsRepo.updateClientDecisionStatus(orgA, dec.id, 'approved', consoleActor);
+
+    const detail360 = (await clientsRepo.getClientDetail(orgA)) as Record<string, unknown[]>;
+    assert.equal(detail360.notes.length, 1);
+    assert.equal(detail360.reports.length, 1);
+    assert.equal(detail360.decisions.length, 1);
+    assert.equal((detail360.decisions[0] as { status: string }).status, 'approved');
   } finally {
     await db.close();
   }

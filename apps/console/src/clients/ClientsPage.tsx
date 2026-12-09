@@ -1,12 +1,22 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Plus } from 'lucide-react';
 import { adminFetch } from '@/auth/adminFetch';
+import { useConsoleLang } from '@/i18n/consoleLocale';
 import { useToast } from '@/presentation/components/ToastProvider';
+import { FieldError } from '@/presentation/forms/FieldError';
+import {
+  getValidationSummaryTitle,
+  hasValidationErrors,
+  validateEmail,
+  validatePositiveNumber,
+  validateRequiredText,
+} from '@/presentation/forms/formValidation';
 import type { ClientSummary } from './ClientsRepository';
 import type { OpportunityRecord } from '../crm/CrmRepository';
 
 export const ClientsPage: React.FC = () => {
   const toast = useToast();
+  const { lang } = useConsoleLang();
   const [clients, setClients] = useState<ClientSummary[]>([]);
   const [wonOpps, setWonOpps] = useState<OpportunityRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -21,6 +31,11 @@ export const ClientsPage: React.FC = () => {
   const [contractTitle, setContractTitle] = useState('');
   const [contractValue, setContractValue] = useState('');
   const [saving, setSaving] = useState(false);
+  const [formErrors, setFormErrors] = useState<{
+    companyName?: string | null;
+    contactEmail?: string | null;
+    contractValue?: string | null;
+  }>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -57,7 +72,21 @@ export const ClientsPage: React.FC = () => {
 
   const handleCreateLegacyClient = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!companyName.trim()) return;
+    const errors = {
+      companyName: validateRequiredText(companyName, 'o nome da empresa/cliente', lang),
+      contactEmail: validateEmail(contactEmail, lang, false),
+      contractValue: contractValue.trim()
+        ? validatePositiveNumber(contractValue, 'O valor do contrato', lang, true)
+        : null,
+    };
+    setFormErrors(errors);
+    if (hasValidationErrors(errors)) {
+      toast.warning(
+        getValidationSummaryTitle(lang),
+        errors.companyName || errors.contactEmail || errors.contractValue || undefined,
+      );
+      return;
+    }
     setSaving(true);
     try {
       const res = await adminFetch('/api/internal/os?action=client-create', {
@@ -114,19 +143,28 @@ export const ClientsPage: React.FC = () => {
       </div>
 
       {showCreate && (
-        <form onSubmit={handleCreateLegacyClient} style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+        <form noValidate onSubmit={handleCreateLegacyClient} style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <div style={{ fontWeight: 600, color: '#f8fafc', fontSize: '0.95rem' }}>
             Cadastrar Cliente Existente (pré-Console)
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.6rem' }}>
-            <input value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="Nome da empresa/cliente *" required style={inputStyle} />
+            <div>
+              <input value={companyName} onChange={(e) => { setCompanyName(e.target.value); if (formErrors.companyName) setFormErrors((p) => ({ ...p, companyName: null })); }} placeholder="Nome da empresa/cliente *" style={{ ...inputStyle, width: '100%', borderColor: formErrors.companyName ? '#f87171' : '#334155' }} />
+              <FieldError message={formErrors.companyName} />
+            </div>
             <input value={segment} onChange={(e) => setSegment(e.target.value)} placeholder="Segmento (ex: Saúde, Fintech)" style={inputStyle} />
             <input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="Domínio (ex: empresa.com.br)" style={inputStyle} />
             <input value={contactName} onChange={(e) => setContactName(e.target.value)} placeholder="Contato principal (nome)" style={inputStyle} />
-            <input type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} placeholder="E-mail do contato" style={inputStyle} />
+            <div>
+              <input type="email" value={contactEmail} onChange={(e) => { setContactEmail(e.target.value); if (formErrors.contactEmail) setFormErrors((p) => ({ ...p, contactEmail: null })); }} placeholder="E-mail do contato" style={{ ...inputStyle, width: '100%', borderColor: formErrors.contactEmail ? '#f87171' : '#334155' }} />
+              <FieldError message={formErrors.contactEmail} />
+            </div>
             <input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} placeholder="Telefone/WhatsApp" style={inputStyle} />
             <input value={contractTitle} onChange={(e) => setContractTitle(e.target.value)} placeholder="Título do contrato atual (opcional)" style={inputStyle} />
-            <input type="number" step="0.01" min="0" value={contractValue} onChange={(e) => setContractValue(e.target.value)} placeholder="Valor do contrato (R$)" style={inputStyle} />
+            <div>
+              <input type="number" step="0.01" min="0" value={contractValue} onChange={(e) => { setContractValue(e.target.value); if (formErrors.contractValue) setFormErrors((p) => ({ ...p, contractValue: null })); }} placeholder="Valor do contrato (R$)" style={{ ...inputStyle, width: '100%', borderColor: formErrors.contractValue ? '#f87171' : '#334155' }} />
+              <FieldError message={formErrors.contractValue} />
+            </div>
           </div>
           <div style={{ display: 'flex', gap: '0.5rem' }}>
             <button type="submit" disabled={saving} style={{ ...btnStyle, padding: '0.45rem 0.9rem', fontWeight: 600 }}>

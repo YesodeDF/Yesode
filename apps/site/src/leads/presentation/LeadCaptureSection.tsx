@@ -199,7 +199,7 @@ export const LeadCaptureSection: React.FC = () => {
               <span className="ys-capture-box-title font-code">{t('capture.box_title')}</span>
             </div>
 
-            <form className="ys-capture-form" onSubmit={handleSubmit}>
+            <form className="ys-capture-form" noValidate onSubmit={handleSubmit}>
               <div
                 style={{
                   position: 'absolute',

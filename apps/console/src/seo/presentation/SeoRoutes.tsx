@@ -21,6 +21,13 @@ import { adminFetch } from '@/auth/adminFetch';
 import { ConfirmActionDialog } from '@/presentation/components/ConfirmActionDialog';
 import { useToast } from '@/presentation/components/ToastProvider';
 import { translateConsoleApiError, useConsoleLang } from '@/i18n/consoleLocale';
+import { FieldError } from '@/presentation/forms/FieldError';
+import {
+  getValidationSummaryTitle,
+  hasValidationErrors,
+  validateRequiredText,
+  validateUrl,
+} from '@/presentation/forms/formValidation';
 import { GeoVisibilityTab } from './GeoVisibilityTab';
 import type {
   AuditOccurrence,
@@ -61,6 +68,7 @@ export const SeoRoutes: React.FC = () => {
   const [newGroup, setNewGroup] = useState('external');
   const [newAccess, setNewAccess] = useState('public');
   const [newIndexation, setNewIndexation] = useState('indexable');
+  const [addSiteErrors, setAddSiteErrors] = useState<{ name?: string | null; url?: string | null }>({});
 
   // Accessible URL Probe dialog state
   const [probeDialog, setProbeDialog] = useState<{ propertyId: number; url: string } | null>(null);
@@ -144,12 +152,21 @@ export const SeoRoutes: React.FC = () => {
   const handleAddProperty = async (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
+    const errs = {
+      name: validateRequiredText(newName, 'o nome do site', lang),
+      url: validateUrl(newUrl, lang, true),
+    };
+    setAddSiteErrors(errs);
+    if (hasValidationErrors(errs)) {
+      toast.warning(getValidationSummaryTitle(lang), errs.name || errs.url || undefined);
+      return;
+    }
     const res = await adminFetch('/api/seo?action=properties', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        name: newName,
-        baseUrl: newUrl,
+        name: newName.trim(),
+        baseUrl: newUrl.trim(),
         groupKey: newGroup,
         defaultAccessPolicy: newAccess,
         defaultExpectedIndexation: newIndexation,
@@ -281,7 +298,13 @@ export const SeoRoutes: React.FC = () => {
   };
 
   const submitUrlProbe = async () => {
-    if (!probeDialog?.url.trim()) return;
+    const urlErr = validateUrl(probeDialog?.url || '', lang, true);
+    if (urlErr) {
+      setProbeError({ title: urlErr });
+      toast.warning(getValidationSummaryTitle(lang), urlErr);
+      return;
+    }
+    if (!probeDialog) return;
     setProbing(true);
     setProbeError(null);
     setProbeResult(null);
@@ -470,16 +493,18 @@ export const SeoRoutes: React.FC = () => {
       </div>
 
       {showAddSite && (
-        <form onSubmit={(e) => void handleAddProperty(e)} style={{ ...cardStyle, marginBottom: '1.25rem' }}>
+        <form noValidate onSubmit={(e) => void handleAddProperty(e)} style={{ ...cardStyle, marginBottom: '1.25rem' }}>
           <h2 style={{ fontSize: '1rem', margin: '0 0 0.8rem 0' }}>Cadastrar Novo Site para Auditoria SEO</h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.75rem' }}>
             <div>
               <label style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', marginBottom: '0.25rem' }}>Nome do Site</label>
-              <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Ex: Cliente X" required style={inputStyle} />
+              <input value={newName} onChange={(e) => { setNewName(e.target.value); if (addSiteErrors.name) setAddSiteErrors((p) => ({ ...p, name: null })); }} placeholder="Ex: Cliente X" style={{ ...inputStyle, borderColor: addSiteErrors.name ? '#f87171' : '#334155' }} />
+              <FieldError message={addSiteErrors.name} />
             </div>
             <div>
               <label style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', marginBottom: '0.25rem' }}>URL Base (https://...)</label>
-              <input value={newUrl} onChange={(e) => setNewUrl(e.target.value)} placeholder="https://exemplo.com" required style={inputStyle} />
+              <input value={newUrl} onChange={(e) => { setNewUrl(e.target.value); if (addSiteErrors.url) setAddSiteErrors((p) => ({ ...p, url: null })); }} placeholder="https://exemplo.com" style={{ ...inputStyle, borderColor: addSiteErrors.url ? '#f87171' : '#334155' }} />
+              <FieldError message={addSiteErrors.url} />
             </div>
             <div>
               <label style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', marginBottom: '0.25rem' }}>Grupo</label>

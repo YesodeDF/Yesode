@@ -1,7 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { adminFetch } from '@/auth/adminFetch';
+import { useConsoleLang } from '@/i18n/consoleLocale';
 import { useToast } from '@/presentation/components/ToastProvider';
+import { FieldError } from '@/presentation/forms/FieldError';
+import {
+  getValidationSummaryTitle,
+  hasValidationErrors,
+  resolveInitialSelectValue,
+  validateRequiredSelect,
+  validateRequiredText,
+} from '@/presentation/forms/formValidation';
 import type { ProjectRecord, TaskRecord } from './ProjectsRepository';
 
 interface CompanyOption {
@@ -11,6 +20,7 @@ interface CompanyOption {
 
 export const ProjectsPage: React.FC = () => {
   const toast = useToast();
+  const { lang } = useConsoleLang();
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
@@ -22,15 +32,27 @@ export const ProjectsPage: React.FC = () => {
   const [newTaskProjectId, setNewTaskProjectId] = useState('');
   const [newTaskDueDate, setNewTaskDueDate] = useState('');
 
+  const [projectErrors, setProjectErrors] = useState<{ name?: string | null; companyId?: string | null }>({});
+  const [taskErrors, setTaskErrors] = useState<{ title?: string | null }>({});
+
   const load = useCallback(async () => {
     const [pRes, tRes, cRes] = await Promise.all([
       adminFetch('/api/internal/os?action=projects'),
       adminFetch('/api/internal/os?action=tasks'),
       adminFetch('/api/internal/os?action=crm-companies&pageSize=100'),
     ]);
-    if (pRes.ok) setProjects(((await pRes.json()) as { items: ProjectRecord[] }).items || []);
-    if (tRes.ok) setTasks(((await tRes.json()) as { items: TaskRecord[] }).items || []);
-    if (cRes.ok) setCompanies(((await cRes.json()) as { items: CompanyOption[] }).items || []);
+    if (pRes.ok) {
+      const pList = ((await pRes.json()) as { items: ProjectRecord[] }).items || [];
+      setProjects(pList);
+    }
+    if (tRes.ok) {
+      setTasks(((await tRes.json()) as { items: TaskRecord[] }).items || []);
+    }
+    if (cRes.ok) {
+      const cList = ((await cRes.json()) as { items: CompanyOption[] }).items || [];
+      setCompanies(cList);
+      setNewProjectCompanyId((prev) => resolveInitialSelectValue(prev, cList));
+    }
   }, []);
 
   useEffect(() => {
@@ -39,24 +61,38 @@ export const ProjectsPage: React.FC = () => {
 
   const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newProjectName.trim() || !newProjectCompanyId) return;
+    const effectiveCompanyId = resolveInitialSelectValue(newProjectCompanyId, companies);
+    const errors = {
+      name: validateRequiredText(newProjectName, 'o nome do projeto', lang),
+      companyId: validateRequiredSelect(effectiveCompanyId, 'o cliente/empresa', lang),
+    };
+    setProjectErrors(errors);
+    if (hasValidationErrors(errors)) {
+      toast.warning(
+        getValidationSummaryTitle(lang),
+        errors.name || errors.companyId || undefined,
+      );
+      return;
+    }
+
     const res = await adminFetch('/api/internal/os?action=project-create', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        companyId: Number(newProjectCompanyId),
-        name: newProjectName,
-        scopeSummary: newProjectScope,
+        companyId: Number(effectiveCompanyId),
+        name: newProjectName.trim(),
+        scopeSummary: newProjectScope.trim(),
         targetEndDate: newProjectTargetDate || null,
         status: 'active',
       }),
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
-      toast.success('Projeto criado', newProjectName);
+      toast.success('Projeto criado', newProjectName.trim());
       setNewProjectName('');
       setNewProjectScope('');
       setNewProjectTargetDate('');
+      setProjectErrors({});
       void load();
     } else {
       toast.error('Erro ao criar projeto', data?.error);
@@ -65,31 +101,44 @@ export const ProjectsPage: React.FC = () => {
 
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTaskTitle.trim()) return;
+    const errors = {
+      title: validateRequiredText(newTaskTitle, 'o título da tarefa', lang),
+    };
+    setTaskErrors(errors);
+    if (hasValidationErrors(errors)) {
+      toast.warning(getValidationSummaryTitle(lang), errors.title || undefined);
+      return;
+    }
+
     const res = await adminFetch('/api/internal/os?action=task-create', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         projectId: newTaskProjectId ? Number(newTaskProjectId) : null,
-        title: newTaskTitle,
+        title: newTaskTitle.trim(),
         dueDate: newTaskDueDate || null,
       }),
     });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
-      toast.success('Tarefa criada', newTaskTitle);
+      toast.success('Tarefa criada', newTaskTitle.trim());
       setNewTaskTitle('');
+      setTaskErrors({});
       void load();
     } else {
-      toast.error('Erro ao criar tarefa');
+      toast.error('Erro ao criar tarefa', data?.error);
     }
   };
 
   const handleTaskStatus = async (taskId: number, status: string) => {
-    await adminFetch('/api/internal/os?action=task-status', {
+    const res = await adminFetch('/api/internal/os?action=task-status', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ taskId, status }),
     });
+    if (!res.ok) {
+      toast.error('Erro ao atualizar status da tarefa');
+    }
     void load();
   };
 
@@ -105,15 +154,40 @@ export const ProjectsPage: React.FC = () => {
       <div className="ys-grid-2col">
         <section style={panelStyle}>
           <h2 style={h2Style}>Projetos ({projects.length})</h2>
-          <form onSubmit={handleCreateProject} style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginBottom: '0.85rem' }}>
+          <form noValidate onSubmit={handleCreateProject} style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginBottom: '0.85rem' }}>
             <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-              <input value={newProjectName} onChange={(e) => setNewProjectName(e.target.value)} placeholder="Nome do projeto *" required style={{ ...inputStyle, flex: 1 }} />
-              <select value={newProjectCompanyId} onChange={(e) => setNewProjectCompanyId(e.target.value)} required style={inputStyle}>
-                <option value="">Cliente / Empresa *</option>
-                {companies.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
+              <div style={{ flex: 1, minWidth: '170px' }}>
+                <input
+                  value={newProjectName}
+                  onChange={(e) => {
+                    setNewProjectName(e.target.value);
+                    if (projectErrors.name) setProjectErrors((p) => ({ ...p, name: null }));
+                  }}
+                  placeholder="Nome do projeto *"
+                  style={{ ...inputStyle, width: '100%', borderColor: projectErrors.name ? '#f87171' : '#334155' }}
+                />
+                <FieldError message={projectErrors.name} />
+              </div>
+              <div style={{ minWidth: '170px' }}>
+                <select
+                  aria-label="Cliente / Empresa"
+                  value={newProjectCompanyId}
+                  onChange={(e) => {
+                    setNewProjectCompanyId(e.target.value);
+                    if (projectErrors.companyId) setProjectErrors((p) => ({ ...p, companyId: null }));
+                  }}
+                  style={{ ...inputStyle, width: '100%', borderColor: projectErrors.companyId ? '#f87171' : '#334155' }}
+                >
+                  {companies.length === 0 ? (
+                    <option value="">Nenhum cliente cadastrado</option>
+                  ) : (
+                    companies.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))
+                  )}
+                </select>
+                <FieldError message={projectErrors.companyId} />
+              </div>
             </div>
             <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
               <input value={newProjectScope} onChange={(e) => setNewProjectScope(e.target.value)} placeholder="Resumo do escopo (opcional)" style={{ ...inputStyle, flex: 1 }} />
@@ -139,16 +213,27 @@ export const ProjectsPage: React.FC = () => {
 
         <section style={panelStyle}>
           <h2 style={h2Style}>Tarefas ({tasks.length})</h2>
-          <form onSubmit={handleCreateTask} style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
-            <input value={newTaskTitle} onChange={(e) => setNewTaskTitle(e.target.value)} placeholder="Nova tarefa..." required style={{ ...inputStyle, flex: 1 }} />
-            <select value={newTaskProjectId} onChange={(e) => setNewTaskProjectId(e.target.value)} style={inputStyle}>
-              <option value="">Sem projeto</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </select>
-            <input type="date" value={newTaskDueDate} onChange={(e) => setNewTaskDueDate(e.target.value)} style={inputStyle} />
-            <button type="submit" style={btnPrimary}><Plus size={14} /></button>
+          <form noValidate onSubmit={handleCreateTask} style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginBottom: '0.75rem' }}>
+            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+              <input
+                value={newTaskTitle}
+                onChange={(e) => {
+                  setNewTaskTitle(e.target.value);
+                  if (taskErrors.title) setTaskErrors({});
+                }}
+                placeholder="Nova tarefa..."
+                style={{ ...inputStyle, flex: 1, borderColor: taskErrors.title ? '#f87171' : '#334155' }}
+              />
+              <select value={newTaskProjectId} onChange={(e) => setNewTaskProjectId(e.target.value)} style={inputStyle}>
+                <option value="">Sem projeto</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
+              <input type="date" value={newTaskDueDate} onChange={(e) => setNewTaskDueDate(e.target.value)} style={inputStyle} />
+              <button type="submit" style={btnPrimary}><Plus size={14} /></button>
+            </div>
+            <FieldError message={taskErrors.title} />
           </form>
           {tasks.map((t) => (
             <div key={t.id} style={{ ...itemStyle, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
@@ -178,5 +263,5 @@ export const ProjectsPage: React.FC = () => {
 const panelStyle: React.CSSProperties = { background: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px', padding: '1rem' };
 const h2Style: React.CSSProperties = { margin: '0 0 0.75rem', fontSize: '0.95rem', color: '#f8fafc' };
 const itemStyle: React.CSSProperties = { padding: '0.6rem', borderRadius: '8px', background: '#0b1120', border: '1px solid #1e293b', marginBottom: '0.5rem' };
-const inputStyle: React.CSSProperties = { padding: '0.4rem 0.55rem', borderRadius: '6px', border: '1px solid #334155', background: '#0b1120', color: '#f8fafc', fontSize: '0.8rem' };
+const inputStyle: React.CSSProperties = { padding: '0.4rem 0.55rem', borderRadius: '6px', border: '1px solid #334155', background: '#0b1120', color: '#f8fafc', fontSize: '0.8rem', boxSizing: 'border-box' };
 const btnPrimary: React.CSSProperties = { padding: '0.4rem 0.65rem', borderRadius: '6px', border: 'none', background: '#0284c7', color: '#fff', cursor: 'pointer' };

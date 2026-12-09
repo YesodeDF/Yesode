@@ -80,6 +80,14 @@ export const PortalNewRequestPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (!title.trim()) {
+      setError('Informe o título da solicitação.');
+      return;
+    }
+    if (!description.trim()) {
+      setError('Informe os detalhes da solicitação.');
+      return;
+    }
     const res = await fetch('/api/portal?resource=requests', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -102,7 +110,7 @@ export const PortalNewRequestPage: React.FC = () => {
     <div className="max-w-2xl space-y-6">
       <h1 className="text-2xl font-semibold text-white">Nova Solicitacao</h1>
       {error && <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-200 text-sm">{error}</div>}
-      <form onSubmit={handleSubmit} className="bg-[#0B1120] border border-slate-800 rounded-xl p-6 space-y-4">
+      <form noValidate onSubmit={handleSubmit} className="bg-[#0B1120] border border-slate-800 rounded-xl p-6 space-y-4">
         <div>
           <label className="block text-xs text-slate-300 mb-1">Categoria</label>
           <select

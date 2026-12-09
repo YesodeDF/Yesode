@@ -50,6 +50,14 @@ export const PortalLoginPage: React.FC<{
 
   const handleActivate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError('Informe um e-mail válido.');
+      return;
+    }
+    if (!activationCode.trim()) {
+      setError('Informe o código de ativação recebido.');
+      return;
+    }
     const password = passwordRef.current?.value || '';
     const confirm = confirmPasswordRef.current?.value || '';
     if (password.length < 10) {
@@ -137,7 +145,7 @@ export const PortalLoginPage: React.FC<{
         )}
 
         {mode === 'login' ? (
-          <form onSubmit={handleLogin} className="space-y-4">
+          <form noValidate onSubmit={handleLogin} className="space-y-4">
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1.5">
                 E-mail corporativo
@@ -179,7 +187,7 @@ export const PortalLoginPage: React.FC<{
             </button>
           </form>
         ) : (
-          <form onSubmit={handleActivate} className="space-y-3.5">
+          <form noValidate onSubmit={handleActivate} className="space-y-3.5">
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
                 E-mail convidado

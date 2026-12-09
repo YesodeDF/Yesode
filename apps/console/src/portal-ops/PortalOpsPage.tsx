@@ -2,7 +2,17 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Copy, FolderKanban, Send, UserPlus } from 'lucide-react';
 import { adminFetch } from '@/auth/adminFetch';
+import { useConsoleLang } from '@/i18n/consoleLocale';
 import { useToast } from '@/presentation/components/ToastProvider';
+import { FieldError } from '@/presentation/forms/FieldError';
+import {
+  getValidationSummaryTitle,
+  hasValidationErrors,
+  resolveInitialSelectValue,
+  validateEmail,
+  validateRequiredSelect,
+  validateRequiredText,
+} from '@/presentation/forms/formValidation';
 
 interface PortalQueueRequest {
   id: number;
@@ -33,6 +43,8 @@ interface ProjectOption {
 
 export const PortalOpsPage: React.FC = () => {
   const toast = useToast();
+  const { lang } = useConsoleLang();
+  const [formErrors, setFormErrors] = useState<Record<string, string | null>>({});
   const [requests, setRequests] = useState<PortalQueueRequest[]>([]);
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
   const [projects, setProjects] = useState<ProjectOption[]>([]);
@@ -65,13 +77,13 @@ export const PortalOpsPage: React.FC = () => {
       const d = (await coRes.json()) as { items?: CompanyOption[] };
       const list = d.items || [];
       setCompanies(list);
-      setSelectedCompanyId((prev) => (prev || (list[0] ? String(list[0].id) : '')));
+      setSelectedCompanyId((prev) => resolveInitialSelectValue(prev, list));
     }
     if (prRes.ok) {
       const d = (await prRes.json()) as { items?: ProjectOption[] };
       const list = d.items || [];
       setProjects(list);
-      setSelectedProjectId((prev) => (prev || (list[0] ? String(list[0].id) : '')));
+      setSelectedProjectId((prev) => resolveInitialSelectValue(prev, list));
     }
   }, []);
 
@@ -93,8 +105,14 @@ export const PortalOpsPage: React.FC = () => {
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedCompanyId) {
-      toast.warning('Selecione um cliente', 'Cadastre ou selecione uma empresa antes de gerar o convite.');
+    const effectiveCompanyId = resolveInitialSelectValue(selectedCompanyId, companies);
+    const errs = {
+      companyId: validateRequiredSelect(effectiveCompanyId, 'o cliente/empresa', lang),
+      inviteEmail: validateEmail(inviteEmail, lang, true),
+    };
+    setFormErrors(errs);
+    if (hasValidationErrors(errs)) {
+      toast.warning(getValidationSummaryTitle(lang), errs.companyId || errs.inviteEmail || undefined);
       return;
     }
     setInviteResult(null);
@@ -104,7 +122,7 @@ export const PortalOpsPage: React.FC = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          companyId: Number(selectedCompanyId),
+          companyId: Number(effectiveCompanyId),
           email: inviteEmail,
           fullName: inviteFullName || undefined,
           role: inviteRole,
@@ -157,15 +175,25 @@ export const PortalOpsPage: React.FC = () => {
 
   const handlePublishUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedProjectId) {
-      toast.warning('Selecione um projeto vigente');
+    const effectiveProjectId = resolveInitialSelectValue(selectedProjectId, projects);
+    const errs = {
+      projectId: validateRequiredSelect(effectiveProjectId, 'o projeto vigente', lang),
+      updateTitle: validateRequiredText(updateTitle, 'o título da atualização', lang),
+      updateBody: validateRequiredText(updateBody, 'o resumo da atualização', lang),
+    };
+    setFormErrors(errs);
+    if (hasValidationErrors(errs)) {
+      toast.warning(
+        getValidationSummaryTitle(lang),
+        errs.projectId || errs.updateTitle || errs.updateBody || undefined,
+      );
       return;
     }
     const res = await adminFetch('/api/internal/os?action=portal-project-update', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        projectId: Number(selectedProjectId),
+        projectId: Number(effectiveProjectId),
         title: updateTitle,
         body: updateBody,
       }),
@@ -218,7 +246,7 @@ export const PortalOpsPage: React.FC = () => {
       </div>
 
       <div className="ys-grid-2col">
-        <form onSubmit={handleInvite} className="ys-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+        <form noValidate onSubmit={handleInvite} className="ys-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
             <UserPlus size={16} color="#38bdf8" /> Convidar Membro Externo
           </h2>
@@ -270,14 +298,17 @@ export const PortalOpsPage: React.FC = () => {
               placeholder="Nome completo do membro (opcional)"
               className="ys-input"
             />
-            <input
-              type="email"
-              required
-              value={inviteEmail}
-              onChange={(e) => setInviteEmail(e.target.value)}
-              placeholder="E-mail do cliente *"
-              className="ys-input"
-            />
+            <div>
+              <input
+                type="email"
+                value={inviteEmail}
+                onChange={(e) => { setInviteEmail(e.target.value); if (formErrors.inviteEmail) setFormErrors((p) => ({ ...p, inviteEmail: null })); }}
+                placeholder="E-mail do cliente *"
+                className="ys-input"
+                style={{ borderColor: formErrors.inviteEmail ? '#f87171' : undefined }}
+              />
+              <FieldError message={formErrors.inviteEmail} />
+            </div>
           </div>
 
           <div>
@@ -342,24 +373,26 @@ export const PortalOpsPage: React.FC = () => {
             <FolderKanban size={16} color="#38bdf8" /> Compartilhar Projeto e Publicar Atualização
           </h2>
 
-          <form onSubmit={handleEnableProject} style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-            <select
-              aria-label="Projeto vigente"
-              value={selectedProjectId}
-              onChange={(e) => setSelectedProjectId(e.target.value)}
-              required
-              className="ys-select"
-            >
-              {projects.length === 0 ? (
-                <option value="">Nenhum projeto vigente cadastrado</option>
-              ) : (
-                projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} — {p.companyName} ({p.status})
-                  </option>
-                ))
-              )}
-            </select>
+          <form noValidate onSubmit={handleEnableProject} style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+            <div>
+              <select
+                aria-label="Projeto vigente"
+                value={selectedProjectId}
+                onChange={(e) => { setSelectedProjectId(e.target.value); if (formErrors.projectId) setFormErrors((p) => ({ ...p, projectId: null })); }}
+                className="ys-select"
+              >
+                {projects.length === 0 ? (
+                  <option value="">Nenhum projeto vigente cadastrado</option>
+                ) : (
+                  projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} — {p.companyName} ({p.status})
+                    </option>
+                  ))
+                )}
+              </select>
+              <FieldError message={formErrors.projectId} />
+            </div>
             <input
               type="text"
               value={publicName}
@@ -379,23 +412,29 @@ export const PortalOpsPage: React.FC = () => {
             </button>
           </form>
 
-          <form onSubmit={handlePublishUpdate} style={{ borderTop: '1px solid #1e293b', paddingTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-            <input
-              type="text"
-              required
-              value={updateTitle}
-              onChange={(e) => setUpdateTitle(e.target.value)}
-              placeholder="Título da atualização *"
-              className="ys-input"
-            />
-            <textarea
-              required
-              rows={2}
-              value={updateBody}
-              onChange={(e) => setUpdateBody(e.target.value)}
-              placeholder="Resumo do marco ou entrega concluída *"
-              className="ys-input"
-            />
+          <form noValidate onSubmit={handlePublishUpdate} style={{ borderTop: '1px solid #1e293b', paddingTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+            <div>
+              <input
+                type="text"
+                value={updateTitle}
+                onChange={(e) => { setUpdateTitle(e.target.value); if (formErrors.updateTitle) setFormErrors((p) => ({ ...p, updateTitle: null })); }}
+                placeholder="Título da atualização *"
+                className="ys-input"
+                style={{ borderColor: formErrors.updateTitle ? '#f87171' : undefined }}
+              />
+              <FieldError message={formErrors.updateTitle} />
+            </div>
+            <div>
+              <textarea
+                rows={2}
+                value={updateBody}
+                onChange={(e) => { setUpdateBody(e.target.value); if (formErrors.updateBody) setFormErrors((p) => ({ ...p, updateBody: null })); }}
+                placeholder="Resumo do marco ou entrega concluída *"
+                className="ys-input"
+                style={{ borderColor: formErrors.updateBody ? '#f87171' : undefined }}
+              />
+              <FieldError message={formErrors.updateBody} />
+            </div>
             <button type="submit" disabled={projects.length === 0} className="ys-btn ys-btn-primary">
               Publicar Atualização no Portal
             </button>

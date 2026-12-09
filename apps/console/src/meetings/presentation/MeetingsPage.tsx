@@ -2,7 +2,16 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Calendar, CheckCircle2, Copy, Mail, MapPin, Plus, Send, Video } from 'lucide-react';
 import { adminFetch } from '@/auth/adminFetch';
+import { useConsoleLang } from '@/i18n/consoleLocale';
 import { useToast } from '@/presentation/components/ToastProvider';
+import { FieldError } from '@/presentation/forms/FieldError';
+import {
+  getValidationSummaryTitle,
+  hasValidationErrors,
+  validateEmail,
+  validateRequiredDate,
+  validateRequiredText,
+} from '@/presentation/forms/formValidation';
 import {
   MeetingInvitationHtmlRenderer,
   type GeneratedMeetingInvitation,
@@ -12,6 +21,7 @@ import type { MeetingRecord } from '../MeetingsRepository';
 export const MeetingsPage: React.FC = () => {
   const { t } = useTranslation();
   const toast = useToast();
+  const { lang } = useConsoleLang();
 
   const [meetings, setMeetings] = useState<MeetingRecord[]>([]);
   const [title, setTitle] = useState('');
@@ -27,6 +37,7 @@ export const MeetingsPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [lastPreview, setLastPreview] = useState<GeneratedMeetingInvitation | null>(null);
   const [followupDrafts, setFollowupDrafts] = useState<Record<number, string>>({});
+  const [errors, setErrors] = useState<Record<string, string | null>>({});
 
   const load = useCallback(async () => {
     const res = await adminFetch('/api/internal/os?action=meetings');
@@ -39,15 +50,18 @@ export const MeetingsPage: React.FC = () => {
 
   const handleScheduleAndSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !date || !time) {
-      toast.warning('Campos obrigatórios', 'Informe título, data e horário da reunião.');
-      return;
-    }
-    if (sendInviteEmail && (!clientName.trim() || !clientEmail.trim())) {
-      toast.warning(
-        'Dados do participante necessários',
-        'Para enviar convite por e-mail, informe o nome e e-mail do participante.',
-      );
+    const nextErrors: Record<string, string | null> = {
+      title: validateRequiredText(title, 'o título da reunião', lang),
+      date: validateRequiredDate(date, 'a data da reunião', lang),
+      time: validateRequiredText(time, 'o horário da reunião', lang),
+      clientName: sendInviteEmail ? validateRequiredText(clientName, 'o nome do participante', lang) : null,
+      clientEmail: validateEmail(clientEmail, lang, sendInviteEmail),
+      ccEmail: validateEmail(ccEmail, lang, false),
+    };
+    setErrors(nextErrors);
+    if (hasValidationErrors(nextErrors)) {
+      const firstErr = Object.values(nextErrors).find(Boolean) || undefined;
+      toast.warning(getValidationSummaryTitle(lang), firstErr);
       return;
     }
 
@@ -186,6 +200,7 @@ export const MeetingsPage: React.FC = () => {
       </div>
 
       <form
+        noValidate
         onSubmit={handleScheduleAndSend}
         style={{
           background: '#0f172a',
@@ -214,27 +229,33 @@ export const MeetingsPage: React.FC = () => {
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.65rem' }}>
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Título / Assunto da reunião *"
-            required
-            style={inputStyle}
-          />
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            required
-            style={inputStyle}
-          />
-          <input
-            type="time"
-            value={time}
-            onChange={(e) => setTime(e.target.value)}
-            required
-            style={inputStyle}
-          />
+          <div>
+            <input
+              value={title}
+              onChange={(e) => { setTitle(e.target.value); if (errors.title) setErrors((p) => ({ ...p, title: null })); }}
+              placeholder="Título / Assunto da reunião *"
+              style={{ ...inputStyle, width: '100%', borderColor: errors.title ? '#f87171' : '#334155' }}
+            />
+            <FieldError message={errors.title} />
+          </div>
+          <div>
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => { setDate(e.target.value); if (errors.date) setErrors((p) => ({ ...p, date: null })); }}
+              style={{ ...inputStyle, width: '100%', borderColor: errors.date ? '#f87171' : '#334155' }}
+            />
+            <FieldError message={errors.date} />
+          </div>
+          <div>
+            <input
+              type="time"
+              value={time}
+              onChange={(e) => { setTime(e.target.value); if (errors.time) setErrors((p) => ({ ...p, time: null })); }}
+              style={{ ...inputStyle, width: '100%', borderColor: errors.time ? '#f87171' : '#334155' }}
+            />
+            <FieldError message={errors.time} />
+          </div>
           <select
             value={meetingType}
             onChange={(e) => setMeetingType(e.target.value as 'online' | 'in_person')}
@@ -246,28 +267,35 @@ export const MeetingsPage: React.FC = () => {
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.65rem' }}>
-          <input
-            value={clientName}
-            onChange={(e) => setClientName(e.target.value)}
-            placeholder={sendInviteEmail ? 'Nome do participante *' : 'Participante (opcional)'}
-            required={sendInviteEmail}
-            style={inputStyle}
-          />
-          <input
-            type="email"
-            value={clientEmail}
-            onChange={(e) => setClientEmail(e.target.value)}
-            placeholder={sendInviteEmail ? 'E-mail do participante *' : 'E-mail (opcional)'}
-            required={sendInviteEmail}
-            style={inputStyle}
-          />
-          <input
-            type="email"
-            value={ccEmail}
-            onChange={(e) => setCcEmail(e.target.value)}
-            placeholder="CC (opcional)"
-            style={inputStyle}
-          />
+          <div>
+            <input
+              value={clientName}
+              onChange={(e) => { setClientName(e.target.value); if (errors.clientName) setErrors((p) => ({ ...p, clientName: null })); }}
+              placeholder={sendInviteEmail ? 'Nome do participante *' : 'Participante (opcional)'}
+              style={{ ...inputStyle, width: '100%', borderColor: errors.clientName ? '#f87171' : '#334155' }}
+            />
+            <FieldError message={errors.clientName} />
+          </div>
+          <div>
+            <input
+              type="email"
+              value={clientEmail}
+              onChange={(e) => { setClientEmail(e.target.value); if (errors.clientEmail) setErrors((p) => ({ ...p, clientEmail: null })); }}
+              placeholder={sendInviteEmail ? 'E-mail do participante *' : 'E-mail (opcional)'}
+              style={{ ...inputStyle, width: '100%', borderColor: errors.clientEmail ? '#f87171' : '#334155' }}
+            />
+            <FieldError message={errors.clientEmail} />
+          </div>
+          <div>
+            <input
+              type="email"
+              value={ccEmail}
+              onChange={(e) => { setCcEmail(e.target.value); if (errors.ccEmail) setErrors((p) => ({ ...p, ccEmail: null })); }}
+              placeholder="CC (opcional)"
+              style={{ ...inputStyle, width: '100%', borderColor: errors.ccEmail ? '#f87171' : '#334155' }}
+            />
+            <FieldError message={errors.ccEmail} />
+          </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
             {meetingType === 'online' ? <Video size={14} color="#94a3b8" /> : <MapPin size={14} color="#94a3b8" />}
             <input

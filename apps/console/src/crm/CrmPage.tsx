@@ -1,7 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Building2, Plus, Search, Target, UserPlus } from 'lucide-react';
 import { adminFetch } from '@/auth/adminFetch';
+import { useConsoleLang } from '@/i18n/consoleLocale';
 import { useToast } from '@/presentation/components/ToastProvider';
+import { FieldError } from '@/presentation/forms/FieldError';
+import {
+  getValidationSummaryTitle,
+  hasValidationErrors,
+  resolveInitialSelectValue,
+  validateEmail,
+  validatePositiveNumber,
+  validateRequiredSelect,
+  validateRequiredText,
+} from '@/presentation/forms/formValidation';
 import type { CompanyRecord, ContactRecord, LeadRecord, OpportunityRecord } from './CrmRepository';
 
 type CrmTab = 'leads' | 'opportunities' | 'companies' | 'contacts';
@@ -15,6 +26,7 @@ const TAB_DESCRIPTIONS: Record<CrmTab, string> = {
 
 export const CrmPage: React.FC = () => {
   const toast = useToast();
+  const { lang } = useConsoleLang();
   const [tab, setTab] = useState<CrmTab>('leads');
   const [search, setSearch] = useState('');
   const [leads, setLeads] = useState<LeadRecord[]>([]);
@@ -42,6 +54,7 @@ export const CrmPage: React.FC = () => {
   const [newOppCompanyId, setNewOppCompanyId] = useState('');
   const [newOppValue, setNewOppValue] = useState('0.00');
   const [newOppNextAction, setNewOppNextAction] = useState('');
+  const [formErrors, setFormErrors] = useState<Record<string, string | null>>({});
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -57,7 +70,11 @@ export const CrmPage: React.FC = () => {
       ]);
       if (lRes.ok) setLeads(((await lRes.json()) as { items: LeadRecord[] }).items || []);
       if (oRes.ok) setOpps(((await oRes.json()) as { items: OpportunityRecord[] }).items || []);
-      if (coRes.ok) setCompanies(((await coRes.json()) as { items: CompanyRecord[] }).items || []);
+      if (coRes.ok) {
+        const coList = ((await coRes.json()) as { items: CompanyRecord[] }).items || [];
+        setCompanies(coList);
+        setNewOppCompanyId((prev) => resolveInitialSelectValue(prev, coList));
+      }
       if (ctRes.ok) setContacts(((await ctRes.json()) as { items: ContactRecord[] }).items || []);
       if (stRes.ok) setStages(((await stRes.json()) as { items: Array<{ slug: string; label: string }> }).items || []);
     } catch (e: unknown) {
@@ -84,13 +101,21 @@ export const CrmPage: React.FC = () => {
 
   const handleCreateLead = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newLeadName.trim() || !newLeadEmail.trim()) return;
+    const errs = {
+      leadName: validateRequiredText(newLeadName, 'o nome do lead', lang),
+      leadEmail: validateEmail(newLeadEmail, lang, true),
+    };
+    setFormErrors(errs);
+    if (hasValidationErrors(errs)) {
+      toast.warning(getValidationSummaryTitle(lang), errs.leadName || errs.leadEmail || undefined);
+      return;
+    }
     const res = await adminFetch('/api/internal/os?action=crm-lead-create', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        name: newLeadName,
-        email: newLeadEmail,
+        name: newLeadName.trim(),
+        email: newLeadEmail.trim(),
         companyName: newLeadCompany || undefined,
         phone: newLeadPhone || undefined,
       }),
@@ -102,6 +127,7 @@ export const CrmPage: React.FC = () => {
       setNewLeadEmail('');
       setNewLeadCompany('');
       setNewLeadPhone('');
+      setFormErrors({});
       void loadData();
     } else {
       toast.error('Erro ao cadastrar lead', data?.error);
@@ -110,17 +136,25 @@ export const CrmPage: React.FC = () => {
 
   const handleCreateCompany = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newCompanyName.trim()) return;
+    const errs = {
+      companyName: validateRequiredText(newCompanyName, 'o nome da empresa', lang),
+    };
+    setFormErrors(errs);
+    if (hasValidationErrors(errs)) {
+      toast.warning(getValidationSummaryTitle(lang), errs.companyName || undefined);
+      return;
+    }
     const res = await adminFetch('/api/internal/os?action=crm-company-create', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: newCompanyName, segment: newCompanySegment || undefined }),
+      body: JSON.stringify({ name: newCompanyName.trim(), segment: newCompanySegment || undefined }),
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
       toast.success('Empresa cadastrada', newCompanyName);
       setNewCompanyName('');
       setNewCompanySegment('');
+      setFormErrors({});
       void loadData();
     } else {
       toast.error('Erro ao cadastrar empresa', data?.error);
@@ -129,13 +163,21 @@ export const CrmPage: React.FC = () => {
 
   const handleCreateContact = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newContactName.trim()) return;
+    const errs = {
+      contactName: validateRequiredText(newContactName, 'o nome do contato', lang),
+      contactEmail: validateEmail(newContactEmail, lang, false),
+    };
+    setFormErrors(errs);
+    if (hasValidationErrors(errs)) {
+      toast.warning(getValidationSummaryTitle(lang), errs.contactName || errs.contactEmail || undefined);
+      return;
+    }
     const res = await adminFetch('/api/internal/os?action=crm-contact-create', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        name: newContactName,
-        email: newContactEmail || undefined,
+        name: newContactName.trim(),
+        email: newContactEmail.trim() || undefined,
         companyId: newContactCompanyId ? Number(newContactCompanyId) : null,
         roleTitle: newContactRole || undefined,
       }),
@@ -147,6 +189,7 @@ export const CrmPage: React.FC = () => {
       setNewContactEmail('');
       setNewContactCompanyId('');
       setNewContactRole('');
+      setFormErrors({});
       void loadData();
     } else {
       toast.error('Erro ao cadastrar contato', data?.error);
@@ -155,13 +198,28 @@ export const CrmPage: React.FC = () => {
 
   const handleCreateOpp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newOppTitle.trim() || !newOppCompanyId) return;
+    const effectiveCompanyId = resolveInitialSelectValue(newOppCompanyId, companies);
+    const errs = {
+      oppCompanyId: validateRequiredSelect(effectiveCompanyId, 'a empresa', lang),
+      oppTitle: validateRequiredText(newOppTitle, 'o título da oportunidade', lang),
+      oppValue: newOppValue.trim()
+        ? validatePositiveNumber(newOppValue, 'O valor da oportunidade', lang, true)
+        : null,
+    };
+    setFormErrors(errs);
+    if (hasValidationErrors(errs)) {
+      toast.warning(
+        getValidationSummaryTitle(lang),
+        errs.oppCompanyId || errs.oppTitle || errs.oppValue || undefined,
+      );
+      return;
+    }
     const res = await adminFetch('/api/internal/os?action=crm-opportunity-create', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        companyId: Number(newOppCompanyId),
-        title: newOppTitle,
+        companyId: Number(effectiveCompanyId),
+        title: newOppTitle.trim(),
         estimatedValue: newOppValue,
         nextAction: newOppNextAction,
       }),
@@ -171,6 +229,7 @@ export const CrmPage: React.FC = () => {
       toast.success('Oportunidade criada', newOppTitle);
       setNewOppTitle('');
       setNewOppNextAction('');
+      setFormErrors({});
       void loadData();
     } else {
       toast.error('Erro ao criar oportunidade', data?.error);
@@ -248,9 +307,15 @@ export const CrmPage: React.FC = () => {
 
       {tab === 'leads' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <form onSubmit={handleCreateLead} style={{ ...cardStyle, display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <input value={newLeadName} onChange={(e) => setNewLeadName(e.target.value)} placeholder="Nome do lead *" required style={inputStyle} />
-            <input type="email" value={newLeadEmail} onChange={(e) => setNewLeadEmail(e.target.value)} placeholder="E-mail *" required style={inputStyle} />
+          <form noValidate onSubmit={handleCreateLead} style={{ ...cardStyle, display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
+            <div>
+              <input value={newLeadName} onChange={(e) => { setNewLeadName(e.target.value); if (formErrors.leadName) setFormErrors((p) => ({ ...p, leadName: null })); }} placeholder="Nome do lead *" style={{ ...inputStyle, borderColor: formErrors.leadName ? '#f87171' : '#334155' }} />
+              <FieldError message={formErrors.leadName} />
+            </div>
+            <div>
+              <input type="email" value={newLeadEmail} onChange={(e) => { setNewLeadEmail(e.target.value); if (formErrors.leadEmail) setFormErrors((p) => ({ ...p, leadEmail: null })); }} placeholder="E-mail *" style={{ ...inputStyle, borderColor: formErrors.leadEmail ? '#f87171' : '#334155' }} />
+              <FieldError message={formErrors.leadEmail} />
+            </div>
             <input value={newLeadCompany} onChange={(e) => setNewLeadCompany(e.target.value)} placeholder="Empresa (opcional)" style={inputStyle} />
             <input value={newLeadPhone} onChange={(e) => setNewLeadPhone(e.target.value)} placeholder="Telefone (opcional)" style={inputStyle} />
             <button type="submit" style={btnPrimary}><Plus size={14} /> Novo Lead</button>
@@ -288,15 +353,23 @@ export const CrmPage: React.FC = () => {
 
       {tab === 'opportunities' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-          <form onSubmit={handleCreateOpp} style={{ ...cardStyle, display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <select value={newOppCompanyId} onChange={(e) => setNewOppCompanyId(e.target.value)} required style={selectStyle}>
-              <option value="">Empresa...</option>
-              {companies.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
-            <input value={newOppTitle} onChange={(e) => setNewOppTitle(e.target.value)} placeholder="Título da oportunidade" required style={inputStyle} />
-            <input value={newOppValue} onChange={(e) => setNewOppValue(e.target.value)} placeholder="Valor (ex: 15000.00)" style={inputStyle} />
+          <form noValidate onSubmit={handleCreateOpp} style={{ ...cardStyle, display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
+            <div>
+              <select value={newOppCompanyId} onChange={(e) => { setNewOppCompanyId(e.target.value); if (formErrors.oppCompanyId) setFormErrors((p) => ({ ...p, oppCompanyId: null })); }} style={{ ...selectStyle, borderColor: formErrors.oppCompanyId ? '#f87171' : '#334155' }}>
+                {companies.length === 0 ? <option value="">Nenhuma empresa</option> : companies.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+              <FieldError message={formErrors.oppCompanyId} />
+            </div>
+            <div>
+              <input value={newOppTitle} onChange={(e) => { setNewOppTitle(e.target.value); if (formErrors.oppTitle) setFormErrors((p) => ({ ...p, oppTitle: null })); }} placeholder="Título da oportunidade *" style={{ ...inputStyle, borderColor: formErrors.oppTitle ? '#f87171' : '#334155' }} />
+              <FieldError message={formErrors.oppTitle} />
+            </div>
+            <div>
+              <input value={newOppValue} onChange={(e) => { setNewOppValue(e.target.value); if (formErrors.oppValue) setFormErrors((p) => ({ ...p, oppValue: null })); }} placeholder="Valor (ex: 15000.00)" style={{ ...inputStyle, borderColor: formErrors.oppValue ? '#f87171' : '#334155' }} />
+              <FieldError message={formErrors.oppValue} />
+            </div>
             <input value={newOppNextAction} onChange={(e) => setNewOppNextAction(e.target.value)} placeholder="Próxima ação" style={inputStyle} />
             <button type="submit" style={btnPrimary}><Plus size={14} /> Nova Oportunidade</button>
           </form>
@@ -328,8 +401,11 @@ export const CrmPage: React.FC = () => {
 
       {tab === 'companies' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-          <form onSubmit={handleCreateCompany} style={{ ...cardStyle, display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <input value={newCompanyName} onChange={(e) => setNewCompanyName(e.target.value)} placeholder="Nome da empresa *" required style={{ ...inputStyle, flex: 1 }} />
+          <form noValidate onSubmit={handleCreateCompany} style={{ ...cardStyle, display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
+            <div style={{ flex: 1, minWidth: '190px' }}>
+              <input value={newCompanyName} onChange={(e) => { setNewCompanyName(e.target.value); if (formErrors.companyName) setFormErrors((p) => ({ ...p, companyName: null })); }} placeholder="Nome da empresa *" style={{ ...inputStyle, width: '100%', boxSizing: 'border-box', borderColor: formErrors.companyName ? '#f87171' : '#334155' }} />
+              <FieldError message={formErrors.companyName} />
+            </div>
             <input value={newCompanySegment} onChange={(e) => setNewCompanySegment(e.target.value)} placeholder="Segmento (ex: Saúde, SaaS)" style={inputStyle} />
             <button type="submit" style={btnPrimary}><Plus size={14} /> Nova Empresa</button>
           </form>
@@ -348,9 +424,15 @@ export const CrmPage: React.FC = () => {
 
       {tab === 'contacts' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <form onSubmit={handleCreateContact} style={{ ...cardStyle, display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <input value={newContactName} onChange={(e) => setNewContactName(e.target.value)} placeholder="Nome do contato *" required style={inputStyle} />
-            <input type="email" value={newContactEmail} onChange={(e) => setNewContactEmail(e.target.value)} placeholder="E-mail" style={inputStyle} />
+          <form noValidate onSubmit={handleCreateContact} style={{ ...cardStyle, display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
+            <div>
+              <input value={newContactName} onChange={(e) => { setNewContactName(e.target.value); if (formErrors.contactName) setFormErrors((p) => ({ ...p, contactName: null })); }} placeholder="Nome do contato *" style={{ ...inputStyle, borderColor: formErrors.contactName ? '#f87171' : '#334155' }} />
+              <FieldError message={formErrors.contactName} />
+            </div>
+            <div>
+              <input type="email" value={newContactEmail} onChange={(e) => { setNewContactEmail(e.target.value); if (formErrors.contactEmail) setFormErrors((p) => ({ ...p, contactEmail: null })); }} placeholder="E-mail" style={{ ...inputStyle, borderColor: formErrors.contactEmail ? '#f87171' : '#334155' }} />
+              <FieldError message={formErrors.contactEmail} />
+            </div>
             <select value={newContactCompanyId} onChange={(e) => setNewContactCompanyId(e.target.value)} style={selectStyle}>
               <option value="">Empresa (opcional)</option>
               {companies.map((c) => (

@@ -154,9 +154,16 @@ export const PortalLoginPage: React.FC<{
                 <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
                 <input
                   type="email"
-                  required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setEmail(v);
+                    if (v.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())) {
+                      setError('Informe um e-mail válido.');
+                    } else if (error?.includes('e-mail')) {
+                      setError(null);
+                    }
+                  }}
                   placeholder="nome@empresa.com"
                   className="w-full bg-[#070B14] border border-slate-700 rounded-lg pl-9 pr-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
                 />

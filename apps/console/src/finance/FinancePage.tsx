@@ -7,6 +7,7 @@ import { InlineFeedback } from '@/presentation/components/InlineFeedback';
 import { PageHeader } from '@/presentation/components/PageHeader';
 import { useToast } from '@/presentation/components/ToastProvider';
 import { FieldError } from '@/presentation/forms/FieldError';
+import { maskCurrencyBrl, parseCurrencyBrlToDecimal } from '@/presentation/forms/formMasks';
 import {
   getValidationSummaryTitle,
   hasValidationErrors,
@@ -135,8 +136,8 @@ export const FinancePage: React.FC = () => {
         body: JSON.stringify({
           entryType: recEntryType,
           companyId: recCompanyId ? Number(recCompanyId) : null,
-          description: recDesc,
-          expectedAmount: recAmount,
+          description: recDesc.trim(),
+          expectedAmount: parseCurrencyBrlToDecimal(recAmount),
           dueDate: recDueDate,
           isRecurring: recRecurring,
           recurrenceInterval: recRecurring ? recInterval : null,
@@ -182,9 +183,9 @@ export const FinancePage: React.FC = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          vendorName: payVendor,
-          description: payDesc,
-          expectedAmount: payAmount,
+          vendorName: payVendor.trim(),
+          description: payDesc.trim(),
+          expectedAmount: parseCurrencyBrlToDecimal(payAmount),
           dueDate: payDueDate,
           entryType: payRecurring ? 'recurring' : 'operational_cost',
           isRecurring: payRecurring,
@@ -227,9 +228,9 @@ export const FinancePage: React.FC = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          categoryName: budgetCategory,
+          categoryName: budgetCategory.trim(),
           monthKey,
-          budgetAmount,
+          budgetAmount: parseCurrencyBrlToDecimal(budgetAmount),
           notes: budgetNotes,
         }),
       });
@@ -388,7 +389,7 @@ export const FinancePage: React.FC = () => {
               <FieldError message={formErrors.recDesc} />
             </div>
             <div>
-              <input type="number" step="0.01" min="0.01" value={recAmount} onChange={(e) => { setRecAmount(e.target.value); if (formErrors.recAmount) setFormErrors((p) => ({ ...p, recAmount: null })); }} placeholder="Valor (R$)" className="ys-input" style={{ borderColor: formErrors.recAmount ? '#f87171' : undefined }} />
+              <input type="text" inputMode="decimal" value={recAmount} onChange={(e) => { const m = maskCurrencyBrl(e.target.value); setRecAmount(m); setFormErrors((p) => ({ ...p, recAmount: validatePositiveNumber(m, 'O valor', lang, false) })); }} placeholder="Valor (R$)" className="ys-input" style={{ borderColor: formErrors.recAmount ? '#f87171' : undefined }} />
               <FieldError message={formErrors.recAmount} />
             </div>
             <div>
@@ -431,7 +432,7 @@ export const FinancePage: React.FC = () => {
               <FieldError message={formErrors.payDesc} />
             </div>
             <div>
-              <input type="number" step="0.01" min="0.01" value={payAmount} onChange={(e) => { setPayAmount(e.target.value); if (formErrors.payAmount) setFormErrors((p) => ({ ...p, payAmount: null })); }} placeholder="Valor (R$) *" className="ys-input" style={{ borderColor: formErrors.payAmount ? '#f87171' : undefined }} />
+              <input type="text" inputMode="decimal" value={payAmount} onChange={(e) => { const m = maskCurrencyBrl(e.target.value); setPayAmount(m); setFormErrors((p) => ({ ...p, payAmount: validatePositiveNumber(m, 'O valor', lang, false) })); }} placeholder="Valor (R$) *" className="ys-input" style={{ borderColor: formErrors.payAmount ? '#f87171' : undefined }} />
               <FieldError message={formErrors.payAmount} />
             </div>
             <div>
@@ -471,7 +472,7 @@ export const FinancePage: React.FC = () => {
             </div>
             <input type="month" value={monthKey} onChange={(e) => setMonthKey(e.target.value)} className="ys-input" />
             <div>
-              <input type="number" step="0.01" min="0" value={budgetAmount} onChange={(e) => { setBudgetAmount(e.target.value); if (formErrors.budgetAmount) setFormErrors((p) => ({ ...p, budgetAmount: null })); }} placeholder="Teto mensal (R$)" className="ys-input" style={{ borderColor: formErrors.budgetAmount ? '#f87171' : undefined }} />
+              <input type="text" inputMode="decimal" value={budgetAmount} onChange={(e) => { const m = maskCurrencyBrl(e.target.value); setBudgetAmount(m); setFormErrors((p) => ({ ...p, budgetAmount: validatePositiveNumber(m, 'O teto mensal', lang, true) })); }} placeholder="Teto mensal (R$)" className="ys-input" style={{ borderColor: formErrors.budgetAmount ? '#f87171' : undefined }} />
               <FieldError message={formErrors.budgetAmount} />
             </div>
             <input value={budgetNotes} onChange={(e) => setBudgetNotes(e.target.value)} placeholder="Observações (opcional)" className="ys-input" />

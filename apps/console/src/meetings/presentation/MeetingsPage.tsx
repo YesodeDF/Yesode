@@ -280,7 +280,8 @@ export const MeetingsPage: React.FC = () => {
             <input
               type="email"
               value={clientEmail}
-              onChange={(e) => { setClientEmail(e.target.value); if (errors.clientEmail) setErrors((p) => ({ ...p, clientEmail: null })); }}
+              onChange={(e) => { const v = e.target.value; setClientEmail(v); setErrors((p) => ({ ...p, clientEmail: validateEmail(v, lang, sendInviteEmail) })); }}
+              onBlur={() => setErrors((p) => ({ ...p, clientEmail: validateEmail(clientEmail, lang, sendInviteEmail) }))}
               placeholder={sendInviteEmail ? 'E-mail do participante *' : 'E-mail (opcional)'}
               style={{ ...inputStyle, width: '100%', borderColor: errors.clientEmail ? '#f87171' : '#334155' }}
             />
@@ -290,7 +291,8 @@ export const MeetingsPage: React.FC = () => {
             <input
               type="email"
               value={ccEmail}
-              onChange={(e) => { setCcEmail(e.target.value); if (errors.ccEmail) setErrors((p) => ({ ...p, ccEmail: null })); }}
+              onChange={(e) => { const v = e.target.value; setCcEmail(v); setErrors((p) => ({ ...p, ccEmail: validateEmail(v, lang, false) })); }}
+              onBlur={() => setErrors((p) => ({ ...p, ccEmail: validateEmail(ccEmail, lang, false) }))}
               placeholder="CC (opcional)"
               style={{ ...inputStyle, width: '100%', borderColor: errors.ccEmail ? '#f87171' : '#334155' }}
             />

@@ -4,11 +4,13 @@ import { adminFetch } from '@/auth/adminFetch';
 import { useConsoleLang } from '@/i18n/consoleLocale';
 import { useToast } from '@/presentation/components/ToastProvider';
 import { FieldError } from '@/presentation/forms/FieldError';
+import { maskCurrencyBrl, maskPhoneBr, parseCurrencyBrlToDecimal } from '@/presentation/forms/formMasks';
 import {
   getValidationSummaryTitle,
   hasValidationErrors,
   resolveInitialSelectValue,
   validateEmail,
+  validatePhone,
   validatePositiveNumber,
   validateRequiredSelect,
   validateRequiredText,
@@ -104,10 +106,11 @@ export const CrmPage: React.FC = () => {
     const errs = {
       leadName: validateRequiredText(newLeadName, 'o nome do lead', lang),
       leadEmail: validateEmail(newLeadEmail, lang, true),
+      leadPhone: validatePhone(newLeadPhone, lang, false),
     };
     setFormErrors(errs);
     if (hasValidationErrors(errs)) {
-      toast.warning(getValidationSummaryTitle(lang), errs.leadName || errs.leadEmail || undefined);
+      toast.warning(getValidationSummaryTitle(lang), errs.leadName || errs.leadEmail || errs.leadPhone || undefined);
       return;
     }
     const res = await adminFetch('/api/internal/os?action=crm-lead-create', {
@@ -220,7 +223,7 @@ export const CrmPage: React.FC = () => {
       body: JSON.stringify({
         companyId: Number(effectiveCompanyId),
         title: newOppTitle.trim(),
-        estimatedValue: newOppValue,
+        estimatedValue: newOppValue ? parseCurrencyBrlToDecimal(newOppValue) : '0.00',
         nextAction: newOppNextAction,
       }),
     });
@@ -309,15 +312,18 @@ export const CrmPage: React.FC = () => {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <form noValidate onSubmit={handleCreateLead} style={{ ...cardStyle, display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
             <div>
-              <input value={newLeadName} onChange={(e) => { setNewLeadName(e.target.value); if (formErrors.leadName) setFormErrors((p) => ({ ...p, leadName: null })); }} placeholder="Nome do lead *" style={{ ...inputStyle, borderColor: formErrors.leadName ? '#f87171' : '#334155' }} />
+              <input value={newLeadName} onChange={(e) => { const v = e.target.value; setNewLeadName(v); if (formErrors.leadName) setFormErrors((p) => ({ ...p, leadName: validateRequiredText(v, 'o nome do lead', lang) })); }} onBlur={() => setFormErrors((p) => ({ ...p, leadName: validateRequiredText(newLeadName, 'o nome do lead', lang) }))} placeholder="Nome do lead *" style={{ ...inputStyle, borderColor: formErrors.leadName ? '#f87171' : '#334155' }} />
               <FieldError message={formErrors.leadName} />
             </div>
             <div>
-              <input type="email" value={newLeadEmail} onChange={(e) => { setNewLeadEmail(e.target.value); if (formErrors.leadEmail) setFormErrors((p) => ({ ...p, leadEmail: null })); }} placeholder="E-mail *" style={{ ...inputStyle, borderColor: formErrors.leadEmail ? '#f87171' : '#334155' }} />
+              <input type="email" value={newLeadEmail} onChange={(e) => { const v = e.target.value; setNewLeadEmail(v); setFormErrors((p) => ({ ...p, leadEmail: validateEmail(v, lang, true) })); }} onBlur={() => setFormErrors((p) => ({ ...p, leadEmail: validateEmail(newLeadEmail, lang, true) }))} placeholder="E-mail *" style={{ ...inputStyle, borderColor: formErrors.leadEmail ? '#f87171' : '#334155' }} />
               <FieldError message={formErrors.leadEmail} />
             </div>
             <input value={newLeadCompany} onChange={(e) => setNewLeadCompany(e.target.value)} placeholder="Empresa (opcional)" style={inputStyle} />
-            <input value={newLeadPhone} onChange={(e) => setNewLeadPhone(e.target.value)} placeholder="Telefone (opcional)" style={inputStyle} />
+            <div>
+              <input type="tel" inputMode="tel" maxLength={15} value={newLeadPhone} onChange={(e) => { const m = maskPhoneBr(e.target.value); setNewLeadPhone(m); setFormErrors((p) => ({ ...p, leadPhone: m ? validatePhone(m, lang, false) : null })); }} onBlur={() => setFormErrors((p) => ({ ...p, leadPhone: validatePhone(newLeadPhone, lang, false) }))} placeholder="(11) 99999-8888" style={{ ...inputStyle, borderColor: formErrors.leadPhone ? '#f87171' : '#334155' }} />
+              <FieldError message={formErrors.leadPhone} />
+            </div>
             <button type="submit" style={btnPrimary}><Plus size={14} /> Novo Lead</button>
           </form>
           {leads.length === 0 ? (
@@ -367,7 +373,7 @@ export const CrmPage: React.FC = () => {
               <FieldError message={formErrors.oppTitle} />
             </div>
             <div>
-              <input value={newOppValue} onChange={(e) => { setNewOppValue(e.target.value); if (formErrors.oppValue) setFormErrors((p) => ({ ...p, oppValue: null })); }} placeholder="Valor (ex: 15000.00)" style={{ ...inputStyle, borderColor: formErrors.oppValue ? '#f87171' : '#334155' }} />
+              <input inputMode="decimal" value={newOppValue} onChange={(e) => { const m = maskCurrencyBrl(e.target.value); setNewOppValue(m); setFormErrors((p) => ({ ...p, oppValue: m ? validatePositiveNumber(m, 'O valor da oportunidade', lang, true) : null })); }} placeholder="Valor (R$ 15.000,00)" style={{ ...inputStyle, borderColor: formErrors.oppValue ? '#f87171' : '#334155' }} />
               <FieldError message={formErrors.oppValue} />
             </div>
             <input value={newOppNextAction} onChange={(e) => setNewOppNextAction(e.target.value)} placeholder="Próxima ação" style={inputStyle} />

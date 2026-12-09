@@ -302,7 +302,8 @@ export const PortalOpsPage: React.FC = () => {
               <input
                 type="email"
                 value={inviteEmail}
-                onChange={(e) => { setInviteEmail(e.target.value); if (formErrors.inviteEmail) setFormErrors((p) => ({ ...p, inviteEmail: null })); }}
+                onChange={(e) => { const v = e.target.value; setInviteEmail(v); setFormErrors((p) => ({ ...p, inviteEmail: validateEmail(v, lang, true) })); }}
+                onBlur={() => setFormErrors((p) => ({ ...p, inviteEmail: validateEmail(inviteEmail, lang, true) }))}
                 placeholder="E-mail do cliente *"
                 className="ys-input"
                 style={{ borderColor: formErrors.inviteEmail ? '#f87171' : undefined }}

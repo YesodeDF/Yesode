@@ -8,6 +8,8 @@ const VALIDATION_MESSAGES: Record<
     requiredDate: (label: string) => string;
     invalidEmail: string;
     requiredEmail: string;
+    invalidPhone: string;
+    requiredPhone: string;
     invalidUrl: string;
     requiredUrl: string;
     invalidNumber: (label: string, allowZero: boolean) => string;
@@ -20,6 +22,8 @@ const VALIDATION_MESSAGES: Record<
     requiredDate: (label) => `Informe ${label}.`,
     invalidEmail: 'Informe um e-mail válido (ex: nome@empresa.com).',
     requiredEmail: 'Informe o e-mail.',
+    invalidPhone: 'Informe um telefone válido com DDD (10 ou 11 dígitos).',
+    requiredPhone: 'Informe o telefone.',
     invalidUrl: 'Informe uma URL válida iniciando com https:// ou http://.',
     requiredUrl: 'Informe a URL.',
     invalidNumber: (label, allowZero) =>
@@ -34,6 +38,8 @@ const VALIDATION_MESSAGES: Record<
     requiredDate: (label) => `Please enter ${label}.`,
     invalidEmail: 'Please enter a valid email address (e.g. name@company.com).',
     requiredEmail: 'Please enter an email address.',
+    invalidPhone: 'Please enter a valid phone number with area code (10 or 11 digits).',
+    requiredPhone: 'Please enter a phone number.',
     invalidUrl: 'Please enter a valid URL starting with https:// or http://.',
     requiredUrl: 'Please enter a URL.',
     invalidNumber: (label, allowZero) =>
@@ -48,6 +54,8 @@ const VALIDATION_MESSAGES: Record<
     requiredDate: (label) => `Ingresa ${label}.`,
     invalidEmail: 'Ingresa un correo válido (ej: nombre@empresa.com).',
     requiredEmail: 'Ingresa el correo electrónico.',
+    invalidPhone: 'Ingresa un teléfono válido con código de área (10 u 11 dígitos).',
+    requiredPhone: 'Ingresa el teléfono.',
     invalidUrl: 'Ingresa una URL válida que comience con https:// o http://.',
     requiredUrl: 'Ingresa la URL.',
     invalidNumber: (label, allowZero) =>
@@ -111,6 +119,21 @@ export function validateEmail(
   return null;
 }
 
+export function validatePhone(
+  value: string,
+  lang: ConsoleLang = 'pt',
+  required = false,
+): string | null {
+  const digits = value.replace(/\D/g, '');
+  if (!digits) {
+    return required ? VALIDATION_MESSAGES[lang].requiredPhone : null;
+  }
+  if (digits.length < 10 || digits.length > 11) {
+    return VALIDATION_MESSAGES[lang].invalidPhone;
+  }
+  return null;
+}
+
 export function validateUrl(
   value: string,
   lang: ConsoleLang = 'pt',
@@ -137,11 +160,12 @@ export function validatePositiveNumber(
   lang: ConsoleLang = 'pt',
   allowZero = false,
 ): string | null {
-  const trimmed = value.trim().replace(',', '.');
-  if (!trimmed) {
+  const raw = value.trim();
+  const normalized = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw;
+  if (!normalized) {
     return VALIDATION_MESSAGES[lang].invalidNumber(fieldLabel, allowZero);
   }
-  const num = Number(trimmed);
+  const num = Number(normalized);
   if (!Number.isFinite(num) || (allowZero ? num < 0 : num <= 0)) {
     return VALIDATION_MESSAGES[lang].invalidNumber(fieldLabel, allowZero);
   }

@@ -160,9 +160,11 @@ export const ProjectsPage: React.FC = () => {
                 <input
                   value={newProjectName}
                   onChange={(e) => {
-                    setNewProjectName(e.target.value);
-                    if (projectErrors.name) setProjectErrors((p) => ({ ...p, name: null }));
+                    const v = e.target.value;
+                    setNewProjectName(v);
+                    if (projectErrors.name) setProjectErrors((p) => ({ ...p, name: validateRequiredText(v, 'o nome do projeto', lang) }));
                   }}
+                  onBlur={() => setProjectErrors((p) => ({ ...p, name: validateRequiredText(newProjectName, 'o nome do projeto', lang) }))}
                   placeholder="Nome do projeto *"
                   style={{ ...inputStyle, width: '100%', borderColor: projectErrors.name ? '#f87171' : '#334155' }}
                 />
@@ -218,9 +220,11 @@ export const ProjectsPage: React.FC = () => {
               <input
                 value={newTaskTitle}
                 onChange={(e) => {
-                  setNewTaskTitle(e.target.value);
-                  if (taskErrors.title) setTaskErrors({});
+                  const v = e.target.value;
+                  setNewTaskTitle(v);
+                  if (taskErrors.title) setTaskErrors({ title: validateRequiredText(v, 'o título da tarefa', lang) });
                 }}
+                onBlur={() => setTaskErrors({ title: validateRequiredText(newTaskTitle, 'o título da tarefa', lang) })}
                 placeholder="Nova tarefa..."
                 style={{ ...inputStyle, flex: 1, borderColor: taskErrors.title ? '#f87171' : '#334155' }}
               />

@@ -5,9 +5,16 @@ import { useConsoleLang } from '@/i18n/consoleLocale';
 import { useToast } from '@/presentation/components/ToastProvider';
 import { FieldError } from '@/presentation/forms/FieldError';
 import {
+  maskCurrencyBrl,
+  maskPhoneBr,
+  parseCurrencyBrlToDecimal,
+  sanitizeDomainInput,
+} from '@/presentation/forms/formMasks';
+import {
   getValidationSummaryTitle,
   hasValidationErrors,
   validateEmail,
+  validatePhone,
   validatePositiveNumber,
   validateRequiredText,
 } from '@/presentation/forms/formValidation';
@@ -34,6 +41,7 @@ export const ClientsPage: React.FC = () => {
   const [formErrors, setFormErrors] = useState<{
     companyName?: string | null;
     contactEmail?: string | null;
+    contactPhone?: string | null;
     contractValue?: string | null;
   }>({});
 
@@ -75,6 +83,7 @@ export const ClientsPage: React.FC = () => {
     const errors = {
       companyName: validateRequiredText(companyName, 'o nome da empresa/cliente', lang),
       contactEmail: validateEmail(contactEmail, lang, false),
+      contactPhone: validatePhone(contactPhone, lang, false),
       contractValue: contractValue.trim()
         ? validatePositiveNumber(contractValue, 'O valor do contrato', lang, true)
         : null,
@@ -83,7 +92,7 @@ export const ClientsPage: React.FC = () => {
     if (hasValidationErrors(errors)) {
       toast.warning(
         getValidationSummaryTitle(lang),
-        errors.companyName || errors.contactEmail || errors.contractValue || undefined,
+        errors.companyName || errors.contactEmail || errors.contactPhone || errors.contractValue || undefined,
       );
       return;
     }
@@ -95,12 +104,12 @@ export const ClientsPage: React.FC = () => {
         body: JSON.stringify({
           companyName,
           segment: segment || undefined,
-          domain: domain || undefined,
+          domain: domain ? sanitizeDomainInput(domain) : undefined,
           contactName: contactName || undefined,
           contactEmail: contactEmail || undefined,
           contactPhone: contactPhone || undefined,
           contractTitle: contractTitle || undefined,
-          contractValue: contractValue || undefined,
+          contractValue: contractValue ? parseCurrencyBrlToDecimal(contractValue) : undefined,
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -149,20 +158,71 @@ export const ClientsPage: React.FC = () => {
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.6rem' }}>
             <div>
-              <input value={companyName} onChange={(e) => { setCompanyName(e.target.value); if (formErrors.companyName) setFormErrors((p) => ({ ...p, companyName: null })); }} placeholder="Nome da empresa/cliente *" style={{ ...inputStyle, width: '100%', borderColor: formErrors.companyName ? '#f87171' : '#334155' }} />
+              <input
+                value={companyName}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setCompanyName(val);
+                  if (formErrors.companyName) setFormErrors((p) => ({ ...p, companyName: validateRequiredText(val, 'o nome da empresa/cliente', lang) }));
+                }}
+                onBlur={() => setFormErrors((p) => ({ ...p, companyName: validateRequiredText(companyName, 'o nome da empresa/cliente', lang) }))}
+                placeholder="Nome da empresa/cliente *"
+                style={{ ...inputStyle, width: '100%', borderColor: formErrors.companyName ? '#f87171' : '#334155' }}
+              />
               <FieldError message={formErrors.companyName} />
             </div>
             <input value={segment} onChange={(e) => setSegment(e.target.value)} placeholder="Segmento (ex: Saúde, Fintech)" style={inputStyle} />
-            <input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="Domínio (ex: empresa.com.br)" style={inputStyle} />
+            <input value={domain} onChange={(e) => setDomain(e.target.value)} onBlur={() => setDomain((d) => sanitizeDomainInput(d))} placeholder="Domínio (ex: empresa.com.br)" style={inputStyle} />
             <input value={contactName} onChange={(e) => setContactName(e.target.value)} placeholder="Contato principal (nome)" style={inputStyle} />
             <div>
-              <input type="email" value={contactEmail} onChange={(e) => { setContactEmail(e.target.value); if (formErrors.contactEmail) setFormErrors((p) => ({ ...p, contactEmail: null })); }} placeholder="E-mail do contato" style={{ ...inputStyle, width: '100%', borderColor: formErrors.contactEmail ? '#f87171' : '#334155' }} />
+              <input
+                type="email"
+                value={contactEmail}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setContactEmail(val);
+                  setFormErrors((p) => ({ ...p, contactEmail: validateEmail(val, lang, false) }));
+                }}
+                onBlur={() => setFormErrors((p) => ({ ...p, contactEmail: validateEmail(contactEmail, lang, false) }))}
+                placeholder="E-mail do contato"
+                style={{ ...inputStyle, width: '100%', borderColor: formErrors.contactEmail ? '#f87171' : '#334155' }}
+              />
               <FieldError message={formErrors.contactEmail} />
             </div>
-            <input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} placeholder="Telefone/WhatsApp" style={inputStyle} />
+            <div>
+              <input
+                type="tel"
+                inputMode="tel"
+                maxLength={15}
+                value={contactPhone}
+                onChange={(e) => {
+                  const masked = maskPhoneBr(e.target.value);
+                  setContactPhone(masked);
+                  setFormErrors((p) => ({ ...p, contactPhone: masked ? validatePhone(masked, lang, false) : null }));
+                }}
+                onBlur={() => setFormErrors((p) => ({ ...p, contactPhone: validatePhone(contactPhone, lang, false) }))}
+                placeholder="(11) 99999-8888"
+                style={{ ...inputStyle, width: '100%', borderColor: formErrors.contactPhone ? '#f87171' : '#334155' }}
+              />
+              <FieldError message={formErrors.contactPhone} />
+            </div>
             <input value={contractTitle} onChange={(e) => setContractTitle(e.target.value)} placeholder="Título do contrato atual (opcional)" style={inputStyle} />
             <div>
-              <input type="number" step="0.01" min="0" value={contractValue} onChange={(e) => { setContractValue(e.target.value); if (formErrors.contractValue) setFormErrors((p) => ({ ...p, contractValue: null })); }} placeholder="Valor do contrato (R$)" style={{ ...inputStyle, width: '100%', borderColor: formErrors.contractValue ? '#f87171' : '#334155' }} />
+              <input
+                type="text"
+                inputMode="decimal"
+                value={contractValue}
+                onChange={(e) => {
+                  const masked = maskCurrencyBrl(e.target.value);
+                  setContractValue(masked);
+                  setFormErrors((p) => ({
+                    ...p,
+                    contractValue: masked ? validatePositiveNumber(masked, 'O valor do contrato', lang, true) : null,
+                  }));
+                }}
+                placeholder="Valor do contrato (R$)"
+                style={{ ...inputStyle, width: '100%', borderColor: formErrors.contractValue ? '#f87171' : '#334155' }}
+              />
               <FieldError message={formErrors.contractValue} />
             </div>
           </div>

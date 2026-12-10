@@ -27,6 +27,12 @@
     "media:upload": "tsx scripts/upload-media-r2.ts",
     "r2:test": "tsx scripts/test-r2-connection.ts",
     "lint": "eslint .",
+    "start": "concurrently -n site,labs,console,portal -c cyan,green,yellow,magenta \"pnpm --filter @yesode/site run dev\" \"pnpm --filter @yesode/labs run dev\" \"pnpm --filter @yesode/console run dev\" \"pnpm --filter @yesode/portal run dev\"",
+    "dev": "pnpm run start",
+    "start:site": "pnpm --filter @yesode/site run dev",
+    "start:labs": "pnpm --filter @yesode/labs run dev",
+    "start:console": "pnpm --filter @yesode/console run dev",
+    "start:portal": "pnpm --filter @yesode/portal run dev",
     "preview": "vite preview"
   },
   "dependencies": {

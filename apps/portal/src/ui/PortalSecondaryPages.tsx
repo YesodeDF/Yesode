@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, MessageSquare } from 'lucide-react';
+import { ThemeToggle } from '@yesode/shared/ui';
 import type { PortalUserSummary } from './PortalLayout';
 
 export const PortalMeetingsPage: React.FC = () => {
@@ -232,6 +233,13 @@ export const PortalProfilePage: React.FC<{ user: PortalUserSummary }> = ({ user 
       <div>
         <h1 className="text-2xl font-semibold text-brand-ink">Perfil e Preferencias</h1>
         <p className="text-sm text-brand-muted">{user.email} • {user.companyName}</p>
+      </div>
+      <div className="bg-brand-surface border border-brand-border rounded-xl p-4 flex items-center justify-between gap-3">
+        <div>
+          <div className="text-sm font-medium text-brand-ink">Aparência do Portal</div>
+          <div className="text-xs text-brand-muted">Alterne entre modo claro e escuro (sincronizado entre os apps Yesode).</div>
+        </div>
+        <ThemeToggle />
       </div>
       {saved && (
         <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 text-xs">

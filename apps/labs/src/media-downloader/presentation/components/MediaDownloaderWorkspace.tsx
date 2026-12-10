@@ -377,7 +377,7 @@ export const MediaDownloaderWorkspace: React.FC<MediaDownloaderWorkspaceProps> =
 
           <div className="ys-compatibility-banner">
             <div className="ys-compatibility-icon">
-              <ShieldCheck size={20} color="#C4A962" />
+              <ShieldCheck size={20} color="#E28413" />
             </div>
             <div className="ys-compatibility-body">
               <strong>{t('tools.media.compat_title')}</strong>

@@ -28,6 +28,7 @@ import { useConsoleLang, type ConsoleLang } from '@/i18n/consoleLocale';
 import { MobileTopBar } from '@/presentation/shell/MobileTopBar';
 import { MobileBottomNavigation } from '@/presentation/shell/MobileBottomNavigation';
 import { MoreNavigation } from '@/presentation/shell/MoreNavigation';
+import { ThemeToggle } from '@yesode/shared/ui';
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -369,6 +370,12 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
               </button>
             )}
           </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem', padding: '0.35rem 0.5rem', marginBottom: '0.5rem', background: 'var(--bg-elevated)', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+            <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+              Aparência
+            </span>
+            <ThemeToggle />
+          </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem', padding: '0.35rem 0.5rem', marginBottom: '0.6rem', background: 'var(--bg-elevated)', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
               <Globe size={13} />
@@ -383,9 +390,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
                   style={{
                     padding: '0.2rem 0.45rem',
                     borderRadius: '5px',
-                    border: lang === code ? '1px solid rgba(56,189,248,0.5)' : '1px solid transparent',
-                    background: lang === code ? 'rgba(56,189,248,0.16)' : 'transparent',
-                    color: lang === code ? '#e0f2fe' : 'var(--text-muted)',
+                    border: lang === code ? '1px solid var(--accent-primary)' : '1px solid transparent',
+                    background: lang === code ? 'var(--accent-primary)' : 'transparent',
+                    color: lang === code ? 'var(--accent-on-primary)' : 'var(--text-muted)',
                     fontSize: '0.72rem',
                     fontWeight: 700,
                     cursor: 'pointer',

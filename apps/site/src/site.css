@@ -1,8 +1,11 @@
 @import "tailwindcss";
 @source "./";
 @source "../../../packages/shared/src/ui";
+@import "@yesode/shared/brand/brand.css";
 
 :root,
 body {
-  font-family: 'Times New Roman', Times, serif;
+  font-family: var(--brand-font-sans);
+  background-color: var(--brand-canvas);
+  color: var(--brand-ink);
 }

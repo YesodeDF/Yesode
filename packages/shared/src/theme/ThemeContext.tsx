@@ -1,51 +1,41 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-
-type Theme = 'light' | 'dark';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  applyThemeToDocument,
+  persistTheme,
+  readInitialTheme,
+  type YesodeTheme,
+} from './themePersistence.ts';
 
 interface ThemeContextType {
-  theme: Theme;
+  theme: YesodeTheme;
+  setTheme: (next: YesodeTheme) => void;
   toggleTheme: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [theme, setTheme] = useState<Theme>(() => {
-    if (typeof window === 'undefined' || typeof window.localStorage?.getItem !== 'function') {
-      return 'dark';
-    }
-    const savedTheme = window.localStorage.getItem('yesod-theme') as Theme;
-    if (savedTheme) return savedTheme;
-    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      return 'dark';
-    }
-    return 'light';
-  });
+  const [theme, setThemeState] = useState<YesodeTheme>(() => readInitialTheme());
 
   useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.localStorage?.setItem !== 'function') return;
-    window.localStorage.setItem('yesod-theme', theme);
-    document.documentElement.setAttribute('data-theme', theme);
-    if (document.body) document.body.setAttribute('data-theme', theme);
-
-    if (theme === 'dark') {
-      document.documentElement.classList.add('dark-theme');
-      if (document.body) document.body.classList.add('dark-theme');
-    } else {
-      document.documentElement.classList.remove('dark-theme');
-      if (document.body) document.body.classList.remove('dark-theme');
-    }
+    applyThemeToDocument(theme);
+    persistTheme(theme);
   }, [theme]);
 
-  const toggleTheme = () => {
-    setTheme(prevTheme => prevTheme === 'light' ? 'dark' : 'light');
-  };
+  const setTheme = useCallback((next: YesodeTheme) => {
+    setThemeState(next);
+  }, []);
 
-  return (
-    <ThemeContext.Provider value={{ theme, toggleTheme }}>
-      {children}
-    </ThemeContext.Provider>
+  const toggleTheme = useCallback(() => {
+    setThemeState((prev) => (prev === 'light' ? 'dark' : 'light'));
+  }, []);
+
+  const value = useMemo(
+    () => ({ theme, setTheme, toggleTheme }),
+    [theme, setTheme, toggleTheme],
   );
+
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 };
 
 export const useTheme = () => {

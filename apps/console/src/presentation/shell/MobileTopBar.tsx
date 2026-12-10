@@ -1,5 +1,6 @@
 import React from 'react';
 import { Menu, ShieldCheck } from 'lucide-react';
+import { ThemeToggle } from '@yesode/shared/ui';
 
 interface MobileTopBarProps {
   title: string;
@@ -40,21 +41,24 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
       </div>
     </div>
 
-    <button
-      type="button"
-      aria-label="Segurança e 2FA"
-      onClick={onOpenSecurity}
-      className="ys-btn"
-      style={{
-        padding: '0.4rem 0.7rem',
-        minHeight: '44px',
-        fontSize: '0.75rem',
-        borderColor: totpEnabled ? 'rgba(52,211,153,0.4)' : 'var(--border-strong)',
-        color: totpEnabled ? 'var(--color-success)' : 'var(--accent-primary)',
-      }}
-    >
-      <ShieldCheck size={16} />
-      <span>{totpEnabled ? '2FA' : 'Ativar 2FA'}</span>
-    </button>
+    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+      <ThemeToggle />
+      <button
+        type="button"
+        aria-label="Segurança e 2FA"
+        onClick={onOpenSecurity}
+        className="ys-btn"
+        style={{
+          padding: '0.4rem 0.7rem',
+          minHeight: '44px',
+          fontSize: '0.75rem',
+          borderColor: totpEnabled ? 'var(--brand-success-border)' : 'var(--border-strong)',
+          color: totpEnabled ? 'var(--color-success)' : 'var(--accent-primary-text)',
+        }}
+      >
+        <ShieldCheck size={16} />
+        <span>{totpEnabled ? '2FA' : 'Ativar 2FA'}</span>
+      </button>
+    </div>
   </header>
 );

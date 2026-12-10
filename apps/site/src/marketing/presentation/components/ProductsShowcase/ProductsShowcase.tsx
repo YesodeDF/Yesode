@@ -129,7 +129,7 @@ export const ProductsShowcase: React.FC<ProductsShowcaseProps> = ({ labsBaseUrl 
           <SpotlightCard className="ys-product-card">
             <div className="ys-product-body">
               <div className="ys-product-header">
-                <div className="ys-product-badge" style={{ background: 'rgba(196, 169, 98, 0.15)', color: '#C4A962' }}>
+                <div className="ys-product-badge" style={{ background: 'rgba(226, 132, 19, 0.15)', color: '#E28413' }}>
                   <Wrench size={13} strokeWidth={2.5} />
                   {t('products.free_badge')}
                 </div>

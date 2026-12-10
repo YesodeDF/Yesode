@@ -69,8 +69,8 @@
   display: flex;
   align-items: flex-start;
   gap: 1rem;
-  background: rgba(196, 169, 98, 0.08);
-  border: 1px solid rgba(196, 169, 98, 0.25);
+  background: rgba(226, 132, 19, 0.08);
+  border: 1px solid rgba(226, 132, 19, 0.25);
   border-radius: 12px;
   padding: 1.15rem 1.4rem;
   margin-bottom: 2rem;
@@ -156,7 +156,7 @@
 
   &:focus {
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(196, 169, 98, 0.15);
+    box-shadow: 0 0 0 3px rgba(226, 132, 19, 0.15);
     outline: none;
   }
 
@@ -296,7 +296,7 @@
 
   &.status-downloading {
     border-color: var(--accent);
-    box-shadow: 0 0 24px rgba(196, 169, 98, 0.2);
+    box-shadow: 0 0 24px rgba(226, 132, 19, 0.2);
   }
 
   &.status-error {
@@ -424,10 +424,10 @@
   font-size: 0.725rem;
   font-weight: 700;
   color: var(--accent);
-  background: rgba(196, 169, 98, 0.15);
+  background: rgba(226, 132, 19, 0.15);
   padding: 0.2rem 0.5rem;
   border-radius: 999px;
-  border: 1px solid rgba(196, 169, 98, 0.3);
+  border: 1px solid rgba(226, 132, 19, 0.3);
 }
 
 .ys-format-pills {
@@ -464,7 +464,7 @@
   }
 
   &.is-active {
-    background: rgba(196, 169, 98, 0.18);
+    background: rgba(226, 132, 19, 0.18);
     border-color: var(--accent);
     color: var(--accent);
     font-weight: 700;
@@ -512,7 +512,7 @@
   .ys-badge-tag {
     font-size: 0.675rem;
     font-weight: 700;
-    background: rgba(196, 169, 98, 0.25);
+    background: rgba(226, 132, 19, 0.25);
     color: var(--accent);
     padding: 0.15rem 0.4rem;
     border-radius: 4px;
@@ -525,7 +525,7 @@
   }
 
   &.is-active {
-    background: rgba(196, 169, 98, 0.18);
+    background: rgba(226, 132, 19, 0.18);
     border-color: var(--accent);
     color: var(--accent);
     font-weight: 700;
@@ -584,7 +584,7 @@
 
 .ys-progress-fill {
   height: 100%;
-  background: var(--gradient-primary, linear-gradient(135deg, #C4A962, #E0C277));
+  background: var(--gradient-primary, linear-gradient(135deg, #E28413, #F0972C));
   transition: width 0.3s ease;
 }
 

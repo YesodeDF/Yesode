@@ -5,6 +5,7 @@ import { Button } from 'primereact/button';
 import { useTranslation } from 'react-i18next';
 import { ThemeToggle } from '../ThemeToggle/ThemeToggle';
 import { LanguageSwitcher } from '../LanguageSwitcher/LanguageSwitcher';
+import { BrandLogo } from '../brand/BrandLogo.tsx';
 import { scrollToSection } from '../../telemetry/scrollToSection.ts';
 import { trackEvent } from '../../telemetry/analytics.ts';
 import { ArrowUpRight, FlaskConical } from 'lucide-react';
@@ -98,18 +99,10 @@ export const HeaderShell: React.FC<HeaderShellProps> = ({
           aria-label={logoTitle}
           title={logoTitle}
         >
-          <svg className="ys-logo-mark" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-            <defs>
-              <linearGradient id="ys-logo-grad" x1="0" y1="0" x2="28" y2="28">
-                <stop offset="0%" stopColor="#E0C277" />
-                <stop offset="100%" stopColor="#C4A962" />
-              </linearGradient>
-            </defs>
-            <path d="M4 6 L14 14 L24 6 L24 10 L14 18 L4 10 Z" fill="url(#ys-logo-grad)" />
-            <rect x="12" y="16" width="4" height="8" rx="1" fill="url(#ys-logo-grad)" />
-          </svg>
-          <span className="ys-logo-text">{surface === 'labs' ? 'Yesode Labs' : 'Yesode'}</span>
-          <span className="ys-logo-dot">.</span>
+          <BrandLogo variant="wordmark" height={30} alt={surface === 'labs' ? 'Yesode Labs' : 'Yesode'} />
+          {surface === 'labs' && (
+            <span className="ys-logo-text" style={{ fontSize: '0.85rem', opacity: 0.85 }}>Labs</span>
+          )}
         </Link>
 
         <nav className="ys-nav" aria-label={t('header.nav_aria')}>

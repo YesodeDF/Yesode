@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useActiveClientTabs } from '@/clients/ActiveClientContext';
 import { useConsoleLang, type ConsoleLang } from '@/i18n/consoleLocale';
+import { ThemeToggle } from '@yesode/shared/ui';
 
 interface MoreNavigationProps {
   open: boolean;
@@ -136,6 +137,12 @@ export const MoreNavigation: React.FC<MoreNavigationProps> = ({
         </nav>
 
         <div style={{ borderTop: '1px solid var(--border-subtle)', marginTop: '1rem', paddingTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.45rem 0.75rem', borderRadius: '10px', background: 'var(--bg-canvas)', border: '1px solid var(--border-subtle)' }}>
+            <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+              Aparência (Claro / Escuro)
+            </span>
+            <ThemeToggle />
+          </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.5rem 0.75rem', borderRadius: '10px', background: 'var(--bg-canvas)', border: '1px solid var(--border-subtle)' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
               <Globe size={15} />

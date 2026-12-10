@@ -60,6 +60,7 @@ export const BlurText: React.FC<{
 
   useEffect(() => {
     if (typeof window === 'undefined' || !('IntersectionObserver' in window)) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const el = ref.current;
     if (!el) return;
     setVisible(false);

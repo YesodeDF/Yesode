@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { readInitialTheme } from '../../packages/shared/src/theme/themePersistence.ts';
 
 const consoleSrc = path.resolve(process.cwd(), 'apps/console/src');
 
@@ -48,16 +49,28 @@ test('Console Finance & SEO UX: FinancePage requires confirmation + real account
   assert.ok(seoRoutes.includes('ys-tabs-scroll'));
 });
 
-test('Brand Identity Isolation: Portal & Console share brand.css, Console excludes legacy global.scss, and /brand assets match', () => {
+test('Brand Identity Isolation: all 4 apps share brand.css & identical /brand assets, default theme is light, and legacy logo.svg is removed', () => {
   const rootDir = process.cwd();
   const consoleMain = fs.readFileSync(path.join(consoleSrc, 'main.tsx'), 'utf8');
   const consoleCss = fs.readFileSync(path.join(consoleSrc, 'console.css'), 'utf8');
   const portalCss = fs.readFileSync(path.join(rootDir, 'apps/portal/src/portal.css'), 'utf8');
+  const siteCss = fs.readFileSync(path.join(rootDir, 'apps/site/src/site.css'), 'utf8');
+  const labsCss = fs.readFileSync(path.join(rootDir, 'apps/labs/src/labs.css'), 'utf8');
 
   assert.equal(consoleMain.includes('global.scss'), false);
   assert.ok(consoleCss.includes('@yesode/shared/brand/brand.css'));
   assert.ok(portalCss.includes('@yesode/shared/brand/brand.css'));
-  assert.equal(fs.existsSync(path.join(rootDir, 'apps/console/public/logo.svg')), false);
+  assert.ok(siteCss.includes('@yesode/shared/brand/brand.css'));
+  assert.ok(labsCss.includes('@yesode/shared/brand/brand.css'));
+  assert.equal(readInitialTheme(), 'light');
+
+  for (const app of ['site', 'labs', 'portal', 'console']) {
+    assert.equal(
+      fs.existsSync(path.join(rootDir, 'apps', app, 'public/logo.svg')),
+      false,
+      `Orphan legacy logo.svg must not exist in apps/${app}/public`,
+    );
+  }
 
   const brandFiles = [
     'yesode-logo-horizontal.png',
@@ -66,12 +79,14 @@ test('Brand Identity Isolation: Portal & Console share brand.css, Console exclud
     'yesode-mark-amber.png',
   ];
   for (const file of brandFiles) {
-    const consolePath = path.join(rootDir, 'apps/console/public/brand', file);
-    const portalPath = path.join(rootDir, 'apps/portal/public/brand', file);
-    assert.ok(fs.existsSync(consolePath), `Missing console brand asset: ${file}`);
-    assert.ok(fs.existsSync(portalPath), `Missing portal brand asset: ${file}`);
-    const hashA = crypto.createHash('sha256').update(fs.readFileSync(consolePath)).digest('hex');
-    const hashB = crypto.createHash('sha256').update(fs.readFileSync(portalPath)).digest('hex');
-    assert.equal(hashA, hashB, `Brand asset hash mismatch for ${file}`);
+    const hashes = ['site', 'labs', 'portal', 'console'].map((app) => {
+      const p = path.join(rootDir, 'apps', app, 'public/brand', file);
+      assert.ok(fs.existsSync(p), `Missing brand asset in apps/${app}: ${file}`);
+      return crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+    });
+    assert.ok(
+      hashes.every((h) => h === hashes[0]),
+      `Brand asset hash mismatch across apps for ${file}`,
+    );
   }
 });

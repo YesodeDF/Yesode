@@ -456,7 +456,7 @@ export const WhatsAppStickerWorkspace: React.FC<WhatsAppStickerWorkspaceProps> =
 
               <div className="ys-exif-box">
                 <div className="ys-exif-header">
-                  <ShieldCheck size={16} color="#C4A962" />
+                  <ShieldCheck size={16} color="#E28413" />
                   <span>{t('tools.sticker.exif_title')}</span>
                 </div>
                 <div className="ys-exif-inputs">

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { ThemeProvider } from '@yesode/shared/theme';
 import { PortalLayout, type PortalUserSummary } from './ui/PortalLayout';
 import { PortalAdminPreviewHandlerPage, PortalLoginPage } from './ui/PortalAuthPages';
 import { PortalOverviewPage } from './ui/PortalOverviewPage';
@@ -54,58 +55,62 @@ export default function App() {
 
   if (booting) {
     return (
-      <div className="min-h-screen bg-brand-canvas text-brand-muted flex items-center justify-center text-sm">
-        Validando sessão segura do Portal...
-      </div>
+      <ThemeProvider>
+        <div className="min-h-screen bg-brand-canvas text-brand-muted flex items-center justify-center text-sm">
+          Validando sessão segura do Portal...
+        </div>
+      </ThemeProvider>
     );
   }
 
   const canWrite = user ? user.role === 'client_owner' || user.role === 'client_member' : false;
 
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/login" element={<PortalLoginPage onAuthenticated={setUser} />} />
-        <Route path="/activate" element={<PortalLoginPage onAuthenticated={setUser} initialMode="activate" />} />
-        <Route path="/invite/:token" element={<PortalLoginPage onAuthenticated={setUser} initialMode="activate" />} />
-        <Route
-          path="/admin-preview"
-          element={<PortalAdminPreviewHandlerPage onAuthenticated={setUser} />}
-        />
-        {user ? (
+    <ThemeProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<PortalLoginPage onAuthenticated={setUser} />} />
+          <Route path="/activate" element={<PortalLoginPage onAuthenticated={setUser} initialMode="activate" />} />
+          <Route path="/invite/:token" element={<PortalLoginPage onAuthenticated={setUser} initialMode="activate" />} />
           <Route
-            element={
-              <PortalLayout
-                user={user}
-                onLogout={handleLogout}
-                onSwitchCompany={handleSwitchCompany}
+            path="/admin-preview"
+            element={<PortalAdminPreviewHandlerPage onAuthenticated={setUser} />}
+          />
+          {user ? (
+            <Route
+              element={
+                <PortalLayout
+                  user={user}
+                  onLogout={handleLogout}
+                  onSwitchCompany={handleSwitchCompany}
+                />
+              }
+            >
+              <Route path="/" element={<PortalOverviewPage />} />
+              <Route path="/projects" element={<PortalProjectsListPage />} />
+              <Route path="/projects/:projectId" element={<PortalProjectDetailPage />} />
+              <Route
+                path="/projects/:projectId/deliverables"
+                element={<PortalDeliverablesPage canWrite={canWrite} />}
               />
-            }
-          >
-            <Route path="/" element={<PortalOverviewPage />} />
-            <Route path="/projects" element={<PortalProjectsListPage />} />
-            <Route path="/projects/:projectId" element={<PortalProjectDetailPage />} />
-            <Route
-              path="/projects/:projectId/deliverables"
-              element={<PortalDeliverablesPage canWrite={canWrite} />}
-            />
-            <Route path="/requests" element={<PortalRequestsListPage canWrite={canWrite} />} />
-            <Route
-              path="/requests/new"
-              element={canWrite ? <PortalNewRequestPage /> : <Navigate to="/requests" replace />}
-            />
-            <Route path="/requests/:requestId" element={<PortalRequestDetailPage canWrite={canWrite} />} />
-            <Route path="/news" element={<PortalNewsPage />} />
-            <Route path="/feedback" element={<PortalFeedbackPage canWrite={canWrite} />} />
-            <Route path="/meetings" element={<PortalMeetingsPage />} />
-            <Route path="/finance" element={<PortalFinancePage />} />
-            <Route path="/profile" element={<PortalProfilePage user={user} />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        ) : (
-          <Route path="*" element={<Navigate to="/login" replace />} />
-        )}
-      </Routes>
-    </BrowserRouter>
+              <Route path="/requests" element={<PortalRequestsListPage canWrite={canWrite} />} />
+              <Route
+                path="/requests/new"
+                element={canWrite ? <PortalNewRequestPage /> : <Navigate to="/requests" replace />}
+              />
+              <Route path="/requests/:requestId" element={<PortalRequestDetailPage canWrite={canWrite} />} />
+              <Route path="/news" element={<PortalNewsPage />} />
+              <Route path="/feedback" element={<PortalFeedbackPage canWrite={canWrite} />} />
+              <Route path="/meetings" element={<PortalMeetingsPage />} />
+              <Route path="/finance" element={<PortalFinancePage />} />
+              <Route path="/profile" element={<PortalProfilePage user={user} />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          ) : (
+            <Route path="*" element={<Navigate to="/login" replace />} />
+          )}
+        </Routes>
+      </BrowserRouter>
+    </ThemeProvider>
   );
 }

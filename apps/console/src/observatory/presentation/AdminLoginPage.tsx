@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, Mail, ShieldCheck } from 'lucide-react';
+import { ThemeToggle } from '@yesode/shared/ui';
 import { useAuth } from '@/auth/AuthContext';
 
 export interface AdminLoginPageProps {
@@ -110,20 +111,25 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ redirectTo = '/a
           boxShadow: '0 12px 32px rgba(0, 0, 34, 0.08)',
         }}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginBottom: '1.5rem' }}>
-          <img
-            src="/brand/yesode-logo-horizontal.png"
-            alt="Yesode"
-            style={{ height: '38px', width: 'auto', objectFit: 'contain', alignSelf: 'flex-start' }}
-          />
-          <div>
-            <h1 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-              {setupRequired ? t('admin.auth.setupTitle') : t('admin.auth.loginTitle')}
-            </h1>
-            <p style={{ margin: '0.2rem 0 0', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-              {t('admin.portalSubtitle')}
-            </p>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.6rem', marginBottom: '1.5rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+            <div className="ys-brand-logo-wrap">
+              <img
+                src="/brand/yesode-logo-horizontal.png"
+                alt="Yesode"
+                style={{ height: '38px', width: 'auto', objectFit: 'contain', alignSelf: 'flex-start' }}
+              />
+            </div>
+            <div>
+              <h1 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+                {setupRequired ? t('admin.auth.setupTitle') : t('admin.auth.loginTitle')}
+              </h1>
+              <p style={{ margin: '0.2rem 0 0', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                {t('admin.portalSubtitle')}
+              </p>
+            </div>
           </div>
+          <ThemeToggle />
         </div>
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>

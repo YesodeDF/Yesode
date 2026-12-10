@@ -21,12 +21,14 @@ body[data-theme="dark"] {
   /* Unified tokens for tools and workspaces */
   --card-bg: #{$cards-dark};
   --bg-surface: #{$bg-dark-elev};
-  --bg-base: #0B0D12;
-  --bg-hover: rgba(196, 169, 98, 0.12);
+  --bg-base: #0A0D36;
+  --bg-hover: rgba(226, 132, 19, 0.16);
   --text-primary: #{$headings-dark};
   --text-secondary: #{$text-dark};
   --accent: #{$primary};
   --accent-bright: #{$primary-bright};
+  --accent-text: #{$primary-bright};
+  --on-accent: #000022;
   --header-height: 76px;
 
   /* Legacy & utility alias variables */

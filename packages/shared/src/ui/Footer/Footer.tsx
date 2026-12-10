@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Linkedin, Github, Mail, ArrowUpRight } from 'lucide-react';
+import { BrandLogo } from '../brand/BrandLogo.tsx';
 import {
   getInsightPath,
   getLegalPath,
@@ -78,17 +79,7 @@ export const Footer: React.FC<FooterProps> = ({ surface = 'site', labsBaseUrl })
         <div className="ys-footer-top">
           <div className="ys-footer-brand-col">
             <div className="ys-footer-logo">
-              <svg width="32" height="32" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-                <defs>
-                  <linearGradient id="ys-footer-grad" x1="0" y1="0" x2="28" y2="28">
-                    <stop offset="0%" stopColor="#E0C277" />
-                    <stop offset="100%" stopColor="#C4A962" />
-                  </linearGradient>
-                </defs>
-                <path d="M4 6 L14 14 L24 6 L24 10 L14 18 L4 10 Z" fill="url(#ys-footer-grad)" />
-                <rect x="12" y="16" width="4" height="8" rx="1" fill="url(#ys-footer-grad)" />
-              </svg>
-              <span className="ys-footer-name">Yesode<span className="ys-footer-dot">.</span></span>
+              <BrandLogo variant="wordmark" height={32} alt="Yesode" />
             </div>
             <p className="ys-footer-tagline">
               {t('footer.tagline')}

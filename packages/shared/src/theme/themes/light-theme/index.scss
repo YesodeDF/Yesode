@@ -21,11 +21,13 @@ body[data-theme="light"] {
   --card-bg: #{$cards-light};
   --bg-surface: #{$bg-light-elev};
   --bg-base: #FFFFFF;
-  --bg-hover: rgba(196, 169, 98, 0.1);
+  --bg-hover: rgba(226, 132, 19, 0.1);
   --text-primary: #{$headings-light};
   --text-secondary: #{$text-light};
   --accent: #{$primary};
   --accent-bright: #{$primary-bright};
+  --accent-text: #{$primary-deep};
+  --on-accent: #000022;
   --header-height: 76px;
 
   /* Legacy & utility alias variables */

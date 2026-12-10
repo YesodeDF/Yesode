@@ -43,6 +43,17 @@ a {
   color: var(--headings);
 }
 
+.ys-brand-logo-wrap {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 8px;
+}
+
+[data-theme='dark'] .ys-brand-logo-wrap {
+  background: #FBF5F3;
+  padding: 0.25rem 0.5rem;
+}
+
 // Custom scrollbar (subtle)
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
@@ -74,14 +85,15 @@ a {
   }
 
   &.p-button-primary {
-    background: $gradient-primary !important;
-    color: #0A0F1C !important;
-    border-color: transparent !important;
-    box-shadow: 0 8px 24px -8px rgba($primary, 0.5), inset 0 1px 0 rgba(255,255,255,0.25);
+    background: $primary !important;
+    color: #000022 !important;
+    border-color: $primary !important;
+    box-shadow: 0 6px 18px -6px rgba(226, 132, 19, 0.45);
 
     &:hover {
-      background: linear-gradient(135deg, $primary-bright 0%, $primary 100%) !important;
-      box-shadow: 0 12px 32px -8px rgba($primary, 0.7), inset 0 1px 0 rgba(255,255,255,0.3);
+      background: $primary-bright !important;
+      border-color: $primary-bright !important;
+      box-shadow: 0 10px 24px -6px rgba(226, 132, 19, 0.55);
       transform: translateY(-1px);
     }
 

@@ -2,28 +2,29 @@
 @source "./";
 @source "../../../packages/shared/src/ui";
 @import "primeicons/primeicons.css";
+@import "@yesode/shared/brand/brand.css";
 
 :root,
-[data-theme="dark"] {
-  --bg-primary: #060911;
-  --bg-secondary: #0c1220;
-  --surface-elevated: rgba(15, 23, 42, 0.72);
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --accent-gold: #d4af37;
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --font-display: 'Times New Roman', Times, serif;
-  font-family: 'Times New Roman', Times, serif;
+[data-theme="light"] {
+  --bg-primary: var(--brand-canvas);
+  --bg-secondary: var(--brand-sand);
+  --surface-elevated: var(--brand-surface);
+  --border-subtle: var(--brand-border);
+  --accent-gold: var(--brand-accent-text);
+  --text-primary: var(--brand-ink);
+  --text-secondary: var(--brand-muted);
+  --font-display: var(--brand-font-sans);
+  font-family: var(--brand-font-sans);
 }
 
-[data-theme="light"] {
-  --bg-primary: #fafaf8;
-  --bg-secondary: #f1f0eb;
-  --surface-elevated: #ffffff;
-  --border-subtle: rgba(15, 23, 42, 0.12);
-  --accent-gold: #9a7b2c;
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
+[data-theme="dark"] {
+  --bg-primary: var(--brand-canvas);
+  --bg-secondary: var(--brand-sand);
+  --surface-elevated: var(--brand-surface);
+  --border-subtle: var(--brand-border);
+  --accent-gold: var(--brand-accent-text);
+  --text-primary: var(--brand-ink);
+  --text-secondary: var(--brand-muted);
 }
 
 html,
@@ -31,5 +32,8 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
+  background-color: var(--brand-canvas);
+  color: var(--brand-ink);
+  font-family: var(--brand-font-sans);
   -webkit-font-smoothing: antialiased;
 }

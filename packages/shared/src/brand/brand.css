@@ -1,12 +1,13 @@
 /* ==========================================================================
-   Yesode Brand Identity Tokens (Portal & Console)
-   Single source of truth — strictly isolated from legacy global.scss (Site/Labs).
+   Yesode Brand Identity Tokens (Site · Portal · Labs · Console)
+   Single source of truth for Light (default) & Dark (Navy) themes.
    ========================================================================== */
 
 :root,
 [data-theme='light'] {
   color-scheme: light;
   --brand-font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --brand-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Core Brand Palette */
   --brand-canvas: #FBF5F3;
@@ -46,17 +47,53 @@
   --brand-info-bg: rgba(29, 78, 216, 0.08);
   --brand-info-border: rgba(29, 78, 216, 0.25);
 
-  /* Elevation & Focus */
+  /* Typography Scale */
+  --text-display: clamp(2.15rem, 4vw, 3.35rem);
+  --text-h1: clamp(1.75rem, 3vw, 2.5rem);
+  --text-h2: clamp(1.35rem, 2.2vw, 1.85rem);
+  --text-h3: 1.15rem;
+  --text-body-lg: 1.0625rem;
+  --text-body: 0.9375rem;
+  --text-body-sm: 0.84rem;
+  --text-caption: 0.75rem;
+  --text-label: 0.72rem;
+  --text-code: 0.85rem;
+
+  /* Spacing, Radii, Elevation, Motion & Z-Index */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 18px;
+  --radius-pill: 999px;
+
   --brand-shadow-sm: 0 1px 2px rgba(0, 0, 34, 0.05);
   --brand-shadow-md: 0 12px 32px rgba(0, 0, 34, 0.08);
   --brand-backdrop: rgba(0, 0, 34, 0.45);
   --brand-focus-ring: 0 0 0 2px #FBF5F3, 0 0 0 4px #000022;
+
+  --motion-fast: 150ms;
+  --motion-smooth: 260ms;
+  --motion-easing: cubic-bezier(0.25, 0.8, 0.25, 1);
+
+  --z-base: 1;
+  --z-sticky: 100;
+  --z-header: 1000;
+  --z-popover: 1200;
+  --z-modal: 1500;
+  --z-toast: 2000;
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
 
-  /* Navy-based Dark Mode (no legacy #08090C or old gold) */
+  /* Navy-based Dark Mode */
   --brand-canvas: #000022;
   --brand-surface: #0A0D36;
   --brand-sand: #13174A;

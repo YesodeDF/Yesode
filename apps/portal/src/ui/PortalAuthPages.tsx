@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Eye, KeyRound, Lock, Mail } from 'lucide-react';
+import { BrandLogo, ThemeToggle } from '@yesode/shared/ui';
 import type { PortalUserSummary } from './PortalLayout';
 
 export const PortalLoginPage: React.FC<{
@@ -95,16 +96,15 @@ export const PortalLoginPage: React.FC<{
   return (
     <div className="min-h-screen bg-brand-canvas text-brand-ink flex items-center justify-center p-6">
       <div className="w-full max-w-md bg-brand-surface border border-brand-border rounded-2xl p-8 shadow-sm">
-        <div className="flex flex-col gap-2 mb-6">
-          <img
-            src="/brand/yesode-logo-horizontal.png"
-            alt="Yesode"
-            className="h-10 w-auto self-start object-contain"
-          />
-          <div>
-            <h1 className="text-xl font-bold text-brand-ink">Portal do Cliente</h1>
-            <p className="text-xs text-brand-muted">Acesso exclusivo mediante ativação</p>
+        <div className="flex items-start justify-between gap-3 mb-6">
+          <div className="flex flex-col gap-2">
+            <BrandLogo variant="wordmark" height={38} alt="Yesode" />
+            <div>
+              <h1 className="text-xl font-bold text-brand-ink">Portal do Cliente</h1>
+              <p className="text-xs text-brand-muted">Acesso exclusivo mediante ativação</p>
+            </div>
           </div>
+          <ThemeToggle />
         </div>
 
         <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-brand-sand border border-brand-border mb-6">

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
 const consoleSrc = path.resolve(process.cwd(), 'apps/console/src');
 
@@ -45,4 +46,32 @@ test('Console Finance & SEO UX: FinancePage requires confirmation + real account
   assert.equal(seoRoutes.includes('window.prompt'), false);
   assert.ok(seoRoutes.includes('ConfirmActionDialog'));
   assert.ok(seoRoutes.includes('ys-tabs-scroll'));
+});
+
+test('Brand Identity Isolation: Portal & Console share brand.css, Console excludes legacy global.scss, and /brand assets match', () => {
+  const rootDir = process.cwd();
+  const consoleMain = fs.readFileSync(path.join(consoleSrc, 'main.tsx'), 'utf8');
+  const consoleCss = fs.readFileSync(path.join(consoleSrc, 'console.css'), 'utf8');
+  const portalCss = fs.readFileSync(path.join(rootDir, 'apps/portal/src/portal.css'), 'utf8');
+
+  assert.equal(consoleMain.includes('global.scss'), false);
+  assert.ok(consoleCss.includes('@yesode/shared/brand/brand.css'));
+  assert.ok(portalCss.includes('@yesode/shared/brand/brand.css'));
+  assert.equal(fs.existsSync(path.join(rootDir, 'apps/console/public/logo.svg')), false);
+
+  const brandFiles = [
+    'yesode-logo-horizontal.png',
+    'yesode-mark-light.png',
+    'yesode-mark-navy.png',
+    'yesode-mark-amber.png',
+  ];
+  for (const file of brandFiles) {
+    const consolePath = path.join(rootDir, 'apps/console/public/brand', file);
+    const portalPath = path.join(rootDir, 'apps/portal/public/brand', file);
+    assert.ok(fs.existsSync(consolePath), `Missing console brand asset: ${file}`);
+    assert.ok(fs.existsSync(portalPath), `Missing portal brand asset: ${file}`);
+    const hashA = crypto.createHash('sha256').update(fs.readFileSync(consolePath)).digest('hex');
+    const hashB = crypto.createHash('sha256').update(fs.readFileSync(portalPath)).digest('hex');
+    assert.equal(hashA, hashB, `Brand asset hash mismatch for ${file}`);
+  }
 });

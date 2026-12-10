@@ -183,7 +183,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ redirectTo = '/a
 
           {totpRequired && !setupRequired && (
             <label style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.85rem' }}>
-              <span style={{ color: 'var(--accent-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <span style={{ color: 'var(--accent-primary-text)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                 <ShieldCheck size={14} /> Código 2FA (Authenticator)
               </span>
               <input
@@ -263,8 +263,8 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ redirectTo = '/a
               borderRadius: '8px',
               border: 'none',
               background: 'var(--accent-primary)',
-              color: '#ffffff',
-              fontWeight: 600,
+              color: 'var(--accent-on-primary)',
+              fontWeight: 700,
               fontSize: '0.92rem',
               cursor: isSubmitting ? 'wait' : 'pointer',
               opacity: isSubmitting ? 0.7 : 1,

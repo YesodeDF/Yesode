@@ -127,7 +127,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
     textDecoration: 'none',
     fontSize: '0.9rem',
     fontWeight: isActive ? 600 : 500,
-    color: isActive ? '#ffffff' : 'var(--text-muted)',
+    color: isActive ? 'var(--accent-on-primary)' : 'var(--text-muted)',
     background: isActive ? 'var(--accent-primary)' : 'transparent',
     border: isActive ? '1px solid var(--accent-primary)' : '1px solid transparent',
     transition: 'all 0.15s ease',
@@ -155,11 +155,13 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
       <aside className="ys-desktop-sidebar" aria-label="Navegação lateral desktop" style={{ background: 'var(--bg-surface)', borderRight: '1px solid var(--border-subtle)' }}>
         <div>
           <div style={{ padding: '0 0.35rem 1rem', borderBottom: '1px solid var(--border-subtle)', marginBottom: '1rem' }}>
-            <img
-              src="/brand/yesode-logo-horizontal.png"
-              alt="Yesode"
-              style={{ height: '34px', width: 'auto', objectFit: 'contain', display: 'block' }}
-            />
+            <div className="ys-brand-logo-wrap">
+              <img
+                src="/brand/yesode-logo-horizontal.png"
+                alt="Yesode"
+                style={{ height: '34px', width: 'auto', objectFit: 'contain', display: 'block' }}
+              />
+            </div>
             <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '0.35rem', fontWeight: 500 }}>
               {t('admin.portalSubtitle')}
             </div>

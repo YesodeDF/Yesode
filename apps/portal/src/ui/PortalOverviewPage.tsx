@@ -74,7 +74,7 @@ export const PortalOverviewPage: React.FC = () => {
     );
   }
   if (!data) {
-    return <div className="text-[#4A4E69] text-sm">Carregando visão geral da organização...</div>;
+    return <div className="text-brand-muted text-sm">Carregando visão geral da organização...</div>;
   }
 
   const pendingDeliverables = data.pendingDeliverables || [];
@@ -84,22 +84,22 @@ export const PortalOverviewPage: React.FC = () => {
     <div className="space-y-6">
       <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-[#000022]">{data.organization.name}</h1>
-          <p className="text-sm text-[#4A4E69]">
+          <h1 className="text-2xl font-semibold text-brand-ink">{data.organization.name}</h1>
+          <p className="text-sm text-brand-muted">
             Acompanhe projetos, entregas, pagamentos, notícias e chamados em um só lugar.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/feedback"
-            className="inline-flex items-center gap-2 bg-white shadow-xs hover:bg-[#F0E7E3] border border-[#CFC0B8] text-[#000022] font-medium text-sm px-3.5 py-2 rounded-lg transition-colors"
+            className="inline-flex items-center gap-2 bg-brand-surface shadow-xs hover:bg-brand-sand border border-brand-border-strong text-brand-ink font-medium text-sm px-3.5 py-2 rounded-lg transition-colors"
           >
-            <Star className="w-4 h-4 text-[#E28413]" />
+            <Star className="w-4 h-4 text-brand-accent-text" />
             Enviar Avaliação
           </Link>
           <Link
             to="/requests/new"
-            className="inline-flex items-center gap-2 bg-[#E28413] hover:bg-[#C9730F] text-white font-semibold text-sm px-4 py-2 rounded-lg transition-colors"
+            className="inline-flex items-center gap-2 bg-brand-accent hover:bg-brand-accent-hover text-brand-on-accent font-semibold text-sm px-4 py-2 rounded-lg transition-colors"
           >
             + Abrir Chamado
             <ArrowRight className="w-4 h-4" />
@@ -110,61 +110,61 @@ export const PortalOverviewPage: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Link
           to="/projects"
-          className="bg-white shadow-xs border border-[#E2D6D0] hover:border-[#E28413] rounded-xl p-5 transition-colors"
+          className="bg-brand-surface shadow-xs border border-brand-border hover:border-brand-accent rounded-xl p-5 transition-colors"
         >
-          <div className="flex items-center gap-2 text-xs text-[#4A4E69] uppercase tracking-wider">
-            <FolderKanban className="w-4 h-4 text-[#E28413]" />
+          <div className="flex items-center gap-2 text-xs text-brand-muted uppercase tracking-wider">
+            <FolderKanban className="w-4 h-4 text-brand-accent-text" />
             Projetos Ativos
           </div>
-          <div className="text-3xl font-semibold text-[#000022] mt-2">{data.projects.length}</div>
+          <div className="text-3xl font-semibold text-brand-ink mt-2">{data.projects.length}</div>
         </Link>
         <Link
           to="/projects"
-          className="bg-white shadow-xs border border-[#E2D6D0] hover:border-[#E28413] rounded-xl p-5 transition-colors"
+          className="bg-brand-surface shadow-xs border border-brand-border hover:border-brand-accent rounded-xl p-5 transition-colors"
         >
-          <div className="flex items-center gap-2 text-xs text-[#4A4E69] uppercase tracking-wider">
+          <div className="flex items-center gap-2 text-xs text-brand-muted uppercase tracking-wider">
             <PackageCheck className="w-4 h-4 text-emerald-700" />
             Entregas Pendentes
           </div>
-          <div className="text-3xl font-semibold text-[#000022] mt-2">{pendingDeliverables.length}</div>
+          <div className="text-3xl font-semibold text-brand-ink mt-2">{pendingDeliverables.length}</div>
         </Link>
         <Link
           to="/finance"
-          className="bg-white shadow-xs border border-[#E2D6D0] hover:border-[#E28413] rounded-xl p-5 transition-colors"
+          className="bg-brand-surface shadow-xs border border-brand-border hover:border-brand-accent rounded-xl p-5 transition-colors"
         >
-          <div className="flex items-center gap-2 text-xs text-[#4A4E69] uppercase tracking-wider">
-            <Wallet className="w-4 h-4 text-[#E28413]" />
+          <div className="flex items-center gap-2 text-xs text-brand-muted uppercase tracking-wider">
+            <Wallet className="w-4 h-4 text-brand-accent-text" />
             A Pagar (BRL)
           </div>
-          <div className="text-2xl font-semibold text-[#E28413] mt-2">
+          <div className="text-2xl font-semibold text-brand-accent-text mt-2">
             R$ {data.openFinanceTotals?.totalOpenBrl || '0.00'}
           </div>
-          <div className="text-[11px] text-[#4A4E69] mt-0.5">
+          <div className="text-[11px] text-brand-muted mt-0.5">
             {data.upcomingPaymentsCount || 0} lançamento(s) em aberto
           </div>
         </Link>
         <Link
           to="/requests"
-          className="bg-white shadow-xs border border-[#E2D6D0] hover:border-[#E28413] rounded-xl p-5 transition-colors"
+          className="bg-brand-surface shadow-xs border border-brand-border hover:border-brand-accent rounded-xl p-5 transition-colors"
         >
-          <div className="flex items-center gap-2 text-xs text-[#4A4E69] uppercase tracking-wider">
+          <div className="flex items-center gap-2 text-xs text-brand-muted uppercase tracking-wider">
             <MessageSquare className="w-4 h-4 text-sky-700" />
             Chamados em Aberto
           </div>
-          <div className="text-3xl font-semibold text-[#000022] mt-2">{data.openRequestsCount}</div>
+          <div className="text-3xl font-semibold text-brand-ink mt-2">{data.openRequestsCount}</div>
         </Link>
       </div>
 
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white shadow-xs border border-[#E2D6D0] rounded-xl p-5 space-y-4">
+        <div className="bg-brand-surface shadow-xs border border-brand-border rounded-xl p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-[#000022]">Entregas Aguardando Revisão</h2>
-            <Link to="/projects" className="text-xs text-[#E28413] hover:underline">
+            <h2 className="text-base font-semibold text-brand-ink">Entregas Aguardando Revisão</h2>
+            <Link to="/projects" className="text-xs text-brand-accent-text hover:underline">
               Ver projetos →
             </Link>
           </div>
           {pendingDeliverables.length === 0 ? (
-            <p className="text-sm text-[#4A4E69]">
+            <p className="text-sm text-brand-muted">
               Nenhuma entrega pendente de aprovação no momento.
             </p>
           ) : (
@@ -173,33 +173,33 @@ export const PortalOverviewPage: React.FC = () => {
                 <Link
                   key={`${d.deliverableId}-${d.versionNumber}`}
                   to={`/projects/${d.projectId}/deliverables`}
-                  className="block p-4 rounded-lg bg-[#FBF5F3] border border-[#E2D6D0] hover:border-[#E28413] transition-colors"
+                  className="block p-4 rounded-lg bg-brand-canvas border border-brand-border hover:border-brand-accent transition-colors"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-[#000022]">{d.title}</span>
-                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#E28413]/15 text-[#B45309] border border-[#E28413]/40">
+                    <span className="font-medium text-brand-ink">{d.title}</span>
+                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-brand-accent/15 text-brand-accent-text border border-brand-accent/40">
                       v{d.versionNumber} • Aguardando
                     </span>
                   </div>
-                  <p className="text-xs text-[#4A4E69] mt-1">{d.projectName}</p>
+                  <p className="text-xs text-brand-muted mt-1">{d.projectName}</p>
                 </Link>
               ))}
             </div>
           )}
         </div>
 
-        <div className="bg-white shadow-xs border border-[#E2D6D0] rounded-xl p-5 space-y-4">
+        <div className="bg-brand-surface shadow-xs border border-brand-border rounded-xl p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-[#000022] flex items-center gap-2">
-              <Newspaper className="w-4 h-4 text-[#E28413]" />
+            <h2 className="text-base font-semibold text-brand-ink flex items-center gap-2">
+              <Newspaper className="w-4 h-4 text-brand-accent-text" />
               Últimas Notícias & Novidades
             </h2>
-            <Link to="/news" className="text-xs text-[#E28413] hover:underline">
+            <Link to="/news" className="text-xs text-brand-accent-text hover:underline">
               Ver todas →
             </Link>
           </div>
           {latestNews.length === 0 ? (
-            <p className="text-sm text-[#4A4E69]">
+            <p className="text-sm text-brand-muted">
               Nenhuma notícia ou atualização publicada recentemente.
             </p>
           ) : (
@@ -208,15 +208,15 @@ export const PortalOverviewPage: React.FC = () => {
                 <Link
                   key={n.id}
                   to="/news"
-                  className="block p-4 rounded-lg bg-[#FBF5F3] border border-[#E2D6D0] hover:border-[#E28413] transition-colors"
+                  className="block p-4 rounded-lg bg-brand-canvas border border-brand-border hover:border-brand-accent transition-colors"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-[#000022] text-sm">{n.title}</span>
+                    <span className="font-medium text-brand-ink text-sm">{n.title}</span>
                     {n.projectName && (
-                      <span className="text-[11px] text-[#E28413] shrink-0">{n.projectName}</span>
+                      <span className="text-[11px] text-brand-accent-text shrink-0">{n.projectName}</span>
                     )}
                   </div>
-                  <p className="text-xs text-[#4A4E69] mt-1 line-clamp-2">{n.body}</p>
+                  <p className="text-xs text-brand-muted mt-1 line-clamp-2">{n.body}</p>
                 </Link>
               ))}
             </div>
@@ -224,26 +224,26 @@ export const PortalOverviewPage: React.FC = () => {
         </div>
       </section>
 
-      <section className="bg-white shadow-xs border border-[#E2D6D0] rounded-xl p-5 space-y-4">
-        <h2 className="text-base font-semibold text-[#000022]">Projetos Compartilhados</h2>
+      <section className="bg-brand-surface shadow-xs border border-brand-border rounded-xl p-5 space-y-4">
+        <h2 className="text-base font-semibold text-brand-ink">Projetos Compartilhados</h2>
         {data.projects.length === 0 ? (
-          <p className="text-sm text-[#4A4E69]">Nenhum projeto publicado no Portal até o momento.</p>
+          <p className="text-sm text-brand-muted">Nenhum projeto publicado no Portal até o momento.</p>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {data.projects.map((p) => (
               <Link
                 key={p.id}
                 to={`/projects/${p.id}`}
-                className="block p-4 rounded-lg bg-[#FBF5F3] border border-[#E2D6D0] hover:border-[#E28413] transition-colors"
+                className="block p-4 rounded-lg bg-brand-canvas border border-brand-border hover:border-brand-accent transition-colors"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-[#000022]">{p.name}</span>
-                  <span className="text-xs px-2 py-0.5 rounded-full bg-[#F0E7E3] text-[#E28413]">
+                  <span className="font-medium text-brand-ink">{p.name}</span>
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-brand-sand text-brand-accent-text">
                     {p.externalStatus}
                   </span>
                 </div>
                 {p.summary && (
-                  <p className="text-xs text-[#4A4E69] mt-1.5 line-clamp-2">{p.summary}</p>
+                  <p className="text-xs text-brand-muted mt-1.5 line-clamp-2">{p.summary}</p>
                 )}
               </Link>
             ))}

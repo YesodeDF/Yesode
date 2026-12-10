@@ -93,8 +93,8 @@ export const PortalLoginPage: React.FC<{
   };
 
   return (
-    <div className="min-h-screen bg-[#FBF5F3] text-[#000022] flex items-center justify-center p-6">
-      <div className="w-full max-w-md bg-white border border-[#E2D6D0] rounded-2xl p-8 shadow-sm">
+    <div className="min-h-screen bg-brand-canvas text-brand-ink flex items-center justify-center p-6">
+      <div className="w-full max-w-md bg-brand-surface border border-brand-border rounded-2xl p-8 shadow-sm">
         <div className="flex flex-col gap-2 mb-6">
           <img
             src="/brand/yesode-logo-horizontal.png"
@@ -102,12 +102,12 @@ export const PortalLoginPage: React.FC<{
             className="h-10 w-auto self-start object-contain"
           />
           <div>
-            <h1 className="text-xl font-bold text-[#000022]">Portal do Cliente</h1>
-            <p className="text-xs text-[#4A4E69]">Acesso exclusivo mediante ativação</p>
+            <h1 className="text-xl font-bold text-brand-ink">Portal do Cliente</h1>
+            <p className="text-xs text-brand-muted">Acesso exclusivo mediante ativação</p>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F0E7E3] border border-[#E2D6D0] mb-6">
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-brand-sand border border-brand-border mb-6">
           <button
             type="button"
             onClick={() => {
@@ -116,8 +116,8 @@ export const PortalLoginPage: React.FC<{
             }}
             className={`py-2 text-xs font-semibold rounded-lg transition-colors ${
               mode === 'login'
-                ? 'bg-[#E28413] text-white shadow-sm'
-                : 'text-[#4A4E69] hover:text-[#000022]'
+                ? 'bg-brand-accent text-brand-on-accent shadow-sm'
+                : 'text-brand-muted hover:text-brand-ink'
             }`}
           >
             Entrar
@@ -130,8 +130,8 @@ export const PortalLoginPage: React.FC<{
             }}
             className={`py-2 text-xs font-semibold rounded-lg transition-colors ${
               mode === 'activate'
-                ? 'bg-[#E28413] text-white shadow-sm'
-                : 'text-[#4A4E69] hover:text-[#000022]'
+                ? 'bg-brand-accent text-brand-on-accent shadow-sm'
+                : 'text-brand-muted hover:text-brand-ink'
             }`}
           >
             Ativar Acesso
@@ -147,11 +147,11 @@ export const PortalLoginPage: React.FC<{
         {mode === 'login' ? (
           <form noValidate onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-[#000022] mb-1.5">
+              <label className="block text-xs font-semibold text-brand-ink mb-1.5">
                 E-mail corporativo
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-[#4A4E69] absolute left-3 top-3" />
+                <Mail className="w-4 h-4 text-brand-muted absolute left-3 top-3" />
                 <input
                   type="email"
                   value={email}
@@ -165,30 +165,30 @@ export const PortalLoginPage: React.FC<{
                     }
                   }}
                   placeholder="nome@empresa.com"
-                  className="w-full bg-white border border-[#CFC0B8] rounded-lg pl-9 pr-3 py-2.5 text-sm text-[#000022] focus:outline-none focus:border-[#E28413]"
+                  className="w-full bg-brand-surface border border-brand-border-strong rounded-lg pl-9 pr-3 py-2.5 text-sm text-brand-ink focus:outline-none focus:border-brand-accent"
                 />
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#000022] mb-1.5">
+              <label className="block text-xs font-semibold text-brand-ink mb-1.5">
                 Senha de aplicação
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-[#4A4E69] absolute left-3 top-3" />
+                <Lock className="w-4 h-4 text-brand-muted absolute left-3 top-3" />
                 <input
                   ref={passwordRef}
                   type="password"
                   required
                   autoComplete="current-password"
                   placeholder="Sua senha de aplicação"
-                  className="w-full bg-white border border-[#CFC0B8] rounded-lg pl-9 pr-3 py-2.5 text-sm text-[#000022] focus:outline-none focus:border-[#E28413]"
+                  className="w-full bg-brand-surface border border-brand-border-strong rounded-lg pl-9 pr-3 py-2.5 text-sm text-brand-ink focus:outline-none focus:border-brand-accent"
                 />
               </div>
             </div>
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-[#E28413] hover:bg-[#C9730F] disabled:opacity-60 text-white font-semibold py-2.5 rounded-lg text-sm transition-colors"
+              className="w-full bg-brand-accent hover:bg-brand-accent-hover disabled:opacity-60 text-brand-on-accent font-semibold py-2.5 rounded-lg text-sm transition-colors"
             >
               {loading ? 'Autenticando...' : 'Entrar no Portal'}
             </button>
@@ -196,7 +196,7 @@ export const PortalLoginPage: React.FC<{
         ) : (
           <form noValidate onSubmit={handleActivate} className="space-y-3.5">
             <div>
-              <label className="block text-xs font-semibold text-[#000022] mb-1">
+              <label className="block text-xs font-semibold text-brand-ink mb-1">
                 E-mail convidado
               </label>
               <input
@@ -205,27 +205,27 @@ export const PortalLoginPage: React.FC<{
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="nome@empresa.com"
-                className="w-full bg-white border border-[#CFC0B8] rounded-lg px-3 py-2 text-sm text-[#000022] focus:outline-none focus:border-[#E28413]"
+                className="w-full bg-brand-surface border border-brand-border-strong rounded-lg px-3 py-2 text-sm text-brand-ink focus:outline-none focus:border-brand-accent"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#000022] mb-1">
+              <label className="block text-xs font-semibold text-brand-ink mb-1">
                 Código de ativação
               </label>
               <div className="relative">
-                <KeyRound className="w-4 h-4 text-[#4A4E69] absolute left-3 top-2.5" />
+                <KeyRound className="w-4 h-4 text-brand-muted absolute left-3 top-2.5" />
                 <input
                   type="text"
                   required
                   value={activationCode}
                   onChange={(e) => setActivationCode(e.target.value.toUpperCase())}
                   placeholder="YSD-XXXX-XXXX"
-                  className="w-full bg-white border border-[#CFC0B8] rounded-lg pl-9 pr-3 py-2 text-sm font-mono uppercase text-[#000022] focus:outline-none focus:border-[#E28413]"
+                  className="w-full bg-brand-surface border border-brand-border-strong rounded-lg pl-9 pr-3 py-2 text-sm font-mono uppercase text-brand-ink focus:outline-none focus:border-brand-accent"
                 />
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#000022] mb-1">
+              <label className="block text-xs font-semibold text-brand-ink mb-1">
                 Nome completo
               </label>
               <input
@@ -234,11 +234,11 @@ export const PortalLoginPage: React.FC<{
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Nome Sobrenome"
-                className="w-full bg-white border border-[#CFC0B8] rounded-lg px-3 py-2 text-sm text-[#000022] focus:outline-none focus:border-[#E28413]"
+                className="w-full bg-brand-surface border border-brand-border-strong rounded-lg px-3 py-2 text-sm text-brand-ink focus:outline-none focus:border-brand-accent"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#000022] mb-1">
+              <label className="block text-xs font-semibold text-brand-ink mb-1">
                 Definir senha de aplicação (mín. 10 caracteres)
               </label>
               <input
@@ -248,11 +248,11 @@ export const PortalLoginPage: React.FC<{
                 minLength={10}
                 autoComplete="new-password"
                 placeholder="Crie sua senha"
-                className="w-full bg-white border border-[#CFC0B8] rounded-lg px-3 py-2 text-sm text-[#000022] focus:outline-none focus:border-[#E28413]"
+                className="w-full bg-brand-surface border border-brand-border-strong rounded-lg px-3 py-2 text-sm text-brand-ink focus:outline-none focus:border-brand-accent"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#000022] mb-1">
+              <label className="block text-xs font-semibold text-brand-ink mb-1">
                 Confirmar senha de aplicação
               </label>
               <input
@@ -262,20 +262,20 @@ export const PortalLoginPage: React.FC<{
                 minLength={10}
                 autoComplete="new-password"
                 placeholder="Repita a senha"
-                className="w-full bg-white border border-[#CFC0B8] rounded-lg px-3 py-2 text-sm text-[#000022] focus:outline-none focus:border-[#E28413]"
+                className="w-full bg-brand-surface border border-brand-border-strong rounded-lg px-3 py-2 text-sm text-brand-ink focus:outline-none focus:border-brand-accent"
               />
             </div>
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-[#E28413] hover:bg-[#C9730F] disabled:opacity-60 text-white font-semibold py-2.5 rounded-lg text-sm transition-colors"
+              className="w-full bg-brand-accent hover:bg-brand-accent-hover disabled:opacity-60 text-brand-on-accent font-semibold py-2.5 rounded-lg text-sm transition-colors"
             >
               {loading ? 'Ativando...' : 'Ativar Conta e Entrar'}
             </button>
           </form>
         )}
 
-        <p className="mt-6 text-xs text-[#4A4E69] leading-relaxed">
+        <p className="mt-6 text-xs text-brand-muted leading-relaxed">
           Primeiro acesso? Utilize a aba <strong>Ativar Acesso</strong> com o código fornecido pela
           equipe Yesode para cadastrar sua senha de aplicação.
         </p>
@@ -317,24 +317,24 @@ export const PortalAdminPreviewHandlerPage: React.FC<{
   }, [navigate, onAuthenticated, searchParams]);
 
   return (
-    <div className="min-h-screen bg-[#FBF5F3] text-[#000022] flex items-center justify-center p-6">
-      <div className="w-full max-w-md bg-white border border-[#E2D6D0] rounded-2xl p-8 text-center space-y-4 shadow-sm">
-        <div className="w-12 h-12 rounded-xl bg-[#000022] flex items-center justify-center text-[#E28413] mx-auto">
+    <div className="min-h-screen bg-brand-canvas text-brand-ink flex items-center justify-center p-6">
+      <div className="w-full max-w-md bg-brand-surface border border-brand-border rounded-2xl p-8 text-center space-y-4 shadow-sm">
+        <div className="w-12 h-12 rounded-xl bg-brand-ink flex items-center justify-center text-brand-accent-text mx-auto">
           <Eye className="w-6 h-6" />
         </div>
-        <h1 className="text-lg font-bold text-[#000022]">Modo Administrador</h1>
+        <h1 className="text-lg font-bold text-brand-ink">Modo Administrador</h1>
         {error ? (
           <>
             <p className="text-sm text-rose-700">{error}</p>
             <Link
               to="/login"
-              className="inline-block px-4 py-2 rounded-lg bg-[#E28413] hover:bg-[#C9730F] text-white font-semibold text-xs"
+              className="inline-block px-4 py-2 rounded-lg bg-brand-accent hover:bg-brand-accent-hover text-brand-on-accent font-semibold text-xs"
             >
               Voltar ao Login do Portal
             </Link>
           </>
         ) : (
-          <p className="text-sm text-[#4A4E69]">
+          <p className="text-sm text-brand-muted">
             Validando acesso administrativo e preparando visão do cliente...
           </p>
         )}

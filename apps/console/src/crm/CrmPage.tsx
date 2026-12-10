@@ -294,7 +294,7 @@ export const CrmPage: React.FC = () => {
               borderRadius: '8px',
               border: '1px solid var(--border-strong)',
               background: tab === key ? 'var(--accent-primary)' : 'var(--bg-surface)',
-              color: tab === key ? '#ffffff' : 'var(--text-primary)',
+              color: tab === key ? 'var(--accent-on-primary)' : 'var(--text-primary)',
               fontSize: '0.83rem',
               cursor: 'pointer',
             }}

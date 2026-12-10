@@ -205,7 +205,7 @@ export const ClientWorkspacePage: React.FC = () => {
               borderRadius: '8px',
               border: '1px solid var(--border-strong)',
               background: activeTab === t.key ? 'var(--accent-primary)' : 'var(--bg-surface)',
-              color: activeTab === t.key ? '#ffffff' : 'var(--text-primary)',
+              color: activeTab === t.key ? 'var(--accent-on-primary)' : 'var(--text-primary)',
               fontSize: '0.82rem',
               fontWeight: 600,
               cursor: 'pointer',

@@ -198,5 +198,12 @@ test('CSS Bundles: Labs defines all 7 CSS custom properties, and Site and Consol
 
   const consoleCss = readBuiltCss(path.join(ROOT, 'apps/console/dist'));
   assert.ok(/\.flex\b/.test(consoleCss) && /--tw-/.test(consoleCss), 'apps/console CSS must contain compiled Tailwind utilities');
-  assert.ok(/--bg\s*:/.test(consoleCss), 'apps/console CSS must contain shared theme tokens');
+  assert.ok(
+    /--brand-canvas\s*:/.test(consoleCss) && /--bg-canvas\s*:/.test(consoleCss),
+    'apps/console CSS must contain brand identity and console theme tokens',
+  );
+
+  const portalCss = readBuiltCss(path.join(ROOT, 'apps/portal/dist'));
+  assert.ok(/\.flex\b/.test(portalCss) && /--tw-/.test(portalCss), 'apps/portal CSS must contain compiled Tailwind utilities');
+  assert.ok(/--brand-canvas\s*:/.test(portalCss), 'apps/portal CSS must contain brand identity tokens');
 });

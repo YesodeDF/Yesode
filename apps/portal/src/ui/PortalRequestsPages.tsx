@@ -25,13 +25,13 @@ export const PortalRequestsListPage: React.FC<{ canWrite: boolean }> = ({ canWri
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-[#000022]">Chamados</h1>
-          <p className="text-sm text-[#4A4E69]">Chamados e solicitações formais enviadas para a equipe Yesode.</p>
+          <h1 className="text-2xl font-semibold text-brand-ink">Chamados</h1>
+          <p className="text-sm text-brand-muted">Chamados e solicitações formais enviadas para a equipe Yesode.</p>
         </div>
         {canWrite && (
           <Link
             to="/requests/new"
-            className="inline-flex items-center gap-2 bg-[#E28413] hover:bg-[#C9730F] text-white font-semibold text-sm px-4 py-2 rounded-lg"
+            className="inline-flex items-center gap-2 bg-brand-accent hover:bg-brand-accent-hover text-brand-on-accent font-semibold text-sm px-4 py-2 rounded-lg"
           >
             <Plus className="w-4 h-4" />
             Abrir Chamado
@@ -40,7 +40,7 @@ export const PortalRequestsListPage: React.FC<{ canWrite: boolean }> = ({ canWri
       </div>
 
       {items.length === 0 ? (
-        <div className="bg-white shadow-xs border border-[#E2D6D0] rounded-xl p-6 text-sm text-[#4A4E69]">
+        <div className="bg-brand-surface shadow-xs border border-brand-border rounded-xl p-6 text-sm text-brand-muted">
           Nenhum chamado aberto até o momento.
         </div>
       ) : (
@@ -49,17 +49,17 @@ export const PortalRequestsListPage: React.FC<{ canWrite: boolean }> = ({ canWri
             <Link
               key={r.id}
               to={`/requests/${r.id}`}
-              className="flex items-center justify-between p-4 rounded-xl bg-white shadow-xs border border-[#E2D6D0] hover:border-[#E28413]"
+              className="flex items-center justify-between p-4 rounded-xl bg-brand-surface shadow-xs border border-brand-border hover:border-brand-accent"
             >
               <div>
-                <div className="font-medium text-[#000022] text-sm">
+                <div className="font-medium text-brand-ink text-sm">
                   #{r.id} — {r.title}
                 </div>
-                <div className="text-xs text-[#4A4E69] mt-0.5">
+                <div className="text-xs text-brand-muted mt-0.5">
                   Categoria: {r.category} • Por {r.createdByEmail}
                 </div>
               </div>
-              <span className="text-xs px-2.5 py-1 rounded-full bg-[#F0E7E3] text-[#E28413]">
+              <span className="text-xs px-2.5 py-1 rounded-full bg-brand-sand text-brand-accent-text">
                 {r.externalStatus}
               </span>
             </Link>
@@ -119,16 +119,16 @@ export const PortalNewRequestPage: React.FC = () => {
 
   return (
     <div className="max-w-2xl space-y-6">
-      <h1 className="text-2xl font-semibold text-[#000022]">Abrir Chamado</h1>
+      <h1 className="text-2xl font-semibold text-brand-ink">Abrir Chamado</h1>
       {error && <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-sm">{error}</div>}
-      <form noValidate onSubmit={handleSubmit} className="bg-white shadow-xs border border-[#E2D6D0] rounded-xl p-6 space-y-4">
+      <form noValidate onSubmit={handleSubmit} className="bg-brand-surface shadow-xs border border-brand-border rounded-xl p-6 space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs text-[#2B2D42] mb-1">Categoria</label>
+            <label className="block text-xs text-brand-ink-secondary mb-1">Categoria</label>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full bg-[#FBF5F3] border border-[#CFC0B8] rounded-lg px-3 py-2 text-sm text-[#000022]"
+              className="w-full bg-brand-canvas border border-brand-border-strong rounded-lg px-3 py-2 text-sm text-brand-ink"
             >
               <option value="support">Suporte</option>
               <option value="deliverable_question">Dúvida sobre Entregável</option>
@@ -139,11 +139,11 @@ export const PortalNewRequestPage: React.FC = () => {
             </select>
           </div>
           <div>
-            <label className="block text-xs text-[#2B2D42] mb-1">Projeto Relacionado (opcional)</label>
+            <label className="block text-xs text-brand-ink-secondary mb-1">Projeto Relacionado (opcional)</label>
             <select
               value={projectId}
               onChange={(e) => setProjectId(e.target.value)}
-              className="w-full bg-[#FBF5F3] border border-[#CFC0B8] rounded-lg px-3 py-2 text-sm text-[#000022]"
+              className="w-full bg-brand-canvas border border-brand-border-strong rounded-lg px-3 py-2 text-sm text-brand-ink"
             >
               <option value="">Geral / Sem projeto específico</option>
               {projects.map((p) => (
@@ -155,26 +155,26 @@ export const PortalNewRequestPage: React.FC = () => {
           </div>
         </div>
         <div>
-          <label className="block text-xs text-[#2B2D42] mb-1">Título</label>
+          <label className="block text-xs text-brand-ink-secondary mb-1">Título</label>
           <input
             type="text"
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full bg-[#FBF5F3] border border-[#CFC0B8] rounded-lg px-3 py-2 text-sm text-[#000022]"
+            className="w-full bg-brand-canvas border border-brand-border-strong rounded-lg px-3 py-2 text-sm text-brand-ink"
           />
         </div>
         <div>
-          <label className="block text-xs text-[#2B2D42] mb-1">Descricao</label>
+          <label className="block text-xs text-brand-ink-secondary mb-1">Descricao</label>
           <textarea
             rows={4}
             required
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="w-full bg-[#FBF5F3] border border-[#CFC0B8] rounded-lg px-3 py-2 text-sm text-[#000022]"
+            className="w-full bg-brand-canvas border border-brand-border-strong rounded-lg px-3 py-2 text-sm text-brand-ink"
           />
         </div>
-        <button type="submit" className="bg-[#E28413] hover:bg-[#C9730F] text-white font-semibold text-sm px-4 py-2 rounded-lg">
+        <button type="submit" className="bg-brand-accent hover:bg-brand-accent-hover text-brand-on-accent font-semibold text-sm px-4 py-2 rounded-lg">
           Enviar Solicitacao
         </button>
       </form>
@@ -216,20 +216,20 @@ export const PortalRequestDetailPage: React.FC<{ canWrite: boolean }> = ({ canWr
     load();
   };
 
-  if (!detail?.request) return <div className="text-sm text-[#4A4E69]">Carregando solicitacao...</div>;
+  if (!detail?.request) return <div className="text-sm text-brand-muted">Carregando solicitacao...</div>;
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <div className="bg-white shadow-xs border border-[#E2D6D0] rounded-xl p-6 space-y-2">
+      <div className="bg-brand-surface shadow-xs border border-brand-border rounded-xl p-6 space-y-2">
         <div className="flex items-center justify-between">
-          <h1 className="text-xl font-semibold text-[#000022]">
+          <h1 className="text-xl font-semibold text-brand-ink">
             #{detail.request.id} — {detail.request.title}
           </h1>
-          <span className="text-xs px-2.5 py-1 rounded-full bg-[#F0E7E3] text-[#E28413]">
+          <span className="text-xs px-2.5 py-1 rounded-full bg-brand-sand text-brand-accent-text">
             {detail.request.externalStatus}
           </span>
         </div>
-        <p className="text-sm text-[#2B2D42] whitespace-pre-line">{detail.request.description}</p>
+        <p className="text-sm text-brand-ink-secondary whitespace-pre-line">{detail.request.description}</p>
       </div>
 
       <div className="space-y-3">
@@ -239,13 +239,13 @@ export const PortalRequestDetailPage: React.FC<{ canWrite: boolean }> = ({ canWr
             className={`p-4 rounded-xl border ${
               m.authorType === 'team'
                 ? 'bg-amber-400/5 border-amber-400/20'
-                : 'bg-white shadow-xs border-[#E2D6D0]'
+                : 'bg-brand-surface shadow-xs border-brand-border'
             }`}
           >
-            <div className="text-xs text-[#4A4E69] mb-1">
+            <div className="text-xs text-brand-muted mb-1">
               {m.authorType === 'team' ? 'Equipe Yesode' : m.authorEmail}
             </div>
-            <div className="text-sm text-slate-100 whitespace-pre-line">{m.body}</div>
+            <div className="text-sm text-brand-ink whitespace-pre-line">{m.body}</div>
           </div>
         ))}
       </div>
@@ -257,9 +257,9 @@ export const PortalRequestDetailPage: React.FC<{ canWrite: boolean }> = ({ canWr
             value={reply}
             onChange={(e) => setReply(e.target.value)}
             placeholder="Escreva uma resposta..."
-            className="flex-1 bg-white shadow-xs border border-[#CFC0B8] rounded-lg px-3 py-2 text-sm text-[#000022]"
+            className="flex-1 bg-brand-surface shadow-xs border border-brand-border-strong rounded-lg px-3 py-2 text-sm text-brand-ink"
           />
-          <button type="submit" className="inline-flex items-center gap-1.5 bg-[#E28413] text-white font-semibold text-sm px-4 py-2 rounded-lg">
+          <button type="submit" className="inline-flex items-center gap-1.5 bg-brand-accent text-brand-on-accent font-semibold text-sm px-4 py-2 rounded-lg">
             <Send className="w-4 h-4" />
             Enviar
           </button>

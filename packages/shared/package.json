@@ -11,6 +11,7 @@
     "./theme": "./src/theme/index.ts",
     "./theme/styles.scss": "./src/theme/index.scss",
     "./theme/global.scss": "./src/theme/styles/global.scss",
+    "./brand/brand.css": "./src/brand/brand.css",
     "./ui": "./src/ui/index.ts",
     "./reactbits": "./src/ui/reactbits/index.tsx",
     "./telemetry": "./src/telemetry/index.ts",

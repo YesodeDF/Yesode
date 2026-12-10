@@ -52,7 +52,7 @@ export const MoreNavigation: React.FC<MoreNavigationProps> = ({
     fontSize: '0.92rem',
     fontWeight: 600,
     minHeight: '44px',
-    color: isActive ? '#ffffff' : 'var(--text-primary)',
+    color: isActive ? 'var(--accent-on-primary)' : 'var(--text-primary)',
     background: isActive ? 'var(--accent-primary)' : 'var(--bg-canvas)',
     border: isActive ? '1px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
   });

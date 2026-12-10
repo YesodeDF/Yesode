@@ -1,9 +1,16 @@
 @import "tailwindcss";
 @source "./";
 @import "primeicons/primeicons.css";
+@import "@yesode/shared/brand/brand.css";
 @import "./presentation/styles/tokens.css";
 @import "./presentation/styles/primitives.css";
 @import "./presentation/styles/responsive.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 
 :root {
   font-family: var(--font-sans);
@@ -18,4 +25,31 @@ body {
   color: var(--text-primary);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-sans);
+  color: var(--text-primary);
+}
+
+::selection {
+  background: var(--accent-primary-bg);
+  color: var(--text-primary);
+}
+
+.ys-brand-logo-wrap {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 8px;
+}
+
+[data-theme='dark'] .ys-brand-logo-wrap {
+  background: #fbf5f3;
+  padding: 0.3rem 0.55rem;
 }

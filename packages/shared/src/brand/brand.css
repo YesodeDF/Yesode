@@ -1,0 +1,98 @@
+/* ==========================================================================
+   Yesode Brand Identity Tokens (Portal & Console)
+   Single source of truth — strictly isolated from legacy global.scss (Site/Labs).
+   ========================================================================== */
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --brand-font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Core Brand Palette */
+  --brand-canvas: #FBF5F3;
+  --brand-surface: #FFFFFF;
+  --brand-sand: #F0E7E3;
+  --brand-ink: #000022;
+  --brand-ink-secondary: #2B2D42;
+  --brand-muted: #4A4E69;
+  --brand-disabled: #7D8099;
+
+  /* Borders */
+  --brand-border: #E2D6D0;
+  --brand-border-strong: #CFC0B8;
+
+  /* Accent & Accessible Derivations (WCAG AA compliant) */
+  --brand-accent: #E28413;
+  --brand-accent-hover: #C9730F;
+  --brand-accent-text: #AC5A00; /* 4.61:1 on #FBF5F3, 4.98:1 on #FFFFFF */
+  --brand-accent-bg: rgba(226, 132, 19, 0.14);
+  --brand-accent-border: rgba(226, 132, 19, 0.45);
+  --brand-on-accent: #000022; /* 7.37:1 on #E28413 */
+
+  /* Functional Semantic States */
+  --brand-success: #15803D;
+  --brand-success-bg: rgba(21, 128, 61, 0.1);
+  --brand-success-border: rgba(21, 128, 61, 0.3);
+
+  --brand-warning: #AC5A00;
+  --brand-warning-bg: rgba(226, 132, 19, 0.14);
+  --brand-warning-border: rgba(226, 132, 19, 0.4);
+
+  --brand-danger: #B91C1C;
+  --brand-danger-bg: rgba(185, 28, 28, 0.1);
+  --brand-danger-border: rgba(185, 28, 28, 0.3);
+
+  --brand-info: #1D4ED8;
+  --brand-info-bg: rgba(29, 78, 216, 0.08);
+  --brand-info-border: rgba(29, 78, 216, 0.25);
+
+  /* Elevation & Focus */
+  --brand-shadow-sm: 0 1px 2px rgba(0, 0, 34, 0.05);
+  --brand-shadow-md: 0 12px 32px rgba(0, 0, 34, 0.08);
+  --brand-backdrop: rgba(0, 0, 34, 0.45);
+  --brand-focus-ring: 0 0 0 2px #FBF5F3, 0 0 0 4px #000022;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Navy-based Dark Mode (no legacy #08090C or old gold) */
+  --brand-canvas: #000022;
+  --brand-surface: #0A0D36;
+  --brand-sand: #13174A;
+  --brand-ink: #FBF5F3;
+  --brand-ink-secondary: #E2D6D0;
+  --brand-muted: #B6B9CE;
+  --brand-disabled: #7D8099;
+
+  --brand-border: #23285E;
+  --brand-border-strong: #373E82;
+
+  --brand-accent: #E28413;
+  --brand-accent-hover: #F0972C;
+  --brand-accent-text: #F5A23B;
+  --brand-accent-bg: rgba(226, 132, 19, 0.18);
+  --brand-accent-border: rgba(226, 132, 19, 0.5);
+  --brand-on-accent: #000022;
+
+  --brand-success: #4ADE80;
+  --brand-success-bg: rgba(74, 222, 128, 0.14);
+  --brand-success-border: rgba(74, 222, 128, 0.35);
+
+  --brand-warning: #F5A23B;
+  --brand-warning-bg: rgba(226, 132, 19, 0.18);
+  --brand-warning-border: rgba(226, 132, 19, 0.45);
+
+  --brand-danger: #FCA5A5;
+  --brand-danger-bg: rgba(248, 113, 113, 0.16);
+  --brand-danger-border: rgba(248, 113, 113, 0.4);
+
+  --brand-info: #93C5FD;
+  --brand-info-bg: rgba(147, 197, 253, 0.14);
+  --brand-info-border: rgba(147, 197, 253, 0.35);
+
+  --brand-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --brand-shadow-md: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --brand-backdrop: rgba(0, 0, 18, 0.72);
+  --brand-focus-ring: 0 0 0 2px #000022, 0 0 0 4px #E28413;
+}

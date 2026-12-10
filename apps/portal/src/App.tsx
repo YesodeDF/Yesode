@@ -54,8 +54,8 @@ export default function App() {
 
   if (booting) {
     return (
-      <div className="min-h-screen bg-[#070B14] text-slate-400 flex items-center justify-center text-sm">
-        Validando sessao segura do Portal...
+      <div className="min-h-screen bg-[#FBF5F3] text-[#4A4E69] flex items-center justify-center text-sm">
+        Validando sessão segura do Portal...
       </div>
     );
   }

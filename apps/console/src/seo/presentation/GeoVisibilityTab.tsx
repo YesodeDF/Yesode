@@ -293,7 +293,7 @@ export const GeoVisibilityTab: React.FC<GeoVisibilityTabProps> = ({ properties }
         <div className="ys-grid-kpis">
           <div style={cardStyle}>
             <div style={labelStyle}>Cobertura da Rodada</div>
-            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#f8fafc' }}>
+            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)' }}>
               {metrics.coveragePct}%
             </div>
             <div style={subLabelStyle}>
@@ -302,7 +302,7 @@ export const GeoVisibilityTab: React.FC<GeoVisibilityTabProps> = ({ properties }
           </div>
           <div style={cardStyle}>
             <div style={labelStyle}>Mention Rate</div>
-            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#38bdf8' }}>
+            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--accent-primary)' }}>
               {metrics.mentionRatePct}%
             </div>
             <div style={subLabelStyle}>
@@ -311,7 +311,7 @@ export const GeoVisibilityTab: React.FC<GeoVisibilityTabProps> = ({ properties }
           </div>
           <div style={cardStyle}>
             <div style={labelStyle}>Citation Rate</div>
-            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#34d399' }}>
+            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--color-success)' }}>
               {metrics.citationRatePct}%
             </div>
             <div style={subLabelStyle}>
@@ -320,7 +320,7 @@ export const GeoVisibilityTab: React.FC<GeoVisibilityTabProps> = ({ properties }
           </div>
           <div style={cardStyle}>
             <div style={labelStyle}>Brand Accuracy</div>
-            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#fbbf24' }}>
+            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: '#b45309' }}>
               {metrics.brandAccuracyPct}%
             </div>
             <div style={subLabelStyle}>
@@ -341,10 +341,10 @@ export const GeoVisibilityTab: React.FC<GeoVisibilityTabProps> = ({ properties }
 
       {!selectedRunId ? (
         <div style={cardStyle}>
-          <div style={{ fontWeight: 600, color: '#f8fafc', marginBottom: '0.35rem' }}>
+          <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
             Benchmark GEO Multi-Propriedade (Manual-First)
           </div>
-          <div style={{ fontSize: '0.85rem', color: '#94a3b8' }}>
+          <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
             Crie uma rodada para a propriedade selecionada acima para gerar a matriz de 15 prompts × 6 superfícies (ChatGPT, Gemini, Perplexity, Claude, Google AI Overviews e Google AI Mode) sem mistura de dados entre empresas.
           </div>
         </div>
@@ -352,13 +352,13 @@ export const GeoVisibilityTab: React.FC<GeoVisibilityTabProps> = ({ properties }
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           <section style={cardStyle}>
             <h2 style={{ margin: '0 0 0.75rem', fontSize: '1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <Sparkles size={16} color="#38bdf8" />
+              <Sparkles size={16} color="var(--accent-primary)" />
               Matriz de Cobertura (15 Prompts × 6 Superfícies)
             </h2>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
                 <thead>
-                  <tr style={{ borderBottom: '1px solid #1e293b', color: '#94a3b8', textAlign: 'left' }}>
+                  <tr style={{ borderBottom: '1px solid var(--border-subtle)', color: 'var(--text-muted)', textAlign: 'left' }}>
                     <th style={{ padding: '0.5rem' }}>Prompt</th>
                     {GEO_ENGINE_SURFACES.map((s) => (
                       <th key={s} style={{ padding: '0.5rem', textAlign: 'center' }}>
@@ -369,12 +369,12 @@ export const GeoVisibilityTab: React.FC<GeoVisibilityTabProps> = ({ properties }
                 </thead>
                 <tbody>
                   {prompts.map((p) => (
-                    <tr key={p.id} style={{ borderBottom: '1px solid #1e293b' }}>
+                    <tr key={p.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
                       <td style={{ padding: '0.55rem', minWidth: '240px' }}>
-                        <div style={{ fontWeight: 600, color: '#e2e8f0' }}>
+                        <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
                           {p.category} ({p.language.toUpperCase()})
                         </div>
-                        <div style={{ color: '#94a3b8', fontSize: '0.74rem', marginTop: '0.15rem' }}>
+                        <div style={{ color: 'var(--text-muted)', fontSize: '0.74rem', marginTop: '0.15rem' }}>
                           {p.promptText}
                         </div>
                       </td>
@@ -383,29 +383,29 @@ export const GeoVisibilityTab: React.FC<GeoVisibilityTabProps> = ({ properties }
                         const isSelected = activeCell?.promptId === p.id && activeCell?.surface === s;
                         const status = cell?.collectionStatus || 'pending';
                         let label = 'Pendente';
-                        let color = '#64748b';
-                        let bg = 'rgba(15, 23, 42, 0.7)';
+                        let color = 'var(--text-muted)';
+                        let bg = 'var(--bg-elevated)';
                         if (status === 'collected') {
                           if (cell?.citedDomain) {
                             label = 'Citada';
-                            color = '#34d399';
+                            color = 'var(--color-success)';
                             bg = 'rgba(52, 211, 153, 0.14)';
                           } else if (cell?.mentionedBrand) {
                             label = 'Mencionada';
-                            color = '#38bdf8';
-                            bg = 'rgba(56, 189, 248, 0.14)';
+                            color = 'var(--accent-primary)';
+                            bg = 'var(--accent-primary-bg)';
                           } else {
                             label = 'Sem menção';
-                            color = '#cbd5e1';
+                            color = 'var(--text-secondary)';
                             bg = 'rgba(148, 163, 184, 0.12)';
                           }
                         } else if (status === 'no_answer') {
                           label = 'Sem resp.';
-                          color = '#fbbf24';
+                          color = '#b45309';
                           bg = 'rgba(251, 191, 36, 0.12)';
                         } else if (status === 'error' || status === 'unavailable') {
                           label = 'Erro/N/D';
-                          color = '#f87171';
+                          color = 'var(--color-danger)';
                           bg = 'rgba(248, 113, 113, 0.12)';
                         }
                         return (
@@ -418,7 +418,7 @@ export const GeoVisibilityTab: React.FC<GeoVisibilityTabProps> = ({ properties }
                                 minWidth: '88px',
                                 padding: '0.38rem 0.45rem',
                                 borderRadius: '6px',
-                                border: isSelected ? '1px solid #38bdf8' : '1px solid #1e293b',
+                                border: isSelected ? '1px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
                                 background: bg,
                                 color,
                                 fontWeight: 600,
@@ -442,10 +442,10 @@ export const GeoVisibilityTab: React.FC<GeoVisibilityTabProps> = ({ properties }
             <section style={cardStyle}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '0.98rem', color: '#f8fafc' }}>
+                  <h3 style={{ margin: 0, fontSize: '0.98rem', color: 'var(--text-primary)' }}>
                     Coleta: {activePrompt.category} · {GEO_SURFACE_LABELS[activeCell.surface]}
                   </h3>
-                  <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: '0.2rem' }}>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
                     {activePrompt.promptText}
                   </div>
                 </div>
@@ -487,7 +487,7 @@ export const GeoVisibilityTab: React.FC<GeoVisibilityTabProps> = ({ properties }
                   />
                 </div>
 
-                <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', fontSize: '0.83rem', color: '#e2e8f0' }}>
+                <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', fontSize: '0.83rem', color: 'var(--text-primary)' }}>
                   <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer' }}>
                     <input type="checkbox" checked={mentionedBrand} onChange={(e) => setMentionedBrand(e.target.checked)} />
                     Mencionou a marca?
@@ -540,21 +540,21 @@ export const GeoVisibilityTab: React.FC<GeoVisibilityTabProps> = ({ properties }
 };
 
 const cardStyle: React.CSSProperties = {
-  background: '#0f172a',
-  border: '1px solid #1e293b',
+  background: 'var(--bg-surface)',
+  border: '1px solid var(--border-subtle)',
   borderRadius: '12px',
   padding: '1rem',
 };
 
 const labelStyle: React.CSSProperties = {
   fontSize: '0.74rem',
-  color: '#94a3b8',
+  color: 'var(--text-muted)',
   textTransform: 'uppercase',
   marginBottom: '0.2rem',
 };
 
 const subLabelStyle: React.CSSProperties = {
   fontSize: '0.73rem',
-  color: '#64748b',
+  color: 'var(--text-muted)',
   marginTop: '0.2rem',
 };

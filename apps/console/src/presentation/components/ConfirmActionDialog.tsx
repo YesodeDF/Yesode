@@ -55,7 +55,7 @@ export const ConfirmActionDialog: React.FC<ConfirmActionDialogProps> = ({
       <div className="ys-modal-panel">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <AlertTriangle size={18} color={variant === 'danger' ? '#f87171' : '#fbbf24'} />
+            <AlertTriangle size={18} color={variant === 'danger' ? 'var(--color-danger)' : '#b45309'} />
             <h2 id="ys-confirm-title" style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>
               {title}
             </h2>
@@ -65,13 +65,13 @@ export const ConfirmActionDialog: React.FC<ConfirmActionDialogProps> = ({
             aria-label={cancelLabel}
             disabled={loading}
             onClick={onCancel}
-            style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: '0.25rem' }}
+            style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '0.25rem' }}
           >
             <X size={18} />
           </button>
         </div>
 
-        <p style={{ color: '#cbd5e1', fontSize: '0.9rem', lineHeight: 1.5, margin: '0.75rem 0 1rem' }}>
+        <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1.5, margin: '0.75rem 0 1rem' }}>
           {description}
         </p>
 
@@ -79,8 +79,8 @@ export const ConfirmActionDialog: React.FC<ConfirmActionDialogProps> = ({
           <div className="ys-card-elevated" style={{ marginBottom: '1rem', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
             {details.map((d) => (
               <div key={d.label} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem', fontSize: '0.85rem' }}>
-                <span style={{ color: '#94a3b8' }}>{d.label}</span>
-                <strong style={{ color: '#f8fafc', textAlign: 'right' }}>{d.value}</strong>
+                <span style={{ color: 'var(--text-muted)' }}>{d.label}</span>
+                <strong style={{ color: 'var(--text-primary)', textAlign: 'right' }}>{d.value}</strong>
               </div>
             ))}
           </div>

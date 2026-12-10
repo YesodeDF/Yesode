@@ -16,11 +16,11 @@ interface NewsItem {
 }
 
 const CATEGORY_BADGES: Record<string, { label: string; classes: string }> = {
-  news: { label: 'Novidade', classes: 'bg-amber-400/15 text-amber-200 border-amber-400/30' },
-  release: { label: 'Lançamento', classes: 'bg-emerald-500/15 text-emerald-200 border-emerald-500/30' },
-  maintenance: { label: 'Manutenção', classes: 'bg-rose-500/15 text-rose-200 border-rose-500/30' },
-  milestone: { label: 'Marco', classes: 'bg-violet-500/15 text-violet-200 border-violet-500/30' },
-  project_update: { label: 'Atualização de Projeto', classes: 'bg-sky-500/15 text-sky-200 border-sky-500/30' },
+  news: { label: 'Novidade', classes: 'bg-[#E28413]/15 text-[#B45309] border-[#E28413]/40' },
+  release: { label: 'Lançamento', classes: 'bg-emerald-500/15 text-emerald-800 border-emerald-500/30' },
+  maintenance: { label: 'Manutenção', classes: 'bg-rose-50 text-rose-800 border-rose-200' },
+  milestone: { label: 'Marco', classes: 'bg-violet-500/15 text-violet-800 border-violet-500/30' },
+  project_update: { label: 'Atualização de Projeto', classes: 'bg-sky-500/15 text-sky-800 border-sky-500/30' },
 };
 
 export const PortalNewsPage: React.FC = () => {
@@ -42,18 +42,18 @@ export const PortalNewsPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-white">Notícias & Novidades</h1>
-          <p className="text-sm text-slate-400">
+          <h1 className="text-2xl font-semibold text-[#000022]">Notícias & Novidades</h1>
+          <p className="text-sm text-[#4A4E69]">
             Comunicados da Yesode e atualizações publicadas nos seus projetos.
           </p>
         </div>
 
-        <div className="inline-flex p-1 rounded-xl bg-[#0B1120] border border-slate-800 gap-1 self-start">
+        <div className="inline-flex p-1 rounded-xl bg-white shadow-xs border border-[#E2D6D0] gap-1 self-start">
           <button
             type="button"
             onClick={() => setFilter('all')}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              filter === 'all' ? 'bg-amber-400 text-slate-950' : 'text-slate-400 hover:text-white'
+              filter === 'all' ? 'bg-[#E28413] text-white' : 'text-[#4A4E69] hover:text-[#000022]'
             }`}
           >
             Todas
@@ -62,7 +62,7 @@ export const PortalNewsPage: React.FC = () => {
             type="button"
             onClick={() => setFilter('announcement')}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              filter === 'announcement' ? 'bg-amber-400 text-slate-950' : 'text-slate-400 hover:text-white'
+              filter === 'announcement' ? 'bg-[#E28413] text-white' : 'text-[#4A4E69] hover:text-[#000022]'
             }`}
           >
             Comunicados
@@ -71,7 +71,7 @@ export const PortalNewsPage: React.FC = () => {
             type="button"
             onClick={() => setFilter('project_update')}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              filter === 'project_update' ? 'bg-amber-400 text-slate-950' : 'text-slate-400 hover:text-white'
+              filter === 'project_update' ? 'bg-[#E28413] text-white' : 'text-[#4A4E69] hover:text-[#000022]'
             }`}
           >
             Projetos
@@ -80,10 +80,10 @@ export const PortalNewsPage: React.FC = () => {
       </div>
 
       {loading ? (
-        <div className="text-sm text-slate-400">Carregando notícias e atualizações...</div>
+        <div className="text-sm text-[#4A4E69]">Carregando notícias e atualizações...</div>
       ) : filtered.length === 0 ? (
-        <div className="bg-[#0B1120] border border-slate-800 rounded-xl p-6 text-sm text-slate-400 flex items-center gap-3">
-          <Newspaper className="w-5 h-5 text-slate-500 shrink-0" />
+        <div className="bg-white shadow-xs border border-[#E2D6D0] rounded-xl p-6 text-sm text-[#4A4E69] flex items-center gap-3">
+          <Newspaper className="w-5 h-5 text-[#4A4E69] shrink-0" />
           <span>Nenhuma notícia ou comunicado publicado até o momento.</span>
         </div>
       ) : (
@@ -93,7 +93,7 @@ export const PortalNewsPage: React.FC = () => {
             return (
               <article
                 key={item.id}
-                className="bg-[#0B1120] border border-slate-800 rounded-xl p-5 space-y-2.5"
+                className="bg-white shadow-xs border border-[#E2D6D0] rounded-xl p-5 space-y-2.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -110,25 +110,25 @@ export const PortalNewsPage: React.FC = () => {
                     {item.projectName && item.projectId && (
                       <Link
                         to={`/projects/${item.projectId}`}
-                        className="text-xs text-amber-300 hover:underline"
+                        className="text-xs text-[#E28413] hover:underline"
                       >
                         {item.projectName}
                       </Link>
                     )}
                     {item.isGlobal && (
-                      <span className="text-[11px] text-slate-400">• Comunicado Geral</span>
+                      <span className="text-[11px] text-[#4A4E69]">• Comunicado Geral</span>
                     )}
                   </div>
-                  <span className="text-xs text-slate-500">
+                  <span className="text-xs text-[#4A4E69]">
                     {item.publishedAt ? new Date(item.publishedAt).toLocaleString('pt-BR') : ''}
                   </span>
                 </div>
 
-                <h2 className="text-base font-semibold text-white">{item.title}</h2>
-                <p className="text-sm text-slate-300 whitespace-pre-wrap leading-relaxed">
+                <h2 className="text-base font-semibold text-[#000022]">{item.title}</h2>
+                <p className="text-sm text-[#2B2D42] whitespace-pre-wrap leading-relaxed">
                   {item.body}
                 </p>
-                <div className="text-[11px] text-slate-500 pt-1">
+                <div className="text-[11px] text-[#4A4E69] pt-1">
                   Publicado por {item.publishedBy}
                 </div>
               </article>

@@ -11,7 +11,7 @@ export const FieldError: React.FC<FieldErrorProps> = ({ message }) => {
       role="alert"
       style={{
         fontSize: '0.75rem',
-        color: '#fca5a5',
+        color: 'var(--color-danger)',
         marginTop: '0.22rem',
         lineHeight: 1.35,
       }}

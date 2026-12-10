@@ -76,7 +76,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
       const qrDataUrl = await QRCode.toDataURL(String(data.otpauthUri), {
         width: 184,
         margin: 2,
-        color: { dark: '#0f172a', light: '#ffffff' },
+        color: { dark: 'var(--bg-surface)', light: '#ffffff' },
       });
       setTotpSetup({
         secret: String(data.secret),
@@ -126,10 +126,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
     borderRadius: '8px',
     textDecoration: 'none',
     fontSize: '0.9rem',
-    fontWeight: 500,
-    color: isActive ? '#f8fafc' : '#94a3b8',
-    background: isActive ? 'rgba(56, 189, 248, 0.14)' : 'transparent',
-    border: isActive ? '1px solid rgba(56, 189, 248, 0.35)' : '1px solid transparent',
+    fontWeight: isActive ? 600 : 500,
+    color: isActive ? '#ffffff' : 'var(--text-muted)',
+    background: isActive ? 'var(--accent-primary)' : 'transparent',
+    border: isActive ? '1px solid var(--accent-primary)' : '1px solid transparent',
     transition: 'all 0.15s ease',
   });
 
@@ -152,13 +152,15 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
         }}
       />
 
-      <aside className="ys-desktop-sidebar" aria-label="Navegação lateral desktop">
+      <aside className="ys-desktop-sidebar" aria-label="Navegação lateral desktop" style={{ background: 'var(--bg-surface)', borderRight: '1px solid var(--border-subtle)' }}>
         <div>
-          <div style={{ padding: '0 0.5rem 1.25rem', borderBottom: '1px solid #1e293b', marginBottom: '1.1rem' }}>
-            <div style={{ fontSize: '1.1rem', fontWeight: 700, letterSpacing: '0.04em', color: '#f8fafc' }}>
-              YESODE
-            </div>
-            <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem' }}>
+          <div style={{ padding: '0 0.35rem 1rem', borderBottom: '1px solid var(--border-subtle)', marginBottom: '1rem' }}>
+            <img
+              src="/brand/yesode-logo-horizontal.png"
+              alt="Yesode"
+              style={{ height: '34px', width: 'auto', objectFit: 'contain', display: 'block' }}
+            />
+            <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '0.35rem', fontWeight: 500 }}>
               {t('admin.portalSubtitle')}
             </div>
           </div>
@@ -183,7 +185,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
                       gap: '0.2rem',
                       paddingLeft: '0.65rem',
                       marginBottom: '0.2rem',
-                      borderLeft: '1px solid rgba(56, 189, 248, 0.25)',
+                      borderLeft: '2px solid var(--accent-primary-border)',
                       marginLeft: '0.7rem',
                     }}
                   >
@@ -198,9 +200,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
                             alignItems: 'center',
                             gap: '0.25rem',
                             borderRadius: '7px',
-                            background: isCurrent ? 'rgba(56, 189, 248, 0.14)' : 'transparent',
+                            background: isCurrent ? 'var(--accent-primary-bg)' : 'transparent',
                             border: isCurrent
-                              ? '1px solid rgba(56, 189, 248, 0.35)'
+                              ? '1px solid var(--accent-primary-border)'
                               : '1px solid transparent',
                           }}
                         >
@@ -216,10 +218,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
                               textDecoration: 'none',
                               fontSize: '0.82rem',
                               fontWeight: isCurrent ? 600 : 500,
-                              color: isCurrent ? '#f8fafc' : '#cbd5e1',
+                              color: isCurrent ? 'var(--text-primary)' : 'var(--text-muted)',
                             }}
                           >
-                            <CornerDownRight size={13} style={{ flexShrink: 0, color: '#38bdf8' }} />
+                            <CornerDownRight size={13} style={{ flexShrink: 0, color: 'var(--accent-primary)' }} />
                             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                               {client.name}
                             </span>
@@ -234,7 +236,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
                             style={{
                               background: 'transparent',
                               border: 'none',
-                              color: '#64748b',
+                              color: 'var(--text-muted)',
                               cursor: 'pointer',
                               padding: '0.35rem 0.45rem',
                               display: 'inline-flex',
@@ -264,7 +266,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
               </>
             )}
 
-            <div style={{ marginTop: '0.45rem', paddingTop: '0.45rem', borderTop: '1px solid #1e293b' }}>
+            <div style={{ marginTop: '0.45rem', paddingTop: '0.45rem', borderTop: '1px solid var(--border-subtle)' }}>
               <button
                 type="button"
                 onClick={() => setEngOpen((prev) => !prev)}
@@ -276,7 +278,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
                   padding: '0.45rem 0.65rem',
                   background: 'transparent',
                   border: 'none',
-                  color: '#64748b',
+                  color: 'var(--text-muted)',
                   fontSize: '0.72rem',
                   fontWeight: 700,
                   textTransform: 'uppercase',
@@ -324,12 +326,12 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
           </nav>
         </div>
 
-        <div style={{ borderTop: '1px solid #1e293b', paddingTop: '1rem' }}>
+        <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '1rem' }}>
           {currentUser?.email && (
             <div
               style={{
                 fontSize: '0.75rem',
-                color: '#94a3b8',
+                color: 'var(--text-muted)',
                 marginBottom: '0.5rem',
                 padding: '0 0.5rem',
                 wordBreak: 'break-all',
@@ -346,7 +348,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
                   alignItems: 'center',
                   gap: '0.45rem',
                   fontSize: '0.75rem',
-                  color: '#34d399',
+                  color: 'var(--color-success)',
                   padding: '0.35rem 0.5rem',
                 }}
               >
@@ -365,8 +367,8 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
               </button>
             )}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem', padding: '0.35rem 0.5rem', marginBottom: '0.6rem', background: '#0b1120', borderRadius: '8px', border: '1px solid #1e293b' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.74rem', color: '#94a3b8' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem', padding: '0.35rem 0.5rem', marginBottom: '0.6rem', background: 'var(--bg-elevated)', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
               <Globe size={13} />
               Idioma
             </span>
@@ -381,7 +383,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
                     borderRadius: '5px',
                     border: lang === code ? '1px solid rgba(56,189,248,0.5)' : '1px solid transparent',
                     background: lang === code ? 'rgba(56,189,248,0.16)' : 'transparent',
-                    color: lang === code ? '#e0f2fe' : '#64748b',
+                    color: lang === code ? '#e0f2fe' : 'var(--text-muted)',
                     fontSize: '0.72rem',
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -442,7 +444,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
           <div className="ys-modal-panel">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, fontSize: '1.05rem' }}>
-                <ShieldCheck size={18} color="#38bdf8" />
+                <ShieldCheck size={18} color="var(--accent-primary)" />
                 <span>Segurança da Conta (2FA)</span>
               </div>
               <button
@@ -479,7 +481,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
                 />
                 <div className="ys-card-elevated" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Chave manual (nunca compartilhe):</div>
-                  <code style={{ fontSize: '0.78rem', color: '#38bdf8', wordBreak: 'break-all' }}>{totpSetup.secret}</code>
+                  <code style={{ fontSize: '0.78rem', color: 'var(--accent-primary)', wordBreak: 'break-all' }}>{totpSetup.secret}</code>
                   <button type="button" onClick={() => void handleCopySecret()} className="ys-btn">
                     <Copy size={15} />
                     <span>Copiar chave secreta</span>
@@ -523,7 +525,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
             )}
 
             {totpFeedback && (
-              <div style={{ fontSize: '0.84rem', color: '#cbd5e1', marginTop: '0.75rem' }}>
+              <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginTop: '0.75rem' }}>
                 {totpFeedback}
               </div>
             )}

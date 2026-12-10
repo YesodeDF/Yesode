@@ -182,8 +182,8 @@ export const ClientAccessTab: React.FC<ClientAccessTabProps> = ({
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem' }}>
         <div className="ys-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <UserPlus size={16} color="#38bdf8" />
-            <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#f8fafc' }}>
+            <UserPlus size={16} color="var(--accent-primary)" />
+            <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
               Enviar Convite de Acesso ao Portal
             </h2>
           </div>
@@ -201,7 +201,7 @@ export const ClientAccessTab: React.FC<ClientAccessTabProps> = ({
                   }}
                   placeholder="E-mail corporativo *"
                   className="ys-input"
-                  style={{ borderColor: formErrors.inviteEmail ? '#f87171' : undefined }}
+                  style={{ borderColor: formErrors.inviteEmail ? 'var(--color-danger)' : undefined }}
                 />
                 <FieldError message={formErrors.inviteEmail} />
               </div>
@@ -227,7 +227,7 @@ export const ClientAccessTab: React.FC<ClientAccessTabProps> = ({
 
             {detail.projects.length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                <span style={{ fontSize: '0.76rem', color: '#94a3b8' }}>
+                <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
                   Compartilhar projetos deste cliente já no convite:
                 </span>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
@@ -239,9 +239,9 @@ export const ClientAccessTab: React.FC<ClientAccessTabProps> = ({
                         alignItems: 'center',
                         gap: '0.35rem',
                         fontSize: '0.78rem',
-                        color: '#cbd5e1',
-                        background: '#0b1120',
-                        border: '1px solid #334155',
+                        color: 'var(--text-secondary)',
+                        background: 'var(--bg-elevated)',
+                        border: '1px solid var(--border-strong)',
                         borderRadius: '6px',
                         padding: '0.3rem 0.55rem',
                         cursor: 'pointer',
@@ -265,12 +265,12 @@ export const ClientAccessTab: React.FC<ClientAccessTabProps> = ({
           </form>
 
           {inviteResult && (
-            <div className="ys-card-elevated" style={{ fontSize: '0.8rem', color: '#cbd5e1', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+            <div className="ys-card-elevated" style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
               <div>
                 <strong>Código de ativação:</strong>{' '}
-                <code style={{ color: '#fcd34d' }}>{inviteResult.activationCode}</code>
+                <code style={{ color: '#b45309' }}>{inviteResult.activationCode}</code>
               </div>
-              <div style={{ wordBreak: 'break-all', fontSize: '0.74rem', color: '#94a3b8' }}>
+              <div style={{ wordBreak: 'break-all', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
                 {inviteResult.inviteUrl}
               </div>
               <button type="button" onClick={() => void copyInviteText()} className="ys-btn" style={{ alignSelf: 'flex-start' }}>
@@ -282,8 +282,8 @@ export const ClientAccessTab: React.FC<ClientAccessTabProps> = ({
 
         <div className="ys-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <FolderKanban size={16} color="#34d399" />
-            <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#f8fafc' }}>
+            <FolderKanban size={16} color="var(--color-success)" />
+            <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
               Projetos no Portal & Atualizações
             </h2>
           </div>
@@ -324,7 +324,7 @@ export const ClientAccessTab: React.FC<ClientAccessTabProps> = ({
             </button>
           </form>
 
-          <form noValidate onSubmit={handlePublishUpdate} style={{ borderTop: '1px solid #1e293b', paddingTop: '0.7rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <form noValidate onSubmit={handlePublishUpdate} style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '0.7rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
             <input
               type="text"
               value={updateTitle}
@@ -347,11 +347,11 @@ export const ClientAccessTab: React.FC<ClientAccessTabProps> = ({
       </div>
 
       <div className="ys-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-        <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: '#f8fafc' }}>
+        <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
           Usuários & Convites ({detail.portal.members.length} ativos · {detail.portal.invitations.length} convites)
         </h3>
         {detail.portal.members.length === 0 && detail.portal.invitations.length === 0 ? (
-          <div style={{ fontSize: '0.84rem', color: '#64748b' }}>
+          <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
             Nenhum usuário ou convite registrado para este cliente.
           </div>
         ) : (
@@ -359,11 +359,11 @@ export const ClientAccessTab: React.FC<ClientAccessTabProps> = ({
             {detail.portal.members.map((m) => (
               <div key={m.id} className="ys-card-elevated" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
                 <div>
-                  <div style={{ fontWeight: 600, color: '#f8fafc', fontSize: '0.86rem' }}>
-                    {m.full_name || m.email} <span style={{ color: '#94a3b8', fontWeight: 400 }}>({m.email})</span>
+                  <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.86rem' }}>
+                    {m.full_name || m.email} <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>({m.email})</span>
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
-                    Papel: {m.role} · Status: <strong style={{ color: m.status === 'active' ? '#34d399' : '#fbbf24' }}>{m.status}</strong>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                    Papel: {m.role} · Status: <strong style={{ color: m.status === 'active' ? 'var(--color-success)' : '#b45309' }}>{m.status}</strong>
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: '0.4rem' }}>
@@ -378,7 +378,7 @@ export const ClientAccessTab: React.FC<ClientAccessTabProps> = ({
                     </button>
                   )}
                   {m.status !== 'revoked' && (
-                    <button type="button" onClick={() => void handleMembershipStatus(m.id, 'revoked')} className="ys-btn" style={{ color: '#fca5a5' }}>
+                    <button type="button" onClick={() => void handleMembershipStatus(m.id, 'revoked')} className="ys-btn" style={{ color: 'var(--color-danger)' }}>
                       Revogar
                     </button>
                   )}
@@ -386,8 +386,8 @@ export const ClientAccessTab: React.FC<ClientAccessTabProps> = ({
               </div>
             ))}
             {detail.portal.invitations.map((inv) => (
-              <div key={`inv-${inv.id}`} style={{ fontSize: '0.8rem', color: '#94a3b8', padding: '0.45rem 0.65rem', borderRadius: '6px', background: '#0b1120', border: '1px solid #1e293b' }}>
-                Convite: <strong style={{ color: '#e2e8f0' }}>{inv.email}</strong> · {inv.role} · status: {inv.status}
+              <div key={`inv-${inv.id}`} style={{ fontSize: '0.8rem', color: 'var(--text-muted)', padding: '0.45rem 0.65rem', borderRadius: '6px', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}>
+                Convite: <strong style={{ color: 'var(--text-primary)' }}>{inv.email}</strong> · {inv.role} · status: {inv.status}
               </div>
             ))}
           </div>
@@ -396,17 +396,17 @@ export const ClientAccessTab: React.FC<ClientAccessTabProps> = ({
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem' }}>
         <div className="ys-card">
-          <h3 style={{ margin: '0 0 0.65rem', fontSize: '0.95rem', fontWeight: 700, color: '#f8fafc' }}>
+          <h3 style={{ margin: '0 0 0.65rem', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
             Chamados do Cliente ({detail.portal.requests.length})
           </h3>
           {detail.portal.requests.length === 0 ? (
-            <div style={{ fontSize: '0.83rem', color: '#64748b' }}>Nenhum chamado aberto por este cliente.</div>
+            <div style={{ fontSize: '0.83rem', color: 'var(--text-muted)' }}>Nenhum chamado aberto por este cliente.</div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
               {detail.portal.requests.map((r) => (
                 <div key={r.id} className="ys-card-elevated" style={{ padding: '0.6rem 0.75rem' }}>
-                  <div style={{ fontWeight: 600, color: '#f8fafc', fontSize: '0.84rem' }}>{r.title}</div>
-                  <div style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
+                  <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.84rem' }}>{r.title}</div>
+                  <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
                     {r.category} · {r.external_status} · {r.created_by_email}
                   </div>
                 </div>
@@ -416,20 +416,20 @@ export const ClientAccessTab: React.FC<ClientAccessTabProps> = ({
         </div>
 
         <div className="ys-card">
-          <h3 style={{ margin: '0 0 0.65rem', fontSize: '0.95rem', fontWeight: 700, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <Star size={15} color="#fbbf24" /> Feedbacks Recebidos ({detail.portal.feedbacks.length})
+          <h3 style={{ margin: '0 0 0.65rem', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            <Star size={15} color="#b45309" /> Feedbacks Recebidos ({detail.portal.feedbacks.length})
           </h3>
           {detail.portal.feedbacks.length === 0 ? (
-            <div style={{ fontSize: '0.83rem', color: '#64748b' }}>Nenhuma avaliação enviada por este cliente.</div>
+            <div style={{ fontSize: '0.83rem', color: 'var(--text-muted)' }}>Nenhuma avaliação enviada por este cliente.</div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
               {detail.portal.feedbacks.map((f) => (
                 <div key={f.id} className="ys-card-elevated" style={{ padding: '0.6rem 0.75rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
-                    <span style={{ color: '#e2e8f0', fontWeight: 600 }}>{f.category}</span>
-                    <span style={{ color: '#fbbf24' }}>{'★'.repeat(f.rating)} ({f.rating}/5)</span>
+                    <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{f.category}</span>
+                    <span style={{ color: '#b45309' }}>{'★'.repeat(f.rating)} ({f.rating}/5)</span>
                   </div>
-                  <div style={{ fontSize: '0.8rem', color: '#cbd5e1', marginTop: '0.2rem' }}>{f.comment}</div>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>{f.comment}</div>
                 </div>
               ))}
             </div>

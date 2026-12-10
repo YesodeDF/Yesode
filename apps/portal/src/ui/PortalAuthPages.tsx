@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Eye, KeyRound, Lock, Mail, ShieldCheck } from 'lucide-react';
-import { AuroraBackground, ShinyText, SpotlightCard } from '@yesode/shared/reactbits';
+import { Eye, KeyRound, Lock, Mail } from 'lucide-react';
 import type { PortalUserSummary } from './PortalLayout';
 
 export const PortalLoginPage: React.FC<{
@@ -62,11 +61,11 @@ export const PortalLoginPage: React.FC<{
     const password = passwordRef.current?.value || '';
     const confirm = confirmPasswordRef.current?.value || '';
     if (password.length < 10) {
-      setError('A senha de aplicacao deve ter pelo menos 10 caracteres.');
+      setError('A senha de aplicação deve ter pelo menos 10 caracteres.');
       return;
     }
     if (password !== confirm) {
-      setError('As senhas digitadas nao coincidem.');
+      setError('As senhas digitadas não coincidem.');
       return;
     }
 
@@ -79,7 +78,7 @@ export const PortalLoginPage: React.FC<{
         body: JSON.stringify({ email, activationCode, fullName, password }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Codigo de ativacao invalido ou expirado.');
+      if (!res.ok) throw new Error(data.error || 'Código de ativação inválido ou expirado.');
       if (passwordRef.current) passwordRef.current.value = '';
       if (confirmPasswordRef.current) confirmPasswordRef.current.value = '';
       if (data.user) {
@@ -87,28 +86,28 @@ export const PortalLoginPage: React.FC<{
         navigate('/');
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nao foi possivel ativar a conta.');
+      setError(err instanceof Error ? err.message : 'Não foi possível ativar a conta.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <AuroraBackground className="min-h-screen bg-[#070B14] text-slate-100 flex items-center justify-center p-6">
-      <SpotlightCard className="w-full max-w-md bg-[#0B1120]/95 border border-slate-800 rounded-2xl p-8 shadow-2xl">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 rounded-xl bg-amber-400/15 border border-amber-400/30 flex items-center justify-center text-amber-300">
-            <ShieldCheck className="w-5 h-5" />
-          </div>
+    <div className="min-h-screen bg-[#FBF5F3] text-[#000022] flex items-center justify-center p-6">
+      <div className="w-full max-w-md bg-white border border-[#E2D6D0] rounded-2xl p-8 shadow-sm">
+        <div className="flex flex-col gap-2 mb-6">
+          <img
+            src="/brand/yesode-logo-horizontal.png"
+            alt="Yesode"
+            className="h-10 w-auto self-start object-contain"
+          />
           <div>
-            <h1 className="text-xl font-semibold text-white">Portal do Cliente</h1>
-            <p className="text-xs text-slate-400">
-              <ShinyText>Acesso exclusivo mediante ativacao</ShinyText>
-            </p>
+            <h1 className="text-xl font-bold text-[#000022]">Portal do Cliente</h1>
+            <p className="text-xs text-[#4A4E69]">Acesso exclusivo mediante ativação</p>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#070B14] border border-slate-800 mb-6">
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F0E7E3] border border-[#E2D6D0] mb-6">
           <button
             type="button"
             onClick={() => {
@@ -117,8 +116,8 @@ export const PortalLoginPage: React.FC<{
             }}
             className={`py-2 text-xs font-semibold rounded-lg transition-colors ${
               mode === 'login'
-                ? 'bg-amber-400 text-slate-950'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-[#E28413] text-white shadow-sm'
+                : 'text-[#4A4E69] hover:text-[#000022]'
             }`}
           >
             Entrar
@@ -131,8 +130,8 @@ export const PortalLoginPage: React.FC<{
             }}
             className={`py-2 text-xs font-semibold rounded-lg transition-colors ${
               mode === 'activate'
-                ? 'bg-amber-400 text-slate-950'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-[#E28413] text-white shadow-sm'
+                : 'text-[#4A4E69] hover:text-[#000022]'
             }`}
           >
             Ativar Acesso
@@ -140,7 +139,7 @@ export const PortalLoginPage: React.FC<{
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-200 text-sm">
+          <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-sm">
             {error}
           </div>
         )}
@@ -148,11 +147,11 @@ export const PortalLoginPage: React.FC<{
         {mode === 'login' ? (
           <form noValidate onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
+              <label className="block text-xs font-semibold text-[#000022] mb-1.5">
                 E-mail corporativo
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
+                <Mail className="w-4 h-4 text-[#4A4E69] absolute left-3 top-3" />
                 <input
                   type="email"
                   value={email}
@@ -166,30 +165,30 @@ export const PortalLoginPage: React.FC<{
                     }
                   }}
                   placeholder="nome@empresa.com"
-                  className="w-full bg-[#070B14] border border-slate-700 rounded-lg pl-9 pr-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
+                  className="w-full bg-white border border-[#CFC0B8] rounded-lg pl-9 pr-3 py-2.5 text-sm text-[#000022] focus:outline-none focus:border-[#E28413]"
                 />
               </div>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                Senha de aplicacao
+              <label className="block text-xs font-semibold text-[#000022] mb-1.5">
+                Senha de aplicação
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
+                <Lock className="w-4 h-4 text-[#4A4E69] absolute left-3 top-3" />
                 <input
                   ref={passwordRef}
                   type="password"
                   required
                   autoComplete="current-password"
-                  placeholder="Sua senha de aplicacao"
-                  className="w-full bg-[#070B14] border border-slate-700 rounded-lg pl-9 pr-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
+                  placeholder="Sua senha de aplicação"
+                  className="w-full bg-white border border-[#CFC0B8] rounded-lg pl-9 pr-3 py-2.5 text-sm text-[#000022] focus:outline-none focus:border-[#E28413]"
                 />
               </div>
             </div>
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-slate-950 font-semibold py-2.5 rounded-lg text-sm transition-colors"
+              className="w-full bg-[#E28413] hover:bg-[#C9730F] disabled:opacity-60 text-white font-semibold py-2.5 rounded-lg text-sm transition-colors"
             >
               {loading ? 'Autenticando...' : 'Entrar no Portal'}
             </button>
@@ -197,7 +196,7 @@ export const PortalLoginPage: React.FC<{
         ) : (
           <form noValidate onSubmit={handleActivate} className="space-y-3.5">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-[#000022] mb-1">
                 E-mail convidado
               </label>
               <input
@@ -206,27 +205,27 @@ export const PortalLoginPage: React.FC<{
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="nome@empresa.com"
-                className="w-full bg-[#070B14] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400"
+                className="w-full bg-white border border-[#CFC0B8] rounded-lg px-3 py-2 text-sm text-[#000022] focus:outline-none focus:border-[#E28413]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                Codigo de ativacao
+              <label className="block text-xs font-semibold text-[#000022] mb-1">
+                Código de ativação
               </label>
               <div className="relative">
-                <KeyRound className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                <KeyRound className="w-4 h-4 text-[#4A4E69] absolute left-3 top-2.5" />
                 <input
                   type="text"
                   required
                   value={activationCode}
                   onChange={(e) => setActivationCode(e.target.value.toUpperCase())}
                   placeholder="YSD-XXXX-XXXX"
-                  className="w-full bg-[#070B14] border border-slate-700 rounded-lg pl-9 pr-3 py-2 text-sm font-mono uppercase text-white focus:outline-none focus:border-amber-400"
+                  className="w-full bg-white border border-[#CFC0B8] rounded-lg pl-9 pr-3 py-2 text-sm font-mono uppercase text-[#000022] focus:outline-none focus:border-[#E28413]"
                 />
               </div>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-[#000022] mb-1">
                 Nome completo
               </label>
               <input
@@ -235,12 +234,12 @@ export const PortalLoginPage: React.FC<{
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Nome Sobrenome"
-                className="w-full bg-[#070B14] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400"
+                className="w-full bg-white border border-[#CFC0B8] rounded-lg px-3 py-2 text-sm text-[#000022] focus:outline-none focus:border-[#E28413]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                Definir senha de aplicacao (min. 10 caracteres)
+              <label className="block text-xs font-semibold text-[#000022] mb-1">
+                Definir senha de aplicação (mín. 10 caracteres)
               </label>
               <input
                 ref={passwordRef}
@@ -249,12 +248,12 @@ export const PortalLoginPage: React.FC<{
                 minLength={10}
                 autoComplete="new-password"
                 placeholder="Crie sua senha"
-                className="w-full bg-[#070B14] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400"
+                className="w-full bg-white border border-[#CFC0B8] rounded-lg px-3 py-2 text-sm text-[#000022] focus:outline-none focus:border-[#E28413]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                Confirmar senha de aplicacao
+              <label className="block text-xs font-semibold text-[#000022] mb-1">
+                Confirmar senha de aplicação
               </label>
               <input
                 ref={confirmPasswordRef}
@@ -263,25 +262,25 @@ export const PortalLoginPage: React.FC<{
                 minLength={10}
                 autoComplete="new-password"
                 placeholder="Repita a senha"
-                className="w-full bg-[#070B14] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400"
+                className="w-full bg-white border border-[#CFC0B8] rounded-lg px-3 py-2 text-sm text-[#000022] focus:outline-none focus:border-[#E28413]"
               />
             </div>
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-slate-950 font-semibold py-2.5 rounded-lg text-sm transition-colors"
+              className="w-full bg-[#E28413] hover:bg-[#C9730F] disabled:opacity-60 text-white font-semibold py-2.5 rounded-lg text-sm transition-colors"
             >
               {loading ? 'Ativando...' : 'Ativar Conta e Entrar'}
             </button>
           </form>
         )}
 
-        <p className="mt-6 text-xs text-slate-500 leading-relaxed">
+        <p className="mt-6 text-xs text-[#4A4E69] leading-relaxed">
           Primeiro acesso? Utilize a aba <strong>Ativar Acesso</strong> com o código fornecido pela
           equipe Yesode para cadastrar sua senha de aplicação.
         </p>
-      </SpotlightCard>
-    </AuroraBackground>
+      </div>
+    </div>
   );
 };
 
@@ -318,28 +317,28 @@ export const PortalAdminPreviewHandlerPage: React.FC<{
   }, [navigate, onAuthenticated, searchParams]);
 
   return (
-    <AuroraBackground className="min-h-screen bg-[#070B14] text-slate-100 flex items-center justify-center p-6">
-      <SpotlightCard className="w-full max-w-md bg-[#0B1120]/95 border border-slate-800 rounded-2xl p-8 text-center space-y-4">
-        <div className="w-12 h-12 rounded-xl bg-amber-400/15 border border-amber-400/30 flex items-center justify-center text-amber-300 mx-auto">
+    <div className="min-h-screen bg-[#FBF5F3] text-[#000022] flex items-center justify-center p-6">
+      <div className="w-full max-w-md bg-white border border-[#E2D6D0] rounded-2xl p-8 text-center space-y-4 shadow-sm">
+        <div className="w-12 h-12 rounded-xl bg-[#000022] flex items-center justify-center text-[#E28413] mx-auto">
           <Eye className="w-6 h-6" />
         </div>
-        <h1 className="text-lg font-semibold text-white">Modo Administrador</h1>
+        <h1 className="text-lg font-bold text-[#000022]">Modo Administrador</h1>
         {error ? (
           <>
-            <p className="text-sm text-rose-300">{error}</p>
+            <p className="text-sm text-rose-700">{error}</p>
             <Link
               to="/login"
-              className="inline-block px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs"
+              className="inline-block px-4 py-2 rounded-lg bg-[#E28413] hover:bg-[#C9730F] text-white font-semibold text-xs"
             >
               Voltar ao Login do Portal
             </Link>
           </>
         ) : (
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-[#4A4E69]">
             Validando acesso administrativo e preparando visão do cliente...
           </p>
         )}
-      </SpotlightCard>
-    </AuroraBackground>
+      </div>
+    </div>
   );
 };

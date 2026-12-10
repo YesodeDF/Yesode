@@ -145,8 +145,8 @@ export const ProjectsPage: React.FC = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <div>
-        <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700, color: '#f8fafc' }}>Projetos & Tarefas</h1>
-        <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: '#94a3b8' }}>
+        <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700, color: 'var(--text-primary)' }}>Projetos & Tarefas</h1>
+        <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
           Acompanhamento de entregas, status, prazos e bloqueios por cliente.
         </p>
       </div>
@@ -166,7 +166,7 @@ export const ProjectsPage: React.FC = () => {
                   }}
                   onBlur={() => setProjectErrors((p) => ({ ...p, name: validateRequiredText(newProjectName, 'o nome do projeto', lang) }))}
                   placeholder="Nome do projeto *"
-                  style={{ ...inputStyle, width: '100%', borderColor: projectErrors.name ? '#f87171' : '#334155' }}
+                  style={{ ...inputStyle, width: '100%', borderColor: projectErrors.name ? 'var(--color-danger)' : 'var(--border-strong)' }}
                 />
                 <FieldError message={projectErrors.name} />
               </div>
@@ -178,7 +178,7 @@ export const ProjectsPage: React.FC = () => {
                     setNewProjectCompanyId(e.target.value);
                     if (projectErrors.companyId) setProjectErrors((p) => ({ ...p, companyId: null }));
                   }}
-                  style={{ ...inputStyle, width: '100%', borderColor: projectErrors.companyId ? '#f87171' : '#334155' }}
+                  style={{ ...inputStyle, width: '100%', borderColor: projectErrors.companyId ? 'var(--color-danger)' : 'var(--border-strong)' }}
                 >
                   {companies.length === 0 ? (
                     <option value="">Nenhum cliente cadastrado</option>
@@ -200,12 +200,12 @@ export const ProjectsPage: React.FC = () => {
             </div>
           </form>
           {projects.length === 0 ? (
-            <div style={{ color: '#64748b', fontSize: '0.84rem' }}>Nenhum projeto ativo.</div>
+            <div style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>Nenhum projeto ativo.</div>
           ) : (
             projects.map((p) => (
               <div key={p.id} style={itemStyle}>
-                <div style={{ fontWeight: 600, color: '#f8fafc' }}>{p.name}</div>
-                <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
+                <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{p.name}</div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                   {p.companyName} · status: {p.status} · prazo: {p.targetEndDate || '-'}
                 </div>
               </div>
@@ -226,7 +226,7 @@ export const ProjectsPage: React.FC = () => {
                 }}
                 onBlur={() => setTaskErrors({ title: validateRequiredText(newTaskTitle, 'o título da tarefa', lang) })}
                 placeholder="Nova tarefa..."
-                style={{ ...inputStyle, flex: 1, borderColor: taskErrors.title ? '#f87171' : '#334155' }}
+                style={{ ...inputStyle, flex: 1, borderColor: taskErrors.title ? 'var(--color-danger)' : 'var(--border-strong)' }}
               />
               <select value={newTaskProjectId} onChange={(e) => setNewTaskProjectId(e.target.value)} style={inputStyle}>
                 <option value="">Sem projeto</option>
@@ -242,10 +242,10 @@ export const ProjectsPage: React.FC = () => {
           {tasks.map((t) => (
             <div key={t.id} style={{ ...itemStyle, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
               <div>
-                <div style={{ fontWeight: 600, color: t.isOverdue ? '#fca5a5' : '#f8fafc', fontSize: '0.84rem' }}>
+                <div style={{ fontWeight: 600, color: t.isOverdue ? 'var(--color-danger)' : 'var(--text-primary)', fontSize: '0.84rem' }}>
                   {t.title} {t.isOverdue ? '⏰ Vencida' : ''}
                 </div>
-                <div style={{ fontSize: '0.76rem', color: '#94a3b8' }}>
+                <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
                   {t.projectName || 'Geral'} · prazo: {t.dueDate || '-'}
                 </div>
               </div>
@@ -264,8 +264,8 @@ export const ProjectsPage: React.FC = () => {
   );
 };
 
-const panelStyle: React.CSSProperties = { background: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px', padding: '1rem' };
-const h2Style: React.CSSProperties = { margin: '0 0 0.75rem', fontSize: '0.95rem', color: '#f8fafc' };
-const itemStyle: React.CSSProperties = { padding: '0.6rem', borderRadius: '8px', background: '#0b1120', border: '1px solid #1e293b', marginBottom: '0.5rem' };
-const inputStyle: React.CSSProperties = { padding: '0.4rem 0.55rem', borderRadius: '6px', border: '1px solid #334155', background: '#0b1120', color: '#f8fafc', fontSize: '0.8rem', boxSizing: 'border-box' };
-const btnPrimary: React.CSSProperties = { padding: '0.4rem 0.65rem', borderRadius: '6px', border: 'none', background: '#0284c7', color: '#fff', cursor: 'pointer' };
+const panelStyle: React.CSSProperties = { background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '1rem' };
+const h2Style: React.CSSProperties = { margin: '0 0 0.75rem', fontSize: '0.95rem', color: 'var(--text-primary)' };
+const itemStyle: React.CSSProperties = { padding: '0.6rem', borderRadius: '8px', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', marginBottom: '0.5rem' };
+const inputStyle: React.CSSProperties = { padding: '0.4rem 0.55rem', borderRadius: '6px', border: '1px solid var(--border-strong)', background: 'var(--bg-elevated)', color: 'var(--text-primary)', fontSize: '0.8rem', boxSizing: 'border-box' };
+const btnPrimary: React.CSSProperties = { padding: '0.4rem 0.65rem', borderRadius: '6px', border: 'none', background: 'var(--accent-primary)', color: '#fff', cursor: 'pointer' };

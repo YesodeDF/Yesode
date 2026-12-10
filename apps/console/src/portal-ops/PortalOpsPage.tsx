@@ -337,10 +337,10 @@ export const PortalOpsPage: React.FC = () => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700, color: '#f8fafc' }}>
+          <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700, color: 'var(--text-primary)' }}>
             Portal do Cliente (Operação Interna)
           </h1>
-          <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: '#94a3b8' }}>
+          <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
             Selecione o cliente e os projetos vigentes para gerar convites seguros, compartilhar entregas e publicar atualizações.
           </p>
         </div>
@@ -361,7 +361,7 @@ export const PortalOpsPage: React.FC = () => {
               href={previewUrl}
               target="_blank"
               rel="noopener noreferrer"
-              style={{ fontSize: '0.76rem', color: '#fcd34d', textDecoration: 'underline' }}
+              style={{ fontSize: '0.76rem', color: '#b45309', textDecoration: 'underline' }}
             >
               Abrir link direto
             </a>
@@ -371,14 +371,14 @@ export const PortalOpsPage: React.FC = () => {
 
       <div className="ys-grid-2col">
         <form noValidate onSubmit={handleInvite} className="ys-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-            <UserPlus size={16} color="#38bdf8" /> Convidar Membro Externo
+          <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+            <UserPlus size={16} color="var(--accent-primary)" /> Convidar Membro Externo
           </h2>
 
           {companies.length === 0 ? (
             <div style={{ padding: '0.75rem', borderRadius: '8px', background: 'rgba(251, 191, 36, 0.1)', border: '1px solid rgba(251, 191, 36, 0.35)', fontSize: '0.82rem', color: '#fde68a' }}>
               Nenhum cliente/empresa cadastrado ainda.{' '}
-              <Link to="/clients" style={{ color: '#38bdf8', fontWeight: 700 }}>
+              <Link to="/clients" style={{ color: 'var(--accent-primary)', fontWeight: 700 }}>
                 Cadastrar Cliente primeiro →
               </Link>
             </div>
@@ -430,20 +430,20 @@ export const PortalOpsPage: React.FC = () => {
                 onBlur={() => setFormErrors((p) => ({ ...p, inviteEmail: validateEmail(inviteEmail, lang, true) }))}
                 placeholder="E-mail do cliente *"
                 className="ys-input"
-                style={{ borderColor: formErrors.inviteEmail ? '#f87171' : undefined }}
+                style={{ borderColor: formErrors.inviteEmail ? 'var(--color-danger)' : undefined }}
               />
               <FieldError message={formErrors.inviteEmail} />
             </div>
           </div>
 
           <div>
-            <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginBottom: '0.35rem' }}>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
               Projetos vigentes para compartilhar neste convite:
             </div>
             {companyProjects.length === 0 ? (
-              <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                 Nenhum projeto cadastrado para esta empresa.{' '}
-                <Link to="/projects" style={{ color: '#38bdf8' }}>Criar Projeto →</Link>
+                <Link to="/projects" style={{ color: 'var(--accent-primary)' }}>Criar Projeto →</Link>
               </div>
             ) : (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
@@ -458,10 +458,10 @@ export const PortalOpsPage: React.FC = () => {
                         gap: '0.35rem',
                         padding: '0.35rem 0.6rem',
                         borderRadius: '8px',
-                        border: checked ? '1px solid rgba(56,189,248,0.55)' : '1px solid #334155',
-                        background: checked ? 'rgba(56,189,248,0.14)' : '#0b1120',
+                        border: checked ? '1px solid rgba(56,189,248,0.55)' : '1px solid var(--border-strong)',
+                        background: checked ? 'rgba(56,189,248,0.14)' : 'var(--bg-elevated)',
                         fontSize: '0.78rem',
-                        color: '#e2e8f0',
+                        color: 'var(--text-primary)',
                         cursor: 'pointer',
                       }}
                     >
@@ -494,8 +494,8 @@ export const PortalOpsPage: React.FC = () => {
         </form>
 
         <div className="ys-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-          <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-            <FolderKanban size={16} color="#38bdf8" /> Compartilhar Projeto e Publicar Atualização
+          <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+            <FolderKanban size={16} color="var(--accent-primary)" /> Compartilhar Projeto e Publicar Atualização
           </h2>
 
           <form noValidate onSubmit={handleEnableProject} style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
@@ -537,7 +537,7 @@ export const PortalOpsPage: React.FC = () => {
             </button>
           </form>
 
-          <form noValidate onSubmit={handlePublishUpdate} style={{ borderTop: '1px solid #1e293b', paddingTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+          <form noValidate onSubmit={handlePublishUpdate} style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
             <div>
               <input
                 type="text"
@@ -545,7 +545,7 @@ export const PortalOpsPage: React.FC = () => {
                 onChange={(e) => { setUpdateTitle(e.target.value); if (formErrors.updateTitle) setFormErrors((p) => ({ ...p, updateTitle: null })); }}
                 placeholder="Título da atualização *"
                 className="ys-input"
-                style={{ borderColor: formErrors.updateTitle ? '#f87171' : undefined }}
+                style={{ borderColor: formErrors.updateTitle ? 'var(--color-danger)' : undefined }}
               />
               <FieldError message={formErrors.updateTitle} />
             </div>
@@ -556,7 +556,7 @@ export const PortalOpsPage: React.FC = () => {
                 onChange={(e) => { setUpdateBody(e.target.value); if (formErrors.updateBody) setFormErrors((p) => ({ ...p, updateBody: null })); }}
                 placeholder="Resumo do marco ou entrega concluída *"
                 className="ys-input"
-                style={{ borderColor: formErrors.updateBody ? '#f87171' : undefined }}
+                style={{ borderColor: formErrors.updateBody ? 'var(--color-danger)' : undefined }}
               />
               <FieldError message={formErrors.updateBody} />
             </div>
@@ -570,8 +570,8 @@ export const PortalOpsPage: React.FC = () => {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem' }}>
         <div className="ys-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Megaphone size={16} color="#fbbf24" />
-            <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#f8fafc' }}>
+            <Megaphone size={16} color="#b45309" />
+            <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
               Publicar Notícia / Comunicado no Portal
             </h2>
           </div>
@@ -610,7 +610,7 @@ export const PortalOpsPage: React.FC = () => {
                 onChange={(e) => { setNewsTitle(e.target.value); if (formErrors.newsTitle) setFormErrors((p) => ({ ...p, newsTitle: null })); }}
                 placeholder="Título da notícia ou comunicado *"
                 className="ys-input"
-                style={{ borderColor: formErrors.newsTitle ? '#f87171' : undefined }}
+                style={{ borderColor: formErrors.newsTitle ? 'var(--color-danger)' : undefined }}
               />
               <FieldError message={formErrors.newsTitle} />
             </div>
@@ -621,7 +621,7 @@ export const PortalOpsPage: React.FC = () => {
                 onChange={(e) => { setNewsBody(e.target.value); if (formErrors.newsBody) setFormErrors((p) => ({ ...p, newsBody: null })); }}
                 placeholder="Mensagem que será exibida na aba Notícias do Portal *"
                 className="ys-input"
-                style={{ borderColor: formErrors.newsBody ? '#f87171' : undefined }}
+                style={{ borderColor: formErrors.newsBody ? 'var(--color-danger)' : undefined }}
               />
               <FieldError message={formErrors.newsBody} />
             </div>
@@ -631,11 +631,11 @@ export const PortalOpsPage: React.FC = () => {
           </form>
 
           {announcements.length > 0 && (
-            <div style={{ borderTop: '1px solid #1e293b', paddingTop: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-              <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 600 }}>Últimas notícias publicadas</div>
+            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>Últimas notícias publicadas</div>
               {announcements.slice(0, 4).map((a) => (
-                <div key={a.id} style={{ fontSize: '0.78rem', color: '#cbd5e1' }}>
-                  <strong>{a.title}</strong> · <span style={{ color: '#94a3b8' }}>{a.company_name}</span>
+                <div key={a.id} style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                  <strong>{a.title}</strong> · <span style={{ color: 'var(--text-muted)' }}>{a.company_name}</span>
                 </div>
               ))}
             </div>
@@ -645,28 +645,28 @@ export const PortalOpsPage: React.FC = () => {
         <div className="ys-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Star size={16} color="#fbbf24" />
-              <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#f8fafc' }}>
+              <Star size={16} color="#b45309" />
+              <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                 Avaliações e Feedbacks Recebidos ({feedbacks.length})
               </h2>
             </div>
           </div>
           {feedbacks.length === 0 ? (
-            <div style={{ fontSize: '0.84rem', color: '#64748b' }}>Nenhuma avaliação enviada pelos clientes até o momento.</div>
+            <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>Nenhuma avaliação enviada pelos clientes até o momento.</div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', maxHeight: 300, overflowY: 'auto' }}>
               {feedbacks.map((fb) => (
                 <div key={fb.id} className="ys-card-elevated" style={{ padding: '0.65rem 0.75rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                    <span style={{ fontWeight: 600, color: '#f8fafc', fontSize: '0.84rem' }}>
+                    <span style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.84rem' }}>
                       {fb.company_name} {fb.project_name ? `· ${fb.project_name}` : ''}
                     </span>
-                    <span style={{ color: '#fbbf24', fontSize: '0.82rem', fontWeight: 700 }}>
+                    <span style={{ color: '#b45309', fontSize: '0.82rem', fontWeight: 700 }}>
                       {'★'.repeat(fb.rating)}{'☆'.repeat(Math.max(0, 5 - fb.rating))} ({fb.rating}/5)
                     </span>
                   </div>
-                  <div style={{ fontSize: '0.8rem', color: '#cbd5e1', marginTop: '0.25rem' }}>{fb.comment}</div>
-                  <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.2rem' }}>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>{fb.comment}</div>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
                     {fb.category} · {fb.author_email}
                   </div>
                 </div>
@@ -677,18 +677,18 @@ export const PortalOpsPage: React.FC = () => {
       </div>
 
       <section className="ys-card">
-        <h2 style={{ margin: '0 0 0.75rem', fontSize: '1rem', fontWeight: 700, color: '#f8fafc' }}>
+        <h2 style={{ margin: '0 0 0.75rem', fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
           Fila de Solicitações Externas ({requests.length})
         </h2>
         {requests.length === 0 ? (
-          <div style={{ fontSize: '0.84rem', color: '#64748b' }}>Nenhuma solicitação aberta no Portal.</div>
+          <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>Nenhuma solicitação aberta no Portal.</div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
             {requests.map((r) => (
               <div key={r.id} className="ys-card-elevated" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
                 <div>
-                  <div style={{ fontWeight: 600, color: '#f8fafc', fontSize: '0.88rem' }}>{r.title}</div>
-                  <div style={{ fontSize: '0.76rem', color: '#94a3b8' }}>
+                  <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.88rem' }}>{r.title}</div>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
                     {r.company_name || `Empresa #${r.company_id}`} · {r.category} · {r.external_status} · {r.created_by_email}
                   </div>
                 </div>

@@ -1,40 +1,42 @@
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
-  /* Surfaces */
-  --bg-canvas: #070b14;
-  --bg-surface: #0b1120;
-  --bg-elevated: #0f172a;
-  --bg-input: #060a13;
+  /* Surfaces (Off-White Quente + Branco + Areia Suave) */
+  --bg-canvas: #fbf5f3;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f0e7e3;
+  --bg-input: #ffffff;
 
-  /* Text */
-  --text-primary: #f8fafc;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
-  --text-disabled: #64748b;
+  /* Text (Navy Profundo + Ardósia Navy) */
+  --text-primary: #000022;
+  --text-secondary: #2b2d42;
+  --text-muted: #4a4e69;
+  --text-disabled: #7d8099;
 
   /* Borders */
-  --border-subtle: #1e293b;
-  --border-strong: #334155;
+  --border-subtle: #e2d6d0;
+  --border-strong: #cfc0b8;
 
-  /* Brand & Semantic */
-  --accent-primary: #38bdf8;
-  --accent-primary-bg: rgba(56, 189, 248, 0.14);
-  --accent-primary-border: rgba(56, 189, 248, 0.35);
-  --accent-gold: #c4a962;
+  /* Brand & Semantic (Âmbar Yesode + Navy Profundo) */
+  --accent-primary: #e28413;
+  --accent-primary-hover: #c9730f;
+  --accent-primary-bg: rgba(226, 132, 19, 0.14);
+  --accent-primary-border: rgba(226, 132, 19, 0.45);
+  --accent-navy: #000022;
+  --accent-gold: #e28413;
 
-  --color-success: #34d399;
-  --color-success-bg: rgba(52, 211, 153, 0.14);
-  --color-warning: #fbbf24;
-  --color-warning-bg: rgba(251, 191, 36, 0.16);
-  --color-danger: #f87171;
-  --color-danger-bg: rgba(248, 113, 113, 0.14);
+  --color-success: #15803d;
+  --color-success-bg: rgba(21, 128, 61, 0.1);
+  --color-warning: #b45309;
+  --color-warning-bg: rgba(226, 132, 19, 0.14);
+  --color-danger: #b91c1c;
+  --color-danger-bg: rgba(185, 28, 28, 0.1);
 
   /* Layout & Touch */
   --touch-target-min: 44px;
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 12px;
-  --focus-ring: 0 0 0 2px #070b14, 0 0 0 4px #38bdf8;
+  --focus-ring: 0 0 0 2px #fbf5f3, 0 0 0 4px #e28413;
 }

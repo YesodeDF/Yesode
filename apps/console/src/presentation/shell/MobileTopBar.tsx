@@ -25,11 +25,16 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
       >
         <Menu size={18} />
       </button>
+      <img
+        src="/brand/yesode-mark-light.png"
+        alt="Yesode"
+        style={{ width: '28px', height: '28px', objectFit: 'contain', flexShrink: 0 }}
+      />
       <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: '0.7rem', letterSpacing: '0.06em', color: 'var(--text-muted)', fontWeight: 700 }}>
+        <div style={{ fontSize: '0.68rem', letterSpacing: '0.06em', color: 'var(--text-muted)', fontWeight: 700 }}>
           YESODE CONSOLE
         </div>
-        <div style={{ fontSize: '0.98rem', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        <div style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {title}
         </div>
       </div>

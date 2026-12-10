@@ -44,19 +44,19 @@ export const SettingsPage: React.FC = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <div>
-        <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700, color: '#f8fafc' }}>
+        <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700, color: 'var(--text-primary)' }}>
           Configurações & Auditoria
         </h1>
-        <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: '#94a3b8' }}>
+        <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
           Seu papel atual: <strong>{role}</strong> · Governança de acessos e trilha de auditoria.
         </p>
       </div>
-      {feedback && <div style={{ color: '#38bdf8', fontSize: '0.84rem' }}>{feedback}</div>}
+      {feedback && <div style={{ color: 'var(--accent-primary)', fontSize: '0.84rem' }}>{feedback}</div>}
 
       {company && (
         <div style={panelStyle}>
           <h2 style={h2Style}>Empresa</h2>
-          <div style={{ fontSize: '0.85rem', color: '#cbd5e1' }}>
+          <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
             {company.companyName} · CNPJ: {company.taxId} · Moeda padrão: {company.defaultCurrency} ({company.timezone})
           </div>
         </div>
@@ -66,13 +66,13 @@ export const SettingsPage: React.FC = () => {
         <div style={panelStyle}>
           <h2 style={h2Style}>Usuários & Papéis</h2>
           {users.map((u) => (
-            <div key={u.adminUserId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.45rem 0', borderBottom: '1px solid #1e293b' }}>
-              <span style={{ color: '#e2e8f0', fontSize: '0.84rem' }}>{u.email}</span>
+            <div key={u.adminUserId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.45rem 0', borderBottom: '1px solid var(--border-subtle)' }}>
+              <span style={{ color: 'var(--text-primary)', fontSize: '0.84rem' }}>{u.email}</span>
               <select
                 value={u.role}
                 disabled={role !== 'owner'}
                 onChange={(e) => void changeUserRole(u.adminUserId, e.target.value)}
-                style={{ padding: '0.3rem 0.5rem', borderRadius: '6px', background: '#0b1120', color: '#f8fafc', border: '1px solid #334155' }}
+                style={{ padding: '0.3rem 0.5rem', borderRadius: '6px', background: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--border-strong)' }}
               >
                 <option value="owner">owner</option>
                 <option value="admin">admin</option>
@@ -89,8 +89,8 @@ export const SettingsPage: React.FC = () => {
           <h2 style={h2Style}>Trilha de Auditoria (Últimas ações)</h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', maxHeight: '280px', overflowY: 'auto' }}>
             {logs.map((l) => (
-              <div key={l.id} style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
-                <strong style={{ color: '#e2e8f0' }}>{l.entityType}#{l.entityId}</strong> [{l.action}] por {l.actorEmail || 'sistema'} · {l.createdAt}
+              <div key={l.id} style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                <strong style={{ color: 'var(--text-primary)' }}>{l.entityType}#{l.entityId}</strong> [{l.action}] por {l.actorEmail || 'sistema'} · {l.createdAt}
               </div>
             ))}
           </div>
@@ -100,5 +100,5 @@ export const SettingsPage: React.FC = () => {
   );
 };
 
-const panelStyle: React.CSSProperties = { background: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px', padding: '1rem' };
-const h2Style: React.CSSProperties = { margin: '0 0 0.65rem', fontSize: '0.95rem', color: '#f8fafc' };
+const panelStyle: React.CSSProperties = { background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '1rem' };
+const h2Style: React.CSSProperties = { margin: '0 0 0.65rem', fontSize: '0.95rem', color: 'var(--text-primary)' };

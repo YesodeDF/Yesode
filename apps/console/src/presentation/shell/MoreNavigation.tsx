@@ -52,9 +52,9 @@ export const MoreNavigation: React.FC<MoreNavigationProps> = ({
     fontSize: '0.92rem',
     fontWeight: 600,
     minHeight: '44px',
-    color: isActive ? '#f8fafc' : '#cbd5e1',
-    background: isActive ? 'var(--accent-primary-bg)' : 'var(--bg-canvas)',
-    border: isActive ? '1px solid var(--accent-primary-border)' : '1px solid var(--border-subtle)',
+    color: isActive ? '#ffffff' : 'var(--text-primary)',
+    background: isActive ? 'var(--accent-primary)' : 'var(--bg-canvas)',
+    border: isActive ? '1px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
   });
 
   return (
@@ -152,7 +152,7 @@ export const MoreNavigation: React.FC<MoreNavigationProps> = ({
                     borderRadius: '6px',
                     border: lang === code ? '1px solid var(--accent-primary-border)' : '1px solid transparent',
                     background: lang === code ? 'var(--accent-primary-bg)' : 'transparent',
-                    color: lang === code ? '#f8fafc' : 'var(--text-muted)',
+                    color: lang === code ? 'var(--text-primary)' : 'var(--text-muted)',
                     fontSize: '0.76rem',
                     fontWeight: 700,
                     textTransform: 'uppercase',

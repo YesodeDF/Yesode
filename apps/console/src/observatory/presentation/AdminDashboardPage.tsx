@@ -32,10 +32,10 @@ export const AdminDashboardPage: React.FC = () => {
   return (
     <div style={{ maxWidth: '1000px' }}>
       <header style={{ marginBottom: '2rem' }}>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 700, margin: '0 0 0.5rem', color: '#f8fafc' }}>
+        <h1 style={{ fontSize: '1.75rem', fontWeight: 700, margin: '0 0 0.5rem', color: 'var(--text-primary)' }}>
           {t('admin.dashboard.title')}
         </h1>
-        <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.95rem' }}>
+        <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.95rem' }}>
           {t('admin.dashboard.welcome', { email: currentUser?.email ?? 'operator' })}
         </p>
       </header>
@@ -59,10 +59,10 @@ export const AdminDashboardPage: React.FC = () => {
                 justifyContent: 'space-between',
                 padding: '1.5rem',
                 borderRadius: '12px',
-                background: '#0f172a',
-                border: '1px solid #1e293b',
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-subtle)',
                 textDecoration: 'none',
-                color: '#f8fafc',
+                color: 'var(--text-primary)',
                 gap: '1rem',
               }}
             >
@@ -73,7 +73,7 @@ export const AdminDashboardPage: React.FC = () => {
                     height: '40px',
                     borderRadius: '10px',
                     background: 'rgba(56, 189, 248, 0.12)',
-                    color: '#38bdf8',
+                    color: 'var(--accent-primary)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -85,11 +85,11 @@ export const AdminDashboardPage: React.FC = () => {
                 <h2 style={{ fontSize: '1.05rem', fontWeight: 600, margin: '0 0 0.5rem' }}>
                   {card.title}
                 </h2>
-                <p style={{ margin: 0, fontSize: '0.88rem', color: '#94a3b8', lineHeight: 1.5 }}>
+                <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
                   {card.description}
                 </p>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem', color: '#38bdf8' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem', color: 'var(--accent-primary)' }}>
                 <span>{t('admin.dashboard.openModule')}</span>
                 <ArrowRight size={15} />
               </div>

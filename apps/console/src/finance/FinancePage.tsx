@@ -369,14 +369,14 @@ export const FinancePage: React.FC = () => {
 
       {activeForm === 'receivable' && (
         <form noValidate onSubmit={handleCreateReceivable} className="ys-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <div style={{ fontWeight: 700, color: '#f8fafc', fontSize: '0.95rem' }}>Nova Entrada ou Aporte de Capital</div>
+          <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.95rem' }}>Nova Entrada ou Aporte de Capital</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.6rem' }}>
             <select value={recEntryType} onChange={(e) => { setRecEntryType(e.target.value as 'revenue' | 'capital_contribution'); setFormErrors({}); }} className="ys-select">
               <option value="revenue">Receita de Cliente</option>
               <option value="capital_contribution">Aporte de Capital</option>
             </select>
             <div>
-              <select value={recCompanyId} onChange={(e) => { setRecCompanyId(e.target.value); if (formErrors.recCompanyId) setFormErrors((p) => ({ ...p, recCompanyId: null })); }} className="ys-select" style={{ borderColor: formErrors.recCompanyId ? '#f87171' : undefined }}>
+              <select value={recCompanyId} onChange={(e) => { setRecCompanyId(e.target.value); if (formErrors.recCompanyId) setFormErrors((p) => ({ ...p, recCompanyId: null })); }} className="ys-select" style={{ borderColor: formErrors.recCompanyId ? 'var(--color-danger)' : undefined }}>
                 <option value="">{recEntryType === 'capital_contribution' ? 'Interno / Sócios (sem cliente)' : 'Selecione o cliente...'}</option>
                 {companies.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
@@ -385,21 +385,21 @@ export const FinancePage: React.FC = () => {
               <FieldError message={formErrors.recCompanyId} />
             </div>
             <div>
-              <input value={recDesc} onChange={(e) => { setRecDesc(e.target.value); if (formErrors.recDesc) setFormErrors((p) => ({ ...p, recDesc: null })); }} placeholder="Descrição (ex: Aporte inicial, Mensalidade)" className="ys-input" style={{ borderColor: formErrors.recDesc ? '#f87171' : undefined }} />
+              <input value={recDesc} onChange={(e) => { setRecDesc(e.target.value); if (formErrors.recDesc) setFormErrors((p) => ({ ...p, recDesc: null })); }} placeholder="Descrição (ex: Aporte inicial, Mensalidade)" className="ys-input" style={{ borderColor: formErrors.recDesc ? 'var(--color-danger)' : undefined }} />
               <FieldError message={formErrors.recDesc} />
             </div>
             <div>
-              <input type="text" inputMode="decimal" value={recAmount} onChange={(e) => { const m = maskCurrencyBrl(e.target.value); setRecAmount(m); setFormErrors((p) => ({ ...p, recAmount: validatePositiveNumber(m, 'O valor', lang, false) })); }} placeholder="Valor (R$)" className="ys-input" style={{ borderColor: formErrors.recAmount ? '#f87171' : undefined }} />
+              <input type="text" inputMode="decimal" value={recAmount} onChange={(e) => { const m = maskCurrencyBrl(e.target.value); setRecAmount(m); setFormErrors((p) => ({ ...p, recAmount: validatePositiveNumber(m, 'O valor', lang, false) })); }} placeholder="Valor (R$)" className="ys-input" style={{ borderColor: formErrors.recAmount ? 'var(--color-danger)' : undefined }} />
               <FieldError message={formErrors.recAmount} />
             </div>
             <div>
-              <input type="date" value={recDueDate} onChange={(e) => { setRecDueDate(e.target.value); if (formErrors.recDueDate) setFormErrors((p) => ({ ...p, recDueDate: null })); }} className="ys-input" style={{ borderColor: formErrors.recDueDate ? '#f87171' : undefined }} />
+              <input type="date" value={recDueDate} onChange={(e) => { setRecDueDate(e.target.value); if (formErrors.recDueDate) setFormErrors((p) => ({ ...p, recDueDate: null })); }} className="ys-input" style={{ borderColor: formErrors.recDueDate ? 'var(--color-danger)' : undefined }} />
               <FieldError message={formErrors.recDueDate} />
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.6rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.82rem', color: '#cbd5e1', cursor: 'pointer' }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.82rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
                 <input type="checkbox" checked={recRecurring} onChange={(e) => setRecRecurring(e.target.checked)} />
                 <Repeat size={13} /> Recorrente
               </label>
@@ -421,28 +421,28 @@ export const FinancePage: React.FC = () => {
 
       {activeForm === 'payable' && (
         <form noValidate onSubmit={handleCreatePayable} className="ys-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <div style={{ fontWeight: 700, color: '#f8fafc', fontSize: '0.95rem' }}>Novo Custo Operacional / Pagamento Recorrente</div>
+          <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.95rem' }}>Novo Custo Operacional / Pagamento Recorrente</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.6rem' }}>
             <div>
-              <input value={payVendor} onChange={(e) => { setPayVendor(e.target.value); if (formErrors.payVendor) setFormErrors((p) => ({ ...p, payVendor: null })); }} placeholder="Fornecedor (ex: Vercel, Neon, Cloudflare) *" className="ys-input" style={{ borderColor: formErrors.payVendor ? '#f87171' : undefined }} />
+              <input value={payVendor} onChange={(e) => { setPayVendor(e.target.value); if (formErrors.payVendor) setFormErrors((p) => ({ ...p, payVendor: null })); }} placeholder="Fornecedor (ex: Vercel, Neon, Cloudflare) *" className="ys-input" style={{ borderColor: formErrors.payVendor ? 'var(--color-danger)' : undefined }} />
               <FieldError message={formErrors.payVendor} />
             </div>
             <div>
-              <input value={payDesc} onChange={(e) => { setPayDesc(e.target.value); if (formErrors.payDesc) setFormErrors((p) => ({ ...p, payDesc: null })); }} placeholder="Descrição (ex: Plano Pro Mensal) *" className="ys-input" style={{ borderColor: formErrors.payDesc ? '#f87171' : undefined }} />
+              <input value={payDesc} onChange={(e) => { setPayDesc(e.target.value); if (formErrors.payDesc) setFormErrors((p) => ({ ...p, payDesc: null })); }} placeholder="Descrição (ex: Plano Pro Mensal) *" className="ys-input" style={{ borderColor: formErrors.payDesc ? 'var(--color-danger)' : undefined }} />
               <FieldError message={formErrors.payDesc} />
             </div>
             <div>
-              <input type="text" inputMode="decimal" value={payAmount} onChange={(e) => { const m = maskCurrencyBrl(e.target.value); setPayAmount(m); setFormErrors((p) => ({ ...p, payAmount: validatePositiveNumber(m, 'O valor', lang, false) })); }} placeholder="Valor (R$) *" className="ys-input" style={{ borderColor: formErrors.payAmount ? '#f87171' : undefined }} />
+              <input type="text" inputMode="decimal" value={payAmount} onChange={(e) => { const m = maskCurrencyBrl(e.target.value); setPayAmount(m); setFormErrors((p) => ({ ...p, payAmount: validatePositiveNumber(m, 'O valor', lang, false) })); }} placeholder="Valor (R$) *" className="ys-input" style={{ borderColor: formErrors.payAmount ? 'var(--color-danger)' : undefined }} />
               <FieldError message={formErrors.payAmount} />
             </div>
             <div>
-              <input type="date" value={payDueDate} onChange={(e) => { setPayDueDate(e.target.value); if (formErrors.payDueDate) setFormErrors((p) => ({ ...p, payDueDate: null })); }} className="ys-input" style={{ borderColor: formErrors.payDueDate ? '#f87171' : undefined }} />
+              <input type="date" value={payDueDate} onChange={(e) => { setPayDueDate(e.target.value); if (formErrors.payDueDate) setFormErrors((p) => ({ ...p, payDueDate: null })); }} className="ys-input" style={{ borderColor: formErrors.payDueDate ? 'var(--color-danger)' : undefined }} />
               <FieldError message={formErrors.payDueDate} />
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.6rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.82rem', color: '#cbd5e1', cursor: 'pointer' }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.82rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
                 <input type="checkbox" checked={payRecurring} onChange={(e) => setPayRecurring(e.target.checked)} />
                 <Repeat size={13} /> Pagamento recorrente
               </label>
@@ -464,15 +464,15 @@ export const FinancePage: React.FC = () => {
 
       {activeForm === 'budget' && (
         <form noValidate onSubmit={handleUpsertBudget} className="ys-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <div style={{ fontWeight: 700, color: '#f8fafc', fontSize: '0.95rem' }}>Definir Orçamento Mensal (Budget)</div>
+          <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.95rem' }}>Definir Orçamento Mensal (Budget)</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.6rem' }}>
             <div>
-              <input value={budgetCategory} onChange={(e) => { setBudgetCategory(e.target.value); if (formErrors.budgetCategory) setFormErrors((p) => ({ ...p, budgetCategory: null })); }} placeholder="Categoria (ex: Cloud, Marketing, Operação)" className="ys-input" style={{ borderColor: formErrors.budgetCategory ? '#f87171' : undefined }} />
+              <input value={budgetCategory} onChange={(e) => { setBudgetCategory(e.target.value); if (formErrors.budgetCategory) setFormErrors((p) => ({ ...p, budgetCategory: null })); }} placeholder="Categoria (ex: Cloud, Marketing, Operação)" className="ys-input" style={{ borderColor: formErrors.budgetCategory ? 'var(--color-danger)' : undefined }} />
               <FieldError message={formErrors.budgetCategory} />
             </div>
             <input type="month" value={monthKey} onChange={(e) => setMonthKey(e.target.value)} className="ys-input" />
             <div>
-              <input type="text" inputMode="decimal" value={budgetAmount} onChange={(e) => { const m = maskCurrencyBrl(e.target.value); setBudgetAmount(m); setFormErrors((p) => ({ ...p, budgetAmount: validatePositiveNumber(m, 'O teto mensal', lang, true) })); }} placeholder="Teto mensal (R$)" className="ys-input" style={{ borderColor: formErrors.budgetAmount ? '#f87171' : undefined }} />
+              <input type="text" inputMode="decimal" value={budgetAmount} onChange={(e) => { const m = maskCurrencyBrl(e.target.value); setBudgetAmount(m); setFormErrors((p) => ({ ...p, budgetAmount: validatePositiveNumber(m, 'O teto mensal', lang, true) })); }} placeholder="Teto mensal (R$)" className="ys-input" style={{ borderColor: formErrors.budgetAmount ? 'var(--color-danger)' : undefined }} />
               <FieldError message={formErrors.budgetAmount} />
             </div>
             <input value={budgetNotes} onChange={(e) => setBudgetNotes(e.target.value)} placeholder="Observações (opcional)" className="ys-input" />
@@ -486,33 +486,33 @@ export const FinancePage: React.FC = () => {
 
       {summary && (
         <div className="ys-grid-kpis">
-          <StatBox label="Entradas Realizadas" value={`R$ ${summary.realizedInflow}`} color="#34d399" />
-          <StatBox label="Saídas Realizadas" value={`R$ ${summary.realizedOutflow}`} color="#fca5a5" />
-          <StatBox label="Saldo Líquido Realizado" value={`R$ ${summary.netRealized}`} color="#38bdf8" />
-          <StatBox label="A Receber (Aberto)" value={`R$ ${summary.projectedReceivablesOpen}`} color="#fbbf24" />
+          <StatBox label="Entradas Realizadas" value={`R$ ${summary.realizedInflow}`} color="var(--color-success)" />
+          <StatBox label="Saídas Realizadas" value={`R$ ${summary.realizedOutflow}`} color="var(--color-danger)" />
+          <StatBox label="Saldo Líquido Realizado" value={`R$ ${summary.netRealized}`} color="var(--accent-primary)" />
+          <StatBox label="A Receber (Aberto)" value={`R$ ${summary.projectedReceivablesOpen}`} color="#b45309" />
         </div>
       )}
 
       <section className="ys-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.75rem' }}>
-          <h2 style={{ margin: 0, fontSize: '0.98rem', color: '#f8fafc' }}>
+          <h2 style={{ margin: 0, fontSize: '0.98rem', color: 'var(--text-primary)' }}>
             Budgets Mensais ({monthKey})
           </h2>
           <input type="month" value={monthKey} onChange={(e) => setMonthKey(e.target.value)} className="ys-input" style={{ width: 'auto' }} />
         </div>
         {budgets.length === 0 ? (
-          <div style={{ color: '#64748b', fontSize: '0.84rem' }}>
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>
             Nenhum budget definido para {monthKey}. Clique em &ldquo;Definir Budget&rdquo; acima para acompanhar limites operacionais.
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.65rem' }}>
             {budgets.map((b) => (
               <div key={b.id} className="ys-card-elevated">
-                <div style={{ fontWeight: 600, color: '#f8fafc', fontSize: '0.86rem' }}>{b.categoryName}</div>
-                <div style={{ fontSize: '0.82rem', color: '#38bdf8', fontWeight: 700, marginTop: '0.2rem' }}>
+                <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.86rem' }}>{b.categoryName}</div>
+                <div style={{ fontSize: '0.82rem', color: 'var(--accent-primary)', fontWeight: 700, marginTop: '0.2rem' }}>
                   Teto: R$ {b.budgetAmount}
                 </div>
-                {b.notes && <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.2rem' }}>{b.notes}</div>}
+                {b.notes && <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>{b.notes}</div>}
               </div>
             ))}
           </div>
@@ -521,30 +521,30 @@ export const FinancePage: React.FC = () => {
 
       <div className="ys-grid-2col">
         <section className="ys-card">
-          <h2 style={{ margin: '0 0 0.75rem', fontSize: '0.98rem', color: '#f8fafc' }}>
+          <h2 style={{ margin: '0 0 0.75rem', fontSize: '0.98rem', color: 'var(--text-primary)' }}>
             Entradas & Recebíveis ({receivables.length})
           </h2>
           {receivables.length === 0 ? (
-            <div style={{ color: '#64748b', fontSize: '0.84rem' }}>Nenhum recebível ou aporte registrado.</div>
+            <div style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>Nenhum recebível ou aporte registrado.</div>
           ) : (
             receivables.map((r) => (
               <div key={r.id} className="ys-card-elevated" style={{ marginBottom: '0.6rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                  <div style={{ fontWeight: 600, color: '#f8fafc', fontSize: '0.88rem' }}>
+                  <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.88rem' }}>
                     {r.description} · {r.companyName || 'Aporte / Interno'}
                   </div>
                   <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap' }}>
                     {r.entryType === 'capital_contribution' && (
-                      <span style={badgeStyle('#34d399', 'rgba(52,211,153,0.12)')}>Aporte</span>
+                      <span style={badgeStyle('var(--color-success)', 'rgba(52,211,153,0.12)')}>Aporte</span>
                     )}
                     {r.isRecurring && (
-                      <span style={badgeStyle('#38bdf8', 'rgba(56,189,248,0.12)')}>
+                      <span style={badgeStyle('var(--accent-primary)', 'rgba(56,189,248,0.12)')}>
                         Recorrente ({r.recurrenceInterval || 'monthly'})
                       </span>
                     )}
                   </div>
                 </div>
-                <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: '0.2rem' }}>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
                   Previsto: R$ {r.expectedAmount} · Recebido: R$ {r.receivedAmount} · Saldo: R$ {r.remainingAmount} · Venc.: {r.dueDate} ·{' '}
                   <strong>{r.status}</strong>
                 </div>
@@ -564,25 +564,25 @@ export const FinancePage: React.FC = () => {
         </section>
 
         <section className="ys-card">
-          <h2 style={{ margin: '0 0 0.75rem', fontSize: '0.98rem', color: '#f8fafc' }}>
+          <h2 style={{ margin: '0 0 0.75rem', fontSize: '0.98rem', color: 'var(--text-primary)' }}>
             Custos Operacionais & Contas a Pagar ({payables.length})
           </h2>
           {payables.length === 0 ? (
-            <div style={{ color: '#64748b', fontSize: '0.84rem' }}>Nenhuma despesa registrada.</div>
+            <div style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>Nenhuma despesa registrada.</div>
           ) : (
             payables.map((p) => (
               <div key={p.id} className="ys-card-elevated" style={{ marginBottom: '0.6rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                  <div style={{ fontWeight: 600, color: '#f8fafc', fontSize: '0.88rem' }}>
+                  <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.88rem' }}>
                     {p.vendorName} — {p.description}
                   </div>
                   {p.isRecurring && (
-                    <span style={badgeStyle('#fbbf24', 'rgba(251,191,36,0.12)')}>
+                    <span style={badgeStyle('#b45309', 'rgba(251,191,36,0.12)')}>
                       Recorrente ({p.recurrenceInterval || 'monthly'})
                     </span>
                   )}
                 </div>
-                <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: '0.2rem' }}>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
                   Previsto: R$ {p.expectedAmount} · Pago: R$ {p.paidAmount} · Venc.: {p.dueDate} · <strong>{p.status}</strong>
                 </div>
                 {p.status !== 'paid' && p.status !== 'cancelled' && (
@@ -681,7 +681,7 @@ export const FinancePage: React.FC = () => {
 
 const StatBox: React.FC<{ label: string; value: string; color: string }> = ({ label, value, color }) => (
   <div className="ys-card">
-    <div style={{ fontSize: '0.76rem', color: '#94a3b8' }}>{label}</div>
+    <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{label}</div>
     <div style={{ fontSize: '1.2rem', fontWeight: 700, color, marginTop: '0.2rem' }}>{value}</div>
   </div>
 );

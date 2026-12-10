@@ -20,7 +20,7 @@
   justify-content: space-between;
   gap: 0.75rem;
   padding: calc(0.65rem + env(safe-area-inset-top, 0px)) 1rem 0.65rem;
-  background: rgba(11, 17, 32, 0.94);
+  background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -41,7 +41,7 @@
   z-index: 40;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  background: rgba(11, 17, 32, 0.96);
+  background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(10px);
   border-top: 1px solid var(--border-subtle);
   padding-bottom: env(safe-area-inset-bottom, 0px);

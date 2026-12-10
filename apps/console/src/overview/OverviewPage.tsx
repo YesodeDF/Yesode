@@ -41,10 +41,10 @@ export const OverviewPage: React.FC = () => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 700, color: '#f8fafc' }}>
+          <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)' }}>
             Yesode Internal OS — Overview
           </h1>
-          <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem', color: '#94a3b8' }}>
+          <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem', color: 'var(--text-muted)' }}>
             Pendências operacionais, pipeline comercial, caixa gerencial e saúde do ecossistema.
           </p>
         </div>
@@ -57,9 +57,9 @@ export const OverviewPage: React.FC = () => {
             gap: '0.45rem',
             padding: '0.55rem 0.9rem',
             borderRadius: '8px',
-            border: '1px solid #334155',
-            background: '#0f172a',
-            color: '#e2e8f0',
+            border: '1px solid var(--border-strong)',
+            background: 'var(--bg-surface)',
+            color: 'var(--text-primary)',
             fontSize: '0.84rem',
             cursor: 'pointer',
           }}
@@ -68,9 +68,9 @@ export const OverviewPage: React.FC = () => {
         </button>
       </div>
 
-      {loading && <div style={{ color: '#94a3b8' }}>Carregando indicadores persistidos...</div>}
+      {loading && <div style={{ color: 'var(--text-muted)' }}>Carregando indicadores persistidos...</div>}
       {error && (
-        <div style={{ padding: '0.9rem', borderRadius: '10px', background: 'rgba(239,68,68,0.12)', color: '#fca5a5' }}>
+        <div style={{ padding: '0.9rem', borderRadius: '10px', background: 'rgba(239,68,68,0.12)', color: 'var(--color-danger)' }}>
           {error}
         </div>
       )}
@@ -82,7 +82,7 @@ export const OverviewPage: React.FC = () => {
               title="Pipeline Aberto"
               value={`R$ ${data.kpis.openPipelineValueBrl}`}
               sub={`${data.kpis.openOpportunitiesCount} abertas · ${data.kpis.stalledOpportunitiesCount} paradas`}
-              icon={<TrendingUp size={18} color="#38bdf8" />}
+              icon={<TrendingUp size={18} color="var(--accent-primary)" />}
               to="/crm"
             />
             <KpiCard
@@ -96,14 +96,14 @@ export const OverviewPage: React.FC = () => {
               title="Caixa Realizado (BRL)"
               value={`R$ ${data.cashflow.netRealized}`}
               sub={`Recebível vencido: R$ ${data.cashflow.overdueReceivablesAmount}`}
-              icon={<DollarSign size={18} color="#34d399" />}
+              icon={<DollarSign size={18} color="var(--color-success)" />}
               to="/finance"
             />
             <KpiCard
               title="Clientes Ativos"
               value={`${data.kpis.activeClientsCount}`}
               sub={`${data.kpis.overdueReceivablesCount} recebíveis vencidos`}
-              icon={<CheckCircle2 size={18} color="#fbbf24" />}
+              icon={<CheckCircle2 size={18} color="#b45309" />}
               to="/clients"
             />
           </div>
@@ -112,11 +112,11 @@ export const OverviewPage: React.FC = () => {
             <section style={panelStyle}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
                 <h2 style={panelTitleStyle}>
-                  <Bell size={16} color="#38bdf8" /> Notificações ({data.kpis.unreadNotificationsCount} não lidas)
+                  <Bell size={16} color="var(--accent-primary)" /> Notificações ({data.kpis.unreadNotificationsCount} não lidas)
                 </h2>
               </div>
               {data.notifications.length === 0 ? (
-                <div style={{ color: '#64748b', fontSize: '0.85rem' }}>Nenhuma notificação pendente.</div>
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Nenhuma notificação pendente.</div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                   {data.notifications.map((n) => (
@@ -125,20 +125,20 @@ export const OverviewPage: React.FC = () => {
                       style={{
                         padding: '0.65rem',
                         borderRadius: '8px',
-                        background: n.isRead ? '#0b1120' : 'rgba(56,189,248,0.08)',
-                        border: '1px solid #1e293b',
+                        background: n.isRead ? 'var(--bg-elevated)' : 'rgba(56,189,248,0.08)',
+                        border: '1px solid var(--border-subtle)',
                         display: 'flex',
                         justifyContent: 'space-between',
                         gap: '0.75rem',
                       }}
                     >
                       <div>
-                        <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#f8fafc' }}>{n.title}</div>
-                        <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>{n.message}</div>
+                        <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{n.title}</div>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{n.message}</div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                         {n.targetRoute && (
-                          <Link to={n.targetRoute} style={{ color: '#38bdf8', fontSize: '0.78rem' }}>
+                          <Link to={n.targetRoute} style={{ color: 'var(--accent-primary)', fontSize: '0.78rem' }}>
                             <ArrowUpRight size={15} />
                           </Link>
                         )}
@@ -150,9 +150,9 @@ export const OverviewPage: React.FC = () => {
                               fontSize: '0.72rem',
                               padding: '0.2rem 0.5rem',
                               borderRadius: '6px',
-                              border: '1px solid #334155',
+                              border: '1px solid var(--border-strong)',
                               background: 'transparent',
-                              color: '#cbd5e1',
+                              color: 'var(--text-secondary)',
                               cursor: 'pointer',
                             }}
                           >
@@ -169,14 +169,14 @@ export const OverviewPage: React.FC = () => {
             <section style={panelStyle}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
                 <h2 style={panelTitleStyle}>
-                  <Activity size={16} color="#34d399" /> Observatory (Saúde Técnica)
+                  <Activity size={16} color="var(--color-success)" /> Observatory (Saúde Técnica)
                 </h2>
-                <Link to="/monitoring" style={{ fontSize: '0.78rem', color: '#38bdf8', textDecoration: 'none' }}>
+                <Link to="/monitoring" style={{ fontSize: '0.78rem', color: 'var(--accent-primary)', textDecoration: 'none' }}>
                   Abrir Observatory →
                 </Link>
               </div>
               {data.observatoryServices.length === 0 ? (
-                <div style={{ color: '#64748b', fontSize: '0.85rem' }}>Nenhum serviço ativo no Observatory.</div>
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Nenhum serviço ativo no Observatory.</div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                   {data.observatoryServices.map((s) => (
@@ -187,13 +187,13 @@ export const OverviewPage: React.FC = () => {
                         justifyContent: 'space-between',
                         padding: '0.55rem 0.75rem',
                         borderRadius: '8px',
-                        background: '#0b1120',
-                        border: '1px solid #1e293b',
+                        background: 'var(--bg-elevated)',
+                        border: '1px solid var(--border-subtle)',
                         fontSize: '0.83rem',
                       }}
                     >
-                      <span style={{ color: '#e2e8f0', fontWeight: 500 }}>{s.displayName}</span>
-                      <span style={{ color: s.currentStatus === 'online' ? '#34d399' : '#fbbf24' }}>
+                      <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{s.displayName}</span>
+                      <span style={{ color: s.currentStatus === 'online' ? 'var(--color-success)' : '#b45309' }}>
                         {s.currentStatus === 'offline' && <AlertTriangle size={12} style={{ marginRight: 4 }} />}
                         {s.currentStatus} {s.lastHttpLatencyMs != null ? `(${s.lastHttpLatencyMs}ms)` : ''}
                       </span>
@@ -210,8 +210,8 @@ export const OverviewPage: React.FC = () => {
 };
 
 const panelStyle: React.CSSProperties = {
-  background: '#0f172a',
-  border: '1px solid #1e293b',
+  background: 'var(--bg-surface)',
+  border: '1px solid var(--border-subtle)',
   borderRadius: '12px',
   padding: '1.1rem',
 };
@@ -220,7 +220,7 @@ const panelTitleStyle: React.CSSProperties = {
   margin: 0,
   fontSize: '0.95rem',
   fontWeight: 600,
-  color: '#f8fafc',
+  color: 'var(--text-primary)',
   display: 'flex',
   alignItems: 'center',
   gap: '0.45rem',
@@ -237,8 +237,8 @@ const KpiCard: React.FC<{ title: string; value: string; sub: string; icon: React
     to={to}
     style={{
       textDecoration: 'none',
-      background: '#0f172a',
-      border: '1px solid #1e293b',
+      background: 'var(--bg-surface)',
+      border: '1px solid var(--border-subtle)',
       borderRadius: '12px',
       padding: '1rem',
       display: 'flex',
@@ -246,11 +246,11 @@ const KpiCard: React.FC<{ title: string; value: string; sub: string; icon: React
       gap: '0.35rem',
     }}
   >
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#94a3b8', fontSize: '0.8rem' }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
       <span>{title}</span>
       {icon}
     </div>
-    <div style={{ fontSize: '1.35rem', fontWeight: 700, color: '#f8fafc' }}>{value}</div>
-    <div style={{ fontSize: '0.76rem', color: '#94a3b8' }}>{sub}</div>
+    <div style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--text-primary)' }}>{value}</div>
+    <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{sub}</div>
   </Link>
 );

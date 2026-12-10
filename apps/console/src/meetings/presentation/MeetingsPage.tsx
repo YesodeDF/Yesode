@@ -82,8 +82,8 @@ export const MeetingsPage: React.FC = () => {
             agenda: agenda.trim() || t('meetings.default_agenda'),
             meetingType,
             location: location.trim() || (meetingType === 'online' ? 'Google Meet / Link a confirmar' : 'Presencial'),
-            buttonColor: '#0284c7',
-            accentColor: '#38bdf8',
+            buttonColor: 'var(--accent-primary)',
+            accentColor: 'var(--accent-primary)',
           },
           {
             subjectPrefix: t('meetings.email.subject_prefix'),
@@ -191,10 +191,10 @@ export const MeetingsPage: React.FC = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       <div>
-        <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700, color: '#f8fafc' }}>
+        <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700, color: 'var(--text-primary)' }}>
           Reuniões & Convites
         </h1>
-        <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: '#94a3b8' }}>
+        <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
           Agende reuniões, envie convites profissionais por e-mail (via contact@yesode.com) e registre pautas e follow-ups no mesmo fluxo.
         </p>
       </div>
@@ -203,8 +203,8 @@ export const MeetingsPage: React.FC = () => {
         noValidate
         onSubmit={handleScheduleAndSend}
         style={{
-          background: '#0f172a',
-          border: '1px solid #1e293b',
+          background: 'var(--bg-surface)',
+          border: '1px solid var(--border-subtle)',
           borderRadius: '12px',
           padding: '1.15rem',
           display: 'flex',
@@ -213,17 +213,17 @@ export const MeetingsPage: React.FC = () => {
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-          <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-            <Calendar size={16} color="#38bdf8" />
+          <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+            <Calendar size={16} color="var(--accent-primary)" />
             Agendar Reunião & Enviar Convite
           </h2>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.82rem', color: '#cbd5e1', cursor: 'pointer' }}>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.82rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
             <input
               type="checkbox"
               checked={sendInviteEmail}
               onChange={(e) => setSendInviteEmail(e.target.checked)}
             />
-            <Mail size={14} color="#38bdf8" />
+            <Mail size={14} color="var(--accent-primary)" />
             Enviar convite por e-mail ao registrar
           </label>
         </div>
@@ -234,7 +234,7 @@ export const MeetingsPage: React.FC = () => {
               value={title}
               onChange={(e) => { setTitle(e.target.value); if (errors.title) setErrors((p) => ({ ...p, title: null })); }}
               placeholder="Título / Assunto da reunião *"
-              style={{ ...inputStyle, width: '100%', borderColor: errors.title ? '#f87171' : '#334155' }}
+              style={{ ...inputStyle, width: '100%', borderColor: errors.title ? 'var(--color-danger)' : 'var(--border-strong)' }}
             />
             <FieldError message={errors.title} />
           </div>
@@ -243,7 +243,7 @@ export const MeetingsPage: React.FC = () => {
               type="date"
               value={date}
               onChange={(e) => { setDate(e.target.value); if (errors.date) setErrors((p) => ({ ...p, date: null })); }}
-              style={{ ...inputStyle, width: '100%', borderColor: errors.date ? '#f87171' : '#334155' }}
+              style={{ ...inputStyle, width: '100%', borderColor: errors.date ? 'var(--color-danger)' : 'var(--border-strong)' }}
             />
             <FieldError message={errors.date} />
           </div>
@@ -252,7 +252,7 @@ export const MeetingsPage: React.FC = () => {
               type="time"
               value={time}
               onChange={(e) => { setTime(e.target.value); if (errors.time) setErrors((p) => ({ ...p, time: null })); }}
-              style={{ ...inputStyle, width: '100%', borderColor: errors.time ? '#f87171' : '#334155' }}
+              style={{ ...inputStyle, width: '100%', borderColor: errors.time ? 'var(--color-danger)' : 'var(--border-strong)' }}
             />
             <FieldError message={errors.time} />
           </div>
@@ -272,7 +272,7 @@ export const MeetingsPage: React.FC = () => {
               value={clientName}
               onChange={(e) => { setClientName(e.target.value); if (errors.clientName) setErrors((p) => ({ ...p, clientName: null })); }}
               placeholder={sendInviteEmail ? 'Nome do participante *' : 'Participante (opcional)'}
-              style={{ ...inputStyle, width: '100%', borderColor: errors.clientName ? '#f87171' : '#334155' }}
+              style={{ ...inputStyle, width: '100%', borderColor: errors.clientName ? 'var(--color-danger)' : 'var(--border-strong)' }}
             />
             <FieldError message={errors.clientName} />
           </div>
@@ -283,7 +283,7 @@ export const MeetingsPage: React.FC = () => {
               onChange={(e) => { const v = e.target.value; setClientEmail(v); setErrors((p) => ({ ...p, clientEmail: validateEmail(v, lang, sendInviteEmail) })); }}
               onBlur={() => setErrors((p) => ({ ...p, clientEmail: validateEmail(clientEmail, lang, sendInviteEmail) }))}
               placeholder={sendInviteEmail ? 'E-mail do participante *' : 'E-mail (opcional)'}
-              style={{ ...inputStyle, width: '100%', borderColor: errors.clientEmail ? '#f87171' : '#334155' }}
+              style={{ ...inputStyle, width: '100%', borderColor: errors.clientEmail ? 'var(--color-danger)' : 'var(--border-strong)' }}
             />
             <FieldError message={errors.clientEmail} />
           </div>
@@ -294,12 +294,12 @@ export const MeetingsPage: React.FC = () => {
               onChange={(e) => { const v = e.target.value; setCcEmail(v); setErrors((p) => ({ ...p, ccEmail: validateEmail(v, lang, false) })); }}
               onBlur={() => setErrors((p) => ({ ...p, ccEmail: validateEmail(ccEmail, lang, false) }))}
               placeholder="CC (opcional)"
-              style={{ ...inputStyle, width: '100%', borderColor: errors.ccEmail ? '#f87171' : '#334155' }}
+              style={{ ...inputStyle, width: '100%', borderColor: errors.ccEmail ? 'var(--color-danger)' : 'var(--border-strong)' }}
             />
             <FieldError message={errors.ccEmail} />
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            {meetingType === 'online' ? <Video size={14} color="#94a3b8" /> : <MapPin size={14} color="#94a3b8" />}
+            {meetingType === 'online' ? <Video size={14} color="var(--text-muted)" /> : <MapPin size={14} color="var(--text-muted)" />}
             <input
               value={location}
               onChange={(e) => setLocation(e.target.value)}
@@ -318,7 +318,7 @@ export const MeetingsPage: React.FC = () => {
         />
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
-          <span style={{ fontSize: '0.76rem', color: '#64748b' }}>
+          <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
             {sendInviteEmail
               ? 'Ao confirmar, o convite será enviado e a reunião será salva automaticamente na lista abaixo.'
               : 'Apenas registra a reunião internamente sem disparar e-mail.'}
@@ -328,7 +328,7 @@ export const MeetingsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void handleCopyPreviewHtml()}
-                style={{ padding: '0.5rem 0.85rem', borderRadius: '8px', border: '1px solid #334155', background: 'transparent', color: '#cbd5e1', fontSize: '0.82rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                style={{ padding: '0.5rem 0.85rem', borderRadius: '8px', border: '1px solid var(--border-strong)', background: 'transparent', color: 'var(--text-secondary)', fontSize: '0.82rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
               >
                 <Copy size={14} /> Copiar Último HTML
               </button>
@@ -340,7 +340,7 @@ export const MeetingsPage: React.FC = () => {
                 padding: '0.5rem 1rem',
                 borderRadius: '8px',
                 border: 'none',
-                background: '#0284c7',
+                background: 'var(--accent-primary)',
                 color: '#fff',
                 fontWeight: 600,
                 fontSize: '0.85rem',
@@ -362,25 +362,25 @@ export const MeetingsPage: React.FC = () => {
       </form>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
-        <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-          <CheckCircle2 size={16} color="#34d399" />
+        <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+          <CheckCircle2 size={16} color="var(--color-success)" />
           Reuniões Registradas ({meetings.length})
         </h2>
         {meetings.length === 0 ? (
-          <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '1rem', color: '#64748b', fontSize: '0.85rem' }}>
+          <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: '10px', padding: '1rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
             Nenhuma reunião registrada ainda. Use o formulário acima para agendar e enviar o primeiro convite.
           </div>
         ) : (
           meetings.map((m) => (
-            <div key={m.id} style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '0.95rem' }}>
+            <div key={m.id} style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: '10px', padding: '0.95rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.4rem' }}>
-                <div style={{ fontWeight: 600, color: '#f8fafc' }}>{m.title}</div>
-                <div style={{ fontSize: '0.76rem', color: '#38bdf8', fontWeight: 600 }}>
+                <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{m.title}</div>
+                <div style={{ fontSize: '0.76rem', color: 'var(--accent-primary)', fontWeight: 600 }}>
                   {new Date(m.scheduledAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })} · {m.status}
                 </div>
               </div>
               {m.agenda && (
-                <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: '0.3rem' }}>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.3rem' }}>
                   {m.agenda}
                 </div>
               )}
@@ -394,7 +394,7 @@ export const MeetingsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void handleFollowupTask(m.id)}
-                  style={{ padding: '0.4rem 0.75rem', borderRadius: '6px', border: '1px solid #334155', background: 'transparent', color: '#38bdf8', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer' }}
+                  style={{ padding: '0.4rem 0.75rem', borderRadius: '6px', border: '1px solid var(--border-strong)', background: 'transparent', color: 'var(--accent-primary)', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer' }}
                 >
                   Criar Tarefa
                 </button>
@@ -410,8 +410,8 @@ export const MeetingsPage: React.FC = () => {
 const inputStyle: React.CSSProperties = {
   padding: '0.48rem 0.65rem',
   borderRadius: '6px',
-  border: '1px solid #334155',
-  background: '#0b1120',
-  color: '#f8fafc',
+  border: '1px solid var(--border-strong)',
+  background: 'var(--bg-elevated)',
+  color: 'var(--text-primary)',
   fontSize: '0.83rem',
 };

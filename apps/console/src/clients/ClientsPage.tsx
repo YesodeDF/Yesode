@@ -147,8 +147,8 @@ export const ClientsPage: React.FC = () => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700, color: '#f8fafc' }}>Clientes & Portal</h1>
-          <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: '#94a3b8' }}>
+          <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700, color: 'var(--text-primary)' }}>Clientes & Portal</h1>
+          <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
             Gerencie clientes ativos, convites do Portal, reports, anotações e decisões em um único lugar.
           </p>
         </div>
@@ -174,9 +174,9 @@ export const ClientsPage: React.FC = () => {
               gap: '0.4rem',
               padding: '0.5rem 0.85rem',
               borderRadius: '8px',
-              border: '1px solid #334155',
-              background: activeHubTab === 'clients' ? '#0284c7' : '#0f172a',
-              color: '#f8fafc',
+              border: '1px solid var(--border-strong)',
+              background: activeHubTab === 'clients' ? 'var(--accent-primary)' : 'var(--bg-surface)',
+              color: activeHubTab === 'clients' ? '#ffffff' : 'var(--text-primary)',
               fontSize: '0.83rem',
               fontWeight: 600,
               cursor: 'pointer',
@@ -193,9 +193,9 @@ export const ClientsPage: React.FC = () => {
               gap: '0.4rem',
               padding: '0.5rem 0.85rem',
               borderRadius: '8px',
-              border: '1px solid #334155',
-              background: activeHubTab === 'portal' ? '#0284c7' : '#0f172a',
-              color: '#f8fafc',
+              border: '1px solid var(--border-strong)',
+              background: activeHubTab === 'portal' ? 'var(--accent-primary)' : 'var(--bg-surface)',
+              color: activeHubTab === 'portal' ? '#ffffff' : 'var(--text-primary)',
               fontSize: '0.83rem',
               fontWeight: 600,
               cursor: 'pointer',
@@ -206,13 +206,13 @@ export const ClientsPage: React.FC = () => {
         </div>
 
         {activeHubTab === 'clients' && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#0f172a', border: '1px solid #334155', borderRadius: '8px', padding: '0.4rem 0.7rem' }}>
-            <Search size={15} color="#94a3b8" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'var(--bg-surface)', border: '1px solid var(--border-strong)', borderRadius: '8px', padding: '0.4rem 0.7rem' }}>
+            <Search size={15} color="var(--text-muted)" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar cliente..."
-              style={{ background: 'transparent', border: 'none', color: '#f8fafc', outline: 'none', fontSize: '0.84rem' }}
+              style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', outline: 'none', fontSize: '0.84rem' }}
             />
           </div>
         )}
@@ -224,8 +224,8 @@ export const ClientsPage: React.FC = () => {
         <>
 
       {showCreate && (
-        <form noValidate onSubmit={handleCreateLegacyClient} style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <div style={{ fontWeight: 600, color: '#f8fafc', fontSize: '0.95rem' }}>
+        <form noValidate onSubmit={handleCreateLegacyClient} style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: '10px', padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.95rem' }}>
             Cadastrar Cliente Existente (pré-Console)
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.6rem' }}>
@@ -239,7 +239,7 @@ export const ClientsPage: React.FC = () => {
                 }}
                 onBlur={() => setFormErrors((p) => ({ ...p, companyName: validateRequiredText(companyName, 'o nome da empresa/cliente', lang) }))}
                 placeholder="Nome da empresa/cliente *"
-                style={{ ...inputStyle, width: '100%', borderColor: formErrors.companyName ? '#f87171' : '#334155' }}
+                style={{ ...inputStyle, width: '100%', borderColor: formErrors.companyName ? 'var(--color-danger)' : 'var(--border-strong)' }}
               />
               <FieldError message={formErrors.companyName} />
             </div>
@@ -257,7 +257,7 @@ export const ClientsPage: React.FC = () => {
                 }}
                 onBlur={() => setFormErrors((p) => ({ ...p, contactEmail: validateEmail(contactEmail, lang, false) }))}
                 placeholder="E-mail do contato"
-                style={{ ...inputStyle, width: '100%', borderColor: formErrors.contactEmail ? '#f87171' : '#334155' }}
+                style={{ ...inputStyle, width: '100%', borderColor: formErrors.contactEmail ? 'var(--color-danger)' : 'var(--border-strong)' }}
               />
               <FieldError message={formErrors.contactEmail} />
             </div>
@@ -274,7 +274,7 @@ export const ClientsPage: React.FC = () => {
                 }}
                 onBlur={() => setFormErrors((p) => ({ ...p, contactPhone: validatePhone(contactPhone, lang, false) }))}
                 placeholder="(11) 99999-8888"
-                style={{ ...inputStyle, width: '100%', borderColor: formErrors.contactPhone ? '#f87171' : '#334155' }}
+                style={{ ...inputStyle, width: '100%', borderColor: formErrors.contactPhone ? 'var(--color-danger)' : 'var(--border-strong)' }}
               />
               <FieldError message={formErrors.contactPhone} />
             </div>
@@ -293,7 +293,7 @@ export const ClientsPage: React.FC = () => {
                   }));
                 }}
                 placeholder="Valor do contrato (R$)"
-                style={{ ...inputStyle, width: '100%', borderColor: formErrors.contractValue ? '#f87171' : '#334155' }}
+                style={{ ...inputStyle, width: '100%', borderColor: formErrors.contractValue ? 'var(--color-danger)' : 'var(--border-strong)' }}
               />
               <FieldError message={formErrors.contractValue} />
             </div>
@@ -302,22 +302,22 @@ export const ClientsPage: React.FC = () => {
             <button type="submit" disabled={saving} style={{ ...btnStyle, padding: '0.45rem 0.9rem', fontWeight: 600 }}>
               {saving ? 'Salvando...' : 'Salvar Cliente'}
             </button>
-            <button type="button" onClick={() => setShowCreate(false)} style={{ padding: '0.45rem 0.85rem', borderRadius: '6px', border: '1px solid #334155', background: 'transparent', color: '#94a3b8', fontSize: '0.8rem', cursor: 'pointer' }}>
+            <button type="button" onClick={() => setShowCreate(false)} style={{ padding: '0.45rem 0.85rem', borderRadius: '6px', border: '1px solid var(--border-strong)', background: 'transparent', color: 'var(--text-muted)', fontSize: '0.8rem', cursor: 'pointer' }}>
               Cancelar
             </button>
           </div>
         </form>
       )}
-      {loading && <div style={{ color: '#94a3b8' }}>Carregando clientes...</div>}
+      {loading && <div style={{ color: 'var(--text-muted)' }}>Carregando clientes...</div>}
 
       {wonOpps.length > 0 && (
-        <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '1rem' }}>
-          <h2 style={{ margin: '0 0 0.65rem', fontSize: '0.95rem', color: '#fbbf24' }}>
+        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: '10px', padding: '1rem' }}>
+          <h2 style={{ margin: '0 0 0.65rem', fontSize: '0.95rem', color: '#b45309' }}>
             Oportunidades Ganhas (Conversão Explícita)
           </h2>
           {wonOpps.map((o) => (
             <div key={o.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.45rem 0' }}>
-              <span style={{ color: '#e2e8f0', fontSize: '0.85rem' }}>
+              <span style={{ color: 'var(--text-primary)', fontSize: '0.85rem' }}>
                 {o.title} — {o.companyName} ({o.currency} {o.estimatedValue})
               </span>
               <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -331,14 +331,14 @@ export const ClientsPage: React.FC = () => {
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
         {clients.length === 0 ? (
-          <div style={{ color: '#64748b', fontSize: '0.85rem' }}>Nenhum cliente ativo ainda.</div>
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Nenhum cliente ativo ainda.</div>
         ) : (
           clients.map((c) => (
             <div
               key={c.id}
               style={{
-                background: '#0f172a',
-                border: '1px solid #1e293b',
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-subtle)',
                 borderRadius: '10px',
                 padding: '0.95rem',
                 display: 'flex',
@@ -349,15 +349,15 @@ export const ClientsPage: React.FC = () => {
               }}
             >
               <div>
-                <div style={{ fontWeight: 600, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <CheckCircle2 size={15} color="#34d399" /> {c.name}
+                <div style={{ fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <CheckCircle2 size={15} color="var(--color-success)" /> {c.name}
                   {c.segment && (
-                    <span style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 400 }}>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 400 }}>
                       · {c.segment}
                     </span>
                   )}
                 </div>
-                <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginTop: '0.15rem' }}>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
                   {c.activeProjectsCount} projeto(s) ativo(s) · Contratado: R$ {c.totalContracted}
                   {c.domain ? ` · ${c.domain}` : ''}
                 </div>
@@ -371,8 +371,9 @@ export const ClientsPage: React.FC = () => {
                   }}
                   style={{
                     ...btnStyle,
-                    background: '#1e293b',
-                    border: '1px solid #334155',
+                    background: 'var(--bg-elevated)',
+                    color: 'var(--text-primary)',
+                    border: '1px solid var(--border-strong)',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '0.35rem',
@@ -413,7 +414,7 @@ const btnStyle: React.CSSProperties = {
   padding: '0.35rem 0.7rem',
   borderRadius: '6px',
   border: 'none',
-  background: '#0284c7',
+  background: 'var(--accent-primary)',
   color: '#fff',
   fontSize: '0.78rem',
   cursor: 'pointer',
@@ -422,8 +423,8 @@ const btnStyle: React.CSSProperties = {
 const inputStyle: React.CSSProperties = {
   padding: '0.45rem 0.65rem',
   borderRadius: '6px',
-  border: '1px solid #334155',
-  background: '#0b1120',
-  color: '#f8fafc',
+  border: '1px solid var(--border-strong)',
+  background: 'var(--bg-elevated)',
+  color: 'var(--text-primary)',
   fontSize: '0.82rem',
 };

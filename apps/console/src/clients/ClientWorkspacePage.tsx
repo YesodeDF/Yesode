@@ -130,11 +130,11 @@ export const ClientWorkspacePage: React.FC = () => {
   };
 
   if (loading && !detail) {
-    return <div style={{ color: '#94a3b8', fontSize: '0.9rem' }}>Carregando workspace do cliente...</div>;
+    return <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Carregando workspace do cliente...</div>;
   }
   if (error || !detail) {
     return (
-      <div className="ys-card" style={{ color: '#fca5a5', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+      <div className="ys-card" style={{ color: 'var(--color-danger)', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
         <div>{error || 'Cliente não encontrado.'}</div>
         <Link to="/clients" className="ys-btn" style={{ alignSelf: 'flex-start', textDecoration: 'none' }}>
           <ArrowLeft size={14} /> Voltar para Clientes
@@ -165,14 +165,14 @@ export const ClientWorkspacePage: React.FC = () => {
         <div>
           <Link
             to="/clients"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem', color: '#94a3b8', textDecoration: 'none', marginBottom: '0.35rem' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem', color: 'var(--text-muted)', textDecoration: 'none', marginBottom: '0.35rem' }}
           >
             <ArrowLeft size={13} /> Voltar à Carteira de Clientes
           </Link>
-          <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 700, color: '#f8fafc' }}>
+          <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)' }}>
             {detail.company.name}
           </h1>
-          <div style={{ fontSize: '0.82rem', color: '#94a3b8', marginTop: '0.2rem' }}>
+          <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
             {[detail.company.segment, detail.company.domain].filter(Boolean).join(' · ') || 'Cliente ativo'}
             {' · '}
             {detail.projects.length} projeto(s) · {detail.portal.requests.length} chamado(s) no Portal
@@ -203,9 +203,9 @@ export const ClientWorkspacePage: React.FC = () => {
               gap: '0.4rem',
               padding: '0.5rem 0.85rem',
               borderRadius: '8px',
-              border: '1px solid #334155',
-              background: activeTab === t.key ? '#0284c7' : '#0f172a',
-              color: '#f8fafc',
+              border: '1px solid var(--border-strong)',
+              background: activeTab === t.key ? 'var(--accent-primary)' : 'var(--bg-surface)',
+              color: activeTab === t.key ? '#ffffff' : 'var(--text-primary)',
               fontSize: '0.82rem',
               fontWeight: 600,
               cursor: 'pointer',
@@ -220,7 +220,7 @@ export const ClientWorkspacePage: React.FC = () => {
       {activeTab === 'overview' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem' }}>
           <form onSubmit={handleSaveOverview} className="ys-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-            <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#f8fafc' }}>
+            <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
               Dados da Conta
             </h2>
             <input
@@ -258,19 +258,19 @@ export const ClientWorkspacePage: React.FC = () => {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div className="ys-card">
-              <h3 style={{ margin: '0 0 0.6rem', fontSize: '0.95rem', fontWeight: 700, color: '#f8fafc' }}>
+              <h3 style={{ margin: '0 0 0.6rem', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                 Contatos Vinculados ({detail.contacts.length})
               </h3>
               {detail.contacts.length === 0 ? (
-                <div style={{ fontSize: '0.82rem', color: '#64748b' }}>Nenhum contato vinculado.</div>
+                <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Nenhum contato vinculado.</div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
                   {detail.contacts.map((ct) => (
                     <div key={ct.id} className="ys-card-elevated" style={{ padding: '0.55rem 0.7rem' }}>
-                      <div style={{ fontWeight: 600, color: '#f8fafc', fontSize: '0.84rem' }}>
+                      <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.84rem' }}>
                         {ct.name} {ct.role_title ? `· ${ct.role_title}` : ''}
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                         {[ct.email_normalized, ct.phone].filter(Boolean).join(' · ') || 'Sem contato direto'}
                       </div>
                     </div>
@@ -280,20 +280,20 @@ export const ClientWorkspacePage: React.FC = () => {
             </div>
 
             <div className="ys-card">
-              <h3 style={{ margin: '0 0 0.6rem', fontSize: '0.95rem', fontWeight: 700, color: '#f8fafc' }}>
+              <h3 style={{ margin: '0 0 0.6rem', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                 Contratos ({detail.contracts.length})
               </h3>
               {detail.contracts.length === 0 ? (
-                <div style={{ fontSize: '0.82rem', color: '#64748b' }}>Nenhum contrato cadastrado.</div>
+                <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Nenhum contrato cadastrado.</div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
                   {detail.contracts.map((c) => (
                     <div key={c.id} className="ys-card-elevated" style={{ padding: '0.55rem 0.7rem', display: 'flex', justifyContent: 'space-between' }}>
                       <div>
-                        <div style={{ fontWeight: 600, color: '#f8fafc', fontSize: '0.84rem' }}>{c.title}</div>
-                        <div style={{ fontSize: '0.74rem', color: '#94a3b8' }}>Status: {c.status}</div>
+                        <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.84rem' }}>{c.title}</div>
+                        <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Status: {c.status}</div>
                       </div>
-                      <div style={{ fontWeight: 700, color: '#34d399', fontSize: '0.84rem' }}>
+                      <div style={{ fontWeight: 700, color: 'var(--color-success)', fontSize: '0.84rem' }}>
                         {c.currency} {Number(c.contract_value || 0).toFixed(2)}
                       </div>
                     </div>
@@ -320,17 +320,17 @@ export const ClientWorkspacePage: React.FC = () => {
       {activeTab === 'operations' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '1rem' }}>
           <div className="ys-card">
-            <h3 style={{ margin: '0 0 0.6rem', fontSize: '0.95rem', fontWeight: 700, color: '#f8fafc' }}>
+            <h3 style={{ margin: '0 0 0.6rem', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
               Projetos ({detail.projects.length})
             </h3>
             {detail.projects.length === 0 ? (
-              <div style={{ fontSize: '0.82rem', color: '#64748b' }}>Nenhum projeto vinculado.</div>
+              <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Nenhum projeto vinculado.</div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
                 {detail.projects.map((p) => (
                   <div key={p.id} className="ys-card-elevated" style={{ padding: '0.55rem 0.7rem' }}>
-                    <div style={{ fontWeight: 600, color: '#f8fafc', fontSize: '0.84rem' }}>{p.name}</div>
-                    <div style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
+                    <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.84rem' }}>{p.name}</div>
+                    <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
                       {p.status} · prioridade {p.priority}
                     </div>
                   </div>
@@ -340,17 +340,17 @@ export const ClientWorkspacePage: React.FC = () => {
           </div>
 
           <div className="ys-card">
-            <h3 style={{ margin: '0 0 0.6rem', fontSize: '0.95rem', fontWeight: 700, color: '#f8fafc' }}>
+            <h3 style={{ margin: '0 0 0.6rem', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
               Reuniões ({detail.meetings.length})
             </h3>
             {detail.meetings.length === 0 ? (
-              <div style={{ fontSize: '0.82rem', color: '#64748b' }}>Nenhuma reunião vinculada.</div>
+              <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Nenhuma reunião vinculada.</div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
                 {detail.meetings.map((m) => (
                   <div key={m.id} className="ys-card-elevated" style={{ padding: '0.55rem 0.7rem' }}>
-                    <div style={{ fontWeight: 600, color: '#f8fafc', fontSize: '0.84rem' }}>{m.title}</div>
-                    <div style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
+                    <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.84rem' }}>{m.title}</div>
+                    <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
                       {new Date(m.starts_at).toLocaleString('pt-BR')} · {m.status}
                     </div>
                   </div>
@@ -360,17 +360,17 @@ export const ClientWorkspacePage: React.FC = () => {
           </div>
 
           <div className="ys-card">
-            <h3 style={{ margin: '0 0 0.6rem', fontSize: '0.95rem', fontWeight: 700, color: '#f8fafc' }}>
+            <h3 style={{ margin: '0 0 0.6rem', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
               Recebíveis ({detail.receivables.length})
             </h3>
             {detail.receivables.length === 0 ? (
-              <div style={{ fontSize: '0.82rem', color: '#64748b' }}>Nenhum lançamento financeiro.</div>
+              <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Nenhum lançamento financeiro.</div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
                 {detail.receivables.map((r) => (
                   <div key={r.id} className="ys-card-elevated" style={{ padding: '0.55rem 0.7rem' }}>
-                    <div style={{ fontWeight: 600, color: '#f8fafc', fontSize: '0.84rem' }}>{r.description}</div>
-                    <div style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
+                    <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.84rem' }}>{r.description}</div>
+                    <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
                       {r.currency} {Number(r.expected_amount).toFixed(2)} · Venc. {String(r.due_date).slice(0, 10)} · {r.status}
                     </div>
                   </div>

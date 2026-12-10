@@ -256,18 +256,18 @@ export const CrmPage: React.FC = () => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem', alignItems: 'center' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700, color: '#f8fafc' }}>Comercial & Reuniões</h1>
-          <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: '#94a3b8' }}>
+          <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 700, color: 'var(--text-primary)' }}>Comercial & Reuniões</h1>
+          <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
             Triagem de leads do Site, empresas, contatos, pipeline comercial e agenda de reuniões.
           </p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#0f172a', border: '1px solid #334155', borderRadius: '8px', padding: '0.4rem 0.7rem' }}>
-          <Search size={15} color="#94a3b8" />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'var(--bg-surface)', border: '1px solid var(--border-strong)', borderRadius: '8px', padding: '0.4rem 0.7rem' }}>
+          <Search size={15} color="var(--text-muted)" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar..."
-            style={{ background: 'transparent', border: 'none', color: '#f8fafc', outline: 'none', fontSize: '0.85rem' }}
+            style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', outline: 'none', fontSize: '0.85rem' }}
           />
         </div>
       </div>
@@ -292,9 +292,9 @@ export const CrmPage: React.FC = () => {
               gap: '0.4rem',
               padding: '0.5rem 0.85rem',
               borderRadius: '8px',
-              border: '1px solid #334155',
-              background: tab === key ? '#0284c7' : '#0f172a',
-              color: '#f8fafc',
+              border: '1px solid var(--border-strong)',
+              background: tab === key ? 'var(--accent-primary)' : 'var(--bg-surface)',
+              color: tab === key ? '#ffffff' : 'var(--text-primary)',
               fontSize: '0.83rem',
               cursor: 'pointer',
             }}
@@ -304,12 +304,12 @@ export const CrmPage: React.FC = () => {
         ))}
       </div>
 
-      <div style={{ fontSize: '0.82rem', color: '#94a3b8', background: 'rgba(15, 23, 42, 0.7)', border: '1px solid #1e293b', borderRadius: '8px', padding: '0.6rem 0.85rem' }}>
+      <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '0.6rem 0.85rem' }}>
         {TAB_DESCRIPTIONS[tab]}
       </div>
 
-      {loading && <div style={{ color: '#94a3b8', fontSize: '0.85rem' }}>Carregando...</div>}
-      {error && <div style={{ color: '#fca5a5', fontSize: '0.85rem' }}>{error}</div>}
+      {loading && <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Carregando...</div>}
+      {error && <div style={{ color: 'var(--color-danger)', fontSize: '0.85rem' }}>{error}</div>}
 
       {tab === 'meetings' && <MeetingsPage />}
 
@@ -317,16 +317,16 @@ export const CrmPage: React.FC = () => {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <form noValidate onSubmit={handleCreateLead} style={{ ...cardStyle, display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
             <div>
-              <input value={newLeadName} onChange={(e) => { const v = e.target.value; setNewLeadName(v); if (formErrors.leadName) setFormErrors((p) => ({ ...p, leadName: validateRequiredText(v, 'o nome do lead', lang) })); }} onBlur={() => setFormErrors((p) => ({ ...p, leadName: validateRequiredText(newLeadName, 'o nome do lead', lang) }))} placeholder="Nome do lead *" style={{ ...inputStyle, borderColor: formErrors.leadName ? '#f87171' : '#334155' }} />
+              <input value={newLeadName} onChange={(e) => { const v = e.target.value; setNewLeadName(v); if (formErrors.leadName) setFormErrors((p) => ({ ...p, leadName: validateRequiredText(v, 'o nome do lead', lang) })); }} onBlur={() => setFormErrors((p) => ({ ...p, leadName: validateRequiredText(newLeadName, 'o nome do lead', lang) }))} placeholder="Nome do lead *" style={{ ...inputStyle, borderColor: formErrors.leadName ? 'var(--color-danger)' : 'var(--border-strong)' }} />
               <FieldError message={formErrors.leadName} />
             </div>
             <div>
-              <input type="email" value={newLeadEmail} onChange={(e) => { const v = e.target.value; setNewLeadEmail(v); setFormErrors((p) => ({ ...p, leadEmail: validateEmail(v, lang, true) })); }} onBlur={() => setFormErrors((p) => ({ ...p, leadEmail: validateEmail(newLeadEmail, lang, true) }))} placeholder="E-mail *" style={{ ...inputStyle, borderColor: formErrors.leadEmail ? '#f87171' : '#334155' }} />
+              <input type="email" value={newLeadEmail} onChange={(e) => { const v = e.target.value; setNewLeadEmail(v); setFormErrors((p) => ({ ...p, leadEmail: validateEmail(v, lang, true) })); }} onBlur={() => setFormErrors((p) => ({ ...p, leadEmail: validateEmail(newLeadEmail, lang, true) }))} placeholder="E-mail *" style={{ ...inputStyle, borderColor: formErrors.leadEmail ? 'var(--color-danger)' : 'var(--border-strong)' }} />
               <FieldError message={formErrors.leadEmail} />
             </div>
             <input value={newLeadCompany} onChange={(e) => setNewLeadCompany(e.target.value)} placeholder="Empresa (opcional)" style={inputStyle} />
             <div>
-              <input type="tel" inputMode="tel" maxLength={15} value={newLeadPhone} onChange={(e) => { const m = maskPhoneBr(e.target.value); setNewLeadPhone(m); setFormErrors((p) => ({ ...p, leadPhone: m ? validatePhone(m, lang, false) : null })); }} onBlur={() => setFormErrors((p) => ({ ...p, leadPhone: validatePhone(newLeadPhone, lang, false) }))} placeholder="(11) 99999-8888" style={{ ...inputStyle, borderColor: formErrors.leadPhone ? '#f87171' : '#334155' }} />
+              <input type="tel" inputMode="tel" maxLength={15} value={newLeadPhone} onChange={(e) => { const m = maskPhoneBr(e.target.value); setNewLeadPhone(m); setFormErrors((p) => ({ ...p, leadPhone: m ? validatePhone(m, lang, false) : null })); }} onBlur={() => setFormErrors((p) => ({ ...p, leadPhone: validatePhone(newLeadPhone, lang, false) }))} placeholder="(11) 99999-8888" style={{ ...inputStyle, borderColor: formErrors.leadPhone ? 'var(--color-danger)' : 'var(--border-strong)' }} />
               <FieldError message={formErrors.leadPhone} />
             </div>
             <button type="submit" style={btnPrimary}><Plus size={14} /> Novo Lead</button>
@@ -338,8 +338,8 @@ export const CrmPage: React.FC = () => {
               <div key={l.id} style={cardStyle}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
                   <div>
-                    <div style={{ fontWeight: 600, color: '#f8fafc' }}>{l.name} — {l.companyName || 'Sem empresa'}</div>
-                    <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+                    <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{l.name} — {l.companyName || 'Sem empresa'}</div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                       {l.emailNormalized} · origem: {l.source} · e-mail: {l.emailDeliveryStatus}
                     </div>
                   </div>
@@ -366,7 +366,7 @@ export const CrmPage: React.FC = () => {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
           <form noValidate onSubmit={handleCreateOpp} style={{ ...cardStyle, display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
             <div>
-              <select value={newOppCompanyId} onChange={(e) => { setNewOppCompanyId(e.target.value); if (formErrors.oppCompanyId) setFormErrors((p) => ({ ...p, oppCompanyId: null })); }} style={{ ...selectStyle, borderColor: formErrors.oppCompanyId ? '#f87171' : '#334155' }}>
+              <select value={newOppCompanyId} onChange={(e) => { setNewOppCompanyId(e.target.value); if (formErrors.oppCompanyId) setFormErrors((p) => ({ ...p, oppCompanyId: null })); }} style={{ ...selectStyle, borderColor: formErrors.oppCompanyId ? 'var(--color-danger)' : 'var(--border-strong)' }}>
                 {companies.length === 0 ? <option value="">Nenhuma empresa</option> : companies.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
@@ -374,11 +374,11 @@ export const CrmPage: React.FC = () => {
               <FieldError message={formErrors.oppCompanyId} />
             </div>
             <div>
-              <input value={newOppTitle} onChange={(e) => { setNewOppTitle(e.target.value); if (formErrors.oppTitle) setFormErrors((p) => ({ ...p, oppTitle: null })); }} placeholder="Título da oportunidade *" style={{ ...inputStyle, borderColor: formErrors.oppTitle ? '#f87171' : '#334155' }} />
+              <input value={newOppTitle} onChange={(e) => { setNewOppTitle(e.target.value); if (formErrors.oppTitle) setFormErrors((p) => ({ ...p, oppTitle: null })); }} placeholder="Título da oportunidade *" style={{ ...inputStyle, borderColor: formErrors.oppTitle ? 'var(--color-danger)' : 'var(--border-strong)' }} />
               <FieldError message={formErrors.oppTitle} />
             </div>
             <div>
-              <input inputMode="decimal" value={newOppValue} onChange={(e) => { const m = maskCurrencyBrl(e.target.value); setNewOppValue(m); setFormErrors((p) => ({ ...p, oppValue: m ? validatePositiveNumber(m, 'O valor da oportunidade', lang, true) : null })); }} placeholder="Valor (R$ 15.000,00)" style={{ ...inputStyle, borderColor: formErrors.oppValue ? '#f87171' : '#334155' }} />
+              <input inputMode="decimal" value={newOppValue} onChange={(e) => { const m = maskCurrencyBrl(e.target.value); setNewOppValue(m); setFormErrors((p) => ({ ...p, oppValue: m ? validatePositiveNumber(m, 'O valor da oportunidade', lang, true) : null })); }} placeholder="Valor (R$ 15.000,00)" style={{ ...inputStyle, borderColor: formErrors.oppValue ? 'var(--color-danger)' : 'var(--border-strong)' }} />
               <FieldError message={formErrors.oppValue} />
             </div>
             <input value={newOppNextAction} onChange={(e) => setNewOppNextAction(e.target.value)} placeholder="Próxima ação" style={inputStyle} />
@@ -391,10 +391,10 @@ export const CrmPage: React.FC = () => {
               <div key={o.id} style={cardStyle}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
                   <div>
-                    <div style={{ fontWeight: 600, color: '#f8fafc' }}>
+                    <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
                       {o.title} · {o.companyName} {o.isStalled ? '⚠️ Parada' : ''}
                     </div>
-                    <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                       {o.currency} {o.estimatedValue} · Próxima ação: {o.nextAction || '(não definida)'}
                     </div>
                   </div>
@@ -414,7 +414,7 @@ export const CrmPage: React.FC = () => {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
           <form noValidate onSubmit={handleCreateCompany} style={{ ...cardStyle, display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
             <div style={{ flex: 1, minWidth: '190px' }}>
-              <input value={newCompanyName} onChange={(e) => { setNewCompanyName(e.target.value); if (formErrors.companyName) setFormErrors((p) => ({ ...p, companyName: null })); }} placeholder="Nome da empresa *" style={{ ...inputStyle, width: '100%', boxSizing: 'border-box', borderColor: formErrors.companyName ? '#f87171' : '#334155' }} />
+              <input value={newCompanyName} onChange={(e) => { setNewCompanyName(e.target.value); if (formErrors.companyName) setFormErrors((p) => ({ ...p, companyName: null })); }} placeholder="Nome da empresa *" style={{ ...inputStyle, width: '100%', boxSizing: 'border-box', borderColor: formErrors.companyName ? 'var(--color-danger)' : 'var(--border-strong)' }} />
               <FieldError message={formErrors.companyName} />
             </div>
             <input value={newCompanySegment} onChange={(e) => setNewCompanySegment(e.target.value)} placeholder="Segmento (ex: Saúde, SaaS)" style={inputStyle} />
@@ -425,8 +425,8 @@ export const CrmPage: React.FC = () => {
           ) : (
             companies.map((c) => (
               <div key={c.id} style={cardStyle}>
-                <div style={{ fontWeight: 600, color: '#f8fafc' }}>{c.name}</div>
-                <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Estágio: {c.lifecycleStage} {c.domain ? `· ${c.domain}` : ''}</div>
+                <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{c.name}</div>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Estágio: {c.lifecycleStage} {c.domain ? `· ${c.domain}` : ''}</div>
               </div>
             ))
           )}
@@ -437,11 +437,11 @@ export const CrmPage: React.FC = () => {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <form noValidate onSubmit={handleCreateContact} style={{ ...cardStyle, display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
             <div>
-              <input value={newContactName} onChange={(e) => { setNewContactName(e.target.value); if (formErrors.contactName) setFormErrors((p) => ({ ...p, contactName: null })); }} placeholder="Nome do contato *" style={{ ...inputStyle, borderColor: formErrors.contactName ? '#f87171' : '#334155' }} />
+              <input value={newContactName} onChange={(e) => { setNewContactName(e.target.value); if (formErrors.contactName) setFormErrors((p) => ({ ...p, contactName: null })); }} placeholder="Nome do contato *" style={{ ...inputStyle, borderColor: formErrors.contactName ? 'var(--color-danger)' : 'var(--border-strong)' }} />
               <FieldError message={formErrors.contactName} />
             </div>
             <div>
-              <input type="email" value={newContactEmail} onChange={(e) => { setNewContactEmail(e.target.value); if (formErrors.contactEmail) setFormErrors((p) => ({ ...p, contactEmail: null })); }} placeholder="E-mail" style={{ ...inputStyle, borderColor: formErrors.contactEmail ? '#f87171' : '#334155' }} />
+              <input type="email" value={newContactEmail} onChange={(e) => { setNewContactEmail(e.target.value); if (formErrors.contactEmail) setFormErrors((p) => ({ ...p, contactEmail: null })); }} placeholder="E-mail" style={{ ...inputStyle, borderColor: formErrors.contactEmail ? 'var(--color-danger)' : 'var(--border-strong)' }} />
               <FieldError message={formErrors.contactEmail} />
             </div>
             <select value={newContactCompanyId} onChange={(e) => setNewContactCompanyId(e.target.value)} style={selectStyle}>
@@ -458,8 +458,8 @@ export const CrmPage: React.FC = () => {
           ) : (
             contacts.map((ct) => (
               <div key={ct.id} style={cardStyle}>
-                <div style={{ fontWeight: 600, color: '#f8fafc' }}>{ct.name}</div>
-                <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
+                <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{ct.name}</div>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                   {ct.emailNormalized || 'sem e-mail'} · {ct.companyName || 'sem empresa'}
                 </div>
               </div>
@@ -472,18 +472,18 @@ export const CrmPage: React.FC = () => {
 };
 
 const cardStyle: React.CSSProperties = {
-  background: '#0f172a',
-  border: '1px solid #1e293b',
+  background: 'var(--bg-surface)',
+  border: '1px solid var(--border-subtle)',
   borderRadius: '10px',
   padding: '0.9rem',
 };
-const emptyStyle: React.CSSProperties = { ...cardStyle, color: '#64748b', fontSize: '0.85rem' };
+const emptyStyle: React.CSSProperties = { ...cardStyle, color: 'var(--text-muted)', fontSize: '0.85rem' };
 const inputStyle: React.CSSProperties = {
   padding: '0.45rem 0.65rem',
   borderRadius: '6px',
-  border: '1px solid #334155',
-  background: '#0b1120',
-  color: '#f8fafc',
+  border: '1px solid var(--border-strong)',
+  background: 'var(--bg-elevated)',
+  color: 'var(--text-primary)',
   fontSize: '0.83rem',
 };
 const selectStyle: React.CSSProperties = { ...inputStyle };
@@ -494,7 +494,7 @@ const btnPrimary: React.CSSProperties = {
   padding: '0.45rem 0.85rem',
   borderRadius: '6px',
   border: 'none',
-  background: '#0284c7',
+  background: 'var(--accent-primary)',
   color: '#fff',
   fontWeight: 600,
   fontSize: '0.83rem',

@@ -113,16 +113,16 @@ export const PortalFeedbackPage: React.FC<{ canWrite: boolean }> = ({ canWrite }
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-white">Avaliações & Feedback</h1>
-          <p className="text-sm text-slate-400">
+          <h1 className="text-2xl font-semibold text-[#000022]">Avaliações & Feedback</h1>
+          <p className="text-sm text-[#4A4E69]">
             Compartilhe sua percepção sobre entregas, atendimento e evolução da parceria.
           </p>
         </div>
         {avgRating && (
-          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0B1120] border border-slate-800 text-sm">
-            <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
-            <span className="font-semibold text-white">{avgRating}</span>
-            <span className="text-xs text-slate-400">({items.length} avaliações)</span>
+          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white shadow-xs border border-[#E2D6D0] text-sm">
+            <Star className="w-4 h-4 text-[#E28413] fill-[#E28413]" />
+            <span className="font-semibold text-[#000022]">{avgRating}</span>
+            <span className="text-xs text-[#4A4E69]">({items.length} avaliações)</span>
           </div>
         )}
       </div>
@@ -131,27 +131,27 @@ export const PortalFeedbackPage: React.FC<{ canWrite: boolean }> = ({ canWrite }
         <form
           noValidate
           onSubmit={handleSubmit}
-          className="bg-[#0B1120] border border-slate-800 rounded-xl p-5 space-y-4"
+          className="bg-white shadow-xs border border-[#E2D6D0] rounded-xl p-5 space-y-4"
         >
-          <div className="flex items-center gap-2 text-sm font-semibold text-white">
-            <MessageSquareHeart className="w-4 h-4 text-amber-300" />
+          <div className="flex items-center gap-2 text-sm font-semibold text-[#000022]">
+            <MessageSquareHeart className="w-4 h-4 text-[#E28413]" />
             Enviar Nova Avaliação
           </div>
 
           {error && (
-            <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-200 text-xs">
+            <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs">
               {error}
             </div>
           )}
           {success && (
-            <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 text-xs flex items-center gap-2">
+            <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 text-xs flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>{success}</span>
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-2">
+            <label className="block text-xs font-medium text-[#2B2D42] mb-2">
               Nota Geral (1 a 5 estrelas)
             </label>
             <div className="flex items-center gap-1.5">
@@ -165,17 +165,17 @@ export const PortalFeedbackPage: React.FC<{ canWrite: boolean }> = ({ canWrite }
                     onMouseEnter={() => setHoverRating(star)}
                     onMouseLeave={() => setHoverRating(null)}
                     onClick={() => setRating(star)}
-                    className="p-1.5 rounded-lg hover:bg-slate-800/70 transition-colors"
+                    className="p-1.5 rounded-lg hover:bg-[#F0E7E3]/70 transition-colors"
                   >
                     <Star
                       className={`w-6 h-6 transition-colors ${
-                        active ? 'text-amber-400 fill-amber-400' : 'text-slate-600'
+                        active ? 'text-[#E28413] fill-[#E28413]' : 'text-[#9A9BB0]'
                       }`}
                     />
                   </button>
                 );
               })}
-              <span className="ml-2 text-xs text-slate-400">
+              <span className="ml-2 text-xs text-[#4A4E69]">
                 {rating} de 5
               </span>
             </div>
@@ -183,13 +183,13 @@ export const PortalFeedbackPage: React.FC<{ canWrite: boolean }> = ({ canWrite }
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#2B2D42] mb-1">
                 Categoria do Feedback
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as FeedbackItem['category'])}
-                className="w-full bg-[#070B14] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400"
+                className="w-full bg-[#FBF5F3] border border-[#CFC0B8] rounded-lg px-3 py-2 text-sm text-[#000022] focus:outline-none focus:border-[#E28413]"
               >
                 <option value="delivery">Qualidade das Entregas</option>
                 <option value="support">Atendimento & Suporte</option>
@@ -198,13 +198,13 @@ export const PortalFeedbackPage: React.FC<{ canWrite: boolean }> = ({ canWrite }
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#2B2D42] mb-1">
                 Projeto Relacionado (opcional)
               </label>
               <select
                 value={projectId}
                 onChange={(e) => setProjectId(e.target.value)}
-                className="w-full bg-[#070B14] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400"
+                className="w-full bg-[#FBF5F3] border border-[#CFC0B8] rounded-lg px-3 py-2 text-sm text-[#000022] focus:outline-none focus:border-[#E28413]"
               >
                 <option value="">Geral / Todos os projetos</option>
                 {projects.map((p) => (
@@ -217,7 +217,7 @@ export const PortalFeedbackPage: React.FC<{ canWrite: boolean }> = ({ canWrite }
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-[#2B2D42] mb-1">
               Seu Comentário
             </label>
             <textarea
@@ -228,14 +228,14 @@ export const PortalFeedbackPage: React.FC<{ canWrite: boolean }> = ({ canWrite }
                 if (error && e.target.value.trim().length >= 3) setError(null);
               }}
               placeholder="O que está funcionando bem? O que podemos melhorar na entrega ou comunicação?"
-              className="w-full bg-[#070B14] border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400"
+              className="w-full bg-[#FBF5F3] border border-[#CFC0B8] rounded-lg px-3 py-2 text-sm text-[#000022] focus:outline-none focus:border-[#E28413]"
             />
           </div>
 
           <button
             type="submit"
             disabled={submitting}
-            className="bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-slate-950 font-semibold text-sm px-5 py-2 rounded-lg transition-colors"
+            className="bg-[#E28413] hover:bg-[#C9730F] disabled:opacity-60 text-white font-semibold text-sm px-5 py-2 rounded-lg transition-colors"
           >
             {submitting ? 'Enviando...' : 'Enviar Avaliação'}
           </button>
@@ -243,11 +243,11 @@ export const PortalFeedbackPage: React.FC<{ canWrite: boolean }> = ({ canWrite }
       )}
 
       <section className="space-y-3">
-        <h2 className="text-base font-semibold text-white">Histórico de Avaliações</h2>
+        <h2 className="text-base font-semibold text-[#000022]">Histórico de Avaliações</h2>
         {loading ? (
-          <div className="text-sm text-slate-400">Carregando avaliações...</div>
+          <div className="text-sm text-[#4A4E69]">Carregando avaliações...</div>
         ) : items.length === 0 ? (
-          <div className="bg-[#0B1120] border border-slate-800 rounded-xl p-6 text-sm text-slate-400">
+          <div className="bg-white shadow-xs border border-[#E2D6D0] rounded-xl p-6 text-sm text-[#4A4E69]">
             Nenhuma avaliação enviada até o momento.
           </div>
         ) : (
@@ -255,7 +255,7 @@ export const PortalFeedbackPage: React.FC<{ canWrite: boolean }> = ({ canWrite }
             {items.map((item) => (
               <div
                 key={item.id}
-                className="bg-[#0B1120] border border-slate-800 rounded-xl p-4 space-y-2"
+                className="bg-white shadow-xs border border-[#E2D6D0] rounded-xl p-4 space-y-2"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -264,26 +264,26 @@ export const PortalFeedbackPage: React.FC<{ canWrite: boolean }> = ({ canWrite }
                         <Star
                           key={s}
                           className={`w-3.5 h-3.5 ${
-                            s <= item.rating ? 'text-amber-400 fill-amber-400' : 'text-slate-700'
+                            s <= item.rating ? 'text-[#E28413] fill-[#E28413]' : 'text-[#CFC0B8]'
                           }`}
                         />
                       ))}
                     </div>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-amber-200">
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-[#F0E7E3] text-[#B45309]">
                       {CATEGORY_LABELS[item.category] || item.category}
                     </span>
                     {item.projectName && (
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-300 border border-sky-500/20">
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-700 border border-sky-500/20">
                         {item.projectName}
                       </span>
                     )}
                   </div>
-                  <span className="text-xs text-slate-500">
+                  <span className="text-xs text-[#4A4E69]">
                     {new Date(item.createdAt).toLocaleString('pt-BR')}
                   </span>
                 </div>
-                <p className="text-sm text-slate-200 whitespace-pre-wrap">{item.comment}</p>
-                <div className="text-[11px] text-slate-500">Enviado por {item.authorEmail}</div>
+                <p className="text-sm text-[#000022] whitespace-pre-wrap">{item.comment}</p>
+                <div className="text-[11px] text-[#4A4E69]">Enviado por {item.authorEmail}</div>
               </div>
             ))}
           </div>

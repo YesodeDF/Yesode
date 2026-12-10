@@ -18,9 +18,9 @@ interface ClientReportsTabProps {
 }
 
 const HEALTH_BADGES: Record<string, { label: string; color: string; bg: string }> = {
-  on_track: { label: 'No Prazo', color: '#34d399', bg: 'rgba(16, 185, 129, 0.14)' },
-  attention: { label: 'Atenção', color: '#fbbf24', bg: 'rgba(245, 158, 11, 0.14)' },
-  critical: { label: 'Crítico', color: '#f87171', bg: 'rgba(239, 68, 68, 0.14)' },
+  on_track: { label: 'No Prazo', color: 'var(--color-success)', bg: 'rgba(16, 185, 129, 0.14)' },
+  attention: { label: 'Atenção', color: '#b45309', bg: 'rgba(245, 158, 11, 0.14)' },
+  critical: { label: 'Crítico', color: 'var(--color-danger)', bg: 'rgba(239, 68, 68, 0.14)' },
 };
 
 const TYPE_LABELS: Record<string, string> = {
@@ -103,8 +103,8 @@ export const ClientReportsTab: React.FC<ClientReportsTabProps> = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <form noValidate onSubmit={handleSubmit} className="ys-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Plus size={16} color="#38bdf8" />
-          <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#f8fafc' }}>
+          <Plus size={16} color="var(--accent-primary)" />
+          <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
             Novo Report Interno de Acompanhamento
           </h2>
         </div>
@@ -149,7 +149,7 @@ export const ClientReportsTab: React.FC<ClientReportsTabProps> = ({
             }}
             placeholder="Título do report *"
             className="ys-input"
-            style={{ borderColor: errors.title ? '#f87171' : undefined }}
+            style={{ borderColor: errors.title ? 'var(--color-danger)' : undefined }}
           />
           <FieldError message={errors.title} />
         </div>
@@ -164,7 +164,7 @@ export const ClientReportsTab: React.FC<ClientReportsTabProps> = ({
             }}
             placeholder="Resumo executivo do andamento *"
             className="ys-input"
-            style={{ borderColor: errors.summary ? '#f87171' : undefined }}
+            style={{ borderColor: errors.summary ? 'var(--color-danger)' : undefined }}
           />
           <FieldError message={errors.summary} />
         </div>
@@ -181,11 +181,11 @@ export const ClientReportsTab: React.FC<ClientReportsTabProps> = ({
       </form>
 
       <div className="ys-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-        <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-          <FileBarChart2 size={16} color="#38bdf8" /> Histórico de Reports ({detail.reports.length})
+        <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+          <FileBarChart2 size={16} color="var(--accent-primary)" /> Histórico de Reports ({detail.reports.length})
         </h3>
         {detail.reports.length === 0 ? (
-          <div style={{ fontSize: '0.84rem', color: '#64748b' }}>Nenhum report registrado para este cliente ainda.</div>
+          <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>Nenhum report registrado para este cliente ainda.</div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             {detail.reports.map((r) => {
@@ -193,9 +193,9 @@ export const ClientReportsTab: React.FC<ClientReportsTabProps> = ({
               return (
                 <div key={r.id} className="ys-card-elevated" style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                    <div style={{ fontWeight: 700, color: '#f8fafc', fontSize: '0.92rem' }}>{r.title}</div>
+                    <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.92rem' }}>{r.title}</div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <span style={{ fontSize: '0.72rem', padding: '0.18rem 0.5rem', borderRadius: '999px', background: '#1e293b', color: '#cbd5e1' }}>
+                      <span style={{ fontSize: '0.72rem', padding: '0.18rem 0.5rem', borderRadius: '999px', background: 'var(--border-subtle)', color: 'var(--text-secondary)' }}>
                         {TYPE_LABELS[r.report_type] || r.report_type}
                         {r.period_label ? ` · ${r.period_label}` : ''}
                       </span>
@@ -204,14 +204,14 @@ export const ClientReportsTab: React.FC<ClientReportsTabProps> = ({
                       </span>
                     </div>
                   </div>
-                  <div style={{ fontSize: '0.84rem', color: '#cbd5e1', whiteSpace: 'pre-wrap' }}>{r.summary}</div>
+                  <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', whiteSpace: 'pre-wrap' }}>{r.summary}</div>
                   {r.highlights && (
-                    <div style={{ fontSize: '0.78rem', color: '#86efac' }}>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--color-success)' }}>
                       <strong>Destaques:</strong> {r.highlights}
                     </div>
                   )}
                   {r.risks && (
-                    <div style={{ fontSize: '0.78rem', color: '#fca5a5' }}>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--color-danger)' }}>
                       <strong>Riscos:</strong> {r.risks}
                     </div>
                   )}
@@ -220,7 +220,7 @@ export const ClientReportsTab: React.FC<ClientReportsTabProps> = ({
                       <strong>Próximos passos:</strong> {r.next_steps}
                     </div>
                   )}
-                  <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                     {r.project_name ? `Projeto: ${r.project_name} · ` : ''}Por {r.author_email} em{' '}
                     {new Date(r.created_at).toLocaleString('pt-BR')}
                   </div>

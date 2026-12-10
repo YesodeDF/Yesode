@@ -27,10 +27,10 @@ const DECISION_CATEGORIES: Record<string, string> = {
 };
 
 const DECISION_STATUS_STYLE: Record<string, { label: string; color: string }> = {
-  proposed: { label: 'Proposta', color: '#fbbf24' },
-  approved: { label: 'Aprovada', color: '#34d399' },
-  superseded: { label: 'Substituída', color: '#94a3b8' },
-  cancelled: { label: 'Cancelada', color: '#f87171' },
+  proposed: { label: 'Proposta', color: '#b45309' },
+  approved: { label: 'Aprovada', color: 'var(--color-success)' },
+  superseded: { label: 'Substituída', color: 'var(--text-muted)' },
+  cancelled: { label: 'Cancelada', color: 'var(--color-danger)' },
 };
 
 export const ClientNotesDecisionsTab: React.FC<ClientNotesDecisionsTabProps> = ({
@@ -143,8 +143,8 @@ export const ClientNotesDecisionsTab: React.FC<ClientNotesDecisionsTabProps> = (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         <form noValidate onSubmit={handleCreateNote} className="ys-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <StickyNote size={16} color="#fbbf24" />
-            <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#f8fafc' }}>
+            <StickyNote size={16} color="#b45309" />
+            <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
               Anotações Internas
             </h2>
           </div>
@@ -167,7 +167,7 @@ export const ClientNotesDecisionsTab: React.FC<ClientNotesDecisionsTabProps> = (
               }}
               placeholder="Título da anotação *"
               className="ys-input"
-              style={{ borderColor: errors.noteTitle ? '#f87171' : undefined }}
+              style={{ borderColor: errors.noteTitle ? 'var(--color-danger)' : undefined }}
             />
             <FieldError message={errors.noteTitle} />
           </div>
@@ -186,20 +186,20 @@ export const ClientNotesDecisionsTab: React.FC<ClientNotesDecisionsTabProps> = (
         </form>
 
         <div className="ys-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-          <h3 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 700, color: '#f8fafc' }}>
+          <h3 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-primary)' }}>
             Histórico de Anotações ({detail.notes.length})
           </h3>
           {detail.notes.length === 0 ? (
-            <div style={{ fontSize: '0.83rem', color: '#64748b' }}>Nenhuma anotação interna registrada.</div>
+            <div style={{ fontSize: '0.83rem', color: 'var(--text-muted)' }}>Nenhuma anotação interna registrada.</div>
           ) : (
             detail.notes.map((n) => (
               <div key={n.id} className="ys-card-elevated" style={{ padding: '0.65rem 0.8rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
-                  <strong style={{ color: '#f8fafc', fontSize: '0.86rem' }}>{n.title}</strong>
-                  <span style={{ fontSize: '0.72rem', color: '#fbbf24', textTransform: 'uppercase' }}>{n.kind}</span>
+                  <strong style={{ color: 'var(--text-primary)', fontSize: '0.86rem' }}>{n.title}</strong>
+                  <span style={{ fontSize: '0.72rem', color: '#b45309', textTransform: 'uppercase' }}>{n.kind}</span>
                 </div>
-                {n.body && <div style={{ fontSize: '0.82rem', color: '#cbd5e1', marginTop: '0.25rem', whiteSpace: 'pre-wrap' }}>{n.body}</div>}
-                <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '0.3rem' }}>
+                {n.body && <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: '0.25rem', whiteSpace: 'pre-wrap' }}>{n.body}</div>}
+                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.3rem' }}>
                   {n.actor_email || 'Equipe'} · {new Date(n.created_at).toLocaleString('pt-BR')}
                 </div>
               </div>
@@ -211,8 +211,8 @@ export const ClientNotesDecisionsTab: React.FC<ClientNotesDecisionsTabProps> = (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         <form noValidate onSubmit={handleCreateDecision} className="ys-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <ClipboardCheck size={16} color="#34d399" />
-            <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#f8fafc' }}>
+            <ClipboardCheck size={16} color="var(--color-success)" />
+            <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
               Registrar Decisão no Cliente
             </h2>
           </div>
@@ -261,7 +261,7 @@ export const ClientNotesDecisionsTab: React.FC<ClientNotesDecisionsTabProps> = (
               }}
               placeholder="Título da decisão *"
               className="ys-input"
-              style={{ borderColor: errors.decTitle ? '#f87171' : undefined }}
+              style={{ borderColor: errors.decTitle ? 'var(--color-danger)' : undefined }}
             />
             <FieldError message={errors.decTitle} />
           </div>
@@ -276,7 +276,7 @@ export const ClientNotesDecisionsTab: React.FC<ClientNotesDecisionsTabProps> = (
               }}
               placeholder="O que foi decidido? *"
               className="ys-input"
-              style={{ borderColor: errors.decText ? '#f87171' : undefined }}
+              style={{ borderColor: errors.decText ? 'var(--color-danger)' : undefined }}
             />
             <FieldError message={errors.decText} />
           </div>
@@ -302,20 +302,20 @@ export const ClientNotesDecisionsTab: React.FC<ClientNotesDecisionsTabProps> = (
         </form>
 
         <div className="ys-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-          <h3 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 700, color: '#f8fafc' }}>
+          <h3 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-primary)' }}>
             Registro de Decisões ({detail.decisions.length})
           </h3>
           {detail.decisions.length === 0 ? (
-            <div style={{ fontSize: '0.83rem', color: '#64748b' }}>Nenhuma decisão registrada para este cliente.</div>
+            <div style={{ fontSize: '0.83rem', color: 'var(--text-muted)' }}>Nenhuma decisão registrada para este cliente.</div>
           ) : (
             detail.decisions.map((d) => {
               const st = DECISION_STATUS_STYLE[d.status] || DECISION_STATUS_STYLE.approved;
               return (
                 <div key={d.id} className="ys-card-elevated" style={{ padding: '0.7rem 0.8rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
-                    <strong style={{ color: '#f8fafc', fontSize: '0.88rem' }}>{d.title}</strong>
+                    <strong style={{ color: 'var(--text-primary)', fontSize: '0.88rem' }}>{d.title}</strong>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <span style={{ fontSize: '0.72rem', color: '#38bdf8' }}>
+                      <span style={{ fontSize: '0.72rem', color: 'var(--accent-primary)' }}>
                         {DECISION_CATEGORIES[d.category] || d.category}
                       </span>
                       <select
@@ -323,7 +323,7 @@ export const ClientNotesDecisionsTab: React.FC<ClientNotesDecisionsTabProps> = (
                         value={d.status}
                         onChange={(e) => void handleDecisionStatus(d.id, e.target.value)}
                         style={{
-                          background: '#0b1120',
+                          background: 'var(--bg-elevated)',
                           border: `1px solid ${st.color}`,
                           color: st.color,
                           borderRadius: '6px',
@@ -338,9 +338,9 @@ export const ClientNotesDecisionsTab: React.FC<ClientNotesDecisionsTabProps> = (
                       </select>
                     </div>
                   </div>
-                  <div style={{ fontSize: '0.82rem', color: '#e2e8f0', whiteSpace: 'pre-wrap' }}>{d.decision_text}</div>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--text-primary)', whiteSpace: 'pre-wrap' }}>{d.decision_text}</div>
                   {d.context && (
-                    <div style={{ fontSize: '0.76rem', color: '#94a3b8' }}>
+                    <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
                       <strong>Contexto:</strong> {d.context}
                     </div>
                   )}
@@ -349,7 +349,7 @@ export const ClientNotesDecisionsTab: React.FC<ClientNotesDecisionsTabProps> = (
                       <strong>Impacto:</strong> {d.impact}
                     </div>
                   )}
-                  <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
                     {d.project_name ? `Projeto: ${d.project_name} · ` : ''}Decisor: {d.decided_by || d.created_by_email} · {String(d.decided_at).slice(0, 10)}
                   </div>
                 </div>

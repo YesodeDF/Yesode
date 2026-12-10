@@ -314,8 +314,8 @@ export const ServicesHealthTab: React.FC<ServicesHealthTabProps> = ({
                           padding: '0.25rem 0.55rem',
                           borderRadius: '6px',
                           border: `1px solid ${colors.border}`,
-                          background: 'rgba(15, 23, 42, 0.7)',
-                          color: '#F8FAFC',
+                          background: 'var(--bg-elevated)',
+                          color: 'var(--text-primary)',
                           fontSize: '0.72rem',
                           fontWeight: 600,
                           cursor: isCheckingNow ? 'not-allowed' : 'pointer',
@@ -326,7 +326,7 @@ export const ServicesHealthTab: React.FC<ServicesHealthTabProps> = ({
                     </div>
                     <div>{diagnosis.cause}</div>
                     <div style={{ borderTop: `1px solid ${colors.border}`, paddingTop: '0.4rem' }}>
-                      <div style={{ fontWeight: 700, color: '#F8FAFC', marginBottom: '0.2rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                      <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.2rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
                         <Wrench size={12} /> O que fazer agora:
                       </div>
                       <ul style={{ margin: 0, paddingLeft: '1.1rem', display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>

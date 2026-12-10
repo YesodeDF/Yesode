@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, KeyRound, Lock, Mail, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Mail, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 
 export interface AdminLoginPageProps {
@@ -94,42 +94,33 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ redirectTo = '/a
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: '#070b14',
+        background: 'var(--bg-canvas)',
         padding: '1.5rem',
-        color: '#f8fafc',
+        color: 'var(--text-primary)',
       }}
     >
       <div
         style={{
           width: '100%',
           maxWidth: '420px',
-          background: '#0f172a',
-          border: '1px solid #1e293b',
+          background: 'var(--bg-surface)',
+          border: '1px solid var(--border-subtle)',
           borderRadius: '14px',
           padding: '2rem',
-          boxShadow: '0 24px 48px rgba(0, 0, 0, 0.45)',
+          boxShadow: '0 12px 32px rgba(0, 0, 34, 0.08)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem' }}>
-          <div
-            style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: '10px',
-              background: 'rgba(56, 189, 248, 0.14)',
-              color: '#38bdf8',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            {setupRequired ? <KeyRound size={18} /> : <Lock size={18} />}
-          </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginBottom: '1.5rem' }}>
+          <img
+            src="/brand/yesode-logo-horizontal.png"
+            alt="Yesode"
+            style={{ height: '38px', width: 'auto', objectFit: 'contain', alignSelf: 'flex-start' }}
+          />
           <div>
-            <h1 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0 }}>
+            <h1 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
               {setupRequired ? t('admin.auth.setupTitle') : t('admin.auth.loginTitle')}
             </h1>
-            <p style={{ margin: '0.2rem 0 0', fontSize: '0.82rem', color: '#94a3b8' }}>
+            <p style={{ margin: '0.2rem 0 0', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
               {t('admin.portalSubtitle')}
             </p>
           </div>
@@ -137,7 +128,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ redirectTo = '/a
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.85rem' }}>
-            <span style={{ color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            <span style={{ color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
               <Mail size={14} /> {t('admin.auth.emailLabel')}
             </span>
             <input
@@ -155,16 +146,16 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ redirectTo = '/a
               style={{
                 padding: '0.7rem 0.85rem',
                 borderRadius: '8px',
-                border: '1px solid #334155',
-                background: '#0b1120',
-                color: '#f8fafc',
+                border: '1px solid var(--border-strong)',
+                background: 'var(--bg-elevated)',
+                color: 'var(--text-primary)',
                 fontSize: '0.92rem',
               }}
             />
           </label>
 
           <label style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.85rem' }}>
-            <span style={{ color: '#cbd5e1' }}>{t('admin.auth.passwordLabel')}</span>
+            <span style={{ color: 'var(--text-secondary)' }}>{t('admin.auth.passwordLabel')}</span>
             <input
               ref={passwordRef}
               type="password"
@@ -182,9 +173,9 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ redirectTo = '/a
               style={{
                 padding: '0.7rem 0.85rem',
                 borderRadius: '8px',
-                border: '1px solid #334155',
-                background: '#0b1120',
-                color: '#f8fafc',
+                border: '1px solid var(--border-strong)',
+                background: 'var(--bg-elevated)',
+                color: 'var(--text-primary)',
                 fontSize: '0.92rem',
               }}
             />
@@ -192,7 +183,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ redirectTo = '/a
 
           {totpRequired && !setupRequired && (
             <label style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.85rem' }}>
-              <span style={{ color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <span style={{ color: 'var(--accent-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                 <ShieldCheck size={14} /> Código 2FA (Authenticator)
               </span>
               <input
@@ -208,9 +199,9 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ redirectTo = '/a
                 style={{
                   padding: '0.7rem 0.85rem',
                   borderRadius: '8px',
-                  border: '1px solid #0284c7',
-                  background: '#0b1120',
-                  color: '#f8fafc',
+                  border: '1px solid var(--accent-primary)',
+                  background: 'var(--bg-elevated)',
+                  color: 'var(--text-primary)',
                   fontSize: '1.05rem',
                   letterSpacing: '0.25em',
                   fontFamily: 'monospace',
@@ -221,7 +212,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ redirectTo = '/a
 
           {setupRequired && (
             <label style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.85rem' }}>
-              <span style={{ color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <span style={{ color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                 <ShieldCheck size={14} /> {t('admin.auth.setupTokenLabel')}
               </span>
               <input
@@ -235,9 +226,9 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ redirectTo = '/a
                 style={{
                   padding: '0.7rem 0.85rem',
                   borderRadius: '8px',
-                  border: '1px solid #334155',
-                  background: '#0b1120',
-                  color: '#f8fafc',
+                  border: '1px solid var(--border-strong)',
+                  background: 'var(--bg-elevated)',
+                  color: 'var(--text-primary)',
                   fontSize: '0.92rem',
                 }}
               />
@@ -251,7 +242,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ redirectTo = '/a
                 borderRadius: '8px',
                 background: 'rgba(239, 68, 68, 0.12)',
                 border: '1px solid rgba(239, 68, 68, 0.35)',
-                color: '#fca5a5',
+                color: 'var(--color-danger)',
                 fontSize: '0.84rem',
               }}
             >
@@ -271,7 +262,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ redirectTo = '/a
               padding: '0.75rem 1rem',
               borderRadius: '8px',
               border: 'none',
-              background: '#0284c7',
+              background: 'var(--accent-primary)',
               color: '#ffffff',
               fontWeight: 600,
               fontSize: '0.92rem',

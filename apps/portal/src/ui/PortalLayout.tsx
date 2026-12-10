@@ -68,16 +68,18 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ user, onLogout, onSw
   };
 
   return (
-    <div className="min-h-screen bg-[#070B14] text-slate-100 flex flex-col md:flex-row">
-      <aside className="w-full md:w-64 bg-[#0B1120] border-b md:border-b-0 md:border-r border-slate-800/80 p-5 flex flex-col justify-between">
+    <div className="min-h-screen bg-[#FBF5F3] text-[#000022] flex flex-col md:flex-row">
+      <aside className="w-full md:w-64 bg-white border-b md:border-b-0 md:border-r border-[#E2D6D0] p-5 flex flex-col justify-between">
         <div>
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-8 h-8 rounded-lg bg-amber-400/15 border border-amber-400/30 flex items-center justify-center text-amber-300 font-bold">
-              Y
-            </div>
-            <div>
-              <div className="text-sm font-semibold tracking-tight text-white">Yesode Portal</div>
-              <div className="text-xs text-slate-400 truncate max-w-[160px]">{user.companyName}</div>
+          <div className="flex flex-col gap-2 mb-6 pb-4 border-b border-[#F0E7E3]">
+            <img
+              src="/brand/yesode-logo-horizontal.png"
+              alt="Yesode"
+              className="h-9 w-auto self-start object-contain"
+            />
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[#000022]">Portal do Cliente</span>
+              <span className="text-xs text-[#4A4E69] truncate max-w-[130px]">{user.companyName}</span>
             </div>
           </div>
 
@@ -92,8 +94,8 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ user, onLogout, onSw
                   className={({ isActive }) =>
                     `flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
                       isActive
-                        ? 'bg-amber-400/15 text-amber-200 border border-amber-400/30'
-                        : 'text-slate-300 hover:bg-slate-800/60 hover:text-white'
+                        ? 'bg-[#E28413] text-white shadow-sm'
+                        : 'text-[#4A4E69] hover:bg-[#F0E7E3] hover:text-[#000022]'
                     }`
                   }
                 >
@@ -105,13 +107,13 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ user, onLogout, onSw
           </nav>
         </div>
 
-        <div className="hidden md:block pt-4 border-t border-slate-800/80">
-          <div className="text-xs text-slate-400 truncate">{user.fullName || user.email}</div>
-          <div className="text-[11px] text-slate-500 uppercase tracking-wider mt-0.5">{user.role}</div>
+        <div className="hidden md:block pt-4 border-t border-[#E2D6D0]">
+          <div className="text-xs font-medium text-[#000022] truncate">{user.fullName || user.email}</div>
+          <div className="text-[11px] text-[#4A4E69] uppercase tracking-wider mt-0.5">{user.role}</div>
           <button
             type="button"
             onClick={handleLogout}
-            className="mt-3 w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-slate-700/80 text-xs text-slate-300 hover:bg-slate-800 transition-colors"
+            className="mt-3 w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-[#E2D6D0] bg-[#FBF5F3] text-xs font-medium text-[#000022] hover:bg-[#F0E7E3] transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" />
             Sair do Portal
@@ -121,12 +123,17 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ user, onLogout, onSw
 
       <main className="flex-1 p-5 md:p-8 max-w-6xl w-full mx-auto">
         {user.isAdminPreview && (
-          <div className="mb-6 rounded-xl bg-amber-500/10 border border-amber-400/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div className="flex items-center gap-2.5 text-amber-200 text-xs sm:text-sm">
-              <Eye className="w-4 h-4 text-amber-300 shrink-0" />
+          <div className="mb-6 rounded-xl bg-[#000022] border border-[#E28413]/50 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-sm">
+            <div className="flex items-center gap-2.5 text-[#FBF5F3] text-xs sm:text-sm">
+              <img
+                src="/brand/yesode-mark-amber.png"
+                alt="Yesode Admin"
+                className="w-6 h-6 rounded-md shrink-0"
+              />
+              <Eye className="w-4 h-4 text-[#E28413] shrink-0" />
               <span>
                 <strong>Modo Administrador</strong> · Visualizando visão do cliente:{' '}
-                <span className="text-white font-semibold">{user.companyName}</span>
+                <span className="text-[#E28413] font-semibold">{user.companyName}</span>
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -136,7 +143,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ user, onLogout, onSw
                   value={user.companyId}
                   disabled={switching}
                   onChange={handleCompanyChange}
-                  className="bg-[#070B14] border border-amber-400/40 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-300"
+                  className="bg-[#0b1120] border border-[#E28413]/50 rounded-lg px-2.5 py-1.5 text-xs text-[#FBF5F3] focus:outline-none focus:border-[#E28413]"
                 >
                   {user.availableCompanies.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -148,22 +155,22 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ user, onLogout, onSw
               <button
                 type="button"
                 onClick={handleLogout}
-                className="px-3 py-1.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 text-xs font-medium text-amber-100 whitespace-nowrap transition-colors"
+                className="px-3 py-1.5 rounded-lg bg-[#E28413] hover:bg-[#C9730F] text-xs font-semibold text-white whitespace-nowrap transition-colors"
               >
                 Sair do Preview
               </button>
             </div>
           </div>
         )}
-        <div className="flex items-center justify-between md:hidden mb-4 pb-3 border-b border-slate-800">
-          <div className="text-xs text-slate-400 flex items-center gap-1.5">
-            <FileText className="w-3.5 h-3.5 text-amber-300" />
+        <div className="flex items-center justify-between md:hidden mb-4 pb-3 border-b border-[#E2D6D0]">
+          <div className="text-xs text-[#4A4E69] flex items-center gap-1.5">
+            <FileText className="w-3.5 h-3.5 text-[#E28413]" />
             <span>{user.email}</span>
           </div>
           <button
             type="button"
             onClick={handleLogout}
-            className="text-xs text-slate-300 border border-slate-700 px-2.5 py-1 rounded"
+            className="text-xs text-[#000022] border border-[#E2D6D0] bg-white px-2.5 py-1 rounded"
           >
             Sair
           </button>

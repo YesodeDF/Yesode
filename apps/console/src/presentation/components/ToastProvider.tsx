@@ -35,25 +35,25 @@ const VARIANT_STYLES: Record<
   success: {
     border: 'rgba(52, 211, 153, 0.45)',
     bg: '#0c1f1a',
-    accent: '#34d399',
+    accent: 'var(--color-success)',
     Icon: CheckCircle2,
   },
   error: {
     border: 'rgba(248, 113, 113, 0.5)',
     bg: '#241114',
-    accent: '#f87171',
+    accent: 'var(--color-danger)',
     Icon: XCircle,
   },
   warning: {
     border: 'rgba(251, 191, 36, 0.45)',
     bg: '#231c0d',
-    accent: '#fbbf24',
+    accent: '#b45309',
     Icon: AlertTriangle,
   },
   info: {
     border: 'rgba(56, 189, 248, 0.45)',
     bg: '#0c1b29',
-    accent: '#38bdf8',
+    accent: 'var(--accent-primary)',
     Icon: Info,
   },
 };
@@ -140,16 +140,16 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 display: 'flex',
                 alignItems: 'flex-start',
                 gap: '0.65rem',
-                color: '#f8fafc',
+                color: 'var(--text-primary)',
               }}
             >
               <Icon size={18} color={style.accent} style={{ flexShrink: 0, marginTop: '2px' }} />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#f8fafc' }}>
+                <div style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                   {toast.title}
                 </div>
                 {toast.description && (
-                  <div style={{ fontSize: '0.79rem', color: '#cbd5e1', marginTop: '0.2rem', lineHeight: 1.45 }}>
+                  <div style={{ fontSize: '0.79rem', color: 'var(--text-secondary)', marginTop: '0.2rem', lineHeight: 1.45 }}>
                     {toast.description}
                   </div>
                 )}
@@ -166,7 +166,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 style={{
                   background: 'transparent',
                   border: 'none',
-                  color: '#94a3b8',
+                  color: 'var(--text-muted)',
                   cursor: 'pointer',
                   padding: '2px',
                   flexShrink: 0,

@@ -196,20 +196,15 @@
   padding: clamp(1.45rem, 2.8vw, 2.1rem);
   background-color: var(--ys-s-card);
   border: 1px solid var(--ys-s-border);
-  border-radius: var(--ys-radius-lg);
+  border-radius: 8px;
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
-  transition:
-    border-color var(--ys-dur-normal) ease,
-    transform var(--ys-dur-normal) ease,
-    box-shadow var(--ys-dur-normal) ease;
+  transition: border-color var(--ys-dur-normal) ease;
 }
 
 .ys-service-card:hover {
   border-color: var(--ys-brand-amber);
-  transform: translateY(-2px);
-  box-shadow: var(--ys-card-shadow-hover);
 }
 
 .ys-service-tag {
@@ -633,9 +628,9 @@
 }
 
 .ys-about-avatar {
-  width: 54px;
-  height: 54px;
-  border-radius: var(--ys-radius-md);
+  width: 50px;
+  height: 50px;
+  border-radius: 4px;
   display: flex;
   align-items: center;
   justify-content: center;

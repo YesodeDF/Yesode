@@ -11,7 +11,7 @@ export interface BrandLogoProps {
 
 /**
  * Shared brand logo component for Site, Portal, Labs, and Console.
- * Uses the official /brand/*.png assets and adapts cleanly to light and dark surfaces.
+ * Uses the unified official /brand/yesode-mark-light.png icon across all applications.
  */
 export const BrandLogo: React.FC<BrandLogoProps> = ({
   variant = 'wordmark',
@@ -21,68 +21,68 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   className,
   style,
 }) => {
-  if (variant === 'amber-mark') {
-    return (
-      <img
-        src="/brand/yesode-mark-amber.png"
-        alt={alt}
-        className={className}
-        style={{
-          height,
-          width: height,
-          objectFit: 'contain',
-          borderRadius: '8px',
-          display: 'block',
-          ...style,
-        }}
-      />
-    );
-  }
+  const numericHeight = typeof height === 'number' ? height : 32;
+  const isDarkSurface = surface === 'dark';
 
-  if (variant === 'mark') {
-    const src =
-      surface === 'dark' ? '/brand/yesode-mark-navy.png' : '/brand/yesode-mark-light.png';
-    return (
+  const markEl = (
+    <span
+      className="ys-brand-mark-badge"
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: '8px',
+        background: isDarkSurface ? '#FBF5F2' : undefined,
+        padding: isDarkSurface ? '3px' : undefined,
+      }}
+    >
       <img
-        src={src}
-        alt={alt}
-        className={className}
+        src="/brand/yesode-mark-light.png"
+        alt={variant === 'wordmark' ? '' : alt}
+        aria-hidden={variant === 'wordmark' ? true : undefined}
         style={{
-          height,
+          height: numericHeight,
           width: 'auto',
           objectFit: 'contain',
-          borderRadius: surface === 'dark' ? '8px' : undefined,
           display: 'block',
-          ...style,
         }}
       />
+    </span>
+  );
+
+  if (variant === 'mark' || variant === 'amber-mark') {
+    return (
+      <span
+        className={className ? `ys-brand-logo-wrap ${className}` : 'ys-brand-logo-wrap'}
+        style={{ display: 'inline-flex', alignItems: 'center', ...style }}
+      >
+        {markEl}
+      </span>
     );
   }
 
-  // Wordmark (horizontal) — keeps crisp cream backdrop when rendered on dark surfaces
-  const isDarkSurface = surface === 'dark';
   return (
     <span
       className={className ? `ys-brand-logo-wrap ${className}` : 'ys-brand-logo-wrap'}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        borderRadius: '8px',
-        background: isDarkSurface ? '#FBF5F3' : undefined,
-        padding: isDarkSurface ? '0.25rem 0.5rem' : undefined,
+        gap: '0.55rem',
         ...style,
       }}
     >
-      <img
-        src="/brand/yesode-logo-horizontal.png"
-        alt={alt}
+      {markEl}
+      <span
         style={{
-          height,
-          width: 'auto',
-          objectFit: 'contain',
-          display: 'block',
+          fontWeight: 800,
+          fontSize: `${Math.max(18, Math.round(numericHeight * 0.64))}px`,
+          letterSpacing: '-0.04em',
+          lineHeight: 1,
+          color: isDarkSurface ? '#FBF5F2' : 'var(--brand-ink, var(--headings, #000022))',
         }}
-      />
+      >
+        yesode<span style={{ color: '#E28413' }}>.</span>
+      </span>
     </span>
   );
 };

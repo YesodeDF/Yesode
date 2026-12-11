@@ -1,24 +1,24 @@
 /* ==========================================================================
-   Section 02 — Hero (Editorial Asymmetric Architecture)
+   Section 02 — Hero (Contemporary Corporate Editorial — Swiss Grid)
    ========================================================================== */
 
 .ys-v2-hero {
   position: relative;
-  padding-top: clamp(3rem, 6vw, 5.5rem);
-  padding-bottom: clamp(3.5rem, 6.5vw, 6rem);
+  padding-top: clamp(3.5rem, 7vw, 6.25rem);
+  padding-bottom: clamp(3.5rem, 6.5vw, 5.5rem);
 }
 
 .ys-v2-hero__grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.85fr);
-  gap: clamp(2rem, 5vw, 4.5rem);
-  align-items: center;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.75fr);
+  gap: clamp(2rem, 5vw, 5rem);
+  align-items: end;
 }
 
 @media (max-width: 980px) {
   .ys-v2-hero__grid {
     grid-template-columns: 1fr;
-    gap: 2.5rem;
+    gap: 2.25rem;
   }
 }
 
@@ -32,7 +32,7 @@
 .ys-v2-hero__eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.75rem;
   font-family: var(--ys-font-mono);
   font-size: 0.75rem;
   font-weight: 500;
@@ -43,19 +43,19 @@
 
 .ys-v2-hero__eyebrow::before {
   content: '';
-  width: 24px;
+  width: 28px;
   height: 1.5px;
-  background-color: currentColor;
+  background-color: var(--ys-brand-amber);
 }
 
 .ys-v2-hero__title {
   font-family: var(--ys-font-display);
-  font-size: clamp(2.45rem, 5.1vw, 4.85rem);
-  line-height: 1.04;
+  font-size: clamp(2.4rem, 5.2vw, 4.75rem);
+  line-height: 1.03;
   font-weight: 800;
   letter-spacing: -0.04em;
   color: var(--ys-s-fg);
-  max-width: 15ch;
+  max-width: 17ch;
 }
 
 .ys-v2-hero__title-accent {
@@ -64,8 +64,8 @@
 
 .ys-v2-hero__subtitle {
   margin: 0;
-  font-size: clamp(1.025rem, 1.35vw, 1.2rem);
-  line-height: 1.65;
+  font-size: clamp(1.05rem, 1.35vw, 1.225rem);
+  line-height: 1.62;
   color: var(--ys-s-fg-secondary);
   max-width: 54ch;
 }
@@ -74,8 +74,8 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.9rem;
-  margin-top: 0.25rem;
+  gap: 0.85rem;
+  margin-top: 0.35rem;
 }
 
 @media (max-width: 520px) {
@@ -86,26 +86,62 @@
   }
 }
 
-.ys-v2-hero__visual {
+/* Editorial Side Note (replaces generic SaaS radar/particles) */
+.ys-v2-hero__aside {
+  border-top: 1px solid var(--ys-s-border-strong);
+  padding-top: 1.25rem;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
+  gap: 1.25rem;
 }
 
 @media (max-width: 980px) {
-  .ys-v2-hero__visual {
+  .ys-v2-hero__aside {
     display: none;
   }
 }
 
+.ys-v2-hero__aside-label {
+  font-family: var(--ys-font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ys-s-fg-muted);
+}
+
+.ys-v2-hero__aside-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.ys-v2-hero__aside-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.7rem;
+  border-bottom: 1px solid var(--ys-s-border);
+  font-size: 0.875rem;
+  color: var(--ys-s-fg);
+}
+
+.ys-v2-hero__aside-num {
+  font-family: var(--ys-font-mono);
+  font-size: 0.72rem;
+  color: var(--ys-s-accent-text);
+}
+
 /* Editorial Pillar Bar */
 .ys-v2-hero__pillars {
-  margin-top: clamp(3rem, 6vw, 5rem);
+  margin-top: clamp(3.25rem, 6.5vw, 5.5rem);
   padding-top: 2rem;
   border-top: 1px solid var(--ys-s-border);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1.5rem 2rem;
+  gap: 1.5rem 2.25rem;
 }
 
 @media (max-width: 900px) {
@@ -124,19 +160,19 @@
 .ys-v2-hero__pillar {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.35rem;
 }
 
 .ys-v2-hero__pillar-val {
   font-family: var(--ys-font-display);
-  font-size: 1.05rem;
+  font-size: 1.075rem;
   font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--ys-s-fg);
 }
 
 .ys-v2-hero__pillar-label {
-  font-size: 0.85rem;
-  line-height: 1.45;
+  font-size: 0.875rem;
+  line-height: 1.5;
   color: var(--ys-s-fg-muted);
 }

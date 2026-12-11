@@ -1,17 +1,9 @@
 import React from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, Building2, CheckCircle2, Cpu, FileCode2 } from 'lucide-react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { getStrategicPath, normalizeLang } from '@yesode/shared/i18n/routes';
-import {
-  Badge,
-  Button,
-  Container,
-  EditorialHeading,
-  Reveal,
-  Section,
-  SpotlightCard,
-} from '@/design-system';
+import { Button, Container, EditorialHeading, Reveal, Section } from '@/design-system';
 import './CommercialJourneys.css';
 
 export const CommercialJourneys: React.FC = () => {
@@ -38,101 +30,70 @@ export const CommercialJourneys: React.FC = () => {
           subtitle={t('journeys.subtitle')}
         />
 
-        <div className="ys-v2-solutions__grid">
-          <Reveal>
-            <SpotlightCard>
-              <article className="ys-v2-solution-card">
-                <div className="ys-v2-solution-card__top">
-                  <Badge variant="accent">
-                    <Building2 size={13} strokeWidth={2.2} aria-hidden="true" />
-                    <span>{t('journeys.enterprise.badge')}</span>
-                  </Badge>
-                  <span className="ys-v2-solution-card__audience">
-                    {t('journeys.enterprise.audience')}
-                  </span>
-                </div>
+        <div className="ys-v2-solutions__split">
+          <Reveal className="ys-v2-solution-col">
+            <article className="ys-v2-solution-col" style={{ padding: 0, border: 0 }}>
+              <div className="ys-v2-solution-col__meta">
+                <span className="ys-v2-solution-col__num">01 / ENTERPRISE</span>
+                <span className="ys-v2-solution-col__audience">
+                  {t('journeys.enterprise.audience')}
+                </span>
+              </div>
 
-                <h3 className="ys-v2-solution-card__title">{t('journeys.enterprise.title')}</h3>
-                <p className="ys-v2-solution-card__semantic">{t('journeys.enterprise.semantic')}</p>
-                <p className="ys-v2-solution-card__desc">{t('journeys.enterprise.desc')}</p>
+              <h3 className="ys-v2-solution-col__title">{t('journeys.enterprise.title')}</h3>
+              <p className="ys-v2-solution-col__semantic">{t('journeys.enterprise.semantic')}</p>
+              <p className="ys-v2-solution-col__desc">{t('journeys.enterprise.desc')}</p>
 
-                <ul className="ys-v2-solution-card__list">
-                  {Array.isArray(enterpriseBullets) &&
-                    enterpriseBullets.map((item, i) => (
-                      <li key={i}>
-                        <CheckCircle2 size={16} strokeWidth={2.2} aria-hidden="true" />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                </ul>
+              <ul className="ys-v2-solution-col__list">
+                {Array.isArray(enterpriseBullets) &&
+                  enterpriseBullets.map((item, i) => <li key={i}>{item}</li>)}
+              </ul>
 
-                <div className="ys-v2-solution-card__footer">
-                  <Button
-                    to={getStrategicPath(lang, 'enterprise')}
-                    variant="primary"
-                    fullWidth
-                  >
-                    <span>{t('journeys.enterprise.cta').replace(/\s*→\s*$/, '')}</span>
-                    <ArrowRight size={16} strokeWidth={2.3} aria-hidden="true" />
-                  </Button>
-                </div>
-              </article>
-            </SpotlightCard>
+              <div className="ys-v2-solution-col__footer">
+                <Button to={getStrategicPath(lang, 'enterprise')} variant="primary">
+                  <span>{t('journeys.enterprise.cta').replace(/\s*→\s*$/, '')}</span>
+                  <ArrowUpRight size={16} strokeWidth={2.2} aria-hidden="true" />
+                </Button>
+              </div>
+            </article>
           </Reveal>
 
-          <Reveal delayMs={80}>
-            <SpotlightCard>
-              <article className="ys-v2-solution-card">
-                <div className="ys-v2-solution-card__top">
-                  <Badge variant="neutral">
-                    <Cpu size={13} strokeWidth={2.2} aria-hidden="true" />
-                    <span>{t('journeys.business.badge')}</span>
-                  </Badge>
-                  <span className="ys-v2-solution-card__audience">
-                    {t('journeys.business.audience')}
-                  </span>
-                </div>
+          <Reveal delayMs={70} className="ys-v2-solution-col">
+            <article className="ys-v2-solution-col" style={{ padding: 0, border: 0 }}>
+              <div className="ys-v2-solution-col__meta">
+                <span className="ys-v2-solution-col__num">02 / BUSINESS</span>
+                <span className="ys-v2-solution-col__audience">
+                  {t('journeys.business.audience')}
+                </span>
+              </div>
 
-                <h3 className="ys-v2-solution-card__title">{t('journeys.business.title')}</h3>
-                <p className="ys-v2-solution-card__semantic">{t('journeys.business.semantic')}</p>
-                <p className="ys-v2-solution-card__desc">{t('journeys.business.desc')}</p>
+              <h3 className="ys-v2-solution-col__title">{t('journeys.business.title')}</h3>
+              <p className="ys-v2-solution-col__semantic">{t('journeys.business.semantic')}</p>
+              <p className="ys-v2-solution-col__desc">{t('journeys.business.desc')}</p>
 
-                <ul className="ys-v2-solution-card__list">
-                  {Array.isArray(businessBullets) &&
-                    businessBullets.map((item, i) => (
-                      <li key={i}>
-                        <CheckCircle2 size={16} strokeWidth={2.2} aria-hidden="true" />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                </ul>
+              <ul className="ys-v2-solution-col__list">
+                {Array.isArray(businessBullets) &&
+                  businessBullets.map((item, i) => <li key={i}>{item}</li>)}
+              </ul>
 
-                <div className="ys-v2-solution-card__footer">
-                  <Button
-                    to={getStrategicPath(lang, 'business')}
-                    variant="secondary"
-                    fullWidth
-                  >
-                    <span>{t('journeys.business.cta').replace(/\s*→\s*$/, '')}</span>
-                    <ArrowRight size={16} strokeWidth={2.3} aria-hidden="true" />
-                  </Button>
-                </div>
-              </article>
-            </SpotlightCard>
+              <div className="ys-v2-solution-col__footer">
+                <Button to={getStrategicPath(lang, 'business')} variant="secondary">
+                  <span>{t('journeys.business.cta').replace(/\s*→\s*$/, '')}</span>
+                  <ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />
+                </Button>
+              </div>
+            </article>
           </Reveal>
         </div>
 
-        <Reveal delayMs={120}>
+        <Reveal delayMs={100}>
           <div className="ys-v2-evidence-bar">
             <div className="ys-v2-evidence-bar__info">
-              <FileCode2 size={20} className="ys-v2-evidence-bar__icon" aria-hidden="true" />
-              <div>
-                <strong className="ys-v2-evidence-bar__title">{t('journeys.cases_bar.title')}</strong>
-                <span className="ys-v2-evidence-bar__desc">{t('journeys.cases_bar.desc')}</span>
-              </div>
+              <strong className="ys-v2-evidence-bar__title">{t('journeys.cases_bar.title')}</strong>
+              <span className="ys-v2-evidence-bar__desc">{t('journeys.cases_bar.desc')}</span>
             </div>
             <Button to={getStrategicPath(lang, 'cases')} variant="link">
-              <span>{t('journeys.cases_bar.cta')}</span>
+              <span>{t('journeys.cases_bar.cta').replace(/\s*→\s*$/, '')}</span>
               <ArrowRight size={15} aria-hidden="true" />
             </Button>
           </div>

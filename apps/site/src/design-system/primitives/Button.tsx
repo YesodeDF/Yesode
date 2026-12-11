@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import './primitives.css';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'inverse' | 'ghost' | 'link';
+export type ButtonVariant = 'primary' | 'editorial' | 'secondary' | 'inverse' | 'ghost' | 'link';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 interface BaseButtonProps {

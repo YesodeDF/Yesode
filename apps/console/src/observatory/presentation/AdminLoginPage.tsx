@@ -113,12 +113,15 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ redirectTo = '/a
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.6rem', marginBottom: '1.5rem' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-            <div className="ys-brand-logo-wrap">
+            <div className="ys-brand-logo-wrap" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem' }}>
               <img
-                src="/brand/yesode-logo-horizontal.png"
+                src="/brand/yesode-mark-light.png"
                 alt="Yesode"
-                style={{ height: '38px', width: 'auto', objectFit: 'contain', alignSelf: 'flex-start' }}
+                style={{ height: '36px', width: 'auto', objectFit: 'contain', display: 'block' }}
               />
+              <span style={{ fontWeight: 800, fontSize: '1.4rem', letterSpacing: '-0.04em', color: 'var(--text-primary)' }}>
+                yesode<span style={{ color: '#E28413' }}>.</span>
+              </span>
             </div>
             <div>
               <h1 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>

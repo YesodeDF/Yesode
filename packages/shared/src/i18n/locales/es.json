@@ -10,7 +10,7 @@
     "nav_process": "Proceso",
     "nav_faq": "FAQ",
     "nav_contact": "Contacto",
-    "cta": "Agendar Consultoría",
+    "cta": "Hablemos",
     "toggle_theme": "Cambiar Tema",
     "tools": "Herramientas",
     "tools_free": "Herramientas Gratuitas",
@@ -23,10 +23,10 @@
   },
   "hero": {
     "status": "Yesode",
-    "title_1": "Tecnología que impulsa la operación, ",
-    "title_2": "no un freno para crecer.",
-    "subtitle": "Modernizamos sistemas, conectamos plataformas y construimos soluciones a medida para que tu negocio gane velocidad, previsibilidad y margen.",
-    "cta_primary": "Agendar conversación",
+    "title_1": "Ingeniería de software para empresas que ",
+    "title_2": "necesitan evolucionar.",
+    "subtitle": "Desarrollamos sistemas, modernizamos plataformas y conectamos operaciones. De la arquitectura a la entrega, trabajamos directamente con tu negocio.",
+    "cta_primary": "Habla con nuestro equipo",
     "cta_secondary": "Ver escenarios y resultados",
     "trustline_label": "Enfoque",
     "metric_1_val": "Previsibilidad",
@@ -43,10 +43,10 @@
     "label": "Ingeniería entregada a equipos de producto que ya confían en arquitecturas críticas"
   },
   "pillars": {
-    "eyebrow": "Capacidades",
-    "title": "Seis pilares. ",
-    "title_highlight": "Una sola tesis",
-    "title_suffix": " de ingeniería.",
+    "eyebrow": "Nuestra Experiencia",
+    "title": "Nuestra experiencia en ",
+    "title_highlight": "ingeniería de software",
+    "title_suffix": ".",
     "subtitle": "Cada capacidad resuelve un problema operativo concreto. Usted compone su propio stack, sin atar el roadmap a un solo proveedor.",
     "items": [
       {
@@ -89,9 +89,9 @@
   },
   "cases": {
     "aria_label": "Casos de estudio y resultados de ingeniería auditados",
-    "eyebrow": "Arquitecturas de Referencia",
-    "title": "KPIs movidos. ",
-    "title_highlight": "No solo código entregado.",
+    "eyebrow": "Proyectos y Referencias",
+    "title": "Arquitectura en la práctica y ",
+    "title_highlight": "proyectos en producción.",
     "subtitle": "Ejemplos ilustrativos de los patrones de ingeniería que aplicamos en operaciones críticas. Cada proyecto define una línea base medida antes del despliegue.",
     "before": "Antes",
     "after": "Después",
@@ -154,9 +154,9 @@
     ]
   },
   "process": {
-    "eyebrow": "Proceso",
-    "title": "Cuatro fases. ",
-    "title_highlight": "Cero sorpresas",
+    "eyebrow": "Metodología",
+    "title": "Cómo ",
+    "title_highlight": "trabajamos",
     "title_suffix": ".",
     "subtitle": "La continuidad operacional es parte central de nuestra mitigación de riesgos. Trabajamos con migración incremental, ciclos cortos acordados por proyecto, pruebas continuas y seguimiento centralizado en el Portal del Cliente.",
     "phases": [
@@ -203,10 +203,10 @@
     ]
   },
   "proof": {
-    "eyebrow": "Reference Architecture",
-    "title": "Ingeniería ",
-    "title_highlight": "compuesta",
-    "title_suffix": ", no improvisada.",
+    "eyebrow": "Arquitectura de Referencia",
+    "title": "Cómo diseñamos ",
+    "title_highlight": "nuestros sistemas",
+    "title_suffix": ".",
     "subtitle": "Nuestro liderazgo técnico aporta experiencia real modernizando sistemas críticos de nómina, RR.HH. y procesos financieros. Además, operamos el propio ecosistema Yesode (Console, Portal y Labs) como muestra viva de nuestra ingeniería y seguridad.",
     "arch_meta": "yesode · prod",
     "status": "All systems operational",
@@ -234,10 +234,10 @@
     ]
   },
   "faq": {
-    "eyebrow": "FAQ",
+    "eyebrow": "Preguntas Frecuentes",
     "title": "Preguntas ",
-    "title_highlight": "honestas",
-    "title_suffix": ".\nRespuestas ídem.",
+    "title_highlight": "frecuentes",
+    "title_suffix": ".",
     "subtitle": "Si su pregunta no está aquí, escríbanos en el formulario de abajo. Respondemos en hasta 24 horas hábiles, sin rodeos comerciales.",
     "items": [
       {
@@ -305,7 +305,7 @@
     "toast_network_summary": "Procesando",
     "toast_network_detail": "Nuestra red está enrutando su solicitud. Si tarda, contáctenos en LinkedIn.",
     "disclaimer": "Al enviar, usted acepta nuestra política de privacidad y contacto.",
-    "box_title": "request.consultoria.ts"
+    "box_title": "Diagnóstico inicial"
   },
   "footer": {
     "tagline": "Arquitectura a medida. Ingeniería directa. Resultados verificables.",
@@ -453,9 +453,9 @@
   },
   "journeys": {
     "aria_label": "Jornadas comerciales Yesode Enterprise y Business",
-    "eyebrow": "Dos Jornadas de Adquisición · Una Autoridad Técnica",
-    "title": "Ingeniería diseñada para la escala de ",
-    "title_highlight": "su operación",
+    "eyebrow": "Soluciones",
+    "title": "Soluciones para cada ",
+    "title_highlight": "etapa del negocio",
     "title_suffix": ".",
     "subtitle": "Atendemos tanto grandes operaciones corporativas como empresas en expansión con soluciones adaptadas a la complejidad y etapa de su negocio.",
     "enterprise": {

@@ -64,7 +64,7 @@
 }
 
 .ys-arch__canvas-wrap {
-  border-radius: var(--ys-radius-xl);
+  border-radius: 8px;
   background-color: var(--ys-s-card);
   border: 1px solid var(--ys-s-border);
   padding: clamp(1rem, 2.5vw, 1.75rem);
@@ -157,9 +157,9 @@
 }
 
 .ys-arch__pill {
-  min-height: 40px;
+  min-height: 38px;
   padding: 0.45rem 0.9rem;
-  border-radius: var(--ys-radius-pill);
+  border-radius: 4px;
   border: 1px solid var(--ys-s-border-strong);
   background: transparent;
   color: var(--ys-s-fg-secondary);
@@ -186,7 +186,7 @@
 }
 
 .ys-arch__inspector {
-  border-radius: var(--ys-radius-xl);
+  border-radius: 8px;
   background-color: var(--ys-s-card);
   border: 1px solid var(--ys-s-border);
   padding: clamp(1.35rem, 2.8vw, 2rem);
@@ -268,18 +268,18 @@
 .ys-media-reveal__tabs {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
-  padding: 0.3rem;
-  border-radius: var(--ys-radius-pill);
+  gap: 0.35rem;
+  padding: 0.25rem;
+  border-radius: 4px;
   background-color: var(--ys-s-card-elev);
   border: 1px solid var(--ys-s-border);
   align-self: flex-start;
 }
 
 .ys-media-reveal__tab {
-  min-height: 38px;
+  min-height: 36px;
   padding: 0.4rem 0.95rem;
-  border-radius: var(--ys-radius-pill);
+  border-radius: 4px;
   border: 0;
   background: transparent;
   color: var(--ys-s-fg-secondary);
@@ -302,11 +302,10 @@
 
 .ys-media-reveal__frame {
   position: relative;
-  border-radius: var(--ys-radius-xl);
+  border-radius: 8px;
   overflow: hidden;
   border: 1px solid var(--ys-s-border);
   background-color: var(--ys-s-card);
-  box-shadow: var(--ys-shadow-elevated);
 }
 
 .ys-media-reveal__frame--scrollable {

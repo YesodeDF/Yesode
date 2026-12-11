@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowUpRight, Check, FlaskConical, Globe, Menu, Moon, Sun, X } from 'lucide-react';
+import { ArrowUpRight, Check, Globe, Menu, Moon, Sun, X } from 'lucide-react';
 import { useTheme } from '@yesode/shared/theme';
 import {
   getStrategicPath,
@@ -18,6 +18,23 @@ const LANGUAGES = [
   { code: 'es', short: 'ES', label: 'Español' },
 ] as const;
 
+export const SiteBrandMark: React.FC<{ alt?: string }> = ({ alt = 'Yesode' }) => {
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
+
+  return (
+    <span className="ys-v2-brand-symbol">
+      <img
+        src={isDark ? '/brand/yesode-mark-navy.png' : '/brand/yesode-mark-light.png'}
+        alt={alt}
+        width={50}
+        height={50}
+        className="ys-v2-brand-symbol__img"
+      />
+    </span>
+  );
+};
+
 export const SiteBrandLockup: React.FC<{ forceDark?: boolean; alt?: string }> = ({
   forceDark = false,
   alt = 'Yesode',
@@ -27,7 +44,7 @@ export const SiteBrandLockup: React.FC<{ forceDark?: boolean; alt?: string }> = 
 
   if (useDarkLockup) {
     return (
-      <span className="ys-v2-brand">
+      <span className="ys-v2-brand" aria-label={alt}>
         <img
           src="/brand/yesode-mark-navy.png"
           alt=""
@@ -36,7 +53,7 @@ export const SiteBrandLockup: React.FC<{ forceDark?: boolean; alt?: string }> = 
           height={28}
           className="ys-v2-brand__mark"
         />
-        <span className="ys-v2-brand__wordmark">
+        <span className="ys-v2-brand__wordmark ys-v2-brand__wordmark--dark">
           yesode<span className="ys-v2-brand__dot">.</span>
         </span>
       </span>
@@ -44,7 +61,7 @@ export const SiteBrandLockup: React.FC<{ forceDark?: boolean; alt?: string }> = 
   }
 
   return (
-    <span className="ys-v2-brand">
+    <span className="ys-v2-brand" aria-label={alt}>
       <img
         src="/brand/yesode-logo-horizontal.png"
         alt={alt}
@@ -148,7 +165,7 @@ export const SiteHeader: React.FC<{ labsBaseUrl?: string }> = ({
       <header className={`ys-v2-header ${scrolled ? 'ys-v2-header--scrolled' : ''}`}>
         <Container className="ys-v2-header__inner">
           <Link to={`/${lang}`} aria-label="Yesode" className="ys-v2-brand">
-            <SiteBrandLockup />
+            <SiteBrandMark alt="Yesode" />
           </Link>
 
           <nav className="ys-v2-nav" aria-label={t('header.nav_aria')}>
@@ -177,7 +194,6 @@ export const SiteHeader: React.FC<{ labsBaseUrl?: string }> = ({
               target="_blank"
               rel="noopener noreferrer"
             >
-              <FlaskConical size={14} aria-hidden="true" />
               <span>Labs</span>
               <ArrowUpRight size={13} aria-hidden="true" />
             </a>
@@ -231,7 +247,7 @@ export const SiteHeader: React.FC<{ labsBaseUrl?: string }> = ({
             </button>
 
             <Button
-              variant="primary"
+              variant="editorial"
               size="sm"
               className="ys-v2-header__cta"
               onClick={handleCta}
@@ -271,7 +287,7 @@ export const SiteHeader: React.FC<{ labsBaseUrl?: string }> = ({
             <div>
               <div className="ys-v2-drawer__head">
                 <Link to={`/${lang}`} onClick={() => setDrawerOpen(false)} aria-label="Yesode">
-                  <SiteBrandLockup />
+                  <SiteBrandMark alt="Yesode" />
                 </Link>
                 <button
                   type="button"
@@ -317,7 +333,7 @@ export const SiteHeader: React.FC<{ labsBaseUrl?: string }> = ({
             </div>
 
             <div className="ys-v2-drawer__footer">
-              <Button variant="primary" fullWidth onClick={handleCta}>
+              <Button variant="editorial" fullWidth onClick={handleCta}>
                 <span>{t('header.cta')}</span>
                 <ArrowUpRight size={16} aria-hidden="true" />
               </Button>

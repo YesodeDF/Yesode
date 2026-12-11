@@ -1,126 +1,91 @@
 /* ==========================================================================
-   Section 09 — Methodology (Warm Sand Surface — Horizontal Desktop / Vertical Mobile)
+   Section 09 — Methodology (Open 4-Column Architectural Grid on Warm Sand)
    ========================================================================== */
 
 .ys-v2-timeline {
   margin-top: clamp(2.5rem, 4.5vw, 3.75rem);
+  border-top: 1px solid var(--ys-s-border-strong);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1.35rem;
-  position: relative;
-}
-
-.ys-v2-timeline::before {
-  content: '';
-  position: absolute;
-  top: 22px;
-  left: 22px;
-  right: 22px;
-  height: 1.5px;
-  background-color: var(--ys-s-border-strong);
-  z-index: 0;
 }
 
 @media (max-width: 1040px) {
   .ys-v2-timeline {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
-  .ys-v2-timeline::before {
-    display: none;
-  }
 }
 
 @media (max-width: 640px) {
   .ys-v2-timeline {
     grid-template-columns: 1fr;
-    padding-left: 1.5rem;
-    border-left: 2px solid var(--ys-s-border-strong);
-    gap: 1.5rem;
   }
 }
 
 .ys-v2-step {
-  position: relative;
-  z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 1.15rem;
+  gap: 0.9rem;
+  padding: clamp(1.5rem, 2.5vw, 2rem);
+  border-right: 1px solid var(--ys-s-border);
+  border-bottom: 1px solid var(--ys-s-border);
 }
 
-.ys-v2-step__marker {
-  display: inline-flex;
-  align-items: center;
+.ys-v2-step:last-child {
+  border-right: 0;
+}
+
+@media (max-width: 1040px) {
+  .ys-v2-step:nth-child(2n) {
+    border-right: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .ys-v2-step {
+    border-right: 0;
+    padding-inline: 0;
+  }
+}
+
+.ys-v2-step__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   gap: 0.75rem;
-}
-
-.ys-v2-step__dot {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--ys-radius-pill);
-  background-color: var(--ys-brand-midnight);
-  color: var(--ys-brand-porcelain);
-  border: 2px solid var(--ys-s-bg);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-[data-theme='dark'] .ys-v2-step__dot {
-  background-color: var(--ys-brand-amber);
-  color: var(--ys-brand-midnight);
 }
 
 .ys-v2-step__num {
   font-family: var(--ys-font-mono);
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   color: var(--ys-s-accent-text);
-  background-color: var(--ys-s-bg);
-  padding-inline: 0.35rem;
 }
 
-.ys-v2-step__card {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-  padding: 1.5rem;
-  border-radius: var(--ys-radius-lg);
-  background-color: var(--ys-s-card);
-  border: 1px solid var(--ys-s-border);
+.ys-v2-step__duration {
+  font-family: var(--ys-font-mono);
+  font-size: 0.72rem;
+  color: var(--ys-s-fg-muted);
 }
 
 .ys-v2-step__title {
   font-family: var(--ys-font-display);
-  font-size: 1.2rem;
+  font-size: 1.3rem;
   font-weight: 800;
   color: var(--ys-s-fg);
-  line-height: 1.25;
-}
-
-.ys-v2-step__duration {
-  align-self: flex-start;
-  font-family: var(--ys-font-mono);
-  font-size: 0.72rem;
-  color: var(--ys-s-accent-text);
-  padding: 0.2rem 0.6rem;
-  border-radius: var(--ys-radius-pill);
-  background-color: var(--ys-s-accent-soft);
+  line-height: 1.22;
 }
 
 .ys-v2-step__desc {
   margin: 0;
-  font-size: 0.9rem;
-  line-height: 1.6;
+  font-size: 0.925rem;
+  line-height: 1.62;
   color: var(--ys-s-fg-secondary);
 }
 
 .ys-v2-step__deliverables {
   list-style: none;
-  padding: 0.9rem 0 0;
+  padding: 0.95rem 0 0;
   margin: auto 0 0;
   border-top: 1px solid var(--ys-s-border);
   display: flex;
@@ -131,9 +96,9 @@
 .ys-v2-step__deliverables li {
   font-family: var(--ys-font-mono);
   font-size: 0.74rem;
-  line-height: 1.45;
+  line-height: 1.5;
   color: var(--ys-s-fg);
-  padding-left: 0.85rem;
+  padding-left: 0.9rem;
   position: relative;
 }
 
@@ -141,9 +106,8 @@
   content: '';
   position: absolute;
   left: 0;
-  top: 0.45rem;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
+  top: 0.55rem;
+  width: 6px;
+  height: 1.5px;
   background-color: var(--ys-brand-amber);
 }

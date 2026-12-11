@@ -156,12 +156,15 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children, basePath = '
       <aside className="ys-desktop-sidebar" aria-label="Navegação lateral desktop" style={{ background: 'var(--bg-surface)', borderRight: '1px solid var(--border-subtle)' }}>
         <div>
           <div style={{ padding: '0 0.35rem 1rem', borderBottom: '1px solid var(--border-subtle)', marginBottom: '1rem' }}>
-            <div className="ys-brand-logo-wrap">
+            <div className="ys-brand-logo-wrap" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.55rem' }}>
               <img
-                src="/brand/yesode-logo-horizontal.png"
+                src="/brand/yesode-mark-light.png"
                 alt="Yesode"
-                style={{ height: '34px', width: 'auto', objectFit: 'contain', display: 'block' }}
+                style={{ height: '32px', width: 'auto', objectFit: 'contain', display: 'block' }}
               />
+              <span style={{ fontWeight: 800, fontSize: '1.25rem', letterSpacing: '-0.04em', color: 'var(--text-primary)' }}>
+                yesode<span style={{ color: '#E28413' }}>.</span>
+              </span>
             </div>
             <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '0.35rem', fontWeight: 500 }}>
               {t('admin.portalSubtitle')}

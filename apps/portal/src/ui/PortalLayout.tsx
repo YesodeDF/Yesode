@@ -126,7 +126,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ user, onLogout, onSw
         {user.isAdminPreview && (
           <div className="mb-6 rounded-xl bg-brand-surface border-2 border-brand-accent px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-sm">
             <div className="flex items-center gap-2.5 text-brand-ink text-xs sm:text-sm">
-              <BrandLogo variant="amber-mark" height={24} alt="Yesode Admin" />
+              <BrandLogo variant="mark" height={24} alt="Yesode Admin" />
               <Eye className="w-4 h-4 text-brand-accent-text shrink-0" />
               <span>
                 <strong>Modo Administrador</strong> · Visualizando visão do cliente:{' '}
@@ -161,7 +161,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ user, onLogout, onSw
         )}
         <div className="flex items-center justify-between md:hidden mb-4 pb-3 border-b border-brand-border">
           <div className="text-xs text-brand-muted flex items-center gap-2 min-w-0">
-            <BrandLogo variant="amber-mark" height={22} alt="Yesode" />
+            <BrandLogo variant="mark" height={22} alt="Yesode" />
             <span className="truncate">{user.companyName}</span>
           </div>
           <div className="flex items-center gap-2 shrink-0">

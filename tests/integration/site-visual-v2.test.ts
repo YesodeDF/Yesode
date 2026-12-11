@@ -131,3 +131,36 @@ test('Visual Experience 2.0: apps/site ships local variable fonts, zero PrimeRea
     }
   }
 });
+
+test('Visual Refinement 2.1: editorial navbar uses isolated mark, Home avoids SpotlightCard, radii <= 8px, and copy has zero AI slogans', () => {
+  const header = fs.readFileSync(
+    path.join(SITE_SRC, 'marketing/presentation/components/Layout/SiteHeader.tsx'),
+    'utf8',
+  );
+  assert.ok(header.includes('SiteBrandMark'), 'SiteHeader must render isolated SiteBrandMark');
+  assert.ok(header.includes('yesode-mark-light.png'), 'SiteHeader must use official isolated mark');
+
+  const homeComponents = [
+    'marketing/presentation/components/Hero/Hero.tsx',
+    'marketing/presentation/components/CommercialJourneys/CommercialJourneys.tsx',
+    'marketing/presentation/components/ValuePillars/ValuePillars.tsx',
+    'marketing/presentation/components/Cases/Cases.tsx',
+    'marketing/presentation/components/Process/Process.tsx',
+    'marketing/presentation/components/ProductsShowcase/ProductsShowcase.tsx',
+    'marketing/presentation/components/FAQ/FAQ.tsx',
+  ];
+  for (const rel of homeComponents) {
+    const src = fs.readFileSync(path.join(SITE_SRC, rel), 'utf8');
+    assert.equal(src.includes('SpotlightCard'), false, `${rel} must not use SpotlightCard`);
+  }
+
+  const tokensCss = fs.readFileSync(path.join(SITE_SRC, 'design-system/styles/tokens.css'), 'utf8');
+  assert.equal(tokensCss.includes('999px'), false, 'tokens.css must not use pill 999px radius');
+
+  const ptLocale = fs.readFileSync(
+    path.join(ROOT, 'packages/shared/src/i18n/locales/pt.json'),
+    'utf8',
+  );
+  assert.equal(ptLocale.includes('request.consultoria.ts'), false, 'pt.json must not contain fake file label');
+  assert.equal(ptLocale.includes('Quatro fases. '), false, 'pt.json must not contain fragmented AI slogans');
+});

@@ -1,10 +1,9 @@
 import React from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowUpRight, ExternalLink, Layers, TrendingDown, Zap } from 'lucide-react';
+import { ArrowUpRight, ExternalLink } from 'lucide-react';
 import { getStrategicPath, normalizeLang } from '@yesode/shared/i18n/routes';
 import {
-  Badge,
   Button,
   Container,
   EditorialHeading,
@@ -16,9 +15,9 @@ import {
 import './Cases.css';
 
 const REFERENCE_SCENARIOS = [
-  { kpi: 'DORA', icon: TrendingDown, anchor: 'fintech-latam' },
-  { kpi: 'SLOs', icon: Zap, anchor: 'healthtech-br' },
-  { kpi: 'Outbox', icon: Layers, anchor: 'retail-omnichannel' },
+  { kpi: 'DORA', anchor: 'fintech-latam' },
+  { kpi: 'SLOs', anchor: 'healthtech-br' },
+  { kpi: 'Outbox', anchor: 'retail-omnichannel' },
 ];
 
 export const Cases: React.FC = () => {
@@ -79,15 +78,13 @@ export const Cases: React.FC = () => {
           subtitle={t('cases.subtitle')}
         />
 
-        {/* Real Production Project — MOVEN */}
+        {/* Real Production Project — MOVEN (Open Portfolio Composition) */}
         <Reveal>
           <article id="moven-case" className="ys-v2-moven">
             <MediaReveal views={movenViews} ariaLabel={t('visual_v2.moven.title')} />
 
             <div className="ys-v2-moven__copy">
-              <div>
-                <Badge variant="accent">{t('visual_v2.moven.badge')}</Badge>
-              </div>
+              <span className="ys-v2-moven__kicker">{t('visual_v2.moven.badge')}</span>
               <h3 className="ys-v2-moven__title">{t('visual_v2.moven.title')}</h3>
               <p className="ys-v2-moven__tagline">{t('visual_v2.moven.tagline')}</p>
 
@@ -103,10 +100,11 @@ export const Cases: React.FC = () => {
 
               <div className="ys-v2-moven__stack">
                 {Array.isArray(movenStack) &&
-                  movenStack.map((tech) => (
-                    <Badge key={tech} variant="neutral">
+                  movenStack.map((tech, idx) => (
+                    <span key={tech}>
                       {tech}
-                    </Badge>
+                      {idx < movenStack.length - 1 ? ' ·' : ''}
+                    </span>
                   ))}
               </div>
 
@@ -115,7 +113,7 @@ export const Cases: React.FC = () => {
                   href="https://somosmoven.org"
                   target="_blank"
                   rel="noopener noreferrer"
-                  variant="primary"
+                  variant="editorial"
                 >
                   <span>{t('visual_v2.moven.cta_live')}</span>
                   <ExternalLink size={15} aria-hidden="true" />
@@ -137,52 +135,46 @@ export const Cases: React.FC = () => {
           </div>
 
           <div className="ys-v2-ref-cases__grid">
-            {REFERENCE_SCENARIOS.map((item, index) => {
-              const Icon = item.icon;
-              return (
-                <Reveal key={item.anchor} delayMs={index * 60}>
-                  <article className="ys-v2-ref-card">
-                    <div className="ys-v2-ref-card__top">
-                      <Badge variant="neutral">{t(`cases.items.${index}.industry`)}</Badge>
-                      <Badge variant="accent">{t(`cases.items.${index}.badge`)}</Badge>
+            {REFERENCE_SCENARIOS.map((item, index) => (
+              <Reveal key={item.anchor} delayMs={index * 60}>
+                <article className="ys-v2-ref-card">
+                  <div className="ys-v2-ref-card__top">
+                    <span>{t(`cases.items.${index}.industry`)}</span>
+                    <span>{t(`cases.items.${index}.badge`)}</span>
+                  </div>
+
+                  <h3 className="ys-v2-ref-card__title">{t(`cases.items.${index}.title`)}</h3>
+
+                  <div className="ys-v2-ref-card__kpi">
+                    <span className="ys-v2-ref-card__kpi-val">{item.kpi}</span>
+                    <span className="ys-v2-ref-card__kpi-lbl">
+                      {t(`cases.items.${index}.kpiLabel`)}
+                    </span>
+                  </div>
+
+                  <dl className="ys-v2-ref-card__delta">
+                    <div>
+                      <dt>{t('cases.before')}</dt>
+                      <dd>{t(`cases.items.${index}.before`)}</dd>
                     </div>
-
-                    <h3 className="ys-v2-ref-card__title">{t(`cases.items.${index}.title`)}</h3>
-
-                    <div className="ys-v2-ref-card__kpi">
-                      <Icon size={18} className="ys-v2-ref-card__kpi-icon" aria-hidden="true" />
-                      <div>
-                        <span className="ys-v2-ref-card__kpi-val">{item.kpi}</span>
-                        <span className="ys-v2-ref-card__kpi-lbl">
-                          {t(`cases.items.${index}.kpiLabel`)}
-                        </span>
-                      </div>
+                    <div>
+                      <dt>{t('cases.after')}</dt>
+                      <dd>{t(`cases.items.${index}.after`)}</dd>
                     </div>
+                  </dl>
 
-                    <dl className="ys-v2-ref-card__delta">
-                      <div>
-                        <dt>{t('cases.before')}</dt>
-                        <dd>{t(`cases.items.${index}.before`)}</dd>
-                      </div>
-                      <div>
-                        <dt>{t('cases.after')}</dt>
-                        <dd>{t(`cases.items.${index}.after`)}</dd>
-                      </div>
-                    </dl>
-
-                    <div className="ys-v2-ref-card__foot">
-                      <span className="ys-v2-ref-card__method">
-                        {t(`cases.items.${index}.methodology`)}
-                      </span>
-                      <Button to={`${casesPath}#${item.anchor}`} variant="link">
-                        <span>{t('cases.read_full_case')}</span>
-                        <ArrowUpRight size={14} aria-hidden="true" />
-                      </Button>
-                    </div>
-                  </article>
-                </Reveal>
-              );
-            })}
+                  <div className="ys-v2-ref-card__foot">
+                    <span className="ys-v2-ref-card__method">
+                      {t(`cases.items.${index}.methodology`)}
+                    </span>
+                    <Button to={`${casesPath}#${item.anchor}`} variant="link">
+                      <span>{t('cases.read_full_case')}</span>
+                      <ArrowUpRight size={14} aria-hidden="true" />
+                    </Button>
+                  </div>
+                </article>
+              </Reveal>
+            ))}
           </div>
         </div>
       </Container>

@@ -79,9 +79,9 @@
 }
 
 .ys-v2-capture__perk-icon {
-  width: 30px;
-  height: 30px;
-  border-radius: var(--ys-radius-pill);
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
   background-color: rgba(0, 0, 34, 0.12);
   color: var(--ys-brand-midnight);
   display: inline-flex;
@@ -92,10 +92,9 @@
 
 /* Elevated Form Card */
 .ys-v2-capture__card {
-  border-radius: var(--ys-radius-xl);
+  border-radius: 8px;
   padding: clamp(1.65rem, 3.5vw, 2.5rem);
   border: 1px solid var(--ys-s-border-strong);
-  box-shadow: var(--ys-shadow-floating);
 }
 
 .ys-v2-capture__card-head {

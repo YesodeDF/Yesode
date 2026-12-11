@@ -93,21 +93,21 @@
   max-width: 62ch;
 }
 
-/* Button */
+/* Button — Architectural 4px geometry, zero glow */
 .ys-ds-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.55rem;
-  min-height: 46px;
-  padding: 0.78rem 1.45rem;
-  border-radius: var(--ys-radius-pill);
+  min-height: 44px;
+  padding: 0.72rem 1.35rem;
+  border-radius: 4px;
   font-family: var(--ys-font-sans);
   font-size: 0.9375rem;
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.2;
-  border: 1.5px solid transparent;
+  border: 1px solid transparent;
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
@@ -115,8 +115,7 @@
     background-color var(--ys-dur-fast) var(--ys-ease-standard),
     border-color var(--ys-dur-fast) var(--ys-ease-standard),
     color var(--ys-dur-fast) var(--ys-ease-standard),
-    transform var(--ys-dur-fast) var(--ys-ease-standard),
-    box-shadow var(--ys-dur-fast) var(--ys-ease-standard);
+    transform var(--ys-dur-fast) var(--ys-ease-standard);
 }
 
 .ys-ds-btn:focus-visible {
@@ -151,20 +150,29 @@
   width: 100%;
 }
 
-/* Primary: Amber (#E28413) + Midnight (#000022) — 7.37:1 WCAG AAA */
+/* Primary: Solid Amber (#E28413) + Midnight (#000022) — zero glow */
 .ys-ds-btn--primary {
   background-color: var(--ys-brand-amber);
   border-color: var(--ys-brand-amber);
   color: var(--ys-brand-midnight);
   font-weight: 700;
-  box-shadow: 0 8px 22px -10px rgba(226, 132, 19, 0.55);
 }
 
 .ys-ds-btn--primary:hover:not(:disabled) {
   background-color: var(--ys-primary-hover);
   border-color: var(--ys-primary-hover);
-  transform: translateY(-1px);
-  box-shadow: 0 12px 26px -10px rgba(226, 132, 19, 0.65);
+}
+
+/* Editorial: Midnight (#000022) + Porcelain (#FBF5F2) on Light; Porcelain + Midnight on Black */
+.ys-ds-btn--editorial {
+  background-color: var(--ys-s-fg);
+  border-color: var(--ys-s-fg);
+  color: var(--ys-s-bg);
+  font-weight: 600;
+}
+
+.ys-ds-btn--editorial:hover:not(:disabled) {
+  opacity: 0.9;
 }
 
 /* Secondary: Clean structural outline matching contextual surface */
@@ -236,14 +244,12 @@
 /* Card */
 .ys-ds-card {
   position: relative;
-  border-radius: var(--ys-radius-lg);
+  border-radius: 8px;
   background-color: var(--ys-s-card);
   border: 1px solid var(--ys-s-border);
   padding: clamp(1.35rem, 2.8vw, 2.25rem);
   transition:
-    border-color var(--ys-dur-normal) var(--ys-ease-standard),
-    transform var(--ys-dur-normal) var(--ys-ease-standard),
-    box-shadow var(--ys-dur-normal) var(--ys-ease-standard);
+    border-color var(--ys-dur-normal) var(--ys-ease-standard);
 }
 
 .ys-ds-card--elevated {
@@ -256,8 +262,6 @@
 
 .ys-ds-card--interactive:hover {
   border-color: var(--ys-s-border-strong);
-  transform: translateY(-3px);
-  box-shadow: var(--ys-card-shadow-hover);
 }
 
 /* Badge */
@@ -265,8 +269,8 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.3rem 0.75rem;
-  border-radius: var(--ys-radius-pill);
+  padding: 0.25rem 0.6rem;
+  border-radius: 2px;
   font-family: var(--ys-font-mono);
   font-size: 0.72rem;
   font-weight: 500;
@@ -403,23 +407,24 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--ys-radius-pill);
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
   border: 1px solid var(--ys-s-border-strong);
   color: var(--ys-s-fg);
   flex-shrink: 0;
   transition:
     transform var(--ys-dur-normal) var(--ys-ease-standard),
     background-color var(--ys-dur-fast) var(--ys-ease-standard),
+    border-color var(--ys-dur-fast) var(--ys-ease-standard),
     color var(--ys-dur-fast) var(--ys-ease-standard);
 }
 
 .ys-ds-accordion__item--open .ys-ds-accordion__icon {
   transform: rotate(45deg);
-  background-color: var(--ys-brand-amber);
-  border-color: var(--ys-brand-amber);
-  color: var(--ys-brand-midnight);
+  background-color: var(--ys-s-fg);
+  border-color: var(--ys-s-fg);
+  color: var(--ys-s-bg);
 }
 
 .ys-ds-accordion__panel {

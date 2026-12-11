@@ -10,7 +10,7 @@
     "nav_process": "Process",
     "nav_faq": "FAQ",
     "nav_contact": "Contact",
-    "cta": "Schedule Consultation",
+    "cta": "Contact us",
     "toggle_theme": "Toggle Theme",
     "tools": "Free Tools",
     "tools_free": "Free Engineering Tools",
@@ -23,10 +23,10 @@
   },
   "hero": {
     "status": "Yesode",
-    "title_1": "Technology that unlocks operations, ",
-    "title_2": "not a bottleneck to growth.",
-    "subtitle": "We modernize systems, connect platforms, and build tailored solutions so your business gains speed, predictability, and healthier margins.",
-    "cta_primary": "Book a conversation",
+    "title_1": "Software engineering for companies ready to ",
+    "title_2": "evolve.",
+    "subtitle": "We build custom systems, modernize legacy platforms, and connect operations. From architecture to production, we work directly with your team.",
+    "cta_primary": "Talk to our team",
     "cta_secondary": "See scenarios & outcomes",
     "trustline_label": "Focus",
     "metric_1_val": "Predictability",
@@ -43,10 +43,10 @@
     "label": "Engineering delivered to product teams that already rely on critical architectures"
   },
   "pillars": {
-    "eyebrow": "Capabilities",
-    "title": "Six pillars. ",
-    "title_highlight": "One single thesis",
-    "title_suffix": " of engineering.",
+    "eyebrow": "Our Expertise",
+    "title": "Our expertise in ",
+    "title_highlight": "software engineering",
+    "title_suffix": ".",
     "subtitle": "Each capability solves a concrete operational problem. You compose your own stack without tying the roadmap to a single vendor.",
     "items": [
       {
@@ -89,9 +89,9 @@
   },
   "cases": {
     "aria_label": "Audited engineering case studies and results",
-    "eyebrow": "Reference Architectures",
-    "title": "KPIs moved. ",
-    "title_highlight": "Not just code delivered.",
+    "eyebrow": "Selected Work & Blueprints",
+    "title": "Architecture in practice and ",
+    "title_highlight": "live projects.",
     "subtitle": "Illustrative examples of the engineering patterns we apply to mission-critical operations. Every engagement defines a measured baseline before rollout.",
     "before": "Before",
     "after": "After",
@@ -154,9 +154,9 @@
     ]
   },
   "process": {
-    "eyebrow": "Process",
-    "title": "Four phases. ",
-    "title_highlight": "Zero surprises",
+    "eyebrow": "Methodology",
+    "title": "How we ",
+    "title_highlight": "work",
     "title_suffix": ".",
     "subtitle": "Operational continuity is treated as a core mitigation strategy. We work with incremental migration where technically viable, short delivery cycles agreed per engagement, automated testing, and centralized tracking in the Client Portal.",
     "phases": [
@@ -204,9 +204,9 @@
   },
   "proof": {
     "eyebrow": "Reference Architecture",
-    "title": "Engineering ",
-    "title_highlight": "composed",
-    "title_suffix": ", not improvised.",
+    "title": "How we design ",
+    "title_highlight": "resilient systems",
+    "title_suffix": ".",
     "subtitle": "Our technical leadership brings real-world experience modernizing mission-critical payroll, HR, and financial systems. Alongside it, we operate the Yesode ecosystem (Console, Client Portal, and Labs) as a live demonstration of our architecture and security practices.",
     "arch_meta": "yesode · prod",
     "status": "All systems operational",
@@ -235,9 +235,9 @@
   },
   "faq": {
     "eyebrow": "FAQ",
-    "title": "Honest ",
+    "title": "Frequently asked ",
     "title_highlight": "questions",
-    "title_suffix": ".\nHonest answers.",
+    "title_suffix": ".",
     "subtitle": "If your question isn't here, write us in the form below. We respond within 24 business hours, no sales runaround.",
     "items": [
       {
@@ -305,7 +305,7 @@
     "toast_network_summary": "Processing",
     "toast_network_detail": "Our network is routing your request. If it takes too long, reach out to us on LinkedIn.",
     "disclaimer": "By submitting, you agree to our privacy policy and contact terms.",
-    "box_title": "request.consultation.ts"
+    "box_title": "Initial diagnosis"
   },
   "footer": {
     "tagline": "Bespoke architecture. Direct engineering. Verifiable results.",
@@ -453,9 +453,9 @@
   },
   "journeys": {
     "aria_label": "Yesode Enterprise and Business commercial journeys",
-    "eyebrow": "Two Acquisition Journeys · One Engineering Authority",
-    "title": "Engineering built for the scale of ",
-    "title_highlight": "your operation",
+    "eyebrow": "Solutions",
+    "title": "Engineering solutions for each ",
+    "title_highlight": "stage of growth",
     "title_suffix": ".",
     "subtitle": "We serve both large-scale corporate operations and growing businesses with solutions tailored to your operational complexity and commercial stage.",
     "enterprise": {

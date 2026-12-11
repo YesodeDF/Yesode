@@ -2,7 +2,7 @@ import React from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, UserCheck } from 'lucide-react';
-import { SeoHead, getFounderPersonSchema, type FounderKey } from '@yesode/shared/ui';
+import { SeoHead, getFounderPersonSchema, type FounderKey } from '@yesode/shared/seo-head';
 import { LeadCaptureSection } from '@/leads/presentation/LeadCaptureSection.tsx';
 import {
   ALL_INSIGHT_SLUGS,
@@ -17,7 +17,7 @@ import {
   type InsightSlug,
   type ServiceSlug,
 } from '@yesode/shared/i18n/routes';
-import '../StrategicPages.scss';
+import '../StrategicPages.css';
 
 const ARTICLE_AUTHOR_MAP: Record<InsightSlug, { author: FounderKey; published: string; modified: string }> = {
   'custom-architecture': { author: 'filipe', published: '2026-10-15', modified: '2026-12-08' },
@@ -91,7 +91,7 @@ export const InsightsPage: React.FC<{ insightSlug?: InsightSlug }> = ({ insightS
           jsonLd={jsonLd}
         />
 
-        <div className="container">
+        <div className="container ys-strategic-inner">
           <nav className="ys-strategic-breadcrumb" aria-label="Breadcrumb">
             <Link to={`/${lang}`}>
               <ArrowLeft size={14} />
@@ -218,7 +218,7 @@ export const InsightsPage: React.FC<{ insightSlug?: InsightSlug }> = ({ insightS
         jsonLd={jsonLd}
       />
 
-      <div className="container">
+      <div className="container ys-strategic-inner">
         <nav className="ys-strategic-breadcrumb" aria-label="Breadcrumb">
           <Link to={`/${lang}`}>
             <ArrowLeft size={14} />
@@ -237,11 +237,8 @@ export const InsightsPage: React.FC<{ insightSlug?: InsightSlug }> = ({ insightS
           </div>
           <h1 className="ys-strategic-title">{t(`${keyPrefix}.h1`)}</h1>
           <p className="ys-strategic-subtitle">{t(`${keyPrefix}.subtitle`)}</p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem', marginTop: '1.1rem', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-            <Link
-              to={getStrategicPath(lang, 'about')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: 'var(--headings)', fontWeight: 600, textDecoration: 'none' }}
-            >
+          <div className="ys-article-author-bar">
+            <Link to={getStrategicPath(lang, 'about')} className="ys-article-author-link">
               <UserCheck size={15} />
               <span>{String(authorSchema.name)}</span>
             </Link>

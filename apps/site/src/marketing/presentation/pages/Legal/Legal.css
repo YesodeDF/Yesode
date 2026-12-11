@@ -1,0 +1,166 @@
+/* ==========================================================================
+   Yesode Visual Experience 2.0 — Legal Pages (High-Readability Editorial Prose)
+   ========================================================================== */
+
+.ys-legal-page {
+  position: relative;
+  min-height: 100vh;
+  padding-top: clamp(3rem, 6vw, 5rem);
+  padding-bottom: clamp(4rem, 7vw, 6rem);
+  background-color: var(--ys-bg);
+  color: var(--ys-fg-secondary);
+}
+
+.ys-legal-container {
+  max-width: 780px;
+  margin-inline: auto;
+}
+
+.ys-legal-header {
+  margin-bottom: 2.5rem;
+  padding-bottom: 1.75rem;
+  border-bottom: 1px solid var(--ys-border);
+}
+
+.ys-legal-title {
+  font-family: var(--ys-font-display);
+  font-size: clamp(2.1rem, 4.5vw, 3.25rem);
+  line-height: 1.08;
+  letter-spacing: -0.032em;
+  font-weight: 800;
+  color: var(--ys-fg);
+  margin-bottom: 1rem;
+}
+
+.ys-legal-meta {
+  font-family: var(--ys-font-mono);
+  font-size: 0.78rem;
+  color: var(--ys-fg-muted);
+  display: flex;
+  gap: 1.25rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.ys-legal-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.ys-legal-content {
+  background-color: var(--ys-surface);
+  border: 1px solid var(--ys-border);
+  border-radius: var(--ys-radius-xl);
+  padding: clamp(1.5rem, 4vw, 3rem);
+}
+
+.ys-legal-content h2 {
+  font-family: var(--ys-font-display);
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--ys-fg);
+  margin-top: 2.25rem;
+  margin-bottom: 0.85rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.ys-legal-content h2::before {
+  content: '//';
+  color: var(--ys-accent-text);
+  font-family: var(--ys-font-mono);
+  font-weight: 600;
+  font-size: 1.05rem;
+}
+
+.ys-legal-content h2:first-of-type {
+  margin-top: 0;
+}
+
+.ys-legal-content h3 {
+  font-family: var(--ys-font-display);
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--ys-fg);
+  margin-top: 1.5rem;
+  margin-bottom: 0.65rem;
+}
+
+.ys-legal-content p {
+  font-size: 0.985rem;
+  line-height: 1.72;
+  color: var(--ys-fg-secondary);
+  margin: 0 0 1.2rem;
+}
+
+.ys-legal-content p strong,
+.ys-legal-content li strong {
+  color: var(--ys-fg);
+}
+
+.ys-legal-content ul,
+.ys-legal-content ol {
+  margin: 0 0 1.4rem;
+  padding-left: 1.4rem;
+}
+
+.ys-legal-content li {
+  font-size: 0.9625rem;
+  line-height: 1.65;
+  color: var(--ys-fg-secondary);
+  margin-bottom: 0.55rem;
+}
+
+.ys-legal-content li::marker {
+  color: var(--ys-accent-text);
+}
+
+.ys-legal-highlight-box {
+  margin: 1.75rem 0;
+  padding: 1.25rem 1.5rem;
+  background-color: var(--ys-surface-elevated);
+  border-left: 3px solid var(--ys-brand-amber);
+  border-radius: 0 var(--ys-radius-sm) var(--ys-radius-sm) 0;
+}
+
+.ys-legal-highlight-box p {
+  margin: 0;
+  color: var(--ys-fg);
+  font-weight: 500;
+}
+
+.ys-legal-contact-card {
+  margin-top: 2.5rem;
+  padding: 1.75rem;
+  background-color: var(--ys-surface-elevated);
+  border: 1px solid var(--ys-border-strong);
+  border-radius: var(--ys-radius-lg);
+  text-align: center;
+}
+
+.ys-legal-contact-card h3 {
+  margin-top: 0;
+}
+
+.ys-legal-contact-card p {
+  max-width: 48ch;
+  margin: 0 auto 1.25rem;
+}
+
+.ys-contact-email {
+  display: inline-block;
+  font-family: var(--ys-font-mono);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ys-accent-text);
+  padding: 0.55rem 1.25rem;
+  background-color: var(--ys-accent-soft);
+  border: 1px solid var(--ys-border-strong);
+  border-radius: var(--ys-radius-pill);
+}
+
+.ys-contact-email:hover {
+  border-color: var(--ys-brand-amber);
+}

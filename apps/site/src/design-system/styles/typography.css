@@ -1,0 +1,106 @@
+/* ==========================================================================
+   Yesode Visual Experience 2.0 — Editorial & Technical Typography Scale
+   Display: Manrope | Body: Inter | Technical: JetBrains Mono
+   ========================================================================== */
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--ys-font-sans);
+  font-size: 1rem;
+  line-height: 1.6;
+  background-color: var(--ys-bg);
+  color: var(--ys-fg-secondary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+  transition: background-color var(--ys-dur-normal) var(--ys-ease-standard),
+              color var(--ys-dur-normal) var(--ys-ease-standard);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--ys-font-display);
+  color: var(--ys-s-fg, var(--ys-fg));
+  margin: 0;
+  font-weight: 700;
+  letter-spacing: -0.028em;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ys-s-focus, var(--ys-focus-ring));
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: rgba(226, 132, 19, 0.24);
+  color: var(--ys-s-fg, var(--ys-fg));
+}
+
+/* Editorial Type Utility Classes */
+.ys-type-hero {
+  font-family: var(--ys-font-display);
+  font-size: clamp(2.5rem, 5.4vw, 5.15rem);
+  line-height: 1.04;
+  font-weight: 800;
+  letter-spacing: -0.038em;
+  color: var(--ys-s-fg);
+}
+
+.ys-type-section {
+  font-family: var(--ys-font-display);
+  font-size: clamp(1.95rem, 3.6vw, 3.35rem);
+  line-height: 1.09;
+  font-weight: 800;
+  letter-spacing: -0.032em;
+  color: var(--ys-s-fg);
+}
+
+.ys-type-card {
+  font-family: var(--ys-font-display);
+  font-size: clamp(1.25rem, 1.8vw, 1.65rem);
+  line-height: 1.22;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  color: var(--ys-s-fg);
+}
+
+.ys-type-lead {
+  font-family: var(--ys-font-sans);
+  font-size: clamp(1.025rem, 1.3vw, 1.1875rem);
+  line-height: 1.62;
+  color: var(--ys-s-fg-secondary);
+}
+
+.ys-type-tech {
+  font-family: var(--ys-font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--ys-s-accent-text);
+}
+
+/* Reduced Motion Respect */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

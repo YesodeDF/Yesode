@@ -1,0 +1,166 @@
+/* ==========================================================================
+   Yesode Visual Experience 2.0 — Contextual Surface System
+   Guarantees WCAG AA contrast for every child regardless of global Light/Black theme.
+   ========================================================================== */
+
+[data-surface] {
+  background-color: var(--ys-s-bg);
+  color: var(--ys-s-fg-secondary);
+  transition: background-color var(--ys-dur-normal) var(--ys-ease-standard),
+              color var(--ys-dur-normal) var(--ys-ease-standard);
+
+  /* Sync legacy variable aliases inside contextual surfaces */
+  --bg: var(--ys-s-bg);
+  --bg-elev: var(--ys-s-card-elev);
+  --cards: var(--ys-s-card);
+  --headings: var(--ys-s-fg);
+  --text: var(--ys-s-fg-secondary);
+  --text-muted: var(--ys-s-fg-muted);
+  --border: var(--ys-s-border);
+  --border-strong: var(--ys-s-border-strong);
+}
+
+/* 1. DEFAULT — Porcelain (#FBF5F2) in Light / Midnight (#000022) in Black */
+[data-surface='default'] {
+  --ys-s-bg: var(--ys-brand-porcelain);
+  --ys-s-card: var(--ys-light-white);
+  --ys-s-card-elev: var(--ys-light-sand);
+  --ys-s-fg: var(--ys-brand-midnight);
+  --ys-s-fg-secondary: var(--ys-slate);
+  --ys-s-fg-muted: var(--ys-muted);
+  --ys-s-border: var(--ys-light-border);
+  --ys-s-border-strong: var(--ys-light-border-strong);
+  --ys-s-accent-text: var(--ys-amber-burnt);
+  --ys-s-accent-soft: var(--ys-light-soft-amber);
+  --ys-s-focus: var(--ys-amber-burnt);
+}
+
+[data-theme='dark'] [data-surface='default'] {
+  --ys-s-bg: var(--ys-brand-midnight);
+  --ys-s-card: var(--ys-dark-navy);
+  --ys-s-card-elev: var(--ys-dark-elevated);
+  --ys-s-fg: var(--ys-brand-porcelain);
+  --ys-s-fg-secondary: var(--ys-dark-muted);
+  --ys-s-fg-muted: var(--ys-dark-subtle);
+  --ys-s-border: var(--ys-dark-border);
+  --ys-s-border-strong: var(--ys-dark-border-strong);
+  --ys-s-accent-text: var(--ys-amber-golden);
+  --ys-s-accent-soft: rgba(226, 132, 19, 0.16);
+  --ys-s-focus: var(--ys-amber-golden);
+}
+
+/* 2. ELEVATED — Pure White (#FFFFFF) in Light / Deep Black (#05050F) in Black */
+[data-surface='elevated'] {
+  --ys-s-bg: var(--ys-light-white);
+  --ys-s-card: var(--ys-brand-porcelain);
+  --ys-s-card-elev: var(--ys-light-sand);
+  --ys-s-fg: var(--ys-brand-midnight);
+  --ys-s-fg-secondary: var(--ys-slate);
+  --ys-s-fg-muted: var(--ys-muted);
+  --ys-s-border: var(--ys-light-border);
+  --ys-s-border-strong: var(--ys-light-border-strong);
+  --ys-s-accent-text: var(--ys-amber-burnt);
+  --ys-s-accent-soft: var(--ys-light-soft-amber);
+  --ys-s-focus: var(--ys-amber-burnt);
+}
+
+[data-theme='dark'] [data-surface='elevated'] {
+  --ys-s-bg: var(--ys-dark-black);
+  --ys-s-card: var(--ys-dark-navy);
+  --ys-s-card-elev: var(--ys-dark-elevated);
+  --ys-s-fg: var(--ys-brand-porcelain);
+  --ys-s-fg-secondary: var(--ys-dark-muted);
+  --ys-s-fg-muted: var(--ys-dark-subtle);
+  --ys-s-border: var(--ys-dark-border);
+  --ys-s-border-strong: var(--ys-dark-border-strong);
+  --ys-s-accent-text: var(--ys-amber-golden);
+  --ys-s-accent-soft: rgba(226, 132, 19, 0.16);
+  --ys-s-focus: var(--ys-amber-golden);
+}
+
+/* 3. SAND — Warm Sand (#F2E8E1) in Light / Elevated Navy (#18183E) in Black */
+[data-surface='sand'] {
+  --ys-s-bg: var(--ys-light-sand);
+  --ys-s-card: var(--ys-light-white);
+  --ys-s-card-elev: var(--ys-brand-porcelain);
+  --ys-s-fg: var(--ys-brand-midnight);
+  --ys-s-fg-secondary: var(--ys-slate);
+  --ys-s-fg-muted: var(--ys-muted);
+  --ys-s-border: var(--ys-light-border-strong);
+  --ys-s-border-strong: #C3B0A3;
+  --ys-s-accent-text: var(--ys-amber-burnt-deep);
+  --ys-s-accent-soft: var(--ys-light-soft-amber);
+  --ys-s-focus: var(--ys-amber-burnt-deep);
+}
+
+[data-theme='dark'] [data-surface='sand'] {
+  --ys-s-bg: var(--ys-dark-elevated);
+  --ys-s-card: var(--ys-dark-navy);
+  --ys-s-card-elev: var(--ys-brand-midnight);
+  --ys-s-fg: var(--ys-brand-porcelain);
+  --ys-s-fg-secondary: var(--ys-dark-muted);
+  --ys-s-fg-muted: var(--ys-dark-subtle);
+  --ys-s-border: var(--ys-dark-border-strong);
+  --ys-s-border-strong: #4B4B80;
+  --ys-s-accent-text: var(--ys-amber-golden);
+  --ys-s-accent-soft: rgba(226, 132, 19, 0.18);
+  --ys-s-focus: var(--ys-amber-golden);
+}
+
+/* 4. CONTRAST — Midnight (#000022) in Light / Deep Navy (#0C0C30) in Black */
+[data-surface='contrast'] {
+  --ys-s-bg: var(--ys-brand-midnight);
+  --ys-s-card: var(--ys-dark-navy);
+  --ys-s-card-elev: var(--ys-dark-elevated);
+  --ys-s-fg: var(--ys-brand-porcelain);
+  --ys-s-fg-secondary: var(--ys-dark-muted);
+  --ys-s-fg-muted: var(--ys-dark-subtle);
+  --ys-s-border: var(--ys-dark-border);
+  --ys-s-border-strong: var(--ys-dark-border-strong);
+  --ys-s-accent-text: var(--ys-amber-golden);
+  --ys-s-accent-soft: rgba(226, 132, 19, 0.16);
+  --ys-s-focus: var(--ys-amber-golden);
+}
+
+[data-theme='dark'] [data-surface='contrast'] {
+  --ys-s-bg: var(--ys-dark-navy);
+  --ys-s-card: var(--ys-dark-elevated);
+  --ys-s-card-elev: var(--ys-dark-black);
+  --ys-s-border: var(--ys-dark-border-strong);
+}
+
+/* 5. NAVY — Deep Navy (#0C0C30) in Light / Deep Black (#05050F) in Black */
+[data-surface='navy'] {
+  --ys-s-bg: var(--ys-dark-navy);
+  --ys-s-card: var(--ys-dark-elevated);
+  --ys-s-card-elev: var(--ys-brand-midnight);
+  --ys-s-fg: var(--ys-brand-porcelain);
+  --ys-s-fg-secondary: var(--ys-dark-muted);
+  --ys-s-fg-muted: var(--ys-dark-subtle);
+  --ys-s-border: var(--ys-dark-border);
+  --ys-s-border-strong: var(--ys-dark-border-strong);
+  --ys-s-accent-text: var(--ys-amber-golden);
+  --ys-s-accent-soft: rgba(226, 132, 19, 0.16);
+  --ys-s-focus: var(--ys-amber-golden);
+}
+
+[data-theme='dark'] [data-surface='navy'] {
+  --ys-s-bg: var(--ys-dark-black);
+  --ys-s-card: var(--ys-dark-navy);
+  --ys-s-card-elev: var(--ys-dark-elevated);
+}
+
+/* 6. BRAND — High-Impact Amber (#E28413) with Midnight (#000022) ink (7.37:1 WCAG AAA) */
+[data-surface='brand'] {
+  --ys-s-bg: var(--ys-brand-amber);
+  --ys-s-card: var(--ys-light-white);
+  --ys-s-card-elev: var(--ys-brand-porcelain);
+  --ys-s-fg: var(--ys-brand-midnight);
+  --ys-s-fg-secondary: #15153B;
+  --ys-s-fg-muted: #241908;
+  --ys-s-border: rgba(0, 0, 34, 0.18);
+  --ys-s-border-strong: rgba(0, 0, 34, 0.34);
+  --ys-s-accent-text: var(--ys-brand-midnight);
+  --ys-s-accent-soft: rgba(0, 0, 34, 0.1);
+  --ys-s-focus: var(--ys-brand-midnight);
+}

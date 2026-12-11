@@ -1,0 +1,103 @@
+/* ==========================================================================
+   Yesode Visual Experience 2.0 — Design Tokens (Single Source of Truth)
+   Scoped to apps/site (yesode.com). Zero involuntary impact on Console/Portal/Labs.
+   ========================================================================== */
+
+:root {
+  /* 1. Brand Core Palette (Non-negotiable) */
+  --ys-brand-porcelain: #FBF5F2;
+  --ys-brand-amber: #E28413;
+  --ys-brand-midnight: #000022;
+
+  /* 2. Complementary Light Surfaces */
+  --ys-light-white: #FFFFFF;
+  --ys-light-sand: #F2E8E1;
+  --ys-light-border: #E5D7CE;
+  --ys-light-border-strong: #D1C0B5;
+  --ys-light-soft-amber: #FCE8CC;
+
+  /* 3. Complementary Black Surfaces */
+  --ys-dark-black: #05050F;
+  --ys-dark-navy: #0C0C30;
+  --ys-dark-elevated: #18183E;
+  --ys-dark-border: #29294D;
+  --ys-dark-border-strong: #3C3C6E;
+
+  /* 4. Typography & Interaction Accents (WCAG AA validated) */
+  --ys-amber-burnt: #A85408;        /* >= 4.95:1 on #FBF5F2, >= 5.34:1 on #FFFFFF */
+  --ys-amber-burnt-deep: #944804;   /* >= 5.32:1 on Warm Sand #F2E8E1 */
+  --ys-amber-golden: #F5AD4C;       /* >= 9.03:1 on #18183E, >= 10.9:1 on #000022 */
+  --ys-amber-hover: #C9730F;
+  --ys-slate: #414158;         /* >= 9.34:1 on #FBF5F2 */
+  --ys-muted: #6B6570;         /* >= 5.37:1 on #FBF5F2 */
+  --ys-dark-muted: #BDB9CB;    /* >= 8.65:1 on #18183E */
+  --ys-dark-subtle: #9E99B0;   /* >= 6.45:1 on #0C0C30 */
+
+  /* 5. Functional Status Colors (Strictly operational, never decorative) */
+  --ys-status-success: #15803D;
+  --ys-status-success-bg: #ECFDF5;
+  --ys-status-error: #B91C1C;
+  --ys-status-error-bg: #FEF2F2;
+  --ys-status-warning: #B45309;
+  --ys-status-info: #1D4ED8;
+
+  /* 6. Font Families (Local WOFF2 via @fontsource-variable) */
+  --ys-font-display: 'Manrope Variable', 'Manrope', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --ys-font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --ys-font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* 7. Spacing Scale (4px base rhythm) */
+  --ys-space-1: 4px;
+  --ys-space-2: 8px;
+  --ys-space-3: 12px;
+  --ys-space-4: 16px;
+  --ys-space-6: 24px;
+  --ys-space-8: 32px;
+  --ys-space-12: 48px;
+  --ys-space-16: 64px;
+  --ys-space-20: 80px;
+  --ys-space-24: 96px;
+  --ys-space-32: 128px;
+  --ys-space-36: 144px;
+
+  /* 8. Layout & Container */
+  --ys-container-max: 1380px;
+  --ys-container-editorial: 1200px;
+  --ys-container-prose: 760px;
+  --ys-section-py: clamp(4.5rem, 8vw, 8.25rem);
+  --ys-section-py-compact: clamp(3rem, 5vw, 4.75rem);
+
+  /* 9. Radii */
+  --ys-radius-xs: 6px;
+  --ys-radius-sm: 10px;
+  --ys-radius-md: 14px;
+  --ys-radius-lg: 20px;
+  --ys-radius-xl: 28px;
+  --ys-radius-pill: 999px;
+
+  /* 10. Elevation (Warm organic shadows in Light; crisp edge luminosity in Black) */
+  --ys-shadow-flat: none;
+  --ys-shadow-subtle: 0 1px 2px rgba(0, 0, 34, 0.04), 0 4px 12px rgba(0, 0, 34, 0.04);
+  --ys-shadow-elevated: 0 12px 32px -8px rgba(0, 0, 34, 0.09), 0 2px 6px rgba(0, 0, 34, 0.04);
+  --ys-shadow-floating: 0 24px 60px -16px rgba(0, 0, 34, 0.18), 0 8px 20px -8px rgba(0, 0, 34, 0.08);
+  --ys-shadow-dark-elevated: 0 16px 40px -12px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(251, 245, 242, 0.06);
+
+  /* 11. Motion System Tokens */
+  --ys-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ys-ease-snappy: cubic-bezier(0.2, 0, 0, 1);
+  --ys-dur-instant: 100ms;
+  --ys-dur-fast: 160ms;
+  --ys-dur-normal: 250ms;
+  --ys-dur-moderate: 420ms;
+  --ys-dur-reveal: 600ms;
+  --ys-dur-cinematic: 800ms;
+  --ys-dur-ambient: 22s;
+
+  /* 12. Z-Index Layers */
+  --ys-z-base: 1;
+  --ys-z-elevated: 10;
+  --ys-z-sticky: 100;
+  --ys-z-header: 1000;
+  --ys-z-drawer: 1200;
+  --ys-z-toast: 1500;
+}

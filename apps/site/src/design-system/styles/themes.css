@@ -1,0 +1,124 @@
+/* ==========================================================================
+   Yesode Visual Experience 2.0 — Light (Default) & Black (Alternative) Themes
+   ========================================================================== */
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* Semantic Theme Tokens */
+  --ys-bg: var(--ys-brand-porcelain);
+  --ys-bg-alt: var(--ys-light-white);
+  --ys-surface: var(--ys-light-white);
+  --ys-surface-elevated: var(--ys-light-sand);
+  --ys-fg: var(--ys-brand-midnight);
+  --ys-fg-secondary: var(--ys-slate);
+  --ys-fg-muted: var(--ys-muted);
+  --ys-border: var(--ys-light-border);
+  --ys-border-strong: var(--ys-light-border-strong);
+  --ys-primary: var(--ys-brand-amber);
+  --ys-primary-hover: var(--ys-amber-hover);
+  --ys-primary-fg: var(--ys-brand-midnight);
+  --ys-accent-text: var(--ys-amber-burnt);
+  --ys-accent-soft: var(--ys-light-soft-amber);
+  --ys-focus-ring: var(--ys-amber-burnt);
+  --ys-inverse-surface: var(--ys-brand-midnight);
+  --ys-inverse-fg: var(--ys-brand-porcelain);
+  --ys-glass-bg: rgba(251, 245, 242, 0.86);
+  --ys-card-shadow: var(--ys-shadow-subtle);
+  --ys-card-shadow-hover: var(--ys-shadow-elevated);
+
+  /* Active Contextual Surface Defaults */
+  --ys-s-bg: var(--ys-bg);
+  --ys-s-card: var(--ys-surface);
+  --ys-s-card-elev: var(--ys-surface-elevated);
+  --ys-s-fg: var(--ys-fg);
+  --ys-s-fg-secondary: var(--ys-fg-secondary);
+  --ys-s-fg-muted: var(--ys-fg-muted);
+  --ys-s-border: var(--ys-border);
+  --ys-s-border-strong: var(--ys-border-strong);
+  --ys-s-accent-text: var(--ys-accent-text);
+  --ys-s-accent-soft: var(--ys-accent-soft);
+  --ys-s-focus: var(--ys-focus-ring);
+
+  /* Controlled Legacy Compatibility Aliases (for shared UI & SSR CSS assertions) */
+  --bg: var(--ys-bg);
+  --bg-elev: var(--ys-surface-elevated);
+  --cards: var(--ys-surface);
+  --headings: var(--ys-fg);
+  --text: var(--ys-fg-secondary);
+  --text-muted: var(--ys-fg-muted);
+  --border: var(--ys-border);
+  --border-strong: var(--ys-border-strong);
+  --glass-bg: var(--ys-glass-bg);
+  --brand-canvas: var(--ys-brand-porcelain);
+  --brand-surface: var(--ys-light-white);
+  --brand-sand: var(--ys-light-sand);
+  --brand-ink: var(--ys-brand-midnight);
+  --brand-ink-secondary: var(--ys-slate);
+  --brand-muted: var(--ys-muted);
+  --brand-border: var(--ys-light-border);
+  --brand-border-strong: var(--ys-light-border-strong);
+  --brand-accent: var(--ys-brand-amber);
+  --brand-accent-text: var(--ys-amber-burnt);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Semantic Theme Tokens — Intentional Black Mode */
+  --ys-bg: var(--ys-brand-midnight);
+  --ys-bg-alt: var(--ys-dark-black);
+  --ys-surface: var(--ys-dark-navy);
+  --ys-surface-elevated: var(--ys-dark-elevated);
+  --ys-fg: var(--ys-brand-porcelain);
+  --ys-fg-secondary: var(--ys-dark-muted);
+  --ys-fg-muted: var(--ys-dark-subtle);
+  --ys-border: var(--ys-dark-border);
+  --ys-border-strong: var(--ys-dark-border-strong);
+  --ys-primary: var(--ys-brand-amber);
+  --ys-primary-hover: var(--ys-amber-golden);
+  --ys-primary-fg: var(--ys-brand-midnight);
+  --ys-accent-text: var(--ys-amber-golden);
+  --ys-accent-soft: rgba(226, 132, 19, 0.16);
+  --ys-focus-ring: var(--ys-amber-golden);
+  --ys-inverse-surface: var(--ys-brand-porcelain);
+  --ys-inverse-fg: var(--ys-brand-midnight);
+  --ys-glass-bg: rgba(0, 0, 34, 0.84);
+  --ys-card-shadow: var(--ys-shadow-dark-elevated);
+  --ys-card-shadow-hover: 0 20px 50px -12px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(245, 173, 76, 0.2);
+
+  /* Active Contextual Surface Defaults */
+  --ys-s-bg: var(--ys-bg);
+  --ys-s-card: var(--ys-surface);
+  --ys-s-card-elev: var(--ys-surface-elevated);
+  --ys-s-fg: var(--ys-fg);
+  --ys-s-fg-secondary: var(--ys-fg-secondary);
+  --ys-s-fg-muted: var(--ys-fg-muted);
+  --ys-s-border: var(--ys-border);
+  --ys-s-border-strong: var(--ys-border-strong);
+  --ys-s-accent-text: var(--ys-accent-text);
+  --ys-s-accent-soft: var(--ys-accent-soft);
+  --ys-s-focus: var(--ys-focus-ring);
+
+  /* Controlled Legacy Compatibility Aliases */
+  --bg: var(--ys-bg);
+  --bg-elev: var(--ys-surface-elevated);
+  --cards: var(--ys-surface);
+  --headings: var(--ys-fg);
+  --text: var(--ys-fg-secondary);
+  --text-muted: var(--ys-fg-muted);
+  --border: var(--ys-border);
+  --border-strong: var(--ys-border-strong);
+  --glass-bg: var(--ys-glass-bg);
+  --brand-canvas: var(--ys-brand-midnight);
+  --brand-surface: var(--ys-dark-navy);
+  --brand-sand: var(--ys-dark-elevated);
+  --brand-ink: var(--ys-brand-porcelain);
+  --brand-ink-secondary: var(--ys-dark-muted);
+  --brand-muted: var(--ys-dark-subtle);
+  --brand-border: var(--ys-dark-border);
+  --brand-border-strong: var(--ys-dark-border-strong);
+  --brand-accent: var(--ys-brand-amber);
+  --brand-accent-text: var(--ys-amber-golden);
+}

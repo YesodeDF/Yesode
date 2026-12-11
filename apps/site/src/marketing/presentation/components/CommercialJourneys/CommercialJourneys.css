@@ -1,0 +1,136 @@
+/* ==========================================================================
+   Section 04 — Solutions (Enterprise & Business on Contrast Midnight Surface)
+   ========================================================================== */
+
+.ys-v2-solutions__grid {
+  margin-top: clamp(2.25rem, 4vw, 3.5rem);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(1.25rem, 2.5vw, 2rem);
+}
+
+@media (max-width: 900px) {
+  .ys-v2-solutions__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ys-v2-solution-card {
+  padding: clamp(1.6rem, 3.2vw, 2.5rem);
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  height: 100%;
+}
+
+.ys-v2-solution-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.ys-v2-solution-card__audience {
+  font-family: var(--ys-font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  color: var(--ys-s-fg-muted);
+}
+
+.ys-v2-solution-card__title {
+  font-family: var(--ys-font-display);
+  font-size: clamp(1.45rem, 2.2vw, 1.95rem);
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: -0.025em;
+  color: var(--ys-s-fg);
+}
+
+.ys-v2-solution-card__semantic {
+  margin: -0.45rem 0 0;
+  font-family: var(--ys-font-mono);
+  font-size: 0.78rem;
+  color: var(--ys-s-accent-text);
+  line-height: 1.5;
+}
+
+.ys-v2-solution-card__desc {
+  margin: 0;
+  font-size: 0.9625rem;
+  line-height: 1.65;
+  color: var(--ys-s-fg-secondary);
+}
+
+.ys-v2-solution-card__list {
+  list-style: none;
+  padding: 1.1rem 0 0;
+  margin: 0.25rem 0 0;
+  border-top: 1px solid var(--ys-s-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.ys-v2-solution-card__list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  font-size: 0.9125rem;
+  line-height: 1.5;
+  color: var(--ys-s-fg);
+}
+
+.ys-v2-solution-card__list svg {
+  color: var(--ys-amber-golden);
+  margin-top: 0.15rem;
+  flex-shrink: 0;
+}
+
+.ys-v2-solution-card__footer {
+  margin-top: auto;
+  padding-top: 1.5rem;
+}
+
+/* Evidence Bar — High Contrast on Dark Surface */
+.ys-v2-evidence-bar {
+  margin-top: clamp(1.5rem, 3vw, 2.25rem);
+  padding: clamp(1.25rem, 2.5vw, 1.75rem) clamp(1.4rem, 3vw, 2rem);
+  border-radius: var(--ys-radius-lg);
+  background-color: var(--ys-s-card-elev);
+  border: 1px solid var(--ys-s-border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+}
+
+.ys-v2-evidence-bar__info {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  max-width: 720px;
+}
+
+.ys-v2-evidence-bar__icon {
+  color: var(--ys-amber-golden);
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+}
+
+.ys-v2-evidence-bar__title {
+  display: block;
+  font-family: var(--ys-font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ys-s-fg);
+  margin-bottom: 0.2rem;
+}
+
+.ys-v2-evidence-bar__desc {
+  display: block;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--ys-s-fg-secondary);
+}

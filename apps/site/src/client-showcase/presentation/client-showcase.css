@@ -1,0 +1,75 @@
+/* ==========================================================================
+   Section 03 — Trusted By (Clean Institutional Social Proof)
+   ========================================================================== */
+
+.ys-v2-trust {
+  border-block: 1px solid var(--ys-s-border);
+}
+
+.ys-v2-trust__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1.5rem 3rem;
+}
+
+.ys-v2-trust__label {
+  margin: 0;
+  font-family: var(--ys-font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ys-s-fg-muted);
+}
+
+.ys-v2-trust__brands {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2rem;
+}
+
+.ys-v2-trust__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.55rem 1rem;
+  border-radius: var(--ys-radius-md);
+  border: 1px solid transparent;
+  transition:
+    border-color var(--ys-dur-fast) ease,
+    background-color var(--ys-dur-fast) ease;
+}
+
+.ys-v2-trust__item:hover {
+  border-color: var(--ys-s-border);
+  background-color: var(--ys-s-card);
+}
+
+.ys-v2-trust__logo {
+  height: 30px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+}
+
+.ys-v2-trust__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--ys-font-mono);
+  font-size: 0.72rem;
+  color: var(--ys-s-accent-text);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 680px) {
+  .ys-v2-trust__inner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+}

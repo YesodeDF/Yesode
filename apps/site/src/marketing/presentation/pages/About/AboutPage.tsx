@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Compass, ExternalLink, Layers, Users } from 'lucide-react';
-import { SeoHead } from '@yesode/shared/ui';
-import { AuroraBackground, BlurText, ShinyText } from '@yesode/shared/reactbits';
+import { SeoHead } from '@yesode/shared/seo-head';
 import { LeadCaptureSection } from '@/leads/presentation/LeadCaptureSection.tsx';
 import {
   BASE_URL,
@@ -12,7 +11,7 @@ import {
   normalizeLang,
   type SupportedLang,
 } from '@yesode/shared/i18n/routes';
-import '../StrategicPages.scss';
+import '../StrategicPages.css';
 
 type AboutTab = 'vision' | 'team' | 'culture';
 
@@ -286,7 +285,7 @@ export const AboutPage: React.FC = () => {
         ]}
       />
 
-      <div className="container">
+      <div className="container ys-strategic-inner">
         <nav className="ys-strategic-breadcrumb" aria-label="Breadcrumb">
           <Link to={`/${lang}`}>
             <ArrowLeft size={14} />
@@ -296,43 +295,39 @@ export const AboutPage: React.FC = () => {
           <span className="ys-breadcrumb-current">{copy.eyebrow}</span>
         </nav>
 
-        <AuroraBackground>
-          <header className="ys-strategic-hero">
-            <div className="ys-strategic-badge">
-              <Users size={14} />
-              <ShinyText>{copy.eyebrow}</ShinyText>
-            </div>
-            <h1 className="ys-strategic-title">
-              <BlurText text={copy.h1} />
-            </h1>
-            <p className="ys-strategic-subtitle">{copy.subtitle}</p>
+        <header className="ys-strategic-hero">
+          <div className="ys-strategic-badge">
+            <Users size={14} />
+            <span>{copy.eyebrow}</span>
+          </div>
+          <h1 className="ys-strategic-title">{copy.h1}</h1>
+          <p className="ys-strategic-subtitle">{copy.subtitle}</p>
 
-            <div className="ys-about-tabs" role="tablist" aria-label={copy.eyebrow}>
-              {(
-                [
-                  ['vision', copy.tabs.vision, Compass],
-                  ['team', copy.tabs.team, Users],
-                  ['culture', copy.tabs.culture, Layers],
-                ] as const
-              ).map(([key, label, Icon]) => {
-                const selected = activeTab === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    onClick={() => setActiveTab(key)}
-                    className={`ys-about-tab ${selected ? 'is-active' : ''}`}
-                  >
-                    <Icon size={16} />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </header>
-        </AuroraBackground>
+          <div className="ys-about-tabs" role="tablist" aria-label={copy.eyebrow}>
+            {(
+              [
+                ['vision', copy.tabs.vision, Compass],
+                ['team', copy.tabs.team, Users],
+                ['culture', copy.tabs.culture, Layers],
+              ] as const
+            ).map(([key, label, Icon]) => {
+              const selected = activeTab === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setActiveTab(key)}
+                  className={`ys-about-tab ${selected ? 'is-active' : ''}`}
+                >
+                  <Icon size={16} />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </header>
 
         <section className="ys-strategic-section">
           {activeTab === 'vision' && (

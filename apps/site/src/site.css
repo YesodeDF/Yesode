@@ -1,11 +1,65 @@
 @import "tailwindcss";
 @source "./";
 @source "../../../packages/shared/src/ui";
-@import "@yesode/shared/brand/brand.css";
 
-:root,
-body {
-  font-family: var(--brand-font-sans);
-  background-color: var(--brand-canvas);
-  color: var(--brand-ink);
+/* Local self-hosted variable fonts (zero Google Fonts network latency) */
+@import "@fontsource-variable/manrope";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+
+/* Yesode Visual Experience 2.0 Design System Foundation */
+@import "./design-system/styles/tokens.css";
+@import "./design-system/styles/themes.css";
+@import "./design-system/styles/surfaces.css";
+@import "./design-system/styles/typography.css";
+
+/* Editorial section & utility alignment for apps/site */
+.ys-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-family: var(--ys-font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--ys-s-accent-text, var(--ys-accent-text));
+  margin-bottom: 1rem;
+}
+
+.ys-eyebrow::before {
+  content: '';
+  display: inline-block;
+  width: 22px;
+  height: 1.5px;
+  background: currentColor;
+}
+
+.ys-accent-highlight {
+  color: var(--ys-s-accent-text, var(--ys-accent-text));
+}
+
+.gradient-text-gold {
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  color: var(--ys-s-accent-text, var(--ys-accent-text));
+  -webkit-text-fill-color: currentColor;
+}
+
+.font-code {
+  font-family: var(--ys-font-mono);
+}
+
+.container {
+  width: 100%;
+  max-width: var(--ys-container-max);
+  margin: 0 auto;
+  padding-inline: clamp(1.25rem, 4vw, 2.75rem);
+}
+
+/* Override dark-mode logo sticker box from legacy global.scss on site */
+[data-theme='dark'] .ys-brand-logo-wrap {
+  background: transparent;
+  padding: 0;
 }

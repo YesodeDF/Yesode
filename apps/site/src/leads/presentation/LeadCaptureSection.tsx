@@ -1,14 +1,11 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { InputText } from 'primereact/inputtext';
-import { Button } from 'primereact/button';
-import { Toast } from 'primereact/toast';
-import { User, Mail, Building2, ArrowRight, ShieldCheck, Clock, Sparkles } from 'lucide-react';
-import { trackEvent } from '@yesode/shared/telemetry';
-import { getYesodeReferralContext } from '@yesode/shared/telemetry';
+import { ArrowRight, Building2, Clock, Mail, ShieldCheck, Sparkles, User } from 'lucide-react';
+import { getYesodeReferralContext, trackEvent } from '@yesode/shared/telemetry';
+import { Button, Container, Input, Section, ToastRegion, useToast } from '@/design-system';
 import { Lead } from '../domain/Lead';
 import { DomainError, type LeadField } from '../domain/LeadErrors';
-import './LeadCaptureSection.scss';
+import './LeadCaptureSection.css';
 
 type Errors = Partial<Record<LeadField, string>>;
 
@@ -21,7 +18,7 @@ export const LeadCaptureSection: React.FC = () => {
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [formStarted, setFormStarted] = useState(false);
   const [loading, setLoading] = useState(false);
-  const toast = useRef<Toast>(null);
+  const { toasts, show, dismiss } = useToast();
 
   const validateWithDomain = (data: { name: string; email: string; company: string }): Errors => {
     const validationErrors: Errors = {};
@@ -80,6 +77,7 @@ export const LeadCaptureSection: React.FC = () => {
       } catch {
         // ignore invalid referrer
       }
+
       const response = await fetch('/api/leads', {
         method: 'POST',
         headers: {
@@ -88,7 +86,7 @@ export const LeadCaptureSection: React.FC = () => {
         },
         body: JSON.stringify({
           ...formData,
-          website_url: honeypot, // Invisible anti-bot honeypot field
+          website_url: honeypot,
           attribution: referral
             ? {
                 source: referral.utm_source,
@@ -113,7 +111,7 @@ export const LeadCaptureSection: React.FC = () => {
           form_id: 'lead_capture',
           language: document.documentElement.lang || 'pt',
         });
-        toast.current?.show({
+        show({
           severity: 'success',
           summary: t('capture.toast_success_summary'),
           detail: t('capture.toast_success_detail'),
@@ -129,7 +127,7 @@ export const LeadCaptureSection: React.FC = () => {
           ? data.errors[0]?.message
           : data.message;
         trackEvent('form_submit_error', { reason: 'server', message: errorMsg ?? null });
-        toast.current?.show({
+        show({
           severity: 'error',
           summary: t('capture.toast_error_summary'),
           detail: errorMsg || t('capture.toast_error_detail'),
@@ -138,7 +136,7 @@ export const LeadCaptureSection: React.FC = () => {
       }
     } catch {
       trackEvent('form_submit_error', { reason: 'network' });
-      toast.current?.show({
+      show({
         severity: 'info',
         summary: t('capture.toast_network_summary'),
         detail: t('capture.toast_network_detail'),
@@ -150,24 +148,23 @@ export const LeadCaptureSection: React.FC = () => {
   };
 
   return (
-    <section className="ys-capture ys-section" id="contact">
-      <div className="ys-orb ys-orb--gold-soft" />
-      <Toast ref={toast} position="bottom-right" className="ys-toast-premium" />
-      <div className="container">
-        <div className="ys-capture-grid">
-          <aside className="ys-capture-context">
-            <span className="ys-eyebrow">{t('capture.eyebrow')}</span>
-            <h2 className="ys-capture-headline">
+    <Section surface="brand" id="contact" className="ys-v2-capture">
+      <ToastRegion toasts={toasts} onDismiss={dismiss} />
+      <Container>
+        <div className="ys-v2-capture__grid">
+          <aside className="ys-v2-capture__copy">
+            <span className="ys-v2-capture__eyebrow">{t('capture.eyebrow')}</span>
+            <h2 className="ys-v2-capture__title">
               {t('capture.headline')}
-              <span className="gradient-text-gold">{t('capture.headline_highlight')}</span>
+              {t('capture.headline_highlight')}
               {t('capture.headline_suffix')}
             </h2>
-            <p className="ys-capture-pitch">{t('capture.pitch')}</p>
+            <p className="ys-v2-capture__pitch">{t('capture.pitch')}</p>
 
-            <ul className="ys-capture-perks">
+            <ul className="ys-v2-capture__perks">
               <li>
-                <span className="ys-capture-perk-icon">
-                  <Clock size={14} strokeWidth={2.5} />
+                <span className="ys-v2-capture__perk-icon" aria-hidden="true">
+                  <Clock size={14} strokeWidth={2.4} />
                 </span>
                 <span>
                   {t('capture.perk_response')}
@@ -175,42 +172,27 @@ export const LeadCaptureSection: React.FC = () => {
                 </span>
               </li>
               <li>
-                <span className="ys-capture-perk-icon">
-                  <ShieldCheck size={14} strokeWidth={2.5} />
+                <span className="ys-v2-capture__perk-icon" aria-hidden="true">
+                  <ShieldCheck size={14} strokeWidth={2.4} />
                 </span>
                 <span>{t('capture.perk_nda')}</span>
               </li>
               <li>
-                <span className="ys-capture-perk-icon">
-                  <Sparkles size={14} strokeWidth={2.5} />
+                <span className="ys-v2-capture__perk-icon" aria-hidden="true">
+                  <Sparkles size={14} strokeWidth={2.4} />
                 </span>
                 <span>{t('capture.perk_diag')}</span>
               </li>
             </ul>
           </aside>
 
-          <div className="ys-capture-box">
-            <div className="ys-capture-box-head">
-              <span className="ys-capture-dots">
-                <span className="ys-dot ys-dot--red" />
-                <span className="ys-dot ys-dot--yellow" />
-                <span className="ys-dot ys-dot--green" />
-              </span>
-              <span className="ys-capture-box-title font-code">{t('capture.box_title')}</span>
+          <div className="ys-v2-capture__card" data-surface="elevated">
+            <div className="ys-v2-capture__card-head">
+              <span className="ys-v2-capture__card-kicker">{t('capture.box_title')}</span>
             </div>
 
-            <form className="ys-capture-form" noValidate onSubmit={handleSubmit}>
-              <div
-                style={{
-                  position: 'absolute',
-                  opacity: 0,
-                  pointerEvents: 'none',
-                  height: 0,
-                  width: 0,
-                  overflow: 'hidden',
-                }}
-                aria-hidden="true"
-              >
+            <form className="ys-v2-capture__form" noValidate onSubmit={handleSubmit}>
+              <div className="ys-v2-capture__honeypot" aria-hidden="true">
                 <label htmlFor="website_url">Website</label>
                 <input
                   type="text"
@@ -223,91 +205,56 @@ export const LeadCaptureSection: React.FC = () => {
                 />
               </div>
 
-              <div className={`ys-field ${fieldError('name') ? 'has-error' : ''}`}>
-                <label className="ys-field-label" htmlFor="lead-name">
-                  <User size={14} strokeWidth={2} />
-                  {t('capture.label_name')}
-                </label>
-                <InputText
-                  id="lead-name"
-                  placeholder={t('capture.placeholder_name')}
-                  value={formData.name}
-                  onChange={(e) => onChange('name', e.target.value)}
-                  onBlur={() => onBlur('name')}
-                  disabled={loading}
-                  aria-invalid={!!fieldError('name')}
-                  aria-describedby={fieldError('name') ? 'lead-name-error' : undefined}
-                  required
-                />
-                {fieldError('name') && (
-                  <span id="lead-name-error" className="ys-field-error" role="alert">
-                    {fieldError('name')}
-                  </span>
-                )}
-              </div>
-
-              <div className={`ys-field ${fieldError('email') ? 'has-error' : ''}`}>
-                <label className="ys-field-label" htmlFor="lead-email">
-                  <Mail size={14} strokeWidth={2} />
-                  {t('capture.label_email')}
-                </label>
-                <InputText
-                  id="lead-email"
-                  type="email"
-                  placeholder={t('capture.placeholder_email')}
-                  value={formData.email}
-                  onChange={(e) => onChange('email', e.target.value)}
-                  onBlur={() => onBlur('email')}
-                  disabled={loading}
-                  aria-invalid={!!fieldError('email')}
-                  aria-describedby={fieldError('email') ? 'lead-email-error' : undefined}
-                  required
-                />
-                {fieldError('email') && (
-                  <span id="lead-email-error" className="ys-field-error" role="alert">
-                    {fieldError('email')}
-                  </span>
-                )}
-              </div>
-
-              <div className={`ys-field ${fieldError('company') ? 'has-error' : ''}`}>
-                <label className="ys-field-label" htmlFor="lead-company">
-                  <Building2 size={14} strokeWidth={2} />
-                  {t('capture.label_company')}
-                </label>
-                <InputText
-                  id="lead-company"
-                  placeholder={t('capture.placeholder_company')}
-                  value={formData.company}
-                  onChange={(e) => onChange('company', e.target.value)}
-                  onBlur={() => onBlur('company')}
-                  disabled={loading}
-                  aria-invalid={!!fieldError('company')}
-                  aria-describedby={fieldError('company') ? 'lead-company-error' : undefined}
-                  required
-                />
-                {fieldError('company') && (
-                  <span id="lead-company-error" className="ys-field-error" role="alert">
-                    {fieldError('company')}
-                  </span>
-                )}
-              </div>
-
-              <Button
-                type="submit"
-                className="p-button-primary ys-capture-submit"
+              <Input
+                id="lead-name"
+                label={t('capture.label_name')}
+                icon={<User size={15} strokeWidth={2} aria-hidden="true" />}
+                placeholder={t('capture.placeholder_name')}
+                value={formData.name}
+                onChange={(e) => onChange('name', e.target.value)}
+                onBlur={() => onBlur('name')}
                 disabled={loading}
-              >
+                error={fieldError('name')}
+                required
+              />
+
+              <Input
+                id="lead-email"
+                type="email"
+                label={t('capture.label_email')}
+                icon={<Mail size={15} strokeWidth={2} aria-hidden="true" />}
+                placeholder={t('capture.placeholder_email')}
+                value={formData.email}
+                onChange={(e) => onChange('email', e.target.value)}
+                onBlur={() => onBlur('email')}
+                disabled={loading}
+                error={fieldError('email')}
+                required
+              />
+
+              <Input
+                id="lead-company"
+                label={t('capture.label_company')}
+                icon={<Building2 size={15} strokeWidth={2} aria-hidden="true" />}
+                placeholder={t('capture.placeholder_company')}
+                value={formData.company}
+                onChange={(e) => onChange('company', e.target.value)}
+                onBlur={() => onBlur('company')}
+                disabled={loading}
+                error={fieldError('company')}
+                required
+              />
+
+              <Button type="submit" variant="primary" size="lg" fullWidth loading={loading}>
                 <span>{loading ? t('capture.submit_loading') : t('capture.submit')}</span>
-                {!loading && <ArrowRight size={16} strokeWidth={2.5} />}
-                {loading && <i className="pi pi-spin pi-spinner" />}
+                {!loading && <ArrowRight size={16} strokeWidth={2.4} aria-hidden="true" />}
               </Button>
 
-              <p className="ys-capture-disclaimer">{t('capture.disclaimer')}</p>
+              <p className="ys-v2-capture__disclaimer">{t('capture.disclaimer')}</p>
             </form>
           </div>
         </div>
-      </div>
-    </section>
+      </Container>
+    </Section>
   );
 };

@@ -1,0 +1,112 @@
+/* ==========================================================================
+   Section 08 — Our Approach (Open Editorial Asymmetric Layout — No Card Clutter)
+   ========================================================================== */
+
+.ys-v2-approach__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: clamp(2.5rem, 6vw, 5.5rem);
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .ys-v2-approach__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ys-v2-approach__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.35rem;
+}
+
+.ys-v2-approach__paragraph {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.72;
+  color: var(--ys-s-fg-secondary);
+  max-width: 58ch;
+}
+
+.ys-v2-approach__paragraph--muted {
+  color: var(--ys-s-fg-muted);
+}
+
+.ys-v2-approach__quote {
+  margin-top: 0.5rem;
+  padding: 1.25rem 0 1.25rem 1.5rem;
+  border-left: 3px solid var(--ys-brand-amber);
+}
+
+.ys-v2-approach__quote-tag {
+  display: block;
+  font-family: var(--ys-font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ys-s-accent-text);
+  margin-bottom: 0.45rem;
+}
+
+.ys-v2-approach__quote p {
+  margin: 0;
+  font-family: var(--ys-font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.48;
+  color: var(--ys-s-fg);
+}
+
+.ys-v2-approach__stats {
+  border-top: 1px solid var(--ys-s-border-strong);
+  display: flex;
+  flex-direction: column;
+}
+
+.ys-v2-approach__stat {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 1.15rem;
+  padding-block: 1.65rem;
+  border-bottom: 1px solid var(--ys-s-border);
+  align-items: start;
+}
+
+.ys-v2-approach__stat-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--ys-radius-sm);
+  background-color: var(--ys-s-accent-soft);
+  color: var(--ys-s-accent-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ys-v2-approach__stat-val {
+  font-family: var(--ys-font-display);
+  font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+  font-weight: 800;
+  letter-spacing: -0.028em;
+  line-height: 1.15;
+  color: var(--ys-s-fg);
+}
+
+.ys-v2-approach__stat-label {
+  font-family: var(--ys-font-mono);
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ys-s-accent-text);
+  margin-top: 0.25rem;
+}
+
+.ys-v2-approach__stat-desc {
+  margin: 0.45rem 0 0;
+  font-size: 0.925rem;
+  line-height: 1.6;
+  color: var(--ys-s-fg-secondary);
+}

@@ -106,7 +106,7 @@
       "destination": "/api/$1"
     },
     {
-      "source": "/((?!api/|assets/|theme-init\\.js|sitemap\\.xml|robots\\.txt|llms\\.txt|llms-full\\.txt|logo\\.svg|og-.*\\.png).*)",
+      "source": "/((?!api/|assets/|brand/|brands/|cases/|fonts/|theme-init\\.js|sitemap\\.xml|robots\\.txt|llms\\.txt|llms-full\\.txt|logo\\.svg|og-.*\\.png).*)",
       "destination": "/index.html"
     }
   ]

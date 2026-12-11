@@ -1,7 +1,8 @@
-﻿import React from 'react';
+import React from 'react';
 import { Routes, Route, Navigate, useLocation, useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { HeaderShell } from '@yesode/shared/ui';
+import { SiteHeader } from '@/marketing/presentation/components/Layout/SiteHeader';
+import { SiteFooter } from '@/marketing/presentation/components/Layout/SiteFooter';
 import { Hero } from '@/marketing/presentation/components/Hero/Hero';
 import { TrustedBySection } from '@/client-showcase';
 import { CommercialJourneys } from '@/marketing/presentation/components/CommercialJourneys/CommercialJourneys';
@@ -13,7 +14,6 @@ import { Process } from '@/marketing/presentation/components/Process/Process';
 import { ProofOfEngineering } from '@/marketing/presentation/components/ProofOfEngineering/ProofOfEngineering';
 import { FAQ } from '@/marketing/presentation/components/FAQ/FAQ';
 import { LeadCaptureSection } from '@/leads/presentation/LeadCaptureSection';
-import { Footer } from '@yesode/shared/ui';
 import { PrivacyPolicy } from '@/marketing/presentation/pages/Legal/PrivacyPolicy';
 import { TermsOfUse } from '@/marketing/presentation/pages/Legal/TermsOfUse';
 import { EnterprisePage } from '@/marketing/presentation/pages/Enterprise/EnterprisePage';
@@ -22,14 +22,15 @@ import { CasesPage } from '@/marketing/presentation/pages/Cases/CasesPage';
 import { AboutPage } from '@/marketing/presentation/pages/About/AboutPage';
 import { ServicePage } from '@/marketing/presentation/pages/Services/ServicePage';
 import { InsightsPage } from '@/marketing/presentation/pages/Insights/InsightsPage';
-import { SeoHead } from '@yesode/shared/ui';
+import { NotFoundPage } from '@/marketing/presentation/pages/NotFound/NotFoundPage';
+import { SeoHead } from '@yesode/shared/seo-head';
 import {
   BASE_URL,
   getHomeAlternates,
   getLocaleCode,
   normalizeLang,
 } from '@yesode/shared/i18n/routes';
-import '@yesode/shared/theme/global.scss';
+import './site.css';
 
 const LABS_BASE_URL = (import.meta.env.VITE_LABS_URL || 'https://labs.yesode.com').trim();
 
@@ -104,9 +105,9 @@ const SiteHomePage: React.FC = () => {
       <CommercialJourneys />
       <ValuePillars />
       <Cases />
+      <ProofOfEngineering />
       <EngineeringApproach />
       <Process />
-      <ProofOfEngineering />
       <ProductsShowcase labsBaseUrl={LABS_BASE_URL} />
       <FAQ />
       <LeadCaptureSection />
@@ -151,7 +152,7 @@ const SiteLanguageLayout: React.FC = () => {
 
   return (
     <>
-      <HeaderShell labsBaseUrl={LABS_BASE_URL} />
+      <SiteHeader labsBaseUrl={LABS_BASE_URL} />
       <main id="main">
         <Routes>
           <Route path="/" element={<SiteHomePage />} />
@@ -217,9 +218,10 @@ const SiteLanguageLayout: React.FC = () => {
           <Route path="/termos-de-uso" element={<TermsOfUse />} />
           <Route path="/terms-of-use" element={<TermsOfUse />} />
           <Route path="/terminos-de-uso" element={<TermsOfUse />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
-      <Footer labsBaseUrl={LABS_BASE_URL} />
+      <SiteFooter labsBaseUrl={LABS_BASE_URL} />
     </>
   );
 };

@@ -13,6 +13,7 @@
     "./theme/global.scss": "./src/theme/styles/global.scss",
     "./brand/brand.css": "./src/brand/brand.css",
     "./ui": "./src/ui/index.ts",
+    "./seo-head": "./src/ui/SeoHead.tsx",
     "./reactbits": "./src/ui/reactbits/index.tsx",
     "./telemetry": "./src/telemetry/index.ts",
     "./http-security": "./src/http-security/index.ts",

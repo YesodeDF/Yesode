@@ -1,12 +1,11 @@
 import React, { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { FileCode2, ArrowRight, ArrowLeft } from 'lucide-react';
-import { SeoHead } from '@yesode/shared/ui';
-import { AuroraBackground, BlurText, ShinyText } from '@yesode/shared/reactbits';
+import { ArrowLeft, ArrowRight, ExternalLink, FileCode2 } from 'lucide-react';
+import { SeoHead } from '@yesode/shared/seo-head';
+import { Badge, Button, MediaReveal, type MediaView } from '@/design-system';
 import { LeadCaptureSection } from '@/leads/presentation/LeadCaptureSection.tsx';
-import { scrollToSection } from '@yesode/shared/telemetry';
-import { trackEvent } from '@yesode/shared/telemetry';
+import { scrollToSection, trackEvent } from '@yesode/shared/telemetry';
 import {
   ALL_INSIGHT_SLUGS,
   BASE_URL,
@@ -16,7 +15,8 @@ import {
   getStrategicPath,
   normalizeLang,
 } from '@yesode/shared/i18n/routes';
-import '../StrategicPages.scss';
+import '../../components/Cases/Cases.css';
+import '../StrategicPages.css';
 
 interface CaseStudyDetail {
   id: string;
@@ -53,6 +53,41 @@ export const CasesPage: React.FC = () => {
   const studies = t('cases_page.studies', { returnObjects: true }) as CaseStudyDetail[];
   const insights = t('cases_page.insights', { returnObjects: true }) as TechnicalInsight[];
   const keywords = t('cases_page.seo_keywords', { returnObjects: true }) as string[];
+  const movenSteps = t('visual_v2.moven.steps', { returnObjects: true }) as Array<{
+    label: string;
+    text: string;
+  }>;
+  const movenStack = t('visual_v2.moven.stack', { returnObjects: true }) as string[];
+  const movenViews: MediaView[] = [
+    {
+      id: 'hero',
+      label: t('visual_v2.moven.view_hero'),
+      src: '/cases/moven-hero.webp',
+      fallbackSrc: '/cases/moven.png',
+      alt: 'MOVEN — Plataforma digital responsiva em produção',
+      width: 1024,
+      height: 486,
+    },
+    {
+      id: 'devices',
+      label: t('visual_v2.moven.view_devices'),
+      src: '/cases/moven-devices.webp',
+      fallbackSrc: '/cases/moven.png',
+      alt: 'MOVEN — Experiência desktop e mobile',
+      width: 1024,
+      height: 532,
+    },
+    {
+      id: 'board',
+      label: t('visual_v2.moven.view_board'),
+      src: '/cases/moven-full.webp',
+      fallbackSrc: '/cases/moven.png',
+      alt: 'MOVEN — Prancha completa do projeto digital',
+      width: 1024,
+      height: 1536,
+      scrollable: true,
+    },
+  ];
 
   const jsonLd: Record<string, any>[] = [
     {
@@ -134,7 +169,7 @@ export const CasesPage: React.FC = () => {
         jsonLd={jsonLd}
       />
 
-      <div className="container">
+      <div className="container ys-strategic-inner">
         <nav className="ys-strategic-breadcrumb" aria-label="Breadcrumb">
           <Link to={`/${lang}`}>
             <ArrowLeft size={14} />
@@ -144,15 +179,14 @@ export const CasesPage: React.FC = () => {
           <span className="ys-breadcrumb-current">{t('header.nav_cases')}</span>
         </nav>
 
-        <AuroraBackground>
         <header className="ys-strategic-hero">
           <div className="ys-strategic-badge">
             <FileCode2 size={14} />
-            <ShinyText>{t('cases_page.badge')}</ShinyText>
+            <span>{t('cases_page.badge')}</span>
           </div>
           <h1 className="ys-strategic-title">
-            <BlurText text={t('cases_page.title_1')} />{' '}
-            <span className="gradient-text-gold">{t('cases_page.title_highlight')}</span>
+            {t('cases_page.title_1')}{' '}
+            <span className="ys-accent-highlight">{t('cases_page.title_highlight')}</span>
           </h1>
           <p className="ys-strategic-subtitle">{t('cases_page.subtitle')}</p>
 
@@ -175,7 +209,47 @@ export const CasesPage: React.FC = () => {
             </Link>
           </div>
         </header>
-        </AuroraBackground>
+
+        <section className="ys-strategic-section" id="moven-case">
+          <article className="ys-v2-moven">
+            <MediaReveal views={movenViews} ariaLabel={t('visual_v2.moven.title')} />
+            <div className="ys-v2-moven__copy">
+              <div>
+                <Badge variant="accent">{t('visual_v2.moven.badge')}</Badge>
+              </div>
+              <h2 className="ys-v2-moven__title">{t('visual_v2.moven.title')}</h2>
+              <p className="ys-v2-moven__tagline">{t('visual_v2.moven.tagline')}</p>
+              <dl className="ys-v2-moven__steps">
+                {Array.isArray(movenSteps) &&
+                  movenSteps.map((step) => (
+                    <div key={step.label} className="ys-v2-moven__step">
+                      <dt>{step.label}</dt>
+                      <dd>{step.text}</dd>
+                    </div>
+                  ))}
+              </dl>
+              <div className="ys-v2-moven__stack">
+                {Array.isArray(movenStack) &&
+                  movenStack.map((tech) => (
+                    <Badge key={tech} variant="neutral">
+                      {tech}
+                    </Badge>
+                  ))}
+              </div>
+              <div className="ys-v2-moven__actions">
+                <Button
+                  href="https://somosmoven.org"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  variant="primary"
+                >
+                  <span>{t('visual_v2.moven.cta_live')}</span>
+                  <ExternalLink size={15} aria-hidden="true" />
+                </Button>
+              </div>
+            </div>
+          </article>
+        </section>
 
         <section className="ys-strategic-section">
           <div className="ys-strategic-section-head">
@@ -221,8 +295,8 @@ export const CasesPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div style={{ marginTop: '0.85rem', padding: '0.75rem 0.9rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                  <strong style={{ color: 'var(--headings)' }}>
+                <div className="ys-cs-disclaimer">
+                  <strong>
                     {lang === 'pt'
                       ? 'Escopo & Limitações do Cenário de Referência: '
                       : lang === 'es'

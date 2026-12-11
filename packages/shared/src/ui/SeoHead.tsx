@@ -12,6 +12,7 @@ export interface SeoConfig {
   lang?: SupportedLang | string;
   alternates?: AlternateLink[];
   jsonLd?: Record<string, any>[];
+  noindex?: boolean;
 }
 
 export type FounderKey = 'filipe' | 'davi';
@@ -172,6 +173,7 @@ export const SeoHead: React.FC<SeoConfig> = ({
   lang = 'pt',
   alternates,
   jsonLd,
+  noindex = false,
 }) => {
   const location = useLocation();
 
@@ -191,6 +193,7 @@ export const SeoHead: React.FC<SeoConfig> = ({
 
     upsertMeta('name', 'title', title);
     upsertMeta('name', 'description', description);
+    upsertMeta('name', 'robots', noindex ? 'noindex, nofollow' : 'index, follow');
     document.querySelector('meta[name="keywords"]')?.remove();
     void keywords;
 
@@ -253,7 +256,7 @@ export const SeoHead: React.FC<SeoConfig> = ({
       '@context': 'https://schema.org',
       '@graph': graph,
     });
-  }, [title, description, canonicalUrl, keywords, ogImage, locale, lang, alternates, jsonLd, location.pathname]);
+  }, [title, description, canonicalUrl, keywords, ogImage, locale, lang, alternates, jsonLd, noindex, location.pathname]);
 
   return null;
 };

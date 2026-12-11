@@ -1,0 +1,137 @@
+/* ==========================================================================
+   Section 12 — Final Conversion CTA & Form (High-Impact Brand Amber Surface)
+   Background: #E28413 | Foreground: #000022 (7.37:1 WCAG AAA)
+   Form Card: Clean Elevated Surface (#FFFFFF Light / #0C0C30 Black)
+   ========================================================================== */
+
+.ys-v2-capture__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: clamp(2rem, 5vw, 4.5rem);
+  align-items: center;
+}
+
+@media (max-width: 960px) {
+  .ys-v2-capture__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ys-v2-capture__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1.35rem;
+}
+
+.ys-v2-capture__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-family: var(--ys-font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ys-brand-midnight);
+}
+
+.ys-v2-capture__eyebrow::before {
+  content: '';
+  width: 24px;
+  height: 2px;
+  background-color: var(--ys-brand-midnight);
+}
+
+.ys-v2-capture__title {
+  font-family: var(--ys-font-display);
+  font-size: clamp(2.1rem, 4vw, 3.5rem);
+  font-weight: 800;
+  line-height: 1.06;
+  letter-spacing: -0.036em;
+  color: var(--ys-brand-midnight);
+}
+
+.ys-v2-capture__pitch {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.62;
+  color: var(--ys-s-fg-secondary);
+  max-width: 48ch;
+}
+
+.ys-v2-capture__perks {
+  list-style: none;
+  padding: 1rem 0 0;
+  margin: 0;
+  border-top: 1px solid var(--ys-s-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.ys-v2-capture__perks li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--ys-brand-midnight);
+}
+
+.ys-v2-capture__perk-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--ys-radius-pill);
+  background-color: rgba(0, 0, 34, 0.12);
+  color: var(--ys-brand-midnight);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Elevated Form Card */
+.ys-v2-capture__card {
+  border-radius: var(--ys-radius-xl);
+  padding: clamp(1.65rem, 3.5vw, 2.5rem);
+  border: 1px solid var(--ys-s-border-strong);
+  box-shadow: var(--ys-shadow-floating);
+}
+
+.ys-v2-capture__card-head {
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--ys-s-border);
+}
+
+.ys-v2-capture__card-kicker {
+  font-family: var(--ys-font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ys-s-accent-text);
+}
+
+.ys-v2-capture__form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.ys-v2-capture__honeypot {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  height: 0;
+  width: 0;
+  overflow: hidden;
+}
+
+.ys-v2-capture__disclaimer {
+  margin: 0;
+  text-align: center;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--ys-s-fg-muted);
+}

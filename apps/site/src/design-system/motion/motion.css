@@ -1,0 +1,119 @@
+/* ==========================================================================
+   Yesode Visual Experience 2.0 — Motion System Styles
+   GPU-composited transform & opacity only. Strictly honors prefers-reduced-motion.
+   ========================================================================== */
+
+.ys-reveal {
+  will-change: transform, opacity;
+  transition:
+    opacity var(--ys-dur-reveal) var(--ys-ease-standard),
+    transform var(--ys-dur-reveal) var(--ys-ease-standard);
+}
+
+.ys-reveal--pending {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+}
+
+.ys-reveal--visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Precision Architectural Hero Geometry (Threads / Orbital Grid) */
+.ys-threads {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  max-width: 520px;
+  margin-inline: auto;
+  display: grid;
+  place-items: center;
+  color: var(--ys-s-fg);
+}
+
+.ys-threads__svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ys-threads__ring {
+  fill: none;
+  stroke: var(--ys-s-border-strong);
+  stroke-width: 1;
+  transform-origin: 240px 240px;
+}
+
+.ys-threads__ring--accent {
+  stroke: var(--ys-brand-amber);
+  stroke-opacity: 0.65;
+  stroke-dasharray: 96 420;
+  animation: ys-orbit-cw var(--ys-dur-ambient) linear infinite;
+}
+
+.ys-threads__ring--dashed {
+  stroke: var(--ys-s-accent-text);
+  stroke-opacity: 0.42;
+  stroke-dasharray: 4 10;
+  animation: ys-orbit-ccw 34s linear infinite;
+}
+
+.ys-threads__axis {
+  stroke: var(--ys-s-border);
+  stroke-width: 1;
+}
+
+.ys-threads__pulse {
+  fill: var(--ys-brand-amber);
+  animation: ys-node-breathe 3.6s ease-in-out infinite;
+}
+
+.ys-threads__node {
+  fill: var(--ys-s-bg);
+  stroke: var(--ys-s-accent-text);
+  stroke-width: 1.75;
+}
+
+.ys-threads__label {
+  font-family: var(--ys-font-mono);
+  font-size: 9.5px;
+  fill: var(--ys-s-fg-muted);
+  letter-spacing: 0.1em;
+}
+
+.ys-threads--paused .ys-threads__ring--accent,
+.ys-threads--paused .ys-threads__ring--dashed,
+.ys-threads--paused .ys-threads__pulse {
+  animation-play-state: paused;
+}
+
+@keyframes ys-orbit-cw {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes ys-orbit-ccw {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes ys-node-breathe {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ys-reveal,
+  .ys-reveal--pending {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .ys-threads__ring--accent,
+  .ys-threads__ring--dashed,
+  .ys-threads__pulse {
+    animation: none !important;
+  }
+}

@@ -27,7 +27,7 @@
       root.classList.remove('dark-theme');
     }
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'dark' ? '#000022' : '#FBF5F3');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#000022' : '#FBF5F2');
   } catch {
     // ignore bootstrap errors
   }

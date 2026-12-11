@@ -2,8 +2,7 @@ import React from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Cpu, ArrowRight, ArrowLeft } from 'lucide-react';
-import { SeoHead } from '@yesode/shared/ui';
-import { AuroraBackground, BlurText, ShinyText } from '@yesode/shared/reactbits';
+import { SeoHead } from '@yesode/shared/seo-head';
 import { LeadCaptureSection } from '@/leads/presentation/LeadCaptureSection.tsx';
 import { scrollToSection } from '@yesode/shared/telemetry';
 import {
@@ -13,7 +12,7 @@ import {
   getStrategicPath,
   normalizeLang,
 } from '@yesode/shared/i18n/routes';
-import '../StrategicPages.scss';
+import '../StrategicPages.css';
 
 interface ServiceItem {
   tag: string;
@@ -96,7 +95,7 @@ export const BusinessPage: React.FC = () => {
         jsonLd={jsonLd}
       />
 
-      <div className="container">
+      <div className="container ys-strategic-inner">
         <nav className="ys-strategic-breadcrumb" aria-label="Breadcrumb">
           <Link to={`/${lang}`}>
             <ArrowLeft size={14} />
@@ -106,15 +105,14 @@ export const BusinessPage: React.FC = () => {
           <span className="ys-breadcrumb-current">{t('header.nav_business')}</span>
         </nav>
 
-        <AuroraBackground>
         <header className="ys-strategic-hero">
           <div className="ys-strategic-badge">
             <Cpu size={14} />
-            <ShinyText>{t('business_page.badge')}</ShinyText>
+            <span>{t('business_page.badge')}</span>
           </div>
           <h1 className="ys-strategic-title">
-            <BlurText text={t('business_page.title_1')} />{' '}
-            <span className="gradient-text-gold">{t('business_page.title_highlight')}</span>
+            {t('business_page.title_1')}{' '}
+            <span className="ys-accent-highlight">{t('business_page.title_highlight')}</span>
           </h1>
           <p className="ys-strategic-subtitle">{t('business_page.subtitle')}</p>
 
@@ -133,7 +131,6 @@ export const BusinessPage: React.FC = () => {
             </Link>
           </div>
         </header>
-        </AuroraBackground>
 
         <section className="ys-strategic-section">
           <div className="ys-strategic-section-head">
@@ -176,7 +173,7 @@ export const BusinessPage: React.FC = () => {
           </div>
         </section>
 
-        <div className="ys-interlink-banner">
+        <div className="ys-interlink-banner" data-surface="contrast">
           <div>
             <h3>{t('business_page.crosslink_title')}</h3>
             <p>{t('business_page.crosslink_desc')}</p>

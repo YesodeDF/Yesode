@@ -1,0 +1,723 @@
+/* ==========================================================================
+   Yesode Visual Experience 2.0 — Strategic Internal Pages Stylesheet
+   Enterprise, Business, Capabilities, Cases, Insights, About, 404
+   100% Design System tokens — zero hardcoded legacy hex/rgba values.
+   ========================================================================== */
+
+.ys-strategic-page {
+  position: relative;
+  background-color: var(--ys-bg);
+  color: var(--ys-fg-secondary);
+  min-height: 100vh;
+}
+
+.ys-strategic-inner {
+  padding-top: clamp(2.5rem, 5vw, 4rem);
+  padding-bottom: clamp(3.5rem, 6vw, 5.5rem);
+}
+
+.ys-strategic-breadcrumb {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-family: var(--ys-font-mono);
+  font-size: 0.78rem;
+  color: var(--ys-s-fg-muted);
+  margin-bottom: 1.75rem;
+}
+
+.ys-strategic-breadcrumb a {
+  color: var(--ys-s-fg-muted);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  transition: color var(--ys-dur-fast) ease;
+}
+
+.ys-strategic-breadcrumb a:hover {
+  color: var(--ys-s-accent-text);
+}
+
+.ys-breadcrumb-current {
+  color: var(--ys-s-accent-text);
+  font-weight: 600;
+}
+
+/* Strategic Page Hero */
+.ys-strategic-hero {
+  max-width: 860px;
+  padding-bottom: clamp(2.5rem, 5vw, 4rem);
+  border-bottom: 1px solid var(--ys-s-border);
+}
+
+.ys-strategic-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: var(--ys-radius-pill);
+  background-color: var(--ys-s-accent-soft);
+  border: 1px solid var(--ys-s-border-strong);
+  color: var(--ys-s-accent-text);
+  font-family: var(--ys-font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  margin-bottom: 1.25rem;
+}
+
+.ys-strategic-title {
+  font-family: var(--ys-font-display);
+  font-size: clamp(2.15rem, 4.4vw, 3.6rem);
+  line-height: 1.07;
+  font-weight: 800;
+  color: var(--ys-s-fg);
+  margin: 0 0 1.25rem;
+  letter-spacing: -0.034em;
+}
+
+.ys-strategic-subtitle {
+  font-size: clamp(1.025rem, 1.3vw, 1.175rem);
+  line-height: 1.65;
+  color: var(--ys-s-fg-secondary);
+  margin: 0 0 2rem;
+  max-width: 66ch;
+}
+
+.ys-strategic-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+/* Buttons aligned to Design System primitives */
+.ys-strategic-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 46px;
+  padding: 0.78rem 1.45rem;
+  border-radius: var(--ys-radius-pill);
+  background-color: var(--ys-brand-amber);
+  color: var(--ys-brand-midnight);
+  font-family: var(--ys-font-sans);
+  font-weight: 700;
+  font-size: 0.9375rem;
+  text-decoration: none;
+  border: 1.5px solid var(--ys-brand-amber);
+  cursor: pointer;
+  transition:
+    background-color var(--ys-dur-fast) ease,
+    border-color var(--ys-dur-fast) ease,
+    transform var(--ys-dur-fast) ease;
+}
+
+.ys-strategic-btn-primary:hover {
+  background-color: var(--ys-primary-hover);
+  border-color: var(--ys-primary-hover);
+  transform: translateY(-1px);
+}
+
+.ys-strategic-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 44px;
+  padding: 0.72rem 1.3rem;
+  border-radius: var(--ys-radius-pill);
+  background-color: transparent;
+  color: var(--ys-s-fg);
+  border: 1.5px solid var(--ys-s-border-strong);
+  font-family: var(--ys-font-sans);
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-color var(--ys-dur-fast) ease,
+    background-color var(--ys-dur-fast) ease,
+    transform var(--ys-dur-fast) ease;
+}
+
+.ys-strategic-btn-secondary:hover {
+  border-color: var(--ys-s-fg);
+  background-color: var(--ys-s-card-elev);
+  transform: translateY(-1px);
+}
+
+/* Sections */
+.ys-strategic-section {
+  margin-top: clamp(3rem, 5.5vw, 4.5rem);
+  margin-bottom: clamp(3rem, 5.5vw, 4.5rem);
+}
+
+.ys-strategic-section-head {
+  max-width: 740px;
+  margin-bottom: 2.25rem;
+}
+
+.ys-strategic-section-title {
+  font-family: var(--ys-font-display);
+  font-size: clamp(1.65rem, 3vw, 2.35rem);
+  font-weight: 800;
+  color: var(--ys-s-fg);
+  margin: 0.35rem 0 0.75rem;
+  letter-spacing: -0.028em;
+  line-height: 1.15;
+}
+
+.ys-strategic-section-desc {
+  font-size: 1rem;
+  line-height: 1.65;
+  color: var(--ys-s-fg-secondary);
+  margin: 0;
+}
+
+/* Cards & Grids */
+.ys-services-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.4rem;
+}
+
+@media (max-width: 860px) {
+  .ys-services-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ys-service-card {
+  padding: clamp(1.45rem, 2.8vw, 2.1rem);
+  background-color: var(--ys-s-card);
+  border: 1px solid var(--ys-s-border);
+  border-radius: var(--ys-radius-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  transition:
+    border-color var(--ys-dur-normal) ease,
+    transform var(--ys-dur-normal) ease,
+    box-shadow var(--ys-dur-normal) ease;
+}
+
+.ys-service-card:hover {
+  border-color: var(--ys-brand-amber);
+  transform: translateY(-2px);
+  box-shadow: var(--ys-card-shadow-hover);
+}
+
+.ys-service-tag {
+  align-self: flex-start;
+  font-family: var(--ys-font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--ys-s-accent-text);
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--ys-radius-xs);
+  background-color: var(--ys-s-accent-soft);
+}
+
+.ys-service-title {
+  font-family: var(--ys-font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--ys-s-fg);
+  margin: 0;
+  line-height: 1.25;
+}
+
+.ys-service-problem {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ys-s-fg-muted);
+  margin: 0;
+}
+
+.ys-service-desc {
+  font-size: 0.95rem;
+  line-height: 1.65;
+  color: var(--ys-s-fg-secondary);
+  margin: 0;
+}
+
+.ys-service-deliverables {
+  list-style: none;
+  padding: 0.95rem 0 0;
+  margin: auto 0 0;
+  border-top: 1px solid var(--ys-s-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.ys-service-deliverables li {
+  position: relative;
+  padding-left: 1rem;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--ys-s-fg);
+}
+
+.ys-service-deliverables li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.52rem;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background-color: var(--ys-brand-amber);
+}
+
+/* Case Study Blocks */
+.ys-case-study-block {
+  padding: clamp(1.5rem, 3vw, 2.35rem);
+  background-color: var(--ys-s-card);
+  border: 1px solid var(--ys-s-border);
+  border-radius: var(--ys-radius-xl);
+  margin-bottom: 1.75rem;
+}
+
+.ys-cs-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.65rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--ys-s-border);
+}
+
+.ys-cs-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-bottom: 0.55rem;
+}
+
+.ys-cs-industry {
+  font-family: var(--ys-font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--ys-s-accent-text);
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--ys-radius-xs);
+  background-color: var(--ys-s-accent-soft);
+}
+
+.ys-cs-period {
+  font-family: var(--ys-font-mono);
+  font-size: 0.75rem;
+  color: var(--ys-s-fg-muted);
+}
+
+.ys-cs-title {
+  font-family: var(--ys-font-display);
+  font-size: clamp(1.35rem, 2.2vw, 1.65rem);
+  font-weight: 800;
+  color: var(--ys-s-fg);
+  margin: 0;
+}
+
+.ys-cs-kpi-pill {
+  padding: 0.85rem 1.25rem;
+  border-radius: var(--ys-radius-md);
+  background-color: var(--ys-s-card-elev);
+  border: 1px solid var(--ys-s-border-strong);
+  text-align: right;
+}
+
+.ys-cs-kpi-val {
+  font-family: var(--ys-font-mono);
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: var(--ys-s-accent-text);
+  line-height: 1.1;
+}
+
+.ys-cs-kpi-lbl {
+  font-size: 0.78rem;
+  color: var(--ys-s-fg-secondary);
+  margin-top: 0.25rem;
+}
+
+.ys-cs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+@media (max-width: 820px) {
+  .ys-cs-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ys-cs-item h4 {
+  font-family: var(--ys-font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ys-s-accent-text);
+  margin: 0 0 0.45rem;
+}
+
+.ys-cs-item p {
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  color: var(--ys-s-fg-secondary);
+  margin: 0;
+}
+
+.ys-cs-disclaimer {
+  margin-top: 1.15rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--ys-radius-sm);
+  background-color: var(--ys-s-card-elev);
+  border: 1px solid var(--ys-s-border);
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: var(--ys-s-fg-muted);
+}
+
+.ys-cs-disclaimer strong {
+  color: var(--ys-s-fg);
+}
+
+.ys-cs-stack-row {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--ys-s-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.ys-cs-stack-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.ys-cs-stack-tags span {
+  font-family: var(--ys-font-mono);
+  font-size: 0.74rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--ys-radius-xs);
+  background-color: var(--ys-s-card-elev);
+  border: 1px solid var(--ys-s-border);
+  color: var(--ys-s-fg);
+}
+
+/* Insights Grid & Editorial Reading */
+.ys-insights-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.4rem;
+}
+
+@media (max-width: 860px) {
+  .ys-insights-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ys-insight-card {
+  padding: clamp(1.45rem, 2.5vw, 1.9rem);
+  background-color: var(--ys-s-card);
+  border: 1px solid var(--ys-s-border);
+  border-radius: var(--ys-radius-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.ys-insight-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-family: var(--ys-font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ys-s-accent-text);
+}
+
+.ys-insight-card h3 {
+  font-family: var(--ys-font-display);
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--ys-s-fg);
+  margin: 0;
+  line-height: 1.32;
+}
+
+.ys-insight-card p {
+  font-size: 0.9375rem;
+  line-height: 1.62;
+  color: var(--ys-s-fg-secondary);
+  margin: 0;
+}
+
+.ys-insight-takeaway {
+  margin-top: auto;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--ys-s-border);
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--ys-s-fg);
+}
+
+.ys-insight-takeaway strong {
+  color: var(--ys-s-accent-text);
+}
+
+.ys-article-author-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 1.25rem;
+  font-family: var(--ys-font-mono);
+  font-size: 0.8rem;
+  color: var(--ys-s-fg-muted);
+}
+
+.ys-article-author-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--ys-s-fg);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.ys-article-author-link:hover {
+  color: var(--ys-s-accent-text);
+}
+
+/* Strategic FAQ List */
+.ys-strategic-faq-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--ys-s-border);
+}
+
+.ys-strategic-faq-list details {
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--ys-s-border);
+}
+
+.ys-strategic-faq-list summary {
+  font-family: var(--ys-font-display);
+  font-weight: 700;
+  font-size: 1.075rem;
+  color: var(--ys-s-fg);
+  cursor: pointer;
+  list-style: none;
+}
+
+.ys-strategic-faq-list summary::-webkit-details-marker {
+  display: none;
+}
+
+.ys-strategic-faq-list details p {
+  margin: 0.8rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.65;
+  color: var(--ys-s-fg-secondary);
+  max-width: 72ch;
+}
+
+/* Interlink Banner — Always uses Contrast Surface for guaranteed contrast */
+.ys-interlink-banner {
+  margin-top: 3rem;
+  padding: clamp(1.5rem, 3vw, 2.25rem);
+  border-radius: var(--ys-radius-xl);
+  background-color: var(--ys-s-bg);
+  border: 1px solid var(--ys-s-border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.ys-interlink-banner h3 {
+  font-family: var(--ys-font-display);
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--ys-s-fg);
+  margin: 0 0 0.4rem;
+}
+
+.ys-interlink-banner p {
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--ys-s-fg-secondary);
+  margin: 0;
+  max-width: 60ch;
+}
+
+/* About Page Tabs & Team */
+.ys-about-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 1.75rem;
+}
+
+.ys-about-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.6rem 1.2rem;
+  border-radius: var(--ys-radius-pill);
+  border: 1.5px solid var(--ys-s-border-strong);
+  background-color: var(--ys-s-card);
+  color: var(--ys-s-fg-secondary);
+  font-family: var(--ys-font-sans);
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition:
+    border-color var(--ys-dur-fast) ease,
+    background-color var(--ys-dur-fast) ease,
+    color var(--ys-dur-fast) ease;
+}
+
+.ys-about-tab:hover {
+  border-color: var(--ys-s-fg);
+  color: var(--ys-s-fg);
+}
+
+.ys-about-tab.is-active {
+  border-color: var(--ys-brand-amber);
+  background-color: var(--ys-brand-amber);
+  color: var(--ys-brand-midnight);
+  font-weight: 700;
+}
+
+.ys-about-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.4rem;
+}
+
+@media (max-width: 960px) {
+  .ys-about-grid-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ys-about-member-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.ys-about-avatar {
+  width: 54px;
+  height: 54px;
+  border-radius: var(--ys-radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--ys-font-display);
+  font-weight: 800;
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+  color: var(--ys-brand-midnight);
+  background-color: var(--ys-brand-amber);
+  flex-shrink: 0;
+}
+
+.ys-about-role {
+  font-family: var(--ys-font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ys-s-accent-text);
+  margin-top: 0.25rem;
+}
+
+.ys-about-social-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ys-s-accent-text);
+  text-decoration: none;
+  margin-top: auto;
+  padding-top: 0.5rem;
+}
+
+.ys-about-social-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.ys-about-cta {
+  padding: clamp(1.65rem, 3.2vw, 2.5rem);
+  border-radius: var(--ys-radius-xl);
+  background-color: var(--ys-s-card);
+  border: 1px solid var(--ys-s-border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.ys-about-cta h2 {
+  font-family: var(--ys-font-display);
+  font-size: clamp(1.35rem, 2.5vw, 1.8rem);
+  font-weight: 800;
+  color: var(--ys-s-fg);
+  margin: 0 0 0.4rem;
+}
+
+.ys-about-cta p {
+  font-size: 0.9625rem;
+  color: var(--ys-s-fg-secondary);
+  margin: 0;
+  max-width: 58ch;
+}
+
+/* Editorial 404 Page */
+.ys-v2-notfound {
+  min-height: 70vh;
+  display: flex;
+  align-items: center;
+}
+
+.ys-v2-notfound__box {
+  max-width: 680px;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.ys-v2-notfound__code {
+  font-family: var(--ys-font-mono);
+  font-size: clamp(3.5rem, 8vw, 5.5rem);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--ys-s-accent-text);
+}

@@ -2,7 +2,7 @@ import React from 'react';
 import { Shield, Clock, ArrowLeft } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { SeoHead } from '@yesode/shared/ui';
+import { SeoHead } from '@yesode/shared/seo-head';
 import {
   BASE_URL,
   getLegalAlternates,
@@ -10,7 +10,7 @@ import {
   getLocaleCode,
   normalizeLang,
 } from '@yesode/shared/i18n/routes';
-import './Legal.scss';
+import './Legal.css';
 
 export const PrivacyPolicy: React.FC = () => {
   const { t } = useTranslation();
@@ -54,17 +54,13 @@ export const PrivacyPolicy: React.FC = () => {
           },
         ]}
       />
-      <div className="ys-grid-bg" />
-      <div className="ys-orb ys-orb--legal" />
-      <div className="ys-orb ys-orb--legal-2" />
-
       <div className="container ys-legal-container">
         <div className="ys-legal-header">
-          <Link to={`/${lang}`} className="ys-eyebrow" style={{ textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.5rem', border: 'none', background: 'none', padding: 0, cursor: 'pointer' }}>
+          <Link to={`/${lang}`} className="ys-eyebrow">
             <ArrowLeft size={14} /> {t('privacy.back')}
           </Link>
-          <h1 className="ys-legal-title gradient-text">
-            {t('privacy.title')}<span className="gradient-text-gold">{t('privacy.title_highlight')}</span>
+          <h1 className="ys-legal-title">
+            {t('privacy.title')}<span className="ys-accent-highlight">{t('privacy.title_highlight')}</span>
           </h1>
           <div className="ys-legal-meta">
             <span>

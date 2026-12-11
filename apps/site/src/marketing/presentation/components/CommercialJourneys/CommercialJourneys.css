@@ -17,6 +17,7 @@
 }
 
 .ys-v2-solution-col {
+  min-width: 0;
   padding-top: clamp(2rem, 3.5vw, 3rem);
   padding-bottom: clamp(1.5rem, 3vw, 2.5rem);
   display: flex;
@@ -49,7 +50,8 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.45rem 1rem;
 }
 
 .ys-v2-solution-col__num {

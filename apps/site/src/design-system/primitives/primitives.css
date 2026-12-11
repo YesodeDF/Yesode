@@ -111,11 +111,19 @@
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
+  max-width: 100%;
   transition:
     background-color var(--ys-dur-fast) var(--ys-ease-standard),
     border-color var(--ys-dur-fast) var(--ys-ease-standard),
     color var(--ys-dur-fast) var(--ys-ease-standard),
     transform var(--ys-dur-fast) var(--ys-ease-standard);
+}
+
+@media (max-width: 640px) {
+  .ys-ds-btn {
+    white-space: normal;
+    text-align: center;
+  }
 }
 
 .ys-ds-btn:focus-visible {

@@ -1,8 +1,9 @@
-import React from 'react';
+﻿import React from 'react';
 import { Routes, Route, Navigate, useLocation, useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { HeaderShell } from '@yesode/shared/ui';
 import { Hero } from '@/marketing/presentation/components/Hero/Hero';
+import { TrustedBySection } from '@/client-showcase';
 import { CommercialJourneys } from '@/marketing/presentation/components/CommercialJourneys/CommercialJourneys';
 import { ProductsShowcase } from '@/marketing/presentation/components/ProductsShowcase/ProductsShowcase';
 import { ValuePillars } from '@/marketing/presentation/components/ValuePillars/ValuePillars';
@@ -99,6 +100,7 @@ const SiteHomePage: React.FC = () => {
         jsonLd={jsonLd}
       />
       <Hero />
+      <TrustedBySection />
       <CommercialJourneys />
       <ValuePillars />
       <Cases />

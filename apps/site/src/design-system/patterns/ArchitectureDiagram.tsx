@@ -34,10 +34,14 @@ export const ArchitectureDiagram: React.FC<{
           role="img"
           aria-label={coreTitle}
         >
-          {/* Animated data paths connecting each node to the Yesode Core */}
+          {/* Animated data paths connecting each node border cleanly to the Yesode Core */}
           {nodes.map((node) => {
             const isActive = node.id === active?.id;
-            const d = `M ${node.x} ${node.y} Q ${(node.x + coreX) / 2} ${node.y} ${coreX} ${coreY}`;
+            const isLeft = node.x < coreX;
+            const startX = isLeft ? node.x + 66 : node.x - 66;
+            const endX = isLeft ? coreX - 78 : coreX + 78;
+            const midX = (startX + endX) / 2;
+            const d = `M ${startX} ${node.y} C ${midX} ${node.y} ${midX} ${coreY} ${endX} ${coreY}`;
             return (
               <path
                 key={`edge-${node.id}`}

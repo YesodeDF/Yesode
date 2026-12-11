@@ -24,7 +24,7 @@
   --ys-focus-ring: var(--ys-amber-burnt);
   --ys-inverse-surface: var(--ys-brand-midnight);
   --ys-inverse-fg: var(--ys-brand-porcelain);
-  --ys-glass-bg: rgba(251, 245, 242, 0.86);
+  --ys-glass-bg: rgba(251, 245, 242, 0.94);
   --ys-card-shadow: var(--ys-shadow-subtle);
   --ys-card-shadow-hover: var(--ys-shadow-elevated);
 
@@ -84,7 +84,7 @@
   --ys-focus-ring: var(--ys-amber-golden);
   --ys-inverse-surface: var(--ys-brand-porcelain);
   --ys-inverse-fg: var(--ys-brand-midnight);
-  --ys-glass-bg: rgba(0, 0, 34, 0.84);
+  --ys-glass-bg: rgba(0, 0, 34, 0.92);
   --ys-card-shadow: var(--ys-shadow-dark-elevated);
   --ys-card-shadow-hover: 0 20px 50px -12px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(245, 173, 76, 0.2);
 

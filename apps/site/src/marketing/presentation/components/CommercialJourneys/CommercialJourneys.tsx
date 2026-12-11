@@ -72,7 +72,7 @@ export const CommercialJourneys: React.FC = () => {
                     variant="primary"
                     fullWidth
                   >
-                    <span>{t('journeys.enterprise.cta')}</span>
+                    <span>{t('journeys.enterprise.cta').replace(/\s*→\s*$/, '')}</span>
                     <ArrowRight size={16} strokeWidth={2.3} aria-hidden="true" />
                   </Button>
                 </div>
@@ -113,7 +113,7 @@ export const CommercialJourneys: React.FC = () => {
                     variant="secondary"
                     fullWidth
                   >
-                    <span>{t('journeys.business.cta')}</span>
+                    <span>{t('journeys.business.cta').replace(/\s*→\s*$/, '')}</span>
                     <ArrowRight size={16} strokeWidth={2.3} aria-hidden="true" />
                   </Button>
                 </div>

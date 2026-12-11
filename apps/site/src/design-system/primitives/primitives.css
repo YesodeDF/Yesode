@@ -24,6 +24,11 @@
   position: relative;
   padding-block: var(--ys-section-py);
   overflow-x: clip;
+  scroll-margin-top: 84px;
+}
+
+#moven-case {
+  scroll-margin-top: 96px;
 }
 
 .ys-ds-section--compact {

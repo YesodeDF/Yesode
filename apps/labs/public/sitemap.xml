@@ -216,4 +216,52 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/instagram-video-downloader"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/instagram-video-downloader"/>
   </url>
+  <url>
+    <loc>https://labs.yesode.com/pt/fluxo</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://labs.yesode.com/pt/fluxo"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://labs.yesode.com/pt/fluxo"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en/fluxo"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/fluxo"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/fluxo"/>
+  </url>
+  <url>
+    <loc>https://labs.yesode.com/en/fluxo</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://labs.yesode.com/pt/fluxo"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://labs.yesode.com/pt/fluxo"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en/fluxo"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/fluxo"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/fluxo"/>
+  </url>
+  <url>
+    <loc>https://labs.yesode.com/es/fluxo</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://labs.yesode.com/pt/fluxo"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://labs.yesode.com/pt/fluxo"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en/fluxo"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/fluxo"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/fluxo"/>
+  </url>
+  <url>
+    <loc>https://labs.yesode.com/pt/search-intelligence</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://labs.yesode.com/pt/search-intelligence"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://labs.yesode.com/pt/search-intelligence"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en/search-intelligence"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/search-intelligence"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/search-intelligence"/>
+  </url>
+  <url>
+    <loc>https://labs.yesode.com/en/search-intelligence</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://labs.yesode.com/pt/search-intelligence"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://labs.yesode.com/pt/search-intelligence"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en/search-intelligence"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/search-intelligence"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/search-intelligence"/>
+  </url>
+  <url>
+    <loc>https://labs.yesode.com/es/search-intelligence</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://labs.yesode.com/pt/search-intelligence"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://labs.yesode.com/pt/search-intelligence"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://labs.yesode.com/en/search-intelligence"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://labs.yesode.com/es/search-intelligence"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://labs.yesode.com/pt/search-intelligence"/>
+  </url>
 </urlset>

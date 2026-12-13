@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { SEARCH_ACCESS_DDL } from '../../../../../../packages/shared/src/search-access/SearchAccess.ts';
 import dns from 'node:dns/promises';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { SEO_DIMENSIONS, assertStaticUrlSafe } from '@yesode/seo-core';
@@ -147,6 +148,38 @@ export async function handleSeoApiRequest(
 
   try {
     const role = await AuthorizationGuard.resolveUserRole(sql, actor.id);
+
+    if (action === 'customer-access' && (req.method === 'GET' || req.method === 'POST')) {
+      await AuthorizationGuard.requireRole(sql, actor.id, 'admin');
+      for (const statement of SEARCH_ACCESS_DDL) await sql.query(statement);
+      if (req.method === 'GET') {
+        const companies = await sql.query(`SELECT c.id, c.name, COALESCE(a.enabled, false) AS enabled
+          FROM internal_os.companies c LEFT JOIN client_portal.search_access a ON a.company_id = c.id ORDER BY c.id DESC LIMIT 500`);
+        const grants = await sql.query('SELECT company_id, property_id FROM client_portal.search_property_grants ORDER BY property_id');
+        return res.status(200).json({ companies, grants });
+      }
+      const companyId = Number(body.companyId);
+      if (!Number.isSafeInteger(companyId) || companyId <= 0) return res.status(400).json({ error: 'Invalid company.' });
+      if (body.operation === 'enable' || body.operation === 'disable') {
+        await sql.query(`INSERT INTO client_portal.search_access(company_id, enabled) VALUES ($1,$2)
+          ON CONFLICT(company_id) DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = NOW()`, [companyId, body.operation === 'enable']);
+      } else if (body.operation === 'grant' || body.operation === 'revoke') {
+        const propertyId = Number(body.propertyId);
+        if (!Number.isSafeInteger(propertyId) || propertyId <= 0) return res.status(400).json({ error: 'Invalid property.' });
+        if (body.operation === 'grant') {
+          const rows = await sql.query(`INSERT INTO client_portal.search_property_grants(property_id, company_id)
+            SELECT p.id, a.company_id FROM seo_intelligence.seo_properties p CROSS JOIN client_portal.search_access a
+            WHERE p.id = $1 AND a.company_id = $2 AND a.enabled
+            AND p.verification_status IN ('verified_owner','dns_txt','meta_tag') AND p.default_access_policy = 'public'
+            ON CONFLICT(property_id) DO NOTHING RETURNING property_id`, [propertyId, companyId]);
+          if (!rows.length) return res.status(409).json({ error: 'Property already assigned, not verified, or company disabled.' });
+        } else {
+          await sql.query('DELETE FROM client_portal.search_property_grants WHERE property_id = $1 AND company_id = $2', [propertyId, companyId]);
+        }
+      } else return res.status(400).json({ error: 'Invalid operation.' });
+      await AuditLogService.record(sql, { actorUserId: actor.id, actorEmail: actor.email, entityType: 'search_access', entityId: companyId, action: String(body.operation), summary: { propertyId: body.propertyId ?? null } });
+      return res.status(200).json({ ok: true });
+    }
 
     if (action === 'overview' && req.method === 'GET') {
       await AuthorizationGuard.requireRole(sql, actor.id, 'viewer');

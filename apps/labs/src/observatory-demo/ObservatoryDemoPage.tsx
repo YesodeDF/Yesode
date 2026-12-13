@@ -1,10 +1,11 @@
 import { PublicWebsiteCheck } from './presentation/PublicWebsiteCheck';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Activity, AlertTriangle, CheckCircle2, Pause, Play, Zap } from 'lucide-react';
+import { Pause, Play, Zap } from 'lucide-react';
 import { HeaderShell } from '@yesode/shared/ui';
 import { Footer } from '@yesode/shared/ui';
 import { SeoHead } from '@yesode/shared/ui';
+import { MetricCard, StatusIndicator } from '../ui/LabsPrimitives';
 import { getLocaleCode, normalizeLang, type SupportedLang } from '@yesode/shared/i18n/routes';
 import { resolveMediaUrl } from '@yesode/shared/media';
 
@@ -153,75 +154,94 @@ export const ObservatoryDemoPage: React.FC = () => {
         </div>
 
         <PublicWebsiteCheck lang={lang} />
-        <section ref={demoRef} className="mt-12 border-t border-[var(--border-subtle)] pt-8">
-          <h2 className="text-xl font-semibold">{lang === 'pt' ? 'Conheça o monitoramento contínuo' : lang === 'es' ? 'Conoce la monitorización continua' : 'Explore continuous monitoring'}</h2>
-          <p className="mt-2 mb-5 text-sm text-[var(--text-secondary)]">{tCopy.sandboxNotice}</p>
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-4">
-            <div className="flex items-center gap-2"><Activity className="w-5 h-5" /><span className="font-medium">{phaseLabels[lang][phase]}</span></div>
-            <button type="button" onClick={() => setPaused(value => !value)} className="inline-flex items-center gap-2 min-h-11 rounded-lg border border-[var(--border-subtle)] px-3 text-sm">
+        <section ref={demoRef} className="mt-12 border-t border-[var(--labs-border)] pt-8 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-semibold text-[var(--labs-text-primary)]">
+                {lang === 'pt' ? 'Monitoramento contínuo — Live Preview' : lang === 'es' ? 'Monitoreo continuo — Live Preview' : 'Continuous monitoring — Live Preview'}
+              </h2>
+              <p className="mt-1 text-sm text-[var(--labs-text-secondary)]">{tCopy.sandboxNotice}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPaused((value) => !value)}
+              className="inline-flex items-center gap-2 min-h-11 rounded-[var(--labs-radius-sm)] border border-[var(--labs-border)] bg-[var(--labs-surface)] px-3.5 text-sm font-medium text-[var(--labs-text-primary)]"
+            >
               {paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
               {paused ? (lang === 'pt' ? 'Continuar' : lang === 'es' ? 'Continuar' : 'Resume') : (lang === 'pt' ? 'Pausar' : lang === 'es' ? 'Pausar' : 'Pause')}
             </button>
           </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-4">
-            <div className="text-xs font-mono uppercase text-[var(--text-secondary)]">Status Global</div>
-            <div className="mt-2 flex items-center gap-2 text-xl font-bold">
-              {incidentActive ? (
-                <>
-                  <AlertTriangle className="w-5 h-5 text-[var(--text-primary)]" />
-                  <span className="text-[var(--text-primary)]">{tCopy.statusWarn}</span>
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 className="w-5 h-5 text-[var(--text-primary)]" />
-                  <span className="text-[var(--text-primary)]">{tCopy.statusOk}</span>
-                </>
-              )}
-            </div>
-          </div>
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-4">
-            <div className="text-xs font-mono uppercase text-[var(--text-secondary)]">Latência P95 Média</div>
-            <div className="mt-2 flex items-center gap-2 text-xl font-bold">
-              <Zap className="w-5 h-5 text-[var(--accent-gold)]" />
-              <span>{avgP95} ms</span>
-            </div>
-          </div>
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-4">
-            <div className="text-xs font-mono uppercase text-[var(--text-secondary)]">Serviços Monitorados</div>
-            <div className="mt-2 text-xl font-bold">{services.length} / {services.length}</div>
-          </div>
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {services.map((svc) => (
-            <div
-              key={svc.id}
-              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-5 flex items-center justify-between"
-            >
-              <div>
-                <div className="font-mono text-sm font-semibold">{svc.name}</div>
-                <div className="text-xs text-[var(--text-secondary)] mt-1">
-                  region: {svc.region} · {svc.rpm} req/min · uptime {svc.uptimePct}%
-                </div>
-              </div>
-              <div className="text-right">
-                <span
-                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                    svc.status === 'operational'
-                      ? 'bg-emerald-500/15 text-[var(--text-primary)]'
-                      : 'bg-amber-500/15 text-[var(--text-primary)]'
-                  }`}
-                >
-                  {svc.status === 'operational' ? tCopy.statusOk : tCopy.statusWarn}
-                </span>
-                <div className="text-xs font-mono text-[var(--text-secondary)] mt-1.5">
-                  p95: {svc.p95Ms} ms
-                </div>
-              </div>
+          <div className="flex flex-wrap gap-2" aria-label="Simulation timeline">
+            {([0, 1, 2, 3] as const).map((stepPhase) => (
+              <span
+                key={stepPhase}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                  phase === stepPhase
+                    ? 'border-[var(--labs-brand)] bg-[var(--labs-brand)] text-[#000022]'
+                    : 'border-[var(--labs-border)] bg-[var(--labs-surface)] text-[var(--labs-text-secondary)]'
+                }`}
+              >
+                {phaseLabels[lang][stepPhase]}
+              </span>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+            <MetricCard
+              label="Status Global"
+              value={incidentActive ? tCopy.statusWarn : tCopy.statusOk}
+              tone={incidentActive ? 'warning' : 'success'}
+            />
+            <MetricCard label="Latência P95" value={`${avgP95} ms`} />
+            <MetricCard
+              label={lang === 'pt' ? 'Taxa de erros' : lang === 'es' ? 'Tasa de errores' : 'Error rate'}
+              value={phase === 2 ? '18.4%' : phase === 1 ? '4.2%' : '0.02%'}
+              tone={phase === 2 ? 'danger' : phase === 1 ? 'warning' : 'success'}
+            />
+            <MetricCard
+              label={lang === 'pt' ? 'Serviços saudáveis' : lang === 'es' ? 'Servicios saludables' : 'Healthy services'}
+              value={`${services.filter((s) => s.status === 'operational').length} / ${services.length}`}
+            />
+          </div>
+
+          {incidentActive && (
+            <div role="status" className="rounded-[var(--labs-radius-sm)] border border-[var(--labs-warning-border)] bg-[var(--labs-warning-bg)] px-4 py-3 text-xs font-medium text-[var(--labs-warning)] flex items-center gap-2">
+              <Zap className="w-4 h-4 shrink-0" />
+              <span>
+                {lang === 'pt'
+                  ? 'Incidente simulado detectado. Notificação simulada enviada para a equipe de plantão.'
+                  : lang === 'es'
+                    ? 'Incidente simulado detectado. Notificación simulada enviada al equipo de guardia.'
+                    : 'Simulated incident detected. Simulated alert dispatched to on-call responders.'}
+              </span>
             </div>
-          ))}
-        </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {services.map((svc) => (
+              <div
+                key={svc.id}
+                className="rounded-[var(--labs-radius-md)] border border-[var(--labs-border)] bg-[var(--labs-surface)] p-5 flex items-center justify-between gap-3"
+              >
+                <div>
+                  <div className="font-mono text-sm font-semibold text-[var(--labs-text-primary)]">{svc.name}</div>
+                  <div className="text-xs text-[var(--labs-text-secondary)] mt-1">
+                    region: {svc.region} · {svc.rpm} req/min · uptime {svc.uptimePct}%
+                  </div>
+                </div>
+                <div className="text-right space-y-1">
+                  <StatusIndicator
+                    tone={svc.status === 'operational' ? 'success' : 'warning'}
+                    label={svc.status === 'operational' ? tCopy.statusOk : tCopy.statusWarn}
+                  />
+                  <div className="text-xs font-mono text-[var(--labs-text-secondary)]">
+                    p95: {svc.p95Ms} ms
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
         </section>
       </main>
 

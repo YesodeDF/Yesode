@@ -1,16 +1,23 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { JsonFormatterPage } from '../json-formatter/presentation/JsonFormatterPage';
-import { JSON_FORMATTER_CONTENT } from '../json-formatter/presentation/JsonFormatterContent';
 import { DeveloperToolPage } from '../developer-tools/presentation/DeveloperToolPage';
-import { DEVELOPER_TOOLS_CONTENT, DEVELOPER_TOOL_SLUGS } from '../developer-tools/presentation/DeveloperToolsContent';
+import { DEVELOPER_TOOL_SLUGS } from '../developer-tools/presentation/DeveloperToolsContent';
 import { PRODUCT_DISCOVERY, PRODUCT_SLUGS, type ProductSlug } from './ProductDiscovery';
 import { MEDIA_SEARCH_PAGES, MEDIA_SEARCH_SLUGS, getLabsPath, getLabsAlternates, LABS_BASE_URL, type MediaSearchSlug } from './LabsPublicRoutes';
 import { Routes, Route, Navigate, Link, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Search, X } from 'lucide-react';
 import { HeaderShell, Footer, SeoHead } from '@yesode/shared/ui';
-import { LABS_HUB_APPS } from './LabsHubCatalog';
+import {
+  getPublicHubTools,
+  readStoredSlugs,
+  recordRecentSlug,
+  searchHubTools,
+  toggleFavoriteSlug,
+  type ToolCategory,
+} from './ToolRegistry';
 import { LabsHubCard } from './LabsHubCard';
+import { EmptyState } from '../ui/LabsPrimitives';
 import { QrGeneratorWorkspace } from '@/qr-pix/presentation/components/QrGeneratorWorkspace';
 import { MediaDownloaderWorkspace } from '@/media-downloader/presentation/components/MediaDownloaderWorkspace';
 import { WhatsAppStickerWorkspace } from '@/whatsapp-sticker/presentation/components/WhatsAppStickerWorkspace';
@@ -18,10 +25,11 @@ import { getLocaleCode, normalizeLang, type SupportedLang } from '@yesode/shared
 import { trackEvent, trackObservatoryPageview } from '@yesode/shared/telemetry';
 import { resolveMediaUrl } from '@yesode/shared/media';
 import { ObservatoryDemoPage } from '../observatory-demo/ObservatoryDemoPage';
+import { PublicSearchIntelligencePage } from '../search-intelligence/presentation/PublicSearchIntelligencePage';
 import { IdempotencyLabPage } from '../engineering-labs/IdempotencyLabPage';
 import { OutboxLabPage } from '../engineering-labs/OutboxLabPage';
 
-const LABS_CARDS = LABS_HUB_APPS;
+const LABS_CARDS = getPublicHubTools();
 
 const LanguageSync: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { lang: rawLang } = useParams<{ lang: string }>();
@@ -41,25 +49,129 @@ const LanguageSync: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 const LabsCatalogPage: React.FC = () => {
   const { lang: rawLang = 'pt' } = useParams<{ lang: string }>();
   const lang = normalizeLang(rawLang);
+  const searchRef = useRef<HTMLInputElement>(null);
 
-  const headings = {
-    pt: { seoTitle: 'Yesode Labs — Ferramentas gratuitas online', seoDesc: 'Ferramentas gratuitas para verificar sites, gerar códigos e trabalhar com dados.', title: 'O que você precisa fazer hoje?', subtitle: 'Ferramentas gratuitas, prontas para usar. Sem cadastro.' },
-    en: { seoTitle: 'Yesode Labs — Free online tools', seoDesc: 'Free tools to check websites, generate codes and work with data.', title: 'What do you need to do today?', subtitle: 'Free tools, ready to use. No sign-up.' },
-    es: { seoTitle: 'Yesode Labs — Herramientas gratuitas online', seoDesc: 'Herramientas gratuitas para comprobar sitios, generar códigos y trabajar con datos.', title: '¿Qué necesitas hacer hoy?', subtitle: 'Herramientas gratuitas, listas para usar. Sin registro.' },
+  const headings: Record<SupportedLang, {
+    seoTitle: string;
+    seoDesc: string;
+    title: string;
+    subtitle: string;
+    searchPlaceholder: string;
+    clearSearch: string;
+    featuredHeading: string;
+    toolsHeading: string;
+    favoritesHeading: string;
+    recentsHeading: string;
+    emptyTitle: string;
+    emptyDesc: string;
+    categories: Record<'all' | ToolCategory, string>;
+  }> = {
+    pt: {
+      seoTitle: 'Yesode Labs — Ferramentas gratuitas online',
+      seoDesc: 'Ferramentas gratuitas para verificar sites, auditar SEO/GEO, gerar códigos e trabalhar com dados.',
+      title: 'O que você precisa fazer hoje?',
+      subtitle: 'Ferramentas gratuitas, prontas para usar. Sem cadastro.',
+      searchPlaceholder: 'Buscar ferramentas... (Ctrl+K)',
+      clearSearch: 'Limpar busca',
+      featuredHeading: 'Diagnósticos empresariais',
+      toolsHeading: 'Todas as ferramentas',
+      favoritesHeading: 'Favoritos',
+      recentsHeading: 'Usadas recentemente',
+      emptyTitle: 'Nenhuma ferramenta encontrada.',
+      emptyDesc: 'Tente outro termo ou limpe os filtros para ver todo o catálogo.',
+      categories: {
+        all: 'Todas',
+        business: 'Diagnósticos',
+        development: 'Desenvolvimento',
+        productivity: 'Produtividade',
+        finance: 'Financeiro',
+        media: 'Imagens e mídia',
+      },
+    },
+    en: {
+      seoTitle: 'Yesode Labs — Free online tools',
+      seoDesc: 'Free tools to check websites, audit SEO/GEO, generate codes and work with data.',
+      title: 'What do you need to do today?',
+      subtitle: 'Free tools, ready to use. No sign-up.',
+      searchPlaceholder: 'Search tools... (Ctrl+K)',
+      clearSearch: 'Clear search',
+      featuredHeading: 'Business diagnostics',
+      toolsHeading: 'All tools',
+      favoritesHeading: 'Favorites',
+      recentsHeading: 'Recently used',
+      emptyTitle: 'No tools found.',
+      emptyDesc: 'Try another keyword or clear filters to browse all tools.',
+      categories: {
+        all: 'All',
+        business: 'Diagnostics',
+        development: 'Development',
+        productivity: 'Productivity',
+        finance: 'Finance',
+        media: 'Images & Media',
+      },
+    },
+    es: {
+      seoTitle: 'Yesode Labs — Herramientas gratuitas online',
+      seoDesc: 'Herramientas gratuitas para comprobar sitios, auditar SEO/GEO, generar códigos y trabajar con datos.',
+      title: '¿Qué necesitas hacer hoy?',
+      subtitle: 'Herramientas gratuitas, listas para usar. Sin registro.',
+      searchPlaceholder: 'Buscar herramientas... (Ctrl+K)',
+      clearSearch: 'Limpiar búsqueda',
+      featuredHeading: 'Diagnósticos empresariales',
+      toolsHeading: 'Todas las herramientas',
+      favoritesHeading: 'Favoritos',
+      recentsHeading: 'Usadas recientemente',
+      emptyTitle: 'No se encontraron herramientas.',
+      emptyDesc: 'Prueba otro término o limpia los filtros para ver todo el catálogo.',
+      categories: {
+        all: 'Todas',
+        business: 'Diagnósticos',
+        development: 'Desarrollo',
+        productivity: 'Productividad',
+        finance: 'Finanzas',
+        media: 'Imágenes y medios',
+      },
+    },
   };
-  const [query, setQuery] = React.useState('');
-  const matches = (...values: string[]) => values.join(' ').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().includes(query.trim().normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase());
-  const utilities = [
-    { slug: 'json-formatter', ...JSON_FORMATTER_CONTENT[lang] },
-    ...DEVELOPER_TOOL_SLUGS.map(slug => ({ slug, ...DEVELOPER_TOOLS_CONTENT[slug][lang] })),
-  ];
-  const visibleApps = LABS_HUB_APPS.filter(app => matches(app.slug, app.titles[lang], app.descriptions[lang]));
-  const visibleUtilities = utilities.filter(tool => matches(tool.slug, tool.heading, tool.description));
+
+  const [query, setQuery] = useState('');
+  const [activeCategory, setActiveCategory] = useState<'all' | ToolCategory>('all');
+  const [favoriteSlugs, setFavoriteSlugs] = useState<string[]>(() => readStoredSlugs('favorites'));
+  const [recentSlugs, setRecentSlugs] = useState<string[]>(() => readStoredSlugs('recent'));
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const copy = headings[lang];
+  const allPublic = getPublicHubTools();
+  const searched = searchHubTools(allPublic, query, lang);
+  const filtered = activeCategory === 'all' ? searched : searched.filter((t) => t.category === activeCategory);
+
+  const featuredApps = filtered.filter((t) => t.featured);
+  const utilityApps = filtered.filter((t) => !t.featured);
+  const favoriteApps = allPublic.filter((t) => favoriteSlugs.includes(t.slug));
+  const recentApps = recentSlugs
+    .map((slug) => allPublic.find((t) => t.slug === slug))
+    .filter((t): t is NonNullable<typeof t> => Boolean(t));
+
+  const handleToggleFavorite = (slug: string) => {
+    setFavoriteSlugs(toggleFavoriteSlug(slug));
+  };
+
+  const handleOpenTool = (slug: string) => {
+    setRecentSlugs(recordRecentSlug(slug));
+  };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]">
+    <div className="min-h-screen flex flex-col bg-[var(--labs-background)] text-[var(--labs-text-primary)]">
       <SeoHead
         title={copy.seoTitle}
         description={copy.seoDesc}
@@ -77,32 +189,157 @@ const LabsCatalogPage: React.FC = () => {
       />
       <HeaderShell surface="labs" logoTo={`/${lang}`} logoTitle="Yesode Labs" />
 
-      <main id="main" className="flex-1 pt-28 pb-20 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto w-full">
-        <div className="mb-8 max-w-2xl">
+      <main id="main" className="flex-1 pt-28 pb-20 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto w-full space-y-10">
+        <div className="max-w-2xl">
           <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">{copy.title}</h1>
-          <p className="mt-3 text-[var(--text-secondary)]">{copy.subtitle}</p>
-          <label htmlFor="labs-search" className="sr-only">{lang === 'pt' ? 'Buscar ferramenta' : lang === 'es' ? 'Buscar herramienta' : 'Search tools'}</label>
-          <input id="labs-search" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={lang === 'pt' ? 'Buscar ferramenta...' : lang === 'es' ? 'Buscar herramienta...' : 'Search tools...'} className="mt-6 w-full min-h-12 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-4 text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--accent-gold)]" />
-        </div>
-        {visibleApps.filter(app => app.slug === 'observatory').map(app => (
-          <section key={app.slug} className="mb-8">
-            <h2 className="mb-3 text-sm font-semibold">{lang === 'pt' ? 'Diagnósticos para empresas' : lang === 'es' ? 'Diagnósticos para empresas' : 'Business diagnostics'}</h2>
-            <LabsHubCard app={app} lang={lang} />
-          </section>
-        ))}
-        <section>
-          <h2 className="mb-4 text-xl font-semibold">{lang === 'pt' ? 'Ferramentas' : lang === 'es' ? 'Herramientas' : 'Tools'}</h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleApps.filter(app => app.slug !== 'observatory').map(app => <LabsHubCard key={app.slug} app={app} lang={lang} />)}
-            {visibleUtilities.map(tool => (
-              <Link key={tool.slug} to={getLabsPath(lang, tool.slug)} className="group flex flex-col justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-5 hover:border-[var(--accent-gold)] focus-visible:outline-2 focus-visible:outline-[var(--accent-gold)]">
-                <div><h3 className="font-semibold">{tool.heading}</h3><p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">{tool.description}</p></div>
-                <span className="mt-4 inline-flex items-center gap-2 text-sm font-medium">{lang === 'en' ? 'Open' : 'Abrir'} <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></span>
-              </Link>
-            ))}
+          <p className="mt-2.5 text-[var(--labs-text-secondary)]">{copy.subtitle}</p>
+
+          <div className="relative mt-6">
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--labs-text-secondary)]" aria-hidden="true" />
+            <label htmlFor="labs-search" className="sr-only">
+              {copy.searchPlaceholder}
+            </label>
+            <input
+              ref={searchRef}
+              id="labs-search"
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={copy.searchPlaceholder}
+              className="w-full min-h-12 rounded-[var(--labs-radius-md)] border border-[var(--labs-border)] bg-[var(--labs-surface)] pl-10 pr-10 text-[var(--labs-text-primary)] placeholder:text-[var(--labs-text-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--labs-brand)]"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                aria-label={copy.clearSearch}
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[var(--labs-text-secondary)] hover:text-[var(--labs-text-primary)]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
-          {!visibleApps.length && !visibleUtilities.length && <p role="status" className="py-8 text-[var(--text-secondary)]">{lang === 'pt' ? 'Nenhuma ferramenta encontrada.' : lang === 'es' ? 'No se encontraron herramientas.' : 'No tools found.'}</p>}
-        </section>
+        </div>
+
+        <div role="tablist" aria-label={copy.toolsHeading} className="flex flex-wrap gap-2">
+          {(['all', 'business', 'development', 'productivity', 'finance', 'media'] as const).map((cat) => {
+            const active = activeCategory === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveCategory(cat)}
+                className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  active
+                    ? 'border-[var(--labs-brand)] bg-[var(--labs-brand)] text-[#000022]'
+                    : 'border-[var(--labs-border)] bg-[var(--labs-surface)] text-[var(--labs-text-secondary)] hover:text-[var(--labs-text-primary)]'
+                }`}
+              >
+                {copy.categories[cat]}
+              </button>
+            );
+          })}
+        </div>
+
+        {!query && activeCategory === 'all' && favoriteApps.length > 0 && (
+          <section aria-label={copy.favoritesHeading}>
+            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-[var(--labs-text-secondary)]">
+              {copy.favoritesHeading}
+            </h2>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {favoriteApps.map((app) => (
+                <LabsHubCard
+                  key={`fav-${app.slug}`}
+                  app={app}
+                  lang={lang}
+                  isFavorite
+                  onToggleFavorite={handleToggleFavorite}
+                  onOpenTool={handleOpenTool}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {!query && activeCategory === 'all' && recentApps.length > 0 && (
+          <section aria-label={copy.recentsHeading}>
+            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-[var(--labs-text-secondary)]">
+              {copy.recentsHeading}
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              {recentApps.map((app) => (
+                <Link
+                  key={`recent-${app.slug}`}
+                  to={`/${lang}/${app.slug}`}
+                  onClick={() => handleOpenTool(app.slug)}
+                  className="inline-flex items-center gap-2 rounded-[var(--labs-radius-sm)] border border-[var(--labs-border)] bg-[var(--labs-surface)] px-3 py-1.5 text-xs font-medium text-[var(--labs-text-primary)] hover:border-[var(--labs-brand)]"
+                >
+                  <span>{app.name[lang]}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 text-[var(--labs-text-secondary)]" aria-hidden="true" />
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {featuredApps.length > 0 && (
+          <section>
+            <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-[var(--labs-text-secondary)]">
+              {copy.featuredHeading}
+            </h2>
+            <div className="grid gap-4 md:grid-cols-2">
+              {featuredApps.map((app) => (
+                <LabsHubCard
+                  key={app.slug}
+                  app={app}
+                  lang={lang}
+                  isFavorite={favoriteSlugs.includes(app.slug)}
+                  onToggleFavorite={handleToggleFavorite}
+                  onOpenTool={handleOpenTool}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {utilityApps.length > 0 && (
+          <section>
+            <h2 className="mb-4 text-xl font-semibold text-[var(--labs-text-primary)]">{copy.toolsHeading}</h2>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {utilityApps.map((app) => (
+                <LabsHubCard
+                  key={app.slug}
+                  app={app}
+                  lang={lang}
+                  isFavorite={favoriteSlugs.includes(app.slug)}
+                  onToggleFavorite={handleToggleFavorite}
+                  onOpenTool={handleOpenTool}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {filtered.length === 0 && (
+          <EmptyState
+            title={copy.emptyTitle}
+            description={copy.emptyDesc}
+            action={
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('');
+                  setActiveCategory('all');
+                }}
+                className="rounded-[var(--labs-radius-sm)] border border-[var(--labs-border)] bg-[var(--labs-surface)] px-4 py-2 text-sm font-semibold text-[var(--labs-text-primary)] hover:bg-[var(--labs-surface-muted)]"
+              >
+                {copy.clearSearch}
+              </button>
+            }
+          />
+        )}
       </main>
 
       <Footer surface="labs" />
@@ -393,7 +630,7 @@ const ToolShellPage: React.FC<{ tool: 'pix' | 'media' | 'sticker' }> = ({ tool }
                 to={`/${lang}/${card.slug}`}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-1.5 text-[var(--accent-gold)] hover:border-[var(--accent-gold)]/50 transition-colors font-medium"
               >
-                {card.titles[lang]}
+                {card.name[lang]}
               </Link>
             ))}
           </div>
@@ -543,7 +780,8 @@ export const LabsRoutes: React.FC = () => {
       {MEDIA_SEARCH_SLUGS.map((slug) => (
         <Route key={slug} path={`/:lang/${slug}`} element={<LanguageSync><MediaSearchPage slug={slug} /></LanguageSync>} />
       ))}
-      {PRODUCT_SLUGS.map((slug) => (
+      <Route path="/:lang/search-intelligence" element={<LanguageSync><PublicSearchIntelligencePage /></LanguageSync>} />
+      {PRODUCT_SLUGS.filter((s) => s !== 'search-intelligence').map((slug) => (
         <Route key={slug} path={`/:lang/${slug}`} element={<LanguageSync><ProductDiscoveryPage slug={slug} /></LanguageSync>} />
       ))}
       <Route path="/:lang/json-formatter" element={<LanguageSync><JsonFormatterPage /></LanguageSync>} />

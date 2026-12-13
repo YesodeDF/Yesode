@@ -30,7 +30,7 @@ test('Phase 2 manifests: defines exact serverless API outputs for site, labs, an
 
   assert.deepEqual(
     TARGET_ENTRIES.labs.map((e) => e.output),
-    ['apps/labs/api/website-check.js', 'apps/labs/api/health.js', 'apps/labs/api/media-info.js', 'apps/labs/api/media-download.js'],
+    ['apps/labs/api/website-check.js', 'apps/labs/api/search-audit.js', 'apps/labs/api/health.js', 'apps/labs/api/media-info.js', 'apps/labs/api/media-download.js'],
   );
 
   assert.deepEqual(

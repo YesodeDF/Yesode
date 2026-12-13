@@ -107,11 +107,18 @@ test('SEO Initial HTML (no-JS): Labs routes deliver SSR content, localization, >
       );
     }
 
-    for (const slug of ['observatory', 'idempotency', 'outbox', 'pix', 'media', 'sticker']) {
+    for (const slug of ['observatory', 'pix', 'media', 'sticker', 'json-formatter', 'qr-code-generator', 'base-encoder', 'uuid-generator', 'regex-tester']) {
       assert.equal(
         homeHtml.includes(`href="/${lang}/${slug}"`),
         true,
         `labs/${lang}/index.html must include link to /${lang}/${slug}`,
+      );
+    }
+    for (const hiddenSlug of ['idempotency', 'outbox']) {
+      assert.equal(
+        homeHtml.includes(`href="/${lang}/${hiddenSlug}"`),
+        false,
+        `labs/${lang}/index.html must not expose engineering demo /${lang}/${hiddenSlug}`,
       );
     }
 

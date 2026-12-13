@@ -981,29 +981,59 @@ function withinDeadline(work, timeoutMs) {
     work.then(resolve, reject).finally(() => clearTimeout(timer));
   });
 }
-var requestPinnedHeaders = (target, timeoutMs) => new Promise((resolve, reject) => {
+var requestPinnedHeaders = (target, timeoutMs, method = "HEAD") => new Promise((resolve, reject) => {
   const secure = target.url.protocol === "https:";
   const hostname = target.url.hostname.replace(/^\[|\]$/g, "");
   const transport = secure ? https : http;
-  const request = transport.request({
-    hostname: target.pinnedIp,
-    port: target.port,
-    path: target.url.pathname + target.url.search,
-    method: "HEAD",
-    agent: false,
-    maxHeaderSize: 16384,
-    headers: { Host: target.url.host, "User-Agent": "YesodeObservatory/1.0 (+https://yesode.com)" },
-    ...secure && !isIP(hostname) ? { servername: hostname } : {},
-    ...secure ? { rejectUnauthorized: true } : {}
-  }, (response) => {
-    resolve({ status: response.statusCode || 0, headers: response.headers });
-    response.destroy();
-  });
+  const request = transport.request(
+    {
+      hostname: target.pinnedIp,
+      port: target.port,
+      path: target.url.pathname + target.url.search,
+      method,
+      agent: false,
+      maxHeaderSize: 16384,
+      headers: { Host: target.url.host, "User-Agent": "YesodeObservatory/1.0 (+https://yesode.com)" },
+      ...secure && !isIP(hostname) ? { servername: hostname } : {},
+      ...secure ? { rejectUnauthorized: true } : {}
+    },
+    (response) => {
+      resolve({ status: response.statusCode || 0, headers: response.headers });
+      response.destroy();
+    }
+  );
   const timer = setTimeout(() => request.destroy(new Error("Inspection deadline exceeded.")), timeoutMs);
   request.on("close", () => clearTimeout(timer));
   request.on("error", reject);
   request.end();
 });
+function classifyReachability(status) {
+  if (status === 403 || status === 429) return "blocked";
+  if (status >= 500 || status === 0) return "unreachable";
+  return "reachable";
+}
+function buildFindings(status, isHttps, presentHeaders) {
+  const findings = [];
+  if (status === 403 || status === 429) {
+    findings.push({ id: "waf_blocked", severity: "warning", code: "waf_blocked" });
+    return findings;
+  }
+  if (status >= 500) {
+    findings.push({ id: "server_error", severity: "danger", code: "server_error" });
+  }
+  if (!isHttps) {
+    findings.push({ id: "no_https", severity: "danger", code: "no_https" });
+  } else if (!presentHeaders.includes("strict-transport-security")) {
+    findings.push({ id: "missing_hsts", severity: "warning", code: "missing_hsts" });
+  }
+  if (!presentHeaders.includes("content-security-policy")) {
+    findings.push({ id: "missing_csp", severity: "info", code: "missing_csp" });
+  }
+  if (!presentHeaders.includes("x-content-type-options")) {
+    findings.push({ id: "missing_xcto", severity: "warning", code: "missing_xcto" });
+  }
+  return findings;
+}
 async function inspectWebsite(rawUrl, validate = validateAndPinUrlTarget, request = requestPinnedHeaders) {
   const startedAt = Date.now();
   const remaining = () => {
@@ -1012,15 +1042,24 @@ async function inspectWebsite(rawUrl, validate = validateAndPinUrlTarget, reques
     return time;
   };
   let current = new URL(rawUrl);
-  if (current.search || current.username || current.password) throw new Error("Use a URL without query parameters or credentials.");
+  if (current.search || current.username || current.password) {
+    throw new Error("Use a URL without query parameters or credentials.");
+  }
   current.hash = "";
   const visited = /* @__PURE__ */ new Set();
   for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects += 1) {
-    if (current.search || current.username || current.password) throw new Error("Redirect contains unsupported URL parameters.");
+    if (current.search || current.username || current.password) {
+      throw new Error("Redirect contains unsupported URL parameters.");
+    }
     if (visited.has(current.href)) throw new Error("Redirect loop detected.");
     visited.add(current.href);
     const target = await withinDeadline(validate(current.href), remaining());
-    const response = await request(target, remaining());
+    let methodUsed = "HEAD";
+    let response = await request(target, remaining(), "HEAD");
+    if (response.status === 405) {
+      methodUsed = "GET";
+      response = await request(target, remaining(), "GET");
+    }
     const location = response.headers.location;
     if ([301, 302, 303, 307, 308].includes(response.status) && location) {
       if (redirects === MAX_REDIRECTS) throw new Error("Redirect limit reached.");
@@ -1028,13 +1067,33 @@ async function inspectWebsite(rawUrl, validate = validateAndPinUrlTarget, reques
       current.hash = "";
       continue;
     }
+    const isHttps = current.protocol === "https:";
+    const presentHeaders = SECURITY_HEADER_NAMES.filter((name) => Boolean(response.headers[name]));
+    const missingSecurityHeaders = SECURITY_HEADER_NAMES.filter((name) => !response.headers[name]);
+    const rawLen = response.headers["content-length"];
+    const parsedLen = typeof rawLen === "string" && /^\d+$/.test(rawLen) ? Number(rawLen) : null;
+    const compression = typeof response.headers["content-encoding"] === "string" ? response.headers["content-encoding"] : null;
+    const cacheControl = typeof response.headers["cache-control"] === "string" ? response.headers["cache-control"] : null;
     return {
       finalOrigin: current.origin,
+      finalUrl: current.href,
       status: response.status,
+      reachability: classifyReachability(response.status),
+      methodUsed,
       responseTimeMs: Date.now() - startedAt,
       redirectCount: redirects,
-      https: current.protocol === "https:",
-      presentHeaders: SECURITY_HEADER_NAMES.filter((name) => Boolean(response.headers[name])),
+      https: isHttps,
+      presentHeaders,
+      missingSecurityHeaders,
+      compression,
+      cacheControl,
+      contentLength: parsedLen,
+      findings: buildFindings(response.status, isHttps, presentHeaders),
+      coverage: {
+        completed: 6,
+        unavailable: 0,
+        total: 6
+      },
       checkedAt: (/* @__PURE__ */ new Date()).toISOString()
     };
   }

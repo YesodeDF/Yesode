@@ -1,3 +1,4 @@
+import { PublicWebsiteCheck } from './presentation/PublicWebsiteCheck';
 import React, { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Activity, AlertTriangle, CheckCircle2, RefreshCw, ShieldCheck, Zap } from 'lucide-react';
@@ -150,6 +151,7 @@ export const ObservatoryDemoPage: React.FC = () => {
           </Link>
         </div>
 
+        <PublicWebsiteCheck lang={lang} />
         <div className="mb-6 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
             <Activity className="w-4 h-4 text-[var(--accent-gold)]" />

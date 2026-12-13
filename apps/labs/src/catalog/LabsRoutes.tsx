@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { PRODUCT_DISCOVERY, PRODUCT_SLUGS, type ProductSlug } from './ProductDiscovery';
 import { MEDIA_SEARCH_PAGES, MEDIA_SEARCH_SLUGS, getLabsPath, getLabsAlternates, LABS_BASE_URL, type MediaSearchSlug } from './LabsPublicRoutes';
 import { Routes, Route, Navigate, Link, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -281,6 +282,17 @@ const LabsCatalogPage: React.FC = () => {
             </Link>
           ))}
         </nav>
+        <section className="mb-10 space-y-3">
+          <h2 className="text-lg font-semibold">{lang === 'pt' ? 'Produtos em desenvolvimento' : lang === 'es' ? 'Productos en desarrollo' : 'Products in development'}</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {PRODUCT_SLUGS.map((slug) => (
+              <Link key={slug} to={getLabsPath(lang, slug)} className="rounded-lg border border-[var(--border-subtle)] p-4 hover:underline">
+                <h3 className="font-semibold">{PRODUCT_DISCOVERY[slug][lang].heading}</h3>
+                <p className="text-sm text-[var(--text-secondary)]">{PRODUCT_DISCOVERY[slug][lang].description}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
         <div className="space-y-10">
           {(['engineering', 'utility'] as const).map((cat) => {
             const groupTitle =
@@ -709,6 +721,32 @@ const MediaSearchPage: React.FC<{ slug: MediaSearchSlug }> = ({ slug }) => {
   );
 };
 
+const ProductDiscoveryPage: React.FC<{ slug: ProductSlug }> = ({ slug }) => {
+  const { lang: rawLang = 'pt' } = useParams<{ lang: string }>();
+  const lang = normalizeLang(rawLang);
+  const copy = PRODUCT_DISCOVERY[slug][lang];
+  const demoAvailable = slug === 'fluxo' && import.meta.env.VITE_FLUXO_DEMO_ENABLED === '1';
+  return (
+    <div className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]">
+      <SeoHead title={copy.title} description={copy.description} canonicalUrl={LABS_BASE_URL + getLabsPath(lang, slug)}
+        lang={lang} locale={getLocaleCode(lang)} ogImage={resolveMediaUrl('labs/og-cover.webp')} alternates={getLabsAlternates(slug)} />
+      <HeaderShell surface="labs" logoTo={getLabsPath(lang)} logoTitle="Yesode Labs" />
+      <main id="main" className="flex-1 pt-28 pb-16 px-4 sm:px-6 max-w-4xl mx-auto w-full space-y-5">
+        <Link to={getLabsPath(lang)} className="text-[var(--accent-gold)] underline">Yesode Labs</Link>
+        <h1 className="text-3xl font-bold tracking-tight">{copy.heading}</h1>
+        <p className="text-lg">{copy.description}</p>
+        <p className="text-[var(--text-secondary)]">{copy.detail}</p>
+        <p className="text-sm text-[var(--text-secondary)]">{copy.availability}</p>
+        <div className="flex flex-wrap gap-4">
+          {demoAvailable && <a className="text-[var(--accent-gold)] underline" href="https://fluxo.yesode.com/demo">{lang === 'pt' ? 'Abrir demonstração' : lang === 'es' ? 'Abrir demostración' : 'Open demo'}</a>}
+          <a className="text-[var(--accent-gold)] underline" href={`https://yesode.com/${lang}#contact`}>{lang === 'pt' ? 'Conversar com a Yesode' : lang === 'es' ? 'Contactar con Yesode' : 'Contact Yesode'}</a>
+        </div>
+      </main>
+      <Footer surface="labs" />
+    </div>
+  );
+};
+
 export const LabsRoutes: React.FC = () => {
   const location = useLocation();
 
@@ -777,6 +815,9 @@ export const LabsRoutes: React.FC = () => {
       />
       {MEDIA_SEARCH_SLUGS.map((slug) => (
         <Route key={slug} path={`/:lang/${slug}`} element={<LanguageSync><MediaSearchPage slug={slug} /></LanguageSync>} />
+      ))}
+      {PRODUCT_SLUGS.map((slug) => (
+        <Route key={slug} path={`/:lang/${slug}`} element={<LanguageSync><ProductDiscoveryPage slug={slug} /></LanguageSync>} />
       ))}
       <Route path="*" element={<Navigate to="/pt" replace />} />
     </Routes>

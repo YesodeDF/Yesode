@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { MEDIA_SEARCH_PAGES, MEDIA_SEARCH_SLUGS, getLabsPath, getLabsAlternates, LABS_BASE_URL, type MediaSearchSlug } from './LabsPublicRoutes';
 import { Routes, Route, Navigate, Link, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Activity, ArrowRight, ArrowUpRight, Layers, QrCode, ShieldCheck, Smile, Video } from 'lucide-react';
@@ -273,6 +274,13 @@ const LabsCatalogPage: React.FC = () => {
           </div>
         </div>
 
+        <nav className="mb-10 flex flex-wrap gap-4" aria-label={lang === 'pt' ? 'Download de vídeos' : lang === 'es' ? 'Descarga de videos' : 'Video download tools'}>
+          {MEDIA_SEARCH_SLUGS.map((slug) => (
+            <Link key={slug} to={getLabsPath(lang, slug)} className="rounded-lg border border-[var(--border-subtle)] p-4 text-[var(--accent-gold)] hover:underline">
+              {MEDIA_SEARCH_PAGES[slug].content[lang].heading}
+            </Link>
+          ))}
+        </nav>
         <div className="space-y-10">
           {(['engineering', 'utility'] as const).map((cat) => {
             const groupTitle =
@@ -666,6 +674,41 @@ const ToolShellPage: React.FC<{ tool: 'pix' | 'media' | 'sticker' }> = ({ tool }
   );
 };
 
+const MediaSearchPage: React.FC<{ slug: MediaSearchSlug }> = ({ slug }) => {
+  const { lang: rawLang = 'pt' } = useParams<{ lang: string }>();
+  const lang = normalizeLang(rawLang);
+  const page = MEDIA_SEARCH_PAGES[slug];
+  const copy = page.content[lang];
+  const canonical = LABS_BASE_URL + getLabsPath(lang, slug);
+  return (
+    <div className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]">
+      <SeoHead title={copy.title} description={copy.description} canonicalUrl={canonical}
+        lang={lang} locale={getLocaleCode(lang)} ogImage={resolveMediaUrl('labs/og-media.webp')}
+        alternates={getLabsAlternates(slug)} />
+      <HeaderShell surface="labs" logoTo={getLabsPath(lang)} logoTitle="Yesode Labs" />
+      <main id="main" className="flex-1 pt-28 pb-16 px-4 sm:px-6 max-w-6xl mx-auto w-full">
+        <Link to={getLabsPath(lang)} className="text-sm font-medium text-[var(--accent-gold)]">← Yesode Labs</Link>
+        <h1 className="mt-3 text-3xl font-bold tracking-tight">{copy.heading}</h1>
+        <p className="mt-3 mb-6 text-[var(--text-secondary)]">{copy.description}</p>
+        <p className="mb-4 text-sm text-[var(--text-secondary)]">{copy.instructions}</p>
+        <MediaDownloaderWorkspace expectedPlatform={page.platform} wrongPlatformMessage={copy.wrongPlatform} />
+        <section className="mt-10 space-y-4 text-[var(--text-secondary)]">
+          <h2 className="text-lg font-semibold text-[var(--text-primary)]">{lang === 'pt' ? 'Permissões e alternativas oficiais' : lang === 'es' ? 'Permisos y alternativas oficiales' : 'Permissions and official alternatives'}</h2>
+          <p>{copy.limitations}</p>
+          <p>{copy.alternative}</p>
+          <nav aria-label={lang === 'pt' ? 'Ferramentas relacionadas' : lang === 'es' ? 'Herramientas relacionadas' : 'Related tools'} className="flex flex-wrap gap-4">
+            {MEDIA_SEARCH_SLUGS.filter((item) => item !== slug).map((item) => (
+              <Link key={item} to={getLabsPath(lang, item)} className="text-[var(--accent-gold)] underline">{MEDIA_SEARCH_PAGES[item].content[lang].heading}</Link>
+            ))}
+            <Link to={getLabsPath(lang, 'media')} className="text-[var(--accent-gold)] underline">{lang === 'pt' ? 'Outras plataformas' : lang === 'es' ? 'Otras plataformas' : 'Other platforms'}</Link>
+          </nav>
+        </section>
+      </main>
+      <Footer surface="labs" />
+    </div>
+  );
+};
+
 export const LabsRoutes: React.FC = () => {
   const location = useLocation();
 
@@ -732,6 +775,9 @@ export const LabsRoutes: React.FC = () => {
           </LanguageSync>
         }
       />
+      {MEDIA_SEARCH_SLUGS.map((slug) => (
+        <Route key={slug} path={`/:lang/${slug}`} element={<LanguageSync><MediaSearchPage slug={slug} /></LanguageSync>} />
+      ))}
       <Route path="*" element={<Navigate to="/pt" replace />} />
     </Routes>
   );

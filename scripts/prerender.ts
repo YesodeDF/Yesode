@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { PRODUCT_DISCOVERY, PRODUCT_SLUGS } from '../apps/labs/src/catalog/ProductDiscovery.ts';
 import { LABS_PUBLIC_SLUGS, MEDIA_SEARCH_PAGES, MEDIA_SEARCH_SLUGS, getLabsPath, getLabsAlternates } from '../apps/labs/src/catalog/LabsPublicRoutes.ts';
 import path from 'path';
 import { spawn } from 'child_process';
@@ -239,6 +240,17 @@ function getFallbackMetaForRoute(route: string): {
         ogImage: resolveMediaUrl('labs/og-media.webp'),
         alternates: getLabsAlternates(mediaSearchSlug),
         semanticSummary: `<h1>${escapeHtml(copy.heading)}</h1><p>${escapeHtml(copy.description)}</p><p>${escapeHtml(copy.instructions)}</p><p>${escapeHtml(copy.limitations)}</p>`,
+      };
+    }
+    const productSlug = PRODUCT_SLUGS.find((item) => item === slug);
+    if (productSlug) {
+      const copy = PRODUCT_DISCOVERY[productSlug][lang];
+      return {
+        lang, localeCode, title: copy.title, description: copy.description,
+        canonical: LABS_BASE_URL + getLabsPath(lang, productSlug),
+        ogImage: resolveMediaUrl('labs/og-cover.webp'),
+        alternates: getLabsAlternates(productSlug),
+        semanticSummary: `<h1>${escapeHtml(copy.heading)}</h1><p>${escapeHtml(copy.description)}</p><p>${escapeHtml(copy.detail)}</p><p>${escapeHtml(copy.availability)}</p>`,
       };
     }
     const picked = labsMeta[slug] || labsMeta[''];

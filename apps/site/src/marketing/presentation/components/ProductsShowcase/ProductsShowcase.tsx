@@ -1,5 +1,5 @@
 import React from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowUpRight, ExternalLink } from 'lucide-react';
 import { getServicePath, getToolPath, normalizeLang } from '@yesode/shared/i18n/routes';
@@ -13,23 +13,11 @@ export interface ProductsShowcaseProps {
 
 export const ProductsShowcase: React.FC<ProductsShowcaseProps> = ({ labsBaseUrl }) => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const { lang: rawLang = 'pt' } = useParams<{ lang: string }>();
   const normalizedLang = normalizeLang(rawLang);
 
-  const navigateToLabs = (productName: string) => {
-    trackEvent('cta_hero_secondary_click', { target: `product_${productName}` });
-    if (labsBaseUrl) {
-      window.location.assign(`${labsBaseUrl.replace(/\/+$/, '')}/${normalizedLang}`);
-      return;
-    }
-    navigate(getToolPath(normalizedLang));
-  };
-
-  const handleProductClick = (productName: string, targetPath: string) => {
-    trackEvent('cta_hero_secondary_click', { target: `product_${productName}` });
-    navigate(targetPath);
-  };
+  const labsHome = labsBaseUrl ? labsBaseUrl.replace(/\/+$/, '') + '/' + normalizedLang : getToolPath(normalizedLang);
+  const trackProduct = (productName: string) => trackEvent('cta_hero_secondary_click', { target: `product_${productName}` });
 
   return (
     <Section surface="contrast" id="products" ariaLabel={t('products.eyebrow')}>
@@ -65,9 +53,8 @@ export const ProductsShowcase: React.FC<ProductsShowcaseProps> = ({ labsBaseUrl 
                 <span className="ys-v2-eco-card__stack">{t('products.item_1.stack')}</span>
                 <Button
                   variant="primary"
-                  onClick={() =>
-                    handleProductClick('yesode_hub', getServicePath(normalizedLang, 'devops'))
-                  }
+                  to={getServicePath(normalizedLang, 'devops')}
+                  onClick={() => trackProduct('yesode_hub')}
                 >
                   <span>{t('products.item_1.cta')}</span>
                   <ExternalLink size={15} aria-hidden="true" />
@@ -84,7 +71,7 @@ export const ProductsShowcase: React.FC<ProductsShowcaseProps> = ({ labsBaseUrl 
               <p className="ys-v2-eco-card__desc">{t('products.coming_soon.desc')}</p>
 
               <div className="ys-v2-eco-card__footer">
-                <Button variant="secondary" onClick={() => navigateToLabs('labs_roadmap')}>
+                <Button variant="secondary" href={labsHome} onClick={() => trackProduct('labs_roadmap')}>
                   <span>{t('products.coming_soon.cta')}</span>
                   <ArrowUpRight size={15} aria-hidden="true" />
                 </Button>
@@ -107,7 +94,7 @@ export const ProductsShowcase: React.FC<ProductsShowcaseProps> = ({ labsBaseUrl 
 
               <div className="ys-v2-eco-card__footer">
                 <span className="ys-v2-eco-card__stack">{t('products.free_stack')}</span>
-                <Button variant="primary" onClick={() => navigateToLabs('free_tools')}>
+                <Button variant="primary" href={labsHome} onClick={() => trackProduct('free_tools')}>
                   <span>{t('products.free_cta')}</span>
                   <ArrowUpRight size={15} aria-hidden="true" />
                 </Button>
@@ -115,6 +102,15 @@ export const ProductsShowcase: React.FC<ProductsShowcaseProps> = ({ labsBaseUrl 
             </article>
           </Reveal>
         </div>
+        {labsBaseUrl && <nav aria-label={normalizedLang === 'pt' ? 'Ferramentas e produtos Yesode' : normalizedLang === 'es' ? 'Herramientas y productos Yesode' : 'Yesode tools and products'} className="mt-6 flex flex-wrap gap-4">
+          <Button variant="link" href={labsHome + '/youtube-video-downloader'}>{normalizedLang === 'pt' ? 'Baixar vídeo do YouTube' : normalizedLang === 'es' ? 'Descargar video de YouTube' : 'YouTube video downloader'}</Button>
+          <Button variant="link" href={labsHome + '/instagram-video-downloader'}>{normalizedLang === 'pt' ? 'Baixar vídeos e Reels do Instagram' : normalizedLang === 'es' ? 'Descargar videos de Instagram' : 'Instagram video downloader'}</Button>
+          <Button variant="link" href={labsHome + '/pix'}>{normalizedLang === 'pt' ? 'Gerador de QR Code Pix' : normalizedLang === 'es' ? 'Generador QR Pix' : 'Pix QR generator'}</Button>
+          <Button variant="link" href={labsHome + '/json-formatter'}>{normalizedLang === 'pt' ? 'Formatador JSON' : normalizedLang === 'es' ? 'Formateador JSON' : 'JSON formatter'}</Button>
+          <Button variant="link" href={labsHome + '/observatory'}>Observatory</Button>
+          <Button variant="link" href={labsHome + '/fluxo'}>Fluxo</Button>
+          <Button variant="link" href={labsHome + '/search-intelligence'}>Search Intelligence</Button>
+        </nav>}
       </Container>
     </Section>
   );

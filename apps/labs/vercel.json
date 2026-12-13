@@ -59,7 +59,7 @@
     { "source": "/api/tools/media-download", "destination": "/api/media-download" },
     { "source": "/:lang(pt|en|es)", "destination": "/:lang/index.html" },
     { "source": "/:lang(pt|en|es)/", "destination": "/:lang/index.html" },
-    { "source": "/:lang(pt|en|es)/:tool(pix|media|sticker|observatory|idempotency|outbox|youtube-video-downloader|instagram-video-downloader|fluxo|search-intelligence)", "destination": "/:lang/:tool/index.html" },
-    { "source": "/:lang(pt|en|es)/:tool(pix|media|sticker|observatory|idempotency|outbox|youtube-video-downloader|instagram-video-downloader|fluxo|search-intelligence)/", "destination": "/:lang/:tool/index.html" }
+    { "source": "/:lang(pt|en|es)/:tool(pix|media|sticker|observatory|idempotency|outbox|youtube-video-downloader|instagram-video-downloader|fluxo|search-intelligence|json-formatter)", "destination": "/:lang/:tool/index.html" },
+    { "source": "/:lang(pt|en|es)/:tool(pix|media|sticker|observatory|idempotency|outbox|youtube-video-downloader|instagram-video-downloader|fluxo|search-intelligence|json-formatter)/", "destination": "/:lang/:tool/index.html" }
   ]
 }

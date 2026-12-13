@@ -163,16 +163,16 @@ function getFallbackMetaForRoute(route: string): {
     };
     const observatoryMeta: Record<SupportedLang, { title: string; description: string }> = {
       pt: {
-        title: 'Observatory Live Demo — Telemetria | Yesode Labs',
-        description: 'Simulação interativa no navegador de telemetria, latência p95, taxa de erro e resposta a incidentes desenvolvida pela engenharia da Yesode.',
+        title: 'Verificar status de site | Yesode Observatory',
+        description: 'Verifique o status HTTP, tempo de resposta e HTTPS de uma URL pública. Explore também uma simulação de incidentes.',
       },
       en: {
-        title: 'Observatory Live Demo — Telemetry | Yesode Labs',
-        description: 'Interactive browser simulation of telemetry, p95 latency, error rates, and incident response workflows engineered by Yesode.',
+        title: 'Website Status Checker | Yesode Observatory',
+        description: 'Check HTTP status, response time and HTTPS for a public URL. Explore a separate interactive incident simulation.',
       },
       es: {
-        title: 'Observatory Live Demo — Telemetría | Yesode Labs',
-        description: 'Simulación interactiva en el navegador de telemetría, latencia p95, tasa de error y respuesta a incidentes desarrollada por Yesode.',
+        title: 'Comprobar estado de sitio web | Yesode Observatory',
+        description: 'Comprueba estado HTTP, tiempo de respuesta y HTTPS de una URL pública. Explora una simulación de incidentes separada.',
       },
     };
     const labsMeta: Record<string, { title: string; description: string; ogImage: string }> = {

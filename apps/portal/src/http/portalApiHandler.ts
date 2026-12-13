@@ -1,3 +1,4 @@
+import { SearchAccess } from '../../../../packages/shared/src/search-access/SearchAccess.ts';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { InMemoryRateLimiter, RateLimitExceededError, resolveClientIp } from '@yesode/shared/http-security';
 import { createPortalNeonSqlRunner } from '../db/PortalDb.ts';
@@ -62,6 +63,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const { companyId, userId, email, role } = session;
     const resource = String(req.query.resource || '').trim();
     const action = String(req.query.action || '').trim();
+
+    if (resource === 'search-intelligence') {
+      if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
+      if (process.env.SEARCH_WORKSPACE_ENABLED !== '1') return res.status(503).json({ error: 'Workspace unavailable.' });
+      const search = new SearchAccess(sql);
+      if (!await search.isEnabled(companyId)) return res.status(403).json({ error: 'Product not enabled.' });
+      if (action === 'projects') return res.status(200).json({ items: await search.listProjects(companyId) });
+      const id = Number(req.query.id);
+      if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid identifier.' });
+      if (action === 'runs') return res.status(200).json({ items: await search.listRuns(companyId, id) });
+      if (action === 'findings') return res.status(200).json({ items: await search.listFindings(companyId, id) });
+      return res.status(404).json({ error: 'Unknown resource.' });
+    }
 
     const projectsRepo = new PortalProjectsRepository(sql);
     const deliverablesRepo = new PortalDeliverablesRepository(sql);

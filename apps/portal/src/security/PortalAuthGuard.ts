@@ -101,14 +101,19 @@ export function verifyPortalAccessJwt(
     if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
       return null;
     }
+    const tokenHeader = JSON.parse(base64UrlDecode(header));
+    if (tokenHeader.alg !== 'HS256' || tokenHeader.typ !== 'JWT') return null;
     const decoded = JSON.parse(base64UrlDecode(body)) as PortalJwtPayload;
+    const now = Math.floor(Date.now() / 1000);
     if (
       decoded.iss !== 'yesode-portal' ||
       decoded.aud !== 'portal.yesode.com' ||
-      typeof decoded.sub !== 'number' ||
-      typeof decoded.cid !== 'number' ||
-      typeof decoded.sv !== 'number' ||
-      decoded.exp < Math.floor(Date.now() / 1000)
+      !Number.isSafeInteger(decoded.sub) || decoded.sub <= 0 ||
+      !Number.isSafeInteger(decoded.cid) || decoded.cid <= 0 ||
+      !Number.isSafeInteger(decoded.sv) || decoded.sv < 0 ||
+      !['client_owner', 'client_member', 'client_viewer'].includes(decoded.role) ||
+      !Number.isSafeInteger(decoded.iat) || !Number.isSafeInteger(decoded.exp) ||
+      decoded.iat > now + 30 || decoded.exp <= now || decoded.exp - decoded.iat > PORTAL_ACCESS_TTL_SECONDS
     ) {
       return null;
     }
@@ -120,13 +125,15 @@ export function verifyPortalAccessJwt(
 
 export function parseCookieHeader(cookieHeader: string | undefined): Record<string, string> {
   if (!cookieHeader) return {};
-  const result: Record<string, string> = {};
+  const result: Record<string, string> = Object.create(null) as Record<string, string>;
   for (const part of cookieHeader.split(';')) {
     const idx = part.indexOf('=');
     if (idx <= 0) continue;
     const key = part.slice(0, idx).trim();
     const val = part.slice(idx + 1).trim();
-    if (key) result[key] = decodeURIComponent(val);
+    if (key) {
+      try { result[key] = decodeURIComponent(val); } catch { /* Ignore malformed cookies. */ }
+    }
   }
   return result;
 }

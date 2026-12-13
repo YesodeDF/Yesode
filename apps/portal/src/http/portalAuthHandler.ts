@@ -34,7 +34,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (!session) {
         return res.status(401).json({ error: 'Not authenticated.' });
       }
-      return res.status(200).json({ user: session });
+      let searchIntelligenceEnabled = false;
+      if (process.env.SEARCH_WORKSPACE_ENABLED === '1') {
+        try {
+          const rows = await sql.query(
+            `SELECT enabled FROM client_portal.search_access WHERE company_id = $1 LIMIT 1`,
+            [session.companyId],
+          );
+          searchIntelligenceEnabled = rows[0]?.enabled === true;
+        } catch {
+          searchIntelligenceEnabled = false;
+        }
+      }
+      return res.status(200).json({
+        user: {
+          ...session,
+          searchIntelligenceEnabled,
+        },
+      });
     }
 
     if (req.method === 'POST') {

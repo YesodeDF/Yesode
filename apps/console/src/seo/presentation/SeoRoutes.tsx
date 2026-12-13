@@ -29,6 +29,7 @@ import {
   validateUrl,
 } from '@/presentation/forms/formValidation';
 import { GeoVisibilityTab } from './GeoVisibilityTab';
+import { CustomerAccessPanel } from './CustomerAccessPanel';
 import type {
   AuditOccurrence,
   CrawlRunSummary,
@@ -39,7 +40,7 @@ import type {
   SeoTaskItem,
 } from './seoApiClient';
 
-type SeoTab = 'overview' | 'audit' | 'pages' | 'actions' | 'reports' | 'geo';
+type SeoTab = 'overview' | 'audit' | 'pages' | 'actions' | 'reports' | 'geo' | 'customers';
 
 export const SeoRoutes: React.FC = () => {
   const toast = useToast();
@@ -548,6 +549,7 @@ export const SeoRoutes: React.FC = () => {
               ['actions', `Actions (${tasks.length})`],
               ['reports', 'Reports'],
               ['geo', 'GEO / AI Visibility'],
+              ['customers', 'Clientes / Portal'],
             ] as Array<[SeoTab, string]>
           ).map(([id, label]) => (
             <button
@@ -1113,6 +1115,7 @@ export const SeoRoutes: React.FC = () => {
       )}
 
       {tab === 'geo' && <GeoVisibilityTab properties={properties} />}
+      {tab === 'customers' && <CustomerAccessPanel />}
 
       <ConfirmActionDialog
         open={Boolean(probeDialog)}

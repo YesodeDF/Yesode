@@ -43,10 +43,14 @@ export interface QueueItem {
 
 export interface MediaDownloaderWorkspaceProps {
   onSendToStickerMaker?: (videoBlobUrl: string) => void;
+  expectedPlatform?: 'youtube' | 'instagram';
+  wrongPlatformMessage?: string;
 }
 
 export const MediaDownloaderWorkspace: React.FC<MediaDownloaderWorkspaceProps> = ({
   onSendToStickerMaker,
+  expectedPlatform,
+  wrongPlatformMessage,
 }) => {
   const { t } = useTranslation();
   const [inputText, setInputText] = useState('');
@@ -84,7 +88,11 @@ export const MediaDownloaderWorkspace: React.FC<MediaDownloaderWorkspaceProps> =
       let errorMessage: string | undefined;
 
       try {
-        media = MediaSourceUrl.create(url);
+        const source = MediaSourceUrl.create(url);
+        if (expectedPlatform && source.platform !== expectedPlatform) {
+          throw new Error(wrongPlatformMessage || 'Unsupported platform for this tool.');
+        }
+        media = source;
       } catch (err: any) {
         status = 'error';
         errorMessage = resolveErrorMessage(err, 'tools.errors.media_domain_error');

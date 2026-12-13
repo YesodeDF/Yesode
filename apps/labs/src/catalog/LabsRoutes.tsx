@@ -1,4 +1,10 @@
 import React, { useEffect } from 'react';
+import { JsonFormatterPage } from '../json-formatter/presentation/JsonFormatterPage';
+import { JSON_FORMATTER_CONTENT } from '../json-formatter/presentation/JsonFormatterContent';
+import { DeveloperToolPage } from '../developer-tools/presentation/DeveloperToolPage';
+import { DEVELOPER_TOOLS_CONTENT, DEVELOPER_TOOL_SLUGS } from '../developer-tools/presentation/DeveloperToolsContent';
+import { PRODUCT_DISCOVERY, PRODUCT_SLUGS, type ProductSlug } from './ProductDiscovery';
+import { MEDIA_SEARCH_PAGES, MEDIA_SEARCH_SLUGS, getLabsPath, getLabsAlternates, LABS_BASE_URL, type MediaSearchSlug } from './LabsPublicRoutes';
 import { Routes, Route, Navigate, Link, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Activity, ArrowRight, ArrowUpRight, Layers, QrCode, ShieldCheck, Smile, Video } from 'lucide-react';
@@ -31,9 +37,9 @@ const LABS_CARDS: Array<{
       es: 'Observatory Live Demo',
     },
     descriptions: {
-      pt: 'Simulação interativa no navegador de telemetria, latência p95 e resposta a incidentes.',
-      en: 'Interactive browser simulation of telemetry, p95 latency, and incident response.',
-      es: 'Simulación interactiva en navegador de telemetría, latencia p95 y respuesta a incidentes.',
+      pt: 'Verificação pontual de URL pública, quando habilitada, e simulação de incidentes no navegador.',
+      en: 'Point-in-time public URL check, when enabled, and browser-based incident simulation.',
+      es: 'Comprobación puntual de URL pública, cuando esté habilitada, y simulación de incidentes.',
     },
   },
   {
@@ -156,7 +162,7 @@ const LabsCatalogPage: React.FC = () => {
         },
         {
           title: 'Privacidade e Arquitetura de Processamento',
-          body: 'Ferramentas como o Gerador de QR Code Pix EMV, o WhatsApp Sticker Studio e o Observatory Live Demo executam 100% no navegador do usuário, sem enviar chaves Pix, imagens ou dados simulados para bancos de dados da Yesode. Já o Media Downloader realiza apenas consultas serverless temporárias para URLs públicas sem proteção DRM, sem armazenar histórico de links ou arquivos.',
+          body: 'Ferramentas como o Gerador de QR Code Pix EMV, o WhatsApp Sticker Studio e a simulação do Observatory executam no navegador. A verificação de URL do Observatory, quando habilitada, utiliza uma API separada e limitada. Já o Media Downloader realiza apenas consultas serverless temporárias para URLs públicas sem proteção DRM, sem armazenar histórico de links ou arquivos.',
         },
         {
           title: 'Limites Técnicos e Escopo de Uso',
@@ -212,7 +218,7 @@ const LabsCatalogPage: React.FC = () => {
         },
         {
           title: 'Privacidad y Arquitectura de Procesamiento',
-          body: 'Herramientas como el Generador QR Pix EMV, WhatsApp Sticker Studio y Observatory Live Demo se ejecutan 100% en el navegador del usuario, sin enviar claves Pix, imágenes ni datos simulados a bases de datos de Yesode. Media Downloader realiza únicamente consultas serverless temporales sobre enlaces públicos sin DRM, sin almacenar historial ni archivos.',
+          body: 'Herramientas como el Generador QR Pix EMV, WhatsApp Sticker Studio y la simulación de Observatory se ejecutan en el navegador del usuario, sin enviar claves Pix, imágenes ni datos simulados a bases de datos de Yesode. Media Downloader realiza únicamente consultas serverless temporales sobre enlaces públicos sin DRM, sin almacenar historial ni archivos.',
         },
         {
           title: 'Límites Técnicos y Alcance de Uso',
@@ -273,6 +279,36 @@ const LabsCatalogPage: React.FC = () => {
           </div>
         </div>
 
+        <nav className="mb-10 flex flex-wrap gap-4" aria-label={lang === 'pt' ? 'Download de vídeos' : lang === 'es' ? 'Descarga de videos' : 'Video download tools'}>
+          {MEDIA_SEARCH_SLUGS.map((slug) => (
+            <Link key={slug} to={getLabsPath(lang, slug)} className="rounded-lg border border-[var(--border-subtle)] p-4 text-[var(--accent-gold)] hover:underline">
+              {MEDIA_SEARCH_PAGES[slug].content[lang].heading}
+            </Link>
+          ))}
+        </nav>
+        <section className="mb-10 space-y-3">
+          <h2 className="text-lg font-semibold">{lang === 'pt' ? 'Produtos em desenvolvimento' : lang === 'es' ? 'Productos en desarrollo' : 'Products in development'}</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {PRODUCT_SLUGS.map((slug) => (
+              <Link key={slug} to={getLabsPath(lang, slug)} className="rounded-lg border border-[var(--border-subtle)] p-4 hover:underline">
+                <h3 className="font-semibold">{PRODUCT_DISCOVERY[slug][lang].heading}</h3>
+                <p className="text-sm text-[var(--text-secondary)]">{PRODUCT_DISCOVERY[slug][lang].description}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+        <div className="mb-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Link to={getLabsPath(lang, 'json-formatter')} className="rounded-lg border border-[var(--border-subtle)] p-4 hover:underline">
+            <span className="font-semibold">{JSON_FORMATTER_CONTENT[lang].heading}</span>
+            <p className="text-sm text-[var(--text-secondary)]">{JSON_FORMATTER_CONTENT[lang].description}</p>
+          </Link>
+          {DEVELOPER_TOOL_SLUGS.map((slug) => (
+            <Link key={slug} to={getLabsPath(lang, slug)} className="rounded-lg border border-[var(--border-subtle)] p-4 hover:underline">
+              <span className="font-semibold">{DEVELOPER_TOOLS_CONTENT[slug][lang].heading}</span>
+              <p className="text-sm text-[var(--text-secondary)]">{DEVELOPER_TOOLS_CONTENT[slug][lang].description}</p>
+            </Link>
+          ))}
+        </div>
         <div className="space-y-10">
           {(['engineering', 'utility'] as const).map((cat) => {
             const groupTitle =
@@ -666,6 +702,67 @@ const ToolShellPage: React.FC<{ tool: 'pix' | 'media' | 'sticker' }> = ({ tool }
   );
 };
 
+const MediaSearchPage: React.FC<{ slug: MediaSearchSlug }> = ({ slug }) => {
+  const { lang: rawLang = 'pt' } = useParams<{ lang: string }>();
+  const lang = normalizeLang(rawLang);
+  const page = MEDIA_SEARCH_PAGES[slug];
+  const copy = page.content[lang];
+  const canonical = LABS_BASE_URL + getLabsPath(lang, slug);
+  return (
+    <div className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]">
+      <SeoHead title={copy.title} description={copy.description} canonicalUrl={canonical}
+        lang={lang} locale={getLocaleCode(lang)} ogImage={resolveMediaUrl('labs/og-media.webp')}
+        alternates={getLabsAlternates(slug)} />
+      <HeaderShell surface="labs" logoTo={getLabsPath(lang)} logoTitle="Yesode Labs" />
+      <main id="main" className="flex-1 pt-28 pb-16 px-4 sm:px-6 max-w-6xl mx-auto w-full">
+        <Link to={getLabsPath(lang)} className="text-sm font-medium text-[var(--accent-gold)]">← Yesode Labs</Link>
+        <h1 className="mt-3 text-3xl font-bold tracking-tight">{copy.heading}</h1>
+        <p className="mt-3 mb-6 text-[var(--text-secondary)]">{copy.description}</p>
+        <p className="mb-4 text-sm text-[var(--text-secondary)]">{copy.instructions}</p>
+        <MediaDownloaderWorkspace expectedPlatform={page.platform} wrongPlatformMessage={copy.wrongPlatform} />
+        <section className="mt-10 space-y-4 text-[var(--text-secondary)]">
+          <h2 className="text-lg font-semibold text-[var(--text-primary)]">{lang === 'pt' ? 'Permissões e alternativas oficiais' : lang === 'es' ? 'Permisos y alternativas oficiales' : 'Permissions and official alternatives'}</h2>
+          <p>{copy.limitations}</p>
+          <p>{copy.alternative}</p>
+          <nav aria-label={lang === 'pt' ? 'Ferramentas relacionadas' : lang === 'es' ? 'Herramientas relacionadas' : 'Related tools'} className="flex flex-wrap gap-4">
+            {MEDIA_SEARCH_SLUGS.filter((item) => item !== slug).map((item) => (
+              <Link key={item} to={getLabsPath(lang, item)} className="text-[var(--accent-gold)] underline">{MEDIA_SEARCH_PAGES[item].content[lang].heading}</Link>
+            ))}
+            <Link to={getLabsPath(lang, 'media')} className="text-[var(--accent-gold)] underline">{lang === 'pt' ? 'Outras plataformas' : lang === 'es' ? 'Otras plataformas' : 'Other platforms'}</Link>
+          </nav>
+        </section>
+      </main>
+      <Footer surface="labs" />
+    </div>
+  );
+};
+
+const ProductDiscoveryPage: React.FC<{ slug: ProductSlug }> = ({ slug }) => {
+  const { lang: rawLang = 'pt' } = useParams<{ lang: string }>();
+  const lang = normalizeLang(rawLang);
+  const copy = PRODUCT_DISCOVERY[slug][lang];
+  const demoAvailable = slug === 'fluxo' && import.meta.env.VITE_FLUXO_DEMO_ENABLED === '1';
+  return (
+    <div className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]">
+      <SeoHead title={copy.title} description={copy.description} canonicalUrl={LABS_BASE_URL + getLabsPath(lang, slug)}
+        lang={lang} locale={getLocaleCode(lang)} ogImage={resolveMediaUrl('labs/og-cover.webp')} alternates={getLabsAlternates(slug)} />
+      <HeaderShell surface="labs" logoTo={getLabsPath(lang)} logoTitle="Yesode Labs" />
+      <main id="main" className="flex-1 pt-28 pb-16 px-4 sm:px-6 max-w-4xl mx-auto w-full space-y-5">
+        <Link to={getLabsPath(lang)} className="text-[var(--accent-gold)] underline">Yesode Labs</Link>
+        <h1 className="text-3xl font-bold tracking-tight">{copy.heading}</h1>
+        <p className="text-lg">{copy.description}</p>
+        <p className="text-[var(--text-secondary)]">{copy.detail}</p>
+        <p className="text-sm text-[var(--text-secondary)]">{copy.availability}</p>
+        <div className="flex flex-wrap gap-4">
+          {demoAvailable && <a className="text-[var(--accent-gold)] underline" href="https://fluxo.yesode.com/demo">{lang === 'pt' ? 'Abrir demonstração' : lang === 'es' ? 'Abrir demostración' : 'Open demo'}</a>}
+          <a className="text-[var(--accent-gold)] underline" href={`https://yesode.com/${lang}#contact`}>{lang === 'pt' ? 'Conversar com a Yesode' : lang === 'es' ? 'Contactar con Yesode' : 'Contact Yesode'}</a>
+        </div>
+      </main>
+      <Footer surface="labs" />
+    </div>
+  );
+};
+
 export const LabsRoutes: React.FC = () => {
   const location = useLocation();
 
@@ -732,6 +829,16 @@ export const LabsRoutes: React.FC = () => {
           </LanguageSync>
         }
       />
+      {MEDIA_SEARCH_SLUGS.map((slug) => (
+        <Route key={slug} path={`/:lang/${slug}`} element={<LanguageSync><MediaSearchPage slug={slug} /></LanguageSync>} />
+      ))}
+      {PRODUCT_SLUGS.map((slug) => (
+        <Route key={slug} path={`/:lang/${slug}`} element={<LanguageSync><ProductDiscoveryPage slug={slug} /></LanguageSync>} />
+      ))}
+      <Route path="/:lang/json-formatter" element={<LanguageSync><JsonFormatterPage /></LanguageSync>} />
+      {DEVELOPER_TOOL_SLUGS.map((slug) => (
+        <Route key={slug} path={`/:lang/${slug}`} element={<LanguageSync><DeveloperToolPage slug={slug} /></LanguageSync>} />
+      ))}
       <Route path="*" element={<Navigate to="/pt" replace />} />
     </Routes>
   );

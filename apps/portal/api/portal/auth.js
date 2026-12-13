@@ -14297,8 +14297,11 @@ function verifyPortalAccessJwt(token, secret = resolvePortalSessionSecret()) {
     if (sigBuf.length !== expBuf.length || !crypto2.timingSafeEqual(sigBuf, expBuf)) {
       return null;
     }
+    const tokenHeader = JSON.parse(base64UrlDecode(header));
+    if (tokenHeader.alg !== "HS256" || tokenHeader.typ !== "JWT") return null;
     const decoded = JSON.parse(base64UrlDecode(body));
-    if (decoded.iss !== "yesode-portal" || decoded.aud !== "portal.yesode.com" || typeof decoded.sub !== "number" || typeof decoded.cid !== "number" || typeof decoded.sv !== "number" || decoded.exp < Math.floor(Date.now() / 1e3)) {
+    const now = Math.floor(Date.now() / 1e3);
+    if (decoded.iss !== "yesode-portal" || decoded.aud !== "portal.yesode.com" || !Number.isSafeInteger(decoded.sub) || decoded.sub <= 0 || !Number.isSafeInteger(decoded.cid) || decoded.cid <= 0 || !Number.isSafeInteger(decoded.sv) || decoded.sv < 0 || !["client_owner", "client_member", "client_viewer"].includes(decoded.role) || !Number.isSafeInteger(decoded.iat) || !Number.isSafeInteger(decoded.exp) || decoded.iat > now + 30 || decoded.exp <= now || decoded.exp - decoded.iat > PORTAL_ACCESS_TTL_SECONDS) {
       return null;
     }
     return decoded;
@@ -14308,13 +14311,18 @@ function verifyPortalAccessJwt(token, secret = resolvePortalSessionSecret()) {
 }
 function parseCookieHeader(cookieHeader) {
   if (!cookieHeader) return {};
-  const result = {};
+  const result = /* @__PURE__ */ Object.create(null);
   for (const part of cookieHeader.split(";")) {
     const idx = part.indexOf("=");
     if (idx <= 0) continue;
     const key = part.slice(0, idx).trim();
     const val = part.slice(idx + 1).trim();
-    if (key) result[key] = decodeURIComponent(val);
+    if (key) {
+      try {
+        result[key] = decodeURIComponent(val);
+      } catch {
+      }
+    }
   }
   return result;
 }
@@ -14334,17 +14342,67 @@ function buildPortalClearCookies() {
     `${PORTAL_REFRESH_COOKIE}=; Path=/api/portal/auth; HttpOnly${secureFlag}; SameSite=Lax; Max-Age=0`
   ];
 }
+function normalizePortalOriginHost(raw) {
+  const trimmed = raw.trim().toLowerCase();
+  if (!trimmed) return "";
+  try {
+    const withScheme = trimmed.includes("://") ? trimmed : `https://${trimmed}`;
+    return new URL(withScheme).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+}
+function getAllowedPortalHosts(headers) {
+  const allowed = /* @__PURE__ */ new Set(["portal.yesode.com"]);
+  const isProd = process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production";
+  for (const entry of (process.env.PORTAL_ALLOWED_ORIGINS || "").split(",")) {
+    const host = normalizePortalOriginHost(entry);
+    if (host) allowed.add(host);
+  }
+  if (process.env.VERCEL_ENV === "preview") {
+    for (const previewVar of [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL]) {
+      if (previewVar) {
+        const host = normalizePortalOriginHost(previewVar);
+        if (host) allowed.add(host);
+      }
+    }
+  }
+  if (!isProd) {
+    allowed.add("localhost");
+    allowed.add("127.0.0.1");
+    const headerHost = String(headers.host || "").split(":")[0].trim().toLowerCase();
+    if (headerHost) allowed.add(headerHost);
+  }
+  return allowed;
+}
 function isPortalCsrfSafe(headers) {
-  const host = String(headers.host || "").split(":")[0].toLowerCase();
-  const origin = typeof headers.origin === "string" ? headers.origin : "";
-  const referer = typeof headers.referer === "string" ? headers.referer : "";
+  const fetchSite = String(headers["sec-fetch-site"] || "").trim().toLowerCase();
+  if (fetchSite === "cross-site") return false;
+  const origin = typeof headers.origin === "string" ? headers.origin.trim() : "";
+  const referer = typeof headers.referer === "string" ? headers.referer.trim() : "";
   const source = origin || referer;
-  if (!source) return true;
+  if (!source) {
+    return true;
+  }
+  const isProd = process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production";
+  const requestHost = String(headers.host || "").split(":")[0].trim().toLowerCase();
+  const allowedHosts = getAllowedPortalHosts(headers);
   try {
     const url = new URL(source);
+    if (isProd && url.protocol !== "https:") {
+      return false;
+    }
+    if (url.protocol !== "https:" && url.protocol !== "http:") {
+      return false;
+    }
     const sourceHost = url.hostname.toLowerCase();
-    if (host && sourceHost === host) return true;
-    return sourceHost === "portal.yesode.com" || sourceHost.endsWith(".vercel.app") || sourceHost === "localhost" || sourceHost === "127.0.0.1";
+    if (!allowedHosts.has(sourceHost)) {
+      return false;
+    }
+    if (requestHost && sourceHost !== requestHost) {
+      return false;
+    }
+    return true;
   } catch {
     return false;
   }
@@ -19945,7 +20003,24 @@ async function handler(req, res) {
       if (!session) {
         return res.status(401).json({ error: "Not authenticated." });
       }
-      return res.status(200).json({ user: session });
+      let searchIntelligenceEnabled = false;
+      if (process.env.SEARCH_WORKSPACE_ENABLED === "1") {
+        try {
+          const rows = await sql.query(
+            `SELECT enabled FROM client_portal.search_access WHERE company_id = $1 LIMIT 1`,
+            [session.companyId]
+          );
+          searchIntelligenceEnabled = rows[0]?.enabled === true;
+        } catch {
+          searchIntelligenceEnabled = false;
+        }
+      }
+      return res.status(200).json({
+        user: {
+          ...session,
+          searchIntelligenceEnabled
+        }
+      });
     }
     if (req.method === "POST") {
       InMemoryRateLimiter.getInstance().check(ip, "portal_auth", 15, 60);

@@ -9373,6 +9373,26 @@ var require_dist2 = __commonJS({
 
 // src/seo/infrastructure/http/seoApiHandler.ts
 import crypto16 from "node:crypto";
+
+// ../../packages/shared/src/search-access/SearchAccess.ts
+var VERIFIED_PROPERTY_STATUSES = [
+  "verified_owner",
+  "verified_dns",
+  "verified_meta"
+];
+var ALL_VERIFICATION_STATUSES = [
+  "pending",
+  ...VERIFIED_PROPERTY_STATUSES
+];
+function isSearchAccessNotProvisionedError(err) {
+  if (!err || typeof err !== "object") return false;
+  const code = err.code;
+  if (code === "42P01") return true;
+  const msg = err.message;
+  return typeof msg === "string" && msg.includes("client_portal.search_") && msg.includes("does not exist");
+}
+
+// src/seo/infrastructure/http/seoApiHandler.ts
 import dns2 from "node:dns/promises";
 
 // ../../packages/seo-core/src/security/SsrfUrlGuard.ts
@@ -31477,21 +31497,51 @@ var AuthorizationGuard = class _AuthorizationGuard {
       `SELECT role_slug FROM internal_os.user_roles WHERE admin_user_id = $1 LIMIT 1`,
       [adminUserId]
     );
-    if (rows[0]?.role_slug) {
-      return String(rows[0].role_slug);
-    }
-    const countRows = await sql.query(`SELECT COUNT(*)::int AS total FROM internal_os.user_roles`);
-    const total = Number(countRows[0]?.total || 0);
-    if (total === 0) {
-      await sql.query(
-        `INSERT INTO internal_os.user_roles (admin_user_id, role_slug, assigned_by)
-         VALUES ($1, 'owner', $1)
-         ON CONFLICT (admin_user_id) DO NOTHING`,
-        [adminUserId]
-      );
-      return "owner";
+    const slug = rows[0]?.role_slug ? String(rows[0].role_slug) : "";
+    if (slug && Object.prototype.hasOwnProperty.call(ROLE_WEIGHT, slug)) {
+      return slug;
     }
     return "viewer";
+  }
+  /**
+   * Explicitly bootstraps the very first 'owner' in an empty user_roles table.
+   * Serialized with an advisory transaction lock (or table lock fallback) so concurrent
+   * invocations cannot promote multiple admins.
+   */
+  static async bootstrapOwner(sql, adminUserId) {
+    if (!Number.isSafeInteger(adminUserId) || adminUserId <= 0) {
+      return { granted: false, reason: "invalid_admin" };
+    }
+    const inserted = await sql.query(
+      `WITH locked AS (
+         SELECT pg_advisory_xact_lock(904201)
+       )
+       INSERT INTO internal_os.user_roles (admin_user_id, role_slug, assigned_by)
+       SELECT $1, 'owner', $1
+       FROM locked
+       WHERE EXISTS (
+         SELECT 1 FROM public.observatory_admin_users WHERE id = $1 AND is_active = TRUE
+       )
+       AND NOT EXISTS (
+         SELECT 1 FROM internal_os.user_roles WHERE role_slug = 'owner'
+       )
+       ON CONFLICT (admin_user_id) DO UPDATE SET
+         role_slug = 'owner',
+         assigned_by = $1,
+         assigned_at = NOW()
+       RETURNING admin_user_id`,
+      [adminUserId]
+    );
+    if (inserted.length > 0) {
+      return { granted: true, reason: "bootstrapped" };
+    }
+    const existingOwners = await sql.query(
+      `SELECT admin_user_id FROM internal_os.user_roles WHERE role_slug = 'owner' LIMIT 1`
+    );
+    if (existingOwners.length > 0) {
+      return { granted: false, reason: "owner_exists" };
+    }
+    return { granted: false, reason: "invalid_admin" };
   }
   static hasMinimumRole(actual, required) {
     return ROLE_WEIGHT[actual] >= ROLE_WEIGHT[required];
@@ -31711,7 +31761,7 @@ var SEO_MVP_DDL_STATEMENTS = [
     default_expected_indexation TEXT NOT NULL DEFAULT 'indexable'
       CHECK (default_expected_indexation IN ('indexable', 'noindex', 'not_applicable')),
     verification_status TEXT NOT NULL DEFAULT 'pending'
-      CHECK (verification_status IN ('pending', 'verified_owner', 'dns_txt', 'meta_tag')),
+      CHECK (verification_status IN ('pending', 'verified_owner', 'verified_dns', 'verified_meta')),
     crawl_config_json JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -33578,6 +33628,19 @@ function isOwnYesodeDomain(rawUrl) {
     return false;
   }
 }
+function stripWwwPrefix(hostname) {
+  const lower = hostname.toLowerCase();
+  return lower.startsWith("www.") ? lower.slice(4) : lower;
+}
+function isSameVerificationDomain(baseUrl2, finalUrl) {
+  try {
+    const baseHost = stripWwwPrefix(new URL(baseUrl2).hostname);
+    const finalHost = stripWwwPrefix(new URL(finalUrl).hostname);
+    return Boolean(baseHost) && baseHost === finalHost;
+  } catch {
+    return false;
+  }
+}
 async function dispatchGithubWorkerWorkflow(runId) {
   const token = process.env.SEO_GITHUB_TOKEN?.trim();
   const ownerRepo = process.env.SEO_WORKER_REPO?.trim() || "YesodeDF/Yesode";
@@ -33658,6 +33721,182 @@ async function handleSeoApiRequest(req, res, injectedSql, injectedActor, injecte
   const body = parseJsonBody(req);
   try {
     const role = await AuthorizationGuard.resolveUserRole(sql, actor.id);
+    if (action === "customer-access" && (req.method === "GET" || req.method === "POST")) {
+      await AuthorizationGuard.requireRole(sql, actor.id, "admin");
+      try {
+        if (req.method === "GET") {
+          const rawLimit = Number(req.query.limit ?? 50);
+          const rawOffset = Number(req.query.offset ?? 0);
+          const limit = Number.isSafeInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 50;
+          const offset = Number.isSafeInteger(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
+          const companies = await sql.query(
+            `SELECT c.id, c.name, COALESCE(a.enabled, FALSE) AS enabled,
+                    COALESCE(e.plan_tier, 'starter') AS plan_tier,
+                    COALESCE(e.max_projects, 1) AS max_projects,
+                    COALESCE(e.monthly_audit_limit, 4) AS monthly_audit_limit,
+                    COALESCE(e.max_pages_per_audit, 250) AS max_pages_per_audit,
+                    COALESCE(e.audits_used_current_period, 0) AS audits_used_current_period
+             FROM internal_os.companies c
+             LEFT JOIN client_portal.search_access a ON a.company_id = c.id
+             LEFT JOIN client_portal.search_entitlements e ON e.company_id = c.id
+             ORDER BY c.id DESC
+             LIMIT $1 OFFSET $2`,
+            [limit, offset]
+          ).catch(async () => {
+            return sql.query(
+              `SELECT c.id, c.name, COALESCE(a.enabled, FALSE) AS enabled
+               FROM internal_os.companies c
+               LEFT JOIN client_portal.search_access a ON a.company_id = c.id
+               ORDER BY c.id DESC
+               LIMIT $1 OFFSET $2`,
+              [limit, offset]
+            );
+          });
+          const grants = await sql.query(
+            `SELECT g.company_id, g.property_id, g.granted_at, p.name AS property_name, p.base_url
+             FROM client_portal.search_property_grants g
+             JOIN seo_intelligence.seo_properties p ON p.id = g.property_id
+             ORDER BY g.property_id ASC
+             LIMIT $1 OFFSET $2`,
+            [limit, offset]
+          );
+          const eligibleProperties = await sql.query(
+            `SELECT id, name, base_url, verification_status, default_access_policy
+             FROM seo_intelligence.seo_properties
+             WHERE verification_status IN ('verified_owner', 'verified_dns', 'verified_meta')
+               AND default_access_policy = 'public'
+             ORDER BY id DESC
+             LIMIT 100`
+          );
+          const history = await sql.query(
+            `SELECT id, actor_email, entity_id, action, summary_json, created_at
+             FROM internal_os.audit_logs
+             WHERE entity_type = 'search_access'
+             ORDER BY id DESC
+             LIMIT 30`
+          );
+          return res.status(200).json({
+            companies,
+            grants,
+            eligibleProperties,
+            history,
+            limit,
+            offset
+          });
+        }
+        const companyId = Number(body.companyId);
+        if (!Number.isSafeInteger(companyId) || companyId <= 0) {
+          return res.status(400).json({ error: "Invalid company." });
+        }
+        const companyRows = await sql.query(
+          `SELECT id FROM internal_os.companies WHERE id = $1 LIMIT 1`,
+          [companyId]
+        );
+        if (companyRows.length === 0) {
+          return res.status(404).json({ error: "Company not found." });
+        }
+        const operation = String(body.operation || "").trim();
+        let auditSummary = { propertyId: null };
+        if (operation === "enable" || operation === "disable") {
+          await sql.query(
+            `INSERT INTO client_portal.search_access(company_id, enabled, updated_at)
+             VALUES ($1, $2, NOW())
+             ON CONFLICT(company_id) DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = NOW()`,
+            [companyId, operation === "enable"]
+          );
+        } else if (operation === "set-entitlement") {
+          const planTier = String(body.planTier || "starter");
+          if (!["starter", "growth", "enterprise"].includes(planTier)) {
+            return res.status(400).json({ error: "Invalid planTier." });
+          }
+          const maxProjects = Number(body.maxProjects ?? 1);
+          const monthlyAuditLimit = Number(body.monthlyAuditLimit ?? 4);
+          const maxPagesPerAudit = Number(body.maxPagesPerAudit ?? 250);
+          if (!Number.isSafeInteger(maxProjects) || maxProjects < 1 || maxProjects > 100 || !Number.isSafeInteger(monthlyAuditLimit) || monthlyAuditLimit < 0 || monthlyAuditLimit > 500 || !Number.isSafeInteger(maxPagesPerAudit) || maxPagesPerAudit < 1 || maxPagesPerAudit > 1e4) {
+            return res.status(400).json({ error: "Invalid entitlement limits." });
+          }
+          await sql.query(
+            `INSERT INTO client_portal.search_access(company_id, enabled, updated_at)
+             VALUES ($1, FALSE, NOW())
+             ON CONFLICT(company_id) DO NOTHING`,
+            [companyId]
+          );
+          await sql.query(
+            `INSERT INTO client_portal.search_entitlements
+               (company_id, plan_tier, max_projects, monthly_audit_limit, max_pages_per_audit, updated_at)
+             VALUES ($1, $2, $3, $4, $5, NOW())
+             ON CONFLICT(company_id) DO UPDATE SET
+               plan_tier = EXCLUDED.plan_tier,
+               max_projects = EXCLUDED.max_projects,
+               monthly_audit_limit = EXCLUDED.monthly_audit_limit,
+               max_pages_per_audit = EXCLUDED.max_pages_per_audit,
+               updated_at = NOW()`,
+            [companyId, planTier, maxProjects, monthlyAuditLimit, maxPagesPerAudit]
+          );
+          auditSummary = { planTier, maxProjects, monthlyAuditLimit, maxPagesPerAudit };
+        } else if (operation === "grant" || operation === "revoke") {
+          const propertyId = Number(body.propertyId);
+          if (!Number.isSafeInteger(propertyId) || propertyId <= 0) {
+            return res.status(400).json({ error: "Invalid property." });
+          }
+          auditSummary = { propertyId };
+          if (operation === "grant") {
+            const propRows = await sql.query(
+              `SELECT id FROM seo_intelligence.seo_properties WHERE id = $1 LIMIT 1`,
+              [propertyId]
+            );
+            if (propRows.length === 0) {
+              return res.status(404).json({ error: "Property not found." });
+            }
+            const rows = await sql.query(
+              `INSERT INTO client_portal.search_property_grants(property_id, company_id)
+               SELECT p.id, a.company_id
+               FROM seo_intelligence.seo_properties p
+               CROSS JOIN client_portal.search_access a
+               WHERE p.id = $1
+                 AND a.company_id = $2
+                 AND a.enabled = TRUE
+                 AND p.verification_status IN ('verified_owner', 'verified_dns', 'verified_meta')
+                 AND p.default_access_policy = 'public'
+               ON CONFLICT(property_id) DO NOTHING
+               RETURNING property_id`,
+              [propertyId, companyId]
+            );
+            if (!rows.length) {
+              return res.status(409).json({
+                error: "Property already assigned, not verified/public, or company disabled."
+              });
+            }
+          } else {
+            const deleted = await sql.query(
+              `DELETE FROM client_portal.search_property_grants
+               WHERE property_id = $1 AND company_id = $2
+               RETURNING property_id`,
+              [propertyId, companyId]
+            );
+            if (!deleted.length) {
+              return res.status(404).json({ error: "Property grant not found for this company." });
+            }
+          }
+        } else {
+          return res.status(400).json({ error: "Invalid operation." });
+        }
+        await AuditLogService.record(sql, {
+          actorUserId: actor.id,
+          actorEmail: actor.email,
+          entityType: "search_access",
+          entityId: companyId,
+          action: operation,
+          summary: auditSummary
+        });
+        return res.status(200).json({ ok: true });
+      } catch (err) {
+        if (isSearchAccessNotProvisionedError(err)) {
+          return res.status(503).json({ error: "Search access tables are not provisioned." });
+        }
+        throw err;
+      }
+    }
     if (action === "overview" && req.method === "GET") {
       await AuthorizationGuard.requireRole(sql, actor.id, "viewer");
       let properties = await repo.listProperties();
@@ -33778,6 +34017,11 @@ async function handleSeoApiRequest(req, res, injectedSql, injectedActor, injecte
           ...injectedFetcherOptions,
           maxRedirects: 5
         });
+        if (!isSameVerificationDomain(baseUrl2, fetched.finalUrl)) {
+          return res.status(422).json({
+            error: `Verification redirect landed on unauthorized origin ${fetched.finalUrl}.`
+          });
+        }
         if (!hasVerificationMetaTag(fetched.body, token)) {
           return res.status(422).json({
             error: `Meta tag yesode-site-verification with token "${token}" not found on ${baseUrl2}.`
@@ -33789,10 +34033,14 @@ async function handleSeoApiRequest(req, res, injectedSql, injectedActor, injecte
         if (!token) return res.status(400).json({ error: "Verification token not present." });
         const hostname = new URL(baseUrl2).hostname;
         const records = await dns2.resolveTxt(hostname).catch(() => []);
-        const found = records.some((chunks) => chunks.join("").includes(token));
+        const expectedPrefixed = `yesode-site-verification=${token}`;
+        const found = records.some((chunks) => {
+          const recordValue = chunks.join("").trim();
+          return recordValue === token || recordValue === expectedPrefixed;
+        });
         if (!found) {
           return res.status(422).json({
-            error: `TXT record containing "${token}" not found for ${hostname}.`
+            error: `Exact TXT record "${token}" not found for ${hostname}.`
           });
         }
         nextStatus = "verified_dns";

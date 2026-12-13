@@ -6,25 +6,82 @@
 
 :root,
 [data-theme="light"] {
-  --bg-primary: var(--brand-canvas);
-  --bg-secondary: var(--brand-sand);
-  --surface-elevated: var(--brand-surface);
-  --border-subtle: var(--brand-border);
-  --accent-gold: var(--brand-accent-text);
-  --text-primary: var(--brand-ink);
-  --text-secondary: var(--brand-muted);
+  --labs-background: #FBF5F2;
+  --labs-surface: #FFFFFF;
+  --labs-surface-muted: #F0E6DF;
+  --labs-text-primary: #000022;
+  --labs-text-secondary: #646477;
+  --labs-brand: #E28413;
+  --labs-link: #92400E;
+  --labs-border: #DED6D0;
+
+  --labs-success: #047857;
+  --labs-success-bg: rgba(4, 120, 87, 0.1);
+  --labs-success-border: rgba(4, 120, 87, 0.3);
+
+  --labs-warning: #B45309;
+  --labs-warning-bg: rgba(180, 83, 9, 0.1);
+  --labs-warning-border: rgba(180, 83, 9, 0.32);
+
+  --labs-danger: #B91C1C;
+  --labs-danger-bg: rgba(185, 28, 28, 0.1);
+  --labs-danger-border: rgba(185, 28, 28, 0.32);
+
+  --labs-info: #0369A1;
+  --labs-info-bg: rgba(3, 105, 161, 0.1);
+  --labs-info-border: rgba(3, 105, 161, 0.3);
+
+  --labs-radius-sm: 6px;
+  --labs-radius-md: 10px;
+  --labs-radius-lg: 14px;
+  --labs-motion-fast: 150ms;
+  --labs-motion-normal: 250ms;
+
+  /* Compatibility aliases for shared components & CSS bundle assertions */
+  --bg-primary: var(--labs-background);
+  --bg-secondary: var(--labs-surface-muted);
+  --surface-elevated: var(--labs-surface);
+  --border-subtle: var(--labs-border);
+  --accent-gold: var(--labs-link);
+  --text-primary: var(--labs-text-primary);
+  --text-secondary: var(--labs-text-secondary);
   --font-display: var(--brand-font-sans);
   font-family: var(--brand-font-sans);
 }
 
 [data-theme="dark"] {
-  --bg-primary: var(--brand-canvas);
-  --bg-secondary: var(--brand-sand);
-  --surface-elevated: var(--brand-surface);
-  --border-subtle: var(--brand-border);
-  --accent-gold: var(--brand-accent-text);
-  --text-primary: var(--brand-ink);
-  --text-secondary: var(--brand-muted);
+  --labs-background: #000022;
+  --labs-surface: #11112B;
+  --labs-surface-muted: #191B42;
+  --labs-text-primary: #FBF5F2;
+  --labs-text-secondary: #B6B9CE;
+  --labs-brand: #E28413;
+  --labs-link: #F5A23B;
+  --labs-border: #282B5E;
+
+  --labs-success: #34D399;
+  --labs-success-bg: rgba(52, 211, 153, 0.14);
+  --labs-success-border: rgba(52, 211, 153, 0.35);
+
+  --labs-warning: #FBBF24;
+  --labs-warning-bg: rgba(251, 191, 36, 0.14);
+  --labs-warning-border: rgba(251, 191, 36, 0.35);
+
+  --labs-danger: #FCA5A5;
+  --labs-danger-bg: rgba(248, 113, 113, 0.16);
+  --labs-danger-border: rgba(248, 113, 113, 0.38);
+
+  --labs-info: #38BDF8;
+  --labs-info-bg: rgba(56, 189, 248, 0.14);
+  --labs-info-border: rgba(56, 189, 248, 0.35);
+
+  --bg-primary: var(--labs-background);
+  --bg-secondary: var(--labs-surface-muted);
+  --surface-elevated: var(--labs-surface);
+  --border-subtle: var(--labs-border);
+  --accent-gold: var(--labs-link);
+  --text-primary: var(--labs-text-primary);
+  --text-secondary: var(--labs-text-secondary);
 }
 
 html,
@@ -32,8 +89,8 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  background-color: var(--brand-canvas);
-  color: var(--brand-ink);
+  background-color: var(--labs-background);
+  color: var(--labs-text-primary);
   font-family: var(--brand-font-sans);
   -webkit-font-smoothing: antialiased;
 }

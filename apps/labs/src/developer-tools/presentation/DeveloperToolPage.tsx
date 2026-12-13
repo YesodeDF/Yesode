@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import QRCode from 'qrcode';
-import { Footer, HeaderShell, SeoHead } from '@yesode/shared/ui';
 import { getLocaleCode, normalizeLang, type SupportedLang } from '@yesode/shared/i18n/routes';
 import { resolveMediaUrl } from '@yesode/shared/media';
 import { getLabsAlternates, getLabsPath, LABS_BASE_URL } from '../../catalog/LabsPublicRoutes';
+import { LabsShell, PrivacyNotice } from '../../ui/LabsPrimitives';
 import {
   Base64Codec,
   RegexEvaluator,
@@ -126,37 +126,36 @@ export function DeveloperToolPage({ slug }: { slug: DeveloperToolSlug }) {
   const ui = UI_COPY[lang];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]">
-      <SeoHead
-        title={copy.title}
-        description={copy.description}
-        canonicalUrl={LABS_BASE_URL + getLabsPath(lang, slug)}
-        lang={lang}
-        locale={getLocaleCode(lang)}
-        ogImage={resolveMediaUrl('labs/og-cover.webp')}
-        alternates={getLabsAlternates(slug)}
-      />
-      <HeaderShell surface="labs" logoTo={getLabsPath(lang)} logoTitle="Yesode Labs" />
-      <main id="main" className="flex-1 pt-28 pb-16 px-4 sm:px-6 max-w-5xl mx-auto w-full space-y-6">
-        <Link to={getLabsPath(lang)} className="text-[var(--accent-gold)] underline">
-          Yesode Labs
+    <LabsShell
+      lang={lang}
+      seo={{
+        title: copy.title,
+        description: copy.description,
+        canonicalUrl: LABS_BASE_URL + getLabsPath(lang, slug),
+        locale: getLocaleCode(lang),
+        ogImage: resolveMediaUrl('labs/og-cover.webp'),
+        alternates: getLabsAlternates(slug),
+      }}
+    >
+      <div className="space-y-6">
+        <Link to={getLabsPath(lang)} className="text-[var(--labs-link)] underline text-sm font-medium">
+          ← Yesode Labs
         </Link>
         <h1 className="text-3xl font-bold">{copy.heading}</h1>
-        <p className="text-[var(--text-secondary)]">{copy.description}</p>
+        <p className="text-[var(--labs-text-secondary)]">{copy.description}</p>
+        <PrivacyNotice text={copy.limits} />
 
         {slug === 'qr-code-generator' && <QrToolWorkspace ui={ui} />}
         {slug === 'base-encoder' && <Base64ToolWorkspace ui={ui} />}
         {slug === 'uuid-generator' && <UuidToolWorkspace ui={ui} />}
         {slug === 'regex-tester' && <RegexToolWorkspace ui={ui} />}
 
-        <section className="pt-4 border-t border-[var(--border-subtle)] space-y-2">
+        <section className="pt-4 border-t border-[var(--labs-border)] space-y-2">
           <h2 className="text-xl font-semibold">{ui.howItWorks}</h2>
-          <p>{copy.instructions}</p>
-          <p className="text-sm text-[var(--text-secondary)]">{copy.limits}</p>
+          <p className="text-sm text-[var(--labs-text-secondary)]">{copy.instructions}</p>
         </section>
-      </main>
-      <Footer surface="labs" />
-    </div>
+      </div>
+    </LabsShell>
   );
 }
 

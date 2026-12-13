@@ -8,7 +8,7 @@ export const MEDIA_SEARCH_SLUGS = ['youtube-video-downloader', 'instagram-video-
 export type MediaSearchSlug = (typeof MEDIA_SEARCH_SLUGS)[number];
 
 export const LABS_PUBLIC_SLUGS = [
-  '', 'pix', 'media', 'sticker', 'observatory', 'idempotency', 'outbox', ...MEDIA_SEARCH_SLUGS, ...PRODUCT_SLUGS,
+  '', 'pix', 'media', 'sticker', 'observatory', 'idempotency', 'outbox', ...MEDIA_SEARCH_SLUGS, ...PRODUCT_SLUGS, 'json-formatter',
 ] as const;
 
 export type MediaSearchContent = {

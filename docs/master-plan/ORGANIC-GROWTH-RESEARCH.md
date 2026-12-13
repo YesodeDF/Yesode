@@ -20,3 +20,15 @@ Use Search Console property for labs.yesode.com; submit sitemap only after revie
 Validate actual initial HTML, unique titles, canonical/hreflang reciprocity, all sitemap URLs 200, nonexistent URLs 404, mobile and accessibility. Check deployed sitemap equals build artifact. Verify legitimate crawlers are not challenged. Media download operation is NOT certified: existing extraction uses non-official fallback providers, so validate platform terms, authorization, egress, third-party exposure, file limits and cost before promoting or deploying new media pages. No circumvention or new extraction providers in this phase.
 
 References: https://developers.google.com/search/docs/essentials/spam-policies ; https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls ; https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap .
+
+## Downloader terms & promotion decision (WP5 update)
+
+- **YouTube Terms of Service (Permissions and Restrictions):** prohibit downloading content unless a download button or link is shown by YouTube for that content or expressly authorized.
+- **Instagram Terms of Use:** prohibit automated scraping or downloading media without permission.
+- Because `apps/labs` media extraction relies on uncertified non-official fallback providers, **do not promote** `youtube-video-downloader` or `instagram-video-downloader` in paid/external campaigns. Pending owner confirmation, recommend removing them from `sitemap.xml` (or applying `noindex` / permanent 301 redirect to official alternatives).
+
+## Post-publish SEO, CWV & GEO monitoring plan
+
+1. **Search Console & Bing Webmaster:** verify `yesode.com` and `labs.yesode.com`, submit `sitemap.xml` after release, monitor impressions, clicks, CTR, average position, and indexing exclusions by language (`/pt`, `/en`, `/es`).
+2. **Core Web Vitals:** track lab LCP/CLS/INP via Lighthouse locally and compare against field CrUX data 28 days post-launch.
+3. **GEO Benchmark:** re-run neutral PT/EN/ES prompts only with explicit budget approval; no paid OpenSEO or recurring AI API spend is authorized in this phase.

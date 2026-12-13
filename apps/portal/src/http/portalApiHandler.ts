@@ -1,4 +1,7 @@
-import { SearchAccess } from '../../../../packages/shared/src/search-access/SearchAccess.ts';
+import {
+  SearchAccess,
+  isSearchAccessNotProvisionedError,
+} from '../../../../packages/shared/src/search-access/SearchAccess.ts';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { InMemoryRateLimiter, RateLimitExceededError, resolveClientIp } from '@yesode/shared/http-security';
 import { createPortalNeonSqlRunner } from '../db/PortalDb.ts';
@@ -65,16 +68,50 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const action = String(req.query.action || '').trim();
 
     if (resource === 'search-intelligence') {
-      if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
       if (process.env.SEARCH_WORKSPACE_ENABLED !== '1') return res.status(503).json({ error: 'Workspace unavailable.' });
-      const search = new SearchAccess(sql);
-      if (!await search.isEnabled(companyId)) return res.status(403).json({ error: 'Product not enabled.' });
-      if (action === 'projects') return res.status(200).json({ items: await search.listProjects(companyId) });
-      const id = Number(req.query.id);
-      if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid identifier.' });
-      if (action === 'runs') return res.status(200).json({ items: await search.listRuns(companyId, id) });
-      if (action === 'findings') return res.status(200).json({ items: await search.listFindings(companyId, id) });
-      return res.status(404).json({ error: 'Unknown resource.' });
+      try {
+        const search = new SearchAccess(sql);
+        if (!await search.isEnabled(companyId)) return res.status(403).json({ error: 'Product not enabled.' });
+
+        if (req.method === 'GET') {
+          if (action === 'projects') return res.status(200).json({ items: await search.listProjects(companyId) });
+          if (action === 'entitlement') {
+            const entitlement = await search.getEntitlement(companyId);
+            const requests = await search.listAuditRequests(companyId);
+            return res.status(200).json({ entitlement, requests });
+          }
+          const id = Number(req.query.id);
+          if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid identifier.' });
+          if (action === 'runs') return res.status(200).json({ items: await search.listRuns(companyId, id) });
+          if (action === 'findings') return res.status(200).json({ items: await search.listFindings(companyId, id) });
+          if (action === 'recommendations') return res.status(200).json({ items: await search.listRecommendations(companyId, id) });
+          return res.status(404).json({ error: 'Unknown resource.' });
+        }
+
+        if (req.method === 'POST' && action === 'request-audit') {
+          if (role !== 'client_owner' && role !== 'client_member') {
+            return res.status(403).json({ error: 'Read-only member cannot request audits.' });
+          }
+          const body = (typeof req.body === 'object' && req.body ? req.body : {}) as Record<string, unknown>;
+          const propertyId = Number(body.propertyId);
+          if (!Number.isSafeInteger(propertyId) || propertyId <= 0) {
+            return res.status(400).json({ error: 'Invalid property identifier.' });
+          }
+          const result = await search.requestAudit(companyId, propertyId, userId);
+          if (!result.ok) {
+            const status = result.reason === 'not_eligible' ? 403 : 409;
+            return res.status(status).json({ error: result.reason });
+          }
+          return res.status(201).json({ ok: true, request: result.request });
+        }
+
+        return res.status(405).json({ error: 'Method not allowed.' });
+      } catch (err) {
+        if (isSearchAccessNotProvisionedError(err)) {
+          return res.status(503).json({ error: 'Workspace unavailable.' });
+        }
+        throw err;
+      }
     }
 
     const projectsRepo = new PortalProjectsRepository(sql);

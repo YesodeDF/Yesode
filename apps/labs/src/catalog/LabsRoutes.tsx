@@ -1,6 +1,8 @@
 import React, { useEffect } from 'react';
 import { JsonFormatterPage } from '../json-formatter/presentation/JsonFormatterPage';
 import { JSON_FORMATTER_CONTENT } from '../json-formatter/presentation/JsonFormatterContent';
+import { DeveloperToolPage } from '../developer-tools/presentation/DeveloperToolPage';
+import { DEVELOPER_TOOLS_CONTENT, DEVELOPER_TOOL_SLUGS } from '../developer-tools/presentation/DeveloperToolsContent';
 import { PRODUCT_DISCOVERY, PRODUCT_SLUGS, type ProductSlug } from './ProductDiscovery';
 import { MEDIA_SEARCH_PAGES, MEDIA_SEARCH_SLUGS, getLabsPath, getLabsAlternates, LABS_BASE_URL, type MediaSearchSlug } from './LabsPublicRoutes';
 import { Routes, Route, Navigate, Link, useLocation, useParams } from 'react-router-dom';
@@ -295,11 +297,17 @@ const LabsCatalogPage: React.FC = () => {
             ))}
           </div>
         </section>
-        <div className="mb-10">
-          <Link to={getLabsPath(lang, 'json-formatter')} className="inline-block rounded-lg border border-[var(--border-subtle)] p-4 hover:underline">
+        <div className="mb-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Link to={getLabsPath(lang, 'json-formatter')} className="rounded-lg border border-[var(--border-subtle)] p-4 hover:underline">
             <span className="font-semibold">{JSON_FORMATTER_CONTENT[lang].heading}</span>
             <p className="text-sm text-[var(--text-secondary)]">{JSON_FORMATTER_CONTENT[lang].description}</p>
           </Link>
+          {DEVELOPER_TOOL_SLUGS.map((slug) => (
+            <Link key={slug} to={getLabsPath(lang, slug)} className="rounded-lg border border-[var(--border-subtle)] p-4 hover:underline">
+              <span className="font-semibold">{DEVELOPER_TOOLS_CONTENT[slug][lang].heading}</span>
+              <p className="text-sm text-[var(--text-secondary)]">{DEVELOPER_TOOLS_CONTENT[slug][lang].description}</p>
+            </Link>
+          ))}
         </div>
         <div className="space-y-10">
           {(['engineering', 'utility'] as const).map((cat) => {
@@ -828,6 +836,9 @@ export const LabsRoutes: React.FC = () => {
         <Route key={slug} path={`/:lang/${slug}`} element={<LanguageSync><ProductDiscoveryPage slug={slug} /></LanguageSync>} />
       ))}
       <Route path="/:lang/json-formatter" element={<LanguageSync><JsonFormatterPage /></LanguageSync>} />
+      {DEVELOPER_TOOL_SLUGS.map((slug) => (
+        <Route key={slug} path={`/:lang/${slug}`} element={<LanguageSync><DeveloperToolPage slug={slug} /></LanguageSync>} />
+      ))}
       <Route path="*" element={<Navigate to="/pt" replace />} />
     </Routes>
   );

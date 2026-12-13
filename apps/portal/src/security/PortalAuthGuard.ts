@@ -156,22 +156,76 @@ export function buildPortalClearCookies(): string[] {
   ];
 }
 
+function normalizePortalOriginHost(raw: string): string {
+  const trimmed = raw.trim().toLowerCase();
+  if (!trimmed) return '';
+  try {
+    const withScheme = trimmed.includes('://') ? trimmed : `https://${trimmed}`;
+    return new URL(withScheme).hostname.toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+function getAllowedPortalHosts(headers: Record<string, string | string[] | undefined>): Set<string> {
+  const allowed = new Set<string>(['portal.yesode.com']);
+  const isProd = process.env.VERCEL_ENV === 'production' || process.env.NODE_ENV === 'production';
+
+  for (const entry of (process.env.PORTAL_ALLOWED_ORIGINS || '').split(',')) {
+    const host = normalizePortalOriginHost(entry);
+    if (host) allowed.add(host);
+  }
+
+  if (process.env.VERCEL_ENV === 'preview') {
+    for (const previewVar of [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL]) {
+      if (previewVar) {
+        const host = normalizePortalOriginHost(previewVar);
+        if (host) allowed.add(host);
+      }
+    }
+  }
+
+  if (!isProd) {
+    allowed.add('localhost');
+    allowed.add('127.0.0.1');
+    const headerHost = String(headers.host || '').split(':')[0].trim().toLowerCase();
+    if (headerHost) allowed.add(headerHost);
+  }
+
+  return allowed;
+}
+
 export function isPortalCsrfSafe(headers: Record<string, string | string[] | undefined>): boolean {
-  const host = String(headers.host || '').split(':')[0].toLowerCase();
-  const origin = typeof headers.origin === 'string' ? headers.origin : '';
-  const referer = typeof headers.referer === 'string' ? headers.referer : '';
+  const fetchSite = String(headers['sec-fetch-site'] || '').trim().toLowerCase();
+  if (fetchSite === 'cross-site') return false;
+
+  const origin = typeof headers.origin === 'string' ? headers.origin.trim() : '';
+  const referer = typeof headers.referer === 'string' ? headers.referer.trim() : '';
   const source = origin || referer;
-  if (!source) return true; // non-browser / server-to-server or same-origin without header
+  if (!source) {
+    return true;
+  }
+
+  const isProd = process.env.VERCEL_ENV === 'production' || process.env.NODE_ENV === 'production';
+  const requestHost = String(headers.host || '').split(':')[0].trim().toLowerCase();
+  const allowedHosts = getAllowedPortalHosts(headers);
+
   try {
     const url = new URL(source);
+    if (isProd && url.protocol !== 'https:') {
+      return false;
+    }
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+      return false;
+    }
     const sourceHost = url.hostname.toLowerCase();
-    if (host && sourceHost === host) return true;
-    return (
-      sourceHost === 'portal.yesode.com' ||
-      sourceHost.endsWith('.vercel.app') ||
-      sourceHost === 'localhost' ||
-      sourceHost === '127.0.0.1'
-    );
+    if (!allowedHosts.has(sourceHost)) {
+      return false;
+    }
+    if (requestHost && sourceHost !== requestHost) {
+      return false;
+    }
+    return true;
   } catch {
     return false;
   }

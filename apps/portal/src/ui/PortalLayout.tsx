@@ -28,6 +28,7 @@ export interface PortalUserSummary {
   role: 'client_owner' | 'client_member' | 'client_viewer';
   isAdminPreview?: boolean;
   availableCompanies?: PortalCompanyOption[];
+  searchIntelligenceEnabled?: boolean;
 }
 
 interface PortalLayoutProps {
@@ -81,7 +82,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ user, onLogout, onSw
           </div>
 
           <nav aria-label="Navegação do Portal" className="flex md:flex-col gap-1 overflow-x-auto pb-2 md:pb-0">
-            {NAV_ITEMS.map((item) => {
+            {NAV_ITEMS.filter((item) => item.to !== '/search-intelligence' || user.searchIntelligenceEnabled === true).map((item) => {
               const Icon = item.icon;
               return (
                 <NavLink

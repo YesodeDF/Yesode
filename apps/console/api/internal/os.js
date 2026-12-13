@@ -29571,21 +29571,51 @@ var AuthorizationGuard = class _AuthorizationGuard {
       `SELECT role_slug FROM internal_os.user_roles WHERE admin_user_id = $1 LIMIT 1`,
       [adminUserId]
     );
-    if (rows[0]?.role_slug) {
-      return String(rows[0].role_slug);
-    }
-    const countRows = await sql.query(`SELECT COUNT(*)::int AS total FROM internal_os.user_roles`);
-    const total = Number(countRows[0]?.total || 0);
-    if (total === 0) {
-      await sql.query(
-        `INSERT INTO internal_os.user_roles (admin_user_id, role_slug, assigned_by)
-         VALUES ($1, 'owner', $1)
-         ON CONFLICT (admin_user_id) DO NOTHING`,
-        [adminUserId]
-      );
-      return "owner";
+    const slug = rows[0]?.role_slug ? String(rows[0].role_slug) : "";
+    if (slug && Object.prototype.hasOwnProperty.call(ROLE_WEIGHT, slug)) {
+      return slug;
     }
     return "viewer";
+  }
+  /**
+   * Explicitly bootstraps the very first 'owner' in an empty user_roles table.
+   * Serialized with an advisory transaction lock (or table lock fallback) so concurrent
+   * invocations cannot promote multiple admins.
+   */
+  static async bootstrapOwner(sql, adminUserId) {
+    if (!Number.isSafeInteger(adminUserId) || adminUserId <= 0) {
+      return { granted: false, reason: "invalid_admin" };
+    }
+    const inserted = await sql.query(
+      `WITH locked AS (
+         SELECT pg_advisory_xact_lock(904201)
+       )
+       INSERT INTO internal_os.user_roles (admin_user_id, role_slug, assigned_by)
+       SELECT $1, 'owner', $1
+       FROM locked
+       WHERE EXISTS (
+         SELECT 1 FROM public.observatory_admin_users WHERE id = $1 AND is_active = TRUE
+       )
+       AND NOT EXISTS (
+         SELECT 1 FROM internal_os.user_roles WHERE role_slug = 'owner'
+       )
+       ON CONFLICT (admin_user_id) DO UPDATE SET
+         role_slug = 'owner',
+         assigned_by = $1,
+         assigned_at = NOW()
+       RETURNING admin_user_id`,
+      [adminUserId]
+    );
+    if (inserted.length > 0) {
+      return { granted: true, reason: "bootstrapped" };
+    }
+    const existingOwners = await sql.query(
+      `SELECT admin_user_id FROM internal_os.user_roles WHERE role_slug = 'owner' LIMIT 1`
+    );
+    if (existingOwners.length > 0) {
+      return { granted: false, reason: "owner_exists" };
+    }
+    return { granted: false, reason: "invalid_admin" };
   }
   static hasMinimumRole(actual, required) {
     return ROLE_WEIGHT[actual] >= ROLE_WEIGHT[required];

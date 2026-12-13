@@ -1,6 +1,7 @@
 import type { SupportedLang } from '../../../../packages/shared/src/i18n/SiteRoutes.ts';
 
 import { PRODUCT_SLUGS } from './ProductDiscovery.ts';
+import { DEVELOPER_TOOL_SLUGS } from '../developer-tools/presentation/DeveloperToolsContent.ts';
 
 export const LABS_BASE_URL = 'https://labs.yesode.com';
 
@@ -8,7 +9,7 @@ export const MEDIA_SEARCH_SLUGS = ['youtube-video-downloader', 'instagram-video-
 export type MediaSearchSlug = (typeof MEDIA_SEARCH_SLUGS)[number];
 
 export const LABS_PUBLIC_SLUGS = [
-  '', 'pix', 'media', 'sticker', 'observatory', 'idempotency', 'outbox', ...MEDIA_SEARCH_SLUGS, ...PRODUCT_SLUGS, 'json-formatter',
+  '', 'pix', 'media', 'sticker', 'observatory', 'idempotency', 'outbox', ...MEDIA_SEARCH_SLUGS, ...PRODUCT_SLUGS, 'json-formatter', ...DEVELOPER_TOOL_SLUGS,
 ] as const;
 
 export type MediaSearchContent = {

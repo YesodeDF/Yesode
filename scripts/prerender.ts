@@ -1,5 +1,6 @@
 import fs from 'fs';
 import { JSON_FORMATTER_CONTENT } from '../apps/labs/src/json-formatter/presentation/JsonFormatterContent.ts';
+import { DEVELOPER_TOOLS_CONTENT, DEVELOPER_TOOL_SLUGS } from '../apps/labs/src/developer-tools/presentation/DeveloperToolsContent.ts';
 import { PRODUCT_DISCOVERY, PRODUCT_SLUGS } from '../apps/labs/src/catalog/ProductDiscovery.ts';
 import { LABS_PUBLIC_SLUGS, MEDIA_SEARCH_PAGES, MEDIA_SEARCH_SLUGS, getLabsPath, getLabsAlternates } from '../apps/labs/src/catalog/LabsPublicRoutes.ts';
 import path from 'path';
@@ -261,6 +262,17 @@ function getFallbackMetaForRoute(route: string): {
         canonical: LABS_BASE_URL + getLabsPath(lang, slug),
         ogImage: resolveMediaUrl('labs/og-cover.webp'),
         alternates: getLabsAlternates(slug),
+        semanticSummary: `<h1>${escapeHtml(copy.heading)}</h1><p>${escapeHtml(copy.description)}</p><p>${escapeHtml(copy.instructions)}</p><p>${escapeHtml(copy.limits)}</p>`,
+      };
+    }
+    const devToolSlug = DEVELOPER_TOOL_SLUGS.find((item) => item === slug);
+    if (devToolSlug) {
+      const copy = DEVELOPER_TOOLS_CONTENT[devToolSlug][lang];
+      return {
+        lang, localeCode, title: copy.title, description: copy.description,
+        canonical: LABS_BASE_URL + getLabsPath(lang, devToolSlug),
+        ogImage: resolveMediaUrl('labs/og-cover.webp'),
+        alternates: getLabsAlternates(devToolSlug),
         semanticSummary: `<h1>${escapeHtml(copy.heading)}</h1><p>${escapeHtml(copy.description)}</p><p>${escapeHtml(copy.instructions)}</p><p>${escapeHtml(copy.limits)}</p>`,
       };
     }

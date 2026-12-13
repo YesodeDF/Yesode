@@ -65,3 +65,35 @@ Acceptance: cross-tenant negative tests, token replay/expiry/issuer tests, CSRF 
 - OWASP agentic applications: https://genai.owasp.org/2025/12/09/owasp-genai-security-project-releases-top-10-risks-and-mitigations-for-agentic-ai-security/
 - Google search technical requirements: https://developers.google.com/search/docs/essentials/technical
 - Google spam policies: https://developers.google.com/search/docs/essentials/spam-policies
+
+## Login & Service-to-Service Sequence (Reference)
+
+```mermaid
+sequenceDiagram
+  participant U as User / Browser
+  participant Edge as Edge / Data Plane
+  participant IdP as OIDC Control Plane
+  participant API as Portal / Console / Fluxo API
+
+  U->>Edge: GET /protected (no valid session)
+  Edge-->>U: 302 -> IdP /authorize (PKCE + state + nonce)
+  U->>IdP: Authenticate + Passkey/WebAuthn MFA
+  IdP-->>U: 302 -> callback?code=...&state=...
+  U->>API: Exchange code + code_verifier
+  API->>IdP: POST /token
+  IdP-->>API: ID Token + short-lived Access Token + Refresh Token
+  API-->>U: Set-Cookie (__Host-access, __Secure-refresh, HttpOnly, SameSite=Lax)
+  U->>Edge: API call with session/DPoP
+  Edge->>Edge: Validate cached JWKS + policy version locally
+  Edge->>API: Forward verified tenant & actor claims
+  API->>API: Enforce resource RBAC + tenant isolation (fail closed)
+```
+
+## Surface Rollout Strategy (Stage II)
+
+| Surface | Target Auth & Policy | Rollback Path |
+|---|---|---|
+| `yesode.com` / `labs.yesode.com` | Public HTML cached at edge; verified crawler allowlist; anonymous compute behind atomic Redis quotas | Bypass edge policy cache to static SSR + disable compute flags |
+| `portal.yesode.com` | OIDC + PKCE adapter replacing `PortalAuthGuard` HS256 JWT; tenant claim verified against DB | Feature-flagged dual-read session adapter back to HS256 |
+| `console.yesode.com` | Phishing-resistant WebAuthn/passkeys + `AdminHostGuard` + `AuthorizationGuard` | Emergency offline break-glass admin + `AdminCookieSessionManager` |
+| `fluxo.yesode.com` | OIDC adapter per `FLUXO-INTEGRATION-PLAN.md` F11; demo sessions isolated from prod tenants | Disable demo ingress/flag without touching prod |

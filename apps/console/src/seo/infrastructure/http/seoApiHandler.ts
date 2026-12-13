@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { SEARCH_ACCESS_DDL } from '../../../../../../packages/shared/src/search-access/SearchAccess.ts';
+import { isSearchAccessNotProvisionedError } from '../../../../../../packages/shared/src/search-access/SearchAccess.ts';
 import dns from 'node:dns/promises';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { SEO_DIMENSIONS, assertStaticUrlSafe } from '@yesode/seo-core';
@@ -46,6 +46,21 @@ function isOwnYesodeDomain(rawUrl: string): boolean {
   try {
     const host = new URL(rawUrl).hostname.toLowerCase();
     return host === 'yesode.com' || host.endsWith('.yesode.com');
+  } catch {
+    return false;
+  }
+}
+
+function stripWwwPrefix(hostname: string): string {
+  const lower = hostname.toLowerCase();
+  return lower.startsWith('www.') ? lower.slice(4) : lower;
+}
+
+function isSameVerificationDomain(baseUrl: string, finalUrl: string): boolean {
+  try {
+    const baseHost = stripWwwPrefix(new URL(baseUrl).hostname);
+    const finalHost = stripWwwPrefix(new URL(finalUrl).hostname);
+    return Boolean(baseHost) && baseHost === finalHost;
   } catch {
     return false;
   }
@@ -151,34 +166,191 @@ export async function handleSeoApiRequest(
 
     if (action === 'customer-access' && (req.method === 'GET' || req.method === 'POST')) {
       await AuthorizationGuard.requireRole(sql, actor.id, 'admin');
-      for (const statement of SEARCH_ACCESS_DDL) await sql.query(statement);
-      if (req.method === 'GET') {
-        const companies = await sql.query(`SELECT c.id, c.name, COALESCE(a.enabled, false) AS enabled
-          FROM internal_os.companies c LEFT JOIN client_portal.search_access a ON a.company_id = c.id ORDER BY c.id DESC LIMIT 500`);
-        const grants = await sql.query('SELECT company_id, property_id FROM client_portal.search_property_grants ORDER BY property_id');
-        return res.status(200).json({ companies, grants });
-      }
-      const companyId = Number(body.companyId);
-      if (!Number.isSafeInteger(companyId) || companyId <= 0) return res.status(400).json({ error: 'Invalid company.' });
-      if (body.operation === 'enable' || body.operation === 'disable') {
-        await sql.query(`INSERT INTO client_portal.search_access(company_id, enabled) VALUES ($1,$2)
-          ON CONFLICT(company_id) DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = NOW()`, [companyId, body.operation === 'enable']);
-      } else if (body.operation === 'grant' || body.operation === 'revoke') {
-        const propertyId = Number(body.propertyId);
-        if (!Number.isSafeInteger(propertyId) || propertyId <= 0) return res.status(400).json({ error: 'Invalid property.' });
-        if (body.operation === 'grant') {
-          const rows = await sql.query(`INSERT INTO client_portal.search_property_grants(property_id, company_id)
-            SELECT p.id, a.company_id FROM seo_intelligence.seo_properties p CROSS JOIN client_portal.search_access a
-            WHERE p.id = $1 AND a.company_id = $2 AND a.enabled
-            AND p.verification_status IN ('verified_owner','dns_txt','meta_tag') AND p.default_access_policy = 'public'
-            ON CONFLICT(property_id) DO NOTHING RETURNING property_id`, [propertyId, companyId]);
-          if (!rows.length) return res.status(409).json({ error: 'Property already assigned, not verified, or company disabled.' });
-        } else {
-          await sql.query('DELETE FROM client_portal.search_property_grants WHERE property_id = $1 AND company_id = $2', [propertyId, companyId]);
+      try {
+        if (req.method === 'GET') {
+          const rawLimit = Number(req.query.limit ?? 50);
+          const rawOffset = Number(req.query.offset ?? 0);
+          const limit = Number.isSafeInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 50;
+          const offset = Number.isSafeInteger(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
+
+          const companies = await sql.query(
+            `SELECT c.id, c.name, COALESCE(a.enabled, FALSE) AS enabled,
+                    COALESCE(e.plan_tier, 'starter') AS plan_tier,
+                    COALESCE(e.max_projects, 1) AS max_projects,
+                    COALESCE(e.monthly_audit_limit, 4) AS monthly_audit_limit,
+                    COALESCE(e.max_pages_per_audit, 250) AS max_pages_per_audit,
+                    COALESCE(e.audits_used_current_period, 0) AS audits_used_current_period
+             FROM internal_os.companies c
+             LEFT JOIN client_portal.search_access a ON a.company_id = c.id
+             LEFT JOIN client_portal.search_entitlements e ON e.company_id = c.id
+             ORDER BY c.id DESC
+             LIMIT $1 OFFSET $2`,
+            [limit, offset],
+          ).catch(async () => {
+            return sql.query(
+              `SELECT c.id, c.name, COALESCE(a.enabled, FALSE) AS enabled
+               FROM internal_os.companies c
+               LEFT JOIN client_portal.search_access a ON a.company_id = c.id
+               ORDER BY c.id DESC
+               LIMIT $1 OFFSET $2`,
+              [limit, offset],
+            );
+          });
+          const grants = await sql.query(
+            `SELECT g.company_id, g.property_id, g.granted_at, p.name AS property_name, p.base_url
+             FROM client_portal.search_property_grants g
+             JOIN seo_intelligence.seo_properties p ON p.id = g.property_id
+             ORDER BY g.property_id ASC
+             LIMIT $1 OFFSET $2`,
+            [limit, offset],
+          );
+          const eligibleProperties = await sql.query(
+            `SELECT id, name, base_url, verification_status, default_access_policy
+             FROM seo_intelligence.seo_properties
+             WHERE verification_status IN ('verified_owner', 'verified_dns', 'verified_meta')
+               AND default_access_policy = 'public'
+             ORDER BY id DESC
+             LIMIT 100`,
+          );
+          const history = await sql.query(
+            `SELECT id, actor_email, entity_id, action, summary_json, created_at
+             FROM internal_os.audit_logs
+             WHERE entity_type = 'search_access'
+             ORDER BY id DESC
+             LIMIT 30`,
+          );
+          return res.status(200).json({
+            companies,
+            grants,
+            eligibleProperties,
+            history,
+            limit,
+            offset,
+          });
         }
-      } else return res.status(400).json({ error: 'Invalid operation.' });
-      await AuditLogService.record(sql, { actorUserId: actor.id, actorEmail: actor.email, entityType: 'search_access', entityId: companyId, action: String(body.operation), summary: { propertyId: body.propertyId ?? null } });
-      return res.status(200).json({ ok: true });
+
+        const companyId = Number(body.companyId);
+        if (!Number.isSafeInteger(companyId) || companyId <= 0) {
+          return res.status(400).json({ error: 'Invalid company.' });
+        }
+
+        const companyRows = await sql.query(
+          `SELECT id FROM internal_os.companies WHERE id = $1 LIMIT 1`,
+          [companyId],
+        );
+        if (companyRows.length === 0) {
+          return res.status(404).json({ error: 'Company not found.' });
+        }
+
+        const operation = String(body.operation || '').trim();
+        let auditSummary: Record<string, unknown> = { propertyId: null };
+
+        if (operation === 'enable' || operation === 'disable') {
+          await sql.query(
+            `INSERT INTO client_portal.search_access(company_id, enabled, updated_at)
+             VALUES ($1, $2, NOW())
+             ON CONFLICT(company_id) DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = NOW()`,
+            [companyId, operation === 'enable'],
+          );
+        } else if (operation === 'set-entitlement') {
+          const planTier = String(body.planTier || 'starter');
+          if (!['starter', 'growth', 'enterprise'].includes(planTier)) {
+            return res.status(400).json({ error: 'Invalid planTier.' });
+          }
+          const maxProjects = Number(body.maxProjects ?? 1);
+          const monthlyAuditLimit = Number(body.monthlyAuditLimit ?? 4);
+          const maxPagesPerAudit = Number(body.maxPagesPerAudit ?? 250);
+          if (
+            !Number.isSafeInteger(maxProjects) || maxProjects < 1 || maxProjects > 100 ||
+            !Number.isSafeInteger(monthlyAuditLimit) || monthlyAuditLimit < 0 || monthlyAuditLimit > 500 ||
+            !Number.isSafeInteger(maxPagesPerAudit) || maxPagesPerAudit < 1 || maxPagesPerAudit > 10000
+          ) {
+            return res.status(400).json({ error: 'Invalid entitlement limits.' });
+          }
+          await sql.query(
+            `INSERT INTO client_portal.search_access(company_id, enabled, updated_at)
+             VALUES ($1, FALSE, NOW())
+             ON CONFLICT(company_id) DO NOTHING`,
+            [companyId],
+          );
+          await sql.query(
+            `INSERT INTO client_portal.search_entitlements
+               (company_id, plan_tier, max_projects, monthly_audit_limit, max_pages_per_audit, updated_at)
+             VALUES ($1, $2, $3, $4, $5, NOW())
+             ON CONFLICT(company_id) DO UPDATE SET
+               plan_tier = EXCLUDED.plan_tier,
+               max_projects = EXCLUDED.max_projects,
+               monthly_audit_limit = EXCLUDED.monthly_audit_limit,
+               max_pages_per_audit = EXCLUDED.max_pages_per_audit,
+               updated_at = NOW()`,
+            [companyId, planTier, maxProjects, monthlyAuditLimit, maxPagesPerAudit],
+          );
+          auditSummary = { planTier, maxProjects, monthlyAuditLimit, maxPagesPerAudit };
+        } else if (operation === 'grant' || operation === 'revoke') {
+          const propertyId = Number(body.propertyId);
+          if (!Number.isSafeInteger(propertyId) || propertyId <= 0) {
+            return res.status(400).json({ error: 'Invalid property.' });
+          }
+          auditSummary = { propertyId };
+
+          if (operation === 'grant') {
+            const propRows = await sql.query(
+              `SELECT id FROM seo_intelligence.seo_properties WHERE id = $1 LIMIT 1`,
+              [propertyId],
+            );
+            if (propRows.length === 0) {
+              return res.status(404).json({ error: 'Property not found.' });
+            }
+
+            const rows = await sql.query(
+              `INSERT INTO client_portal.search_property_grants(property_id, company_id)
+               SELECT p.id, a.company_id
+               FROM seo_intelligence.seo_properties p
+               CROSS JOIN client_portal.search_access a
+               WHERE p.id = $1
+                 AND a.company_id = $2
+                 AND a.enabled = TRUE
+                 AND p.verification_status IN ('verified_owner', 'verified_dns', 'verified_meta')
+                 AND p.default_access_policy = 'public'
+               ON CONFLICT(property_id) DO NOTHING
+               RETURNING property_id`,
+              [propertyId, companyId],
+            );
+            if (!rows.length) {
+              return res.status(409).json({
+                error: 'Property already assigned, not verified/public, or company disabled.',
+              });
+            }
+          } else {
+            const deleted = await sql.query(
+              `DELETE FROM client_portal.search_property_grants
+               WHERE property_id = $1 AND company_id = $2
+               RETURNING property_id`,
+              [propertyId, companyId],
+            );
+            if (!deleted.length) {
+              return res.status(404).json({ error: 'Property grant not found for this company.' });
+            }
+          }
+        } else {
+          return res.status(400).json({ error: 'Invalid operation.' });
+        }
+
+        await AuditLogService.record(sql, {
+          actorUserId: actor.id,
+          actorEmail: actor.email,
+          entityType: 'search_access',
+          entityId: companyId,
+          action: operation,
+          summary: auditSummary,
+        });
+        return res.status(200).json({ ok: true });
+      } catch (err) {
+        if (isSearchAccessNotProvisionedError(err)) {
+          return res.status(503).json({ error: 'Search access tables are not provisioned.' });
+        }
+        throw err;
+      }
     }
 
     if (action === 'overview' && req.method === 'GET') {
@@ -313,6 +485,11 @@ export async function handleSeoApiRequest(
           ...injectedFetcherOptions,
           maxRedirects: 5,
         });
+        if (!isSameVerificationDomain(baseUrl, fetched.finalUrl)) {
+          return res.status(422).json({
+            error: `Verification redirect landed on unauthorized origin ${fetched.finalUrl}.`,
+          });
+        }
         if (!hasVerificationMetaTag(fetched.body, token)) {
           return res.status(422).json({
             error: `Meta tag yesode-site-verification with token "${token}" not found on ${baseUrl}.`,
@@ -324,10 +501,14 @@ export async function handleSeoApiRequest(
         if (!token) return res.status(400).json({ error: 'Verification token not present.' });
         const hostname = new URL(baseUrl).hostname;
         const records = await dns.resolveTxt(hostname).catch(() => [] as string[][]);
-        const found = records.some((chunks) => chunks.join('').includes(token));
+        const expectedPrefixed = `yesode-site-verification=${token}`;
+        const found = records.some((chunks) => {
+          const recordValue = chunks.join('').trim();
+          return recordValue === token || recordValue === expectedPrefixed;
+        });
         if (!found) {
           return res.status(422).json({
-            error: `TXT record containing "${token}" not found for ${hostname}.`,
+            error: `Exact TXT record "${token}" not found for ${hostname}.`,
           });
         }
         nextStatus = 'verified_dns';

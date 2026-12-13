@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@yesode/shared": "workspace:*",
-    "i18next": "^26.3.0",
+    "i18next": "^26.7.2",
     "lucide-react": "^0.563.0",
     "primeicons": "^7.0.0",
     "primereact": "^10.9.7",
@@ -19,7 +19,7 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-i18next": "^17.0.8",
-    "react-router-dom": "^7.13.1"
+    "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.18",

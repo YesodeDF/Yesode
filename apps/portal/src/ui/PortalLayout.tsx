@@ -38,6 +38,7 @@ interface PortalLayoutProps {
 
 const NAV_ITEMS = [
   { to: '/', label: 'Visão Geral', icon: LayoutDashboard, end: true },
+  { to: '/search-intelligence', label: 'Search Intelligence', icon: LayoutDashboard },
   { to: '/projects', label: 'Projetos & Entregas', icon: FolderKanban },
   { to: '/requests', label: 'Chamados', icon: MessageSquare },
   { to: '/news', label: 'Notícias', icon: Newspaper },

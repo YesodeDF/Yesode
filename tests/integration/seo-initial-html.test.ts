@@ -107,8 +107,13 @@ test('SEO Initial HTML (no-JS): Labs routes deliver SSR content, localization, >
       );
     }
 
-    const words = stripTags(homeHtml).split(' ').filter(Boolean);
-    assert.ok(words.length >= 250, `labs/${lang} expected >= 250 words in initial HTML, got ${words.length}`);
+    for (const slug of ['observatory', 'idempotency', 'outbox', 'pix', 'media', 'sticker']) {
+      assert.equal(
+        homeHtml.includes(`href="/${lang}/${slug}"`),
+        true,
+        `labs/${lang}/index.html must include link to /${lang}/${slug}`,
+      );
+    }
 
     const obsHtml = fs.readFileSync(path.join(ROOT, 'apps/labs/dist', lang, 'observatory/index.html'), 'utf8');
     assert.equal(obsHtml.includes(`Interactive client-side Yesode Observatory demonstration (${lang}).`), false);

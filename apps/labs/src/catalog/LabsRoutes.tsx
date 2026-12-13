@@ -1,9 +1,10 @@
 import React, { useEffect } from 'react';
 import { Routes, Route, Navigate, Link, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Activity, ArrowRight, ArrowUpRight, Layers, QrCode, ShieldCheck, Smile, Video } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { HeaderShell, Footer, SeoHead } from '@yesode/shared/ui';
-import { AuroraBackground, BlurText, ShinyText, SpotlightCard } from '@yesode/shared/reactbits';
+import { LABS_HUB_APPS } from './LabsHubCatalog';
+import { LabsHubCard } from './LabsHubCard';
 import { QrGeneratorWorkspace } from '@/qr-pix/presentation/components/QrGeneratorWorkspace';
 import { MediaDownloaderWorkspace } from '@/media-downloader/presentation/components/MediaDownloaderWorkspace';
 import { WhatsAppStickerWorkspace } from '@/whatsapp-sticker/presentation/components/WhatsAppStickerWorkspace';
@@ -14,104 +15,7 @@ import { ObservatoryDemoPage } from '../observatory-demo/ObservatoryDemoPage';
 import { IdempotencyLabPage } from '../engineering-labs/IdempotencyLabPage';
 import { OutboxLabPage } from '../engineering-labs/OutboxLabPage';
 
-const LABS_CARDS: Array<{
-  slug: 'pix' | 'media' | 'sticker' | 'observatory' | 'idempotency' | 'outbox';
-  category: 'engineering' | 'utility';
-  icon: React.ComponentType<{ className?: string }>;
-  titles: Record<SupportedLang, string>;
-  descriptions: Record<SupportedLang, string>;
-}> = [
-  {
-    slug: 'observatory',
-    category: 'engineering',
-    icon: Activity,
-    titles: {
-      pt: 'Observatory Live Demo',
-      en: 'Observatory Live Demo',
-      es: 'Observatory Live Demo',
-    },
-    descriptions: {
-      pt: 'Simulação interativa no navegador de telemetria, latência p95 e resposta a incidentes.',
-      en: 'Interactive browser simulation of telemetry, p95 latency, and incident response.',
-      es: 'Simulación interactiva en navegador de telemetría, latencia p95 y respuesta a incidentes.',
-    },
-  },
-  {
-    slug: 'idempotency',
-    category: 'engineering',
-    icon: ShieldCheck,
-    titles: {
-      pt: 'Idempotency & Webhook Lab',
-      en: 'Idempotency & Webhook Lab',
-      es: 'Idempotency & Webhook Lab',
-    },
-    descriptions: {
-      pt: 'Demonstração interativa de webhooks duplicados, Idempotency-Key, backoff exponencial e DLQ.',
-      en: 'Interactive demonstration of duplicate webhooks, Idempotency-Key, exponential backoff, and DLQ.',
-      es: 'Demostración interactiva de webhooks duplicados, Idempotency-Key, backoff exponencial y DLQ.',
-    },
-  },
-  {
-    slug: 'outbox',
-    category: 'engineering',
-    icon: Layers,
-    titles: {
-      pt: 'Unit of Work & Outbox Lab',
-      en: 'Unit of Work & Outbox Lab',
-      es: 'Unit of Work & Outbox Lab',
-    },
-    descriptions: {
-      pt: 'Comparação visual entre falha parcial sem transação e atomicidade com Outbox Pattern.',
-      en: 'Visual comparison between partial failure without transactions and atomic Outbox Pattern.',
-      es: 'Comparación visual entre falla parcial sin transacción y atomicidad con Outbox Pattern.',
-    },
-  },
-  {
-    slug: 'pix',
-    category: 'utility',
-    icon: QrCode,
-    titles: {
-      pt: 'Gerador de QR Code Pix',
-      en: 'Pix QR Code Generator',
-      es: 'Generador de QR Code Pix',
-    },
-    descriptions: {
-      pt: 'Gere QR Codes Pix estáticos no padrão EMV BACEN em segundos, 100% no navegador.',
-      en: 'Generate EMV BACEN Pix QR codes in seconds, 100% client-side.',
-      es: 'Genera códigos QR Pix EMV BACEN en segundos, 100% en el navegador.',
-    },
-  },
-  {
-    slug: 'media',
-    category: 'utility',
-    icon: Video,
-    titles: {
-      pt: 'Media Downloader',
-      en: 'Media Downloader',
-      es: 'Descargador de Medios',
-    },
-    descriptions: {
-      pt: 'Extraia metadados e baixe vídeos ou áudios públicos em alta qualidade.',
-      en: 'Inspect metadata and download public video or audio streams.',
-      es: 'Extrae metadatos y descarga videos o audios públicos en alta calidad.',
-    },
-  },
-  {
-    slug: 'sticker',
-    category: 'utility',
-    icon: Smile,
-    titles: {
-      pt: 'WhatsApp Sticker Studio',
-      en: 'WhatsApp Sticker Studio',
-      es: 'Estudio de Stickers WhatsApp',
-    },
-    descriptions: {
-      pt: 'Converta imagens em figurinhas WebP 512x512 prontas para o WhatsApp.',
-      en: 'Convert images into 512x512 WebP stickers ready for WhatsApp.',
-      es: 'Convierte imágenes en stickers WebP 512x512 listos para WhatsApp.',
-    },
-  },
-];
+const LABS_CARDS = LABS_HUB_APPS;
 
 const LanguageSync: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { lang: rawLang } = useParams<{ lang: string }>();
@@ -250,113 +154,17 @@ const LabsCatalogPage: React.FC = () => {
       />
       <HeaderShell surface="labs" logoTo={`/${lang}`} logoTitle="Yesode Labs" />
 
-      <AuroraBackground className="flex-1">
-      <main id="main" className="pt-32 pb-20 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto w-full">
-        <div className="mb-12">
-          <span className="inline-block px-3 py-1 rounded-full text-xs font-mono uppercase tracking-wider bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[var(--accent-gold)] mb-4">
-            <ShinyText>Yesode Labs</ShinyText>
-          </span>
-          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight max-w-3xl">
-            <BlurText text={copy.title} />
-          </h1>
-          <p className="mt-4 text-base sm:text-lg text-[var(--text-secondary)] max-w-2xl">
-            {copy.subtitle}
-          </p>
-          <div className="mt-6">
-            <a
-              href={`https://yesode.com/${lang}`}
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--accent-gold)] hover:underline"
-            >
-              {copy.ctaSite}
-              <ArrowUpRight className="w-4 h-4" />
-            </a>
-          </div>
-        </div>
+      <main id="main" className="flex-1 pt-28 pb-20 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto w-full">
+        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[var(--text-primary)] mb-8">
+          {copy.title}
+        </h1>
 
-        <div className="space-y-10">
-          {(['engineering', 'utility'] as const).map((cat) => {
-            const groupTitle =
-              cat === 'engineering'
-                ? lang === 'pt'
-                  ? 'Laboratório de Engenharia (Enterprise & Arquitetura)'
-                  : lang === 'en'
-                    ? 'Engineering Lab (Enterprise & Architecture)'
-                    : 'Laboratorio de Ingeniería (Enterprise y Arquitectura)'
-                : lang === 'pt'
-                  ? 'Utilitários Públicos'
-                  : lang === 'en'
-                    ? 'Public Utilities'
-                    : 'Utilidades Públicas';
-            const groupCards = LABS_CARDS.filter((c) => c.category === cat);
-            return (
-              <section key={cat}>
-                <h2 className="text-lg font-semibold text-[var(--text-primary)] mb-4">{groupTitle}</h2>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  {groupCards.map((card) => {
-                    const Icon = card.icon;
-                    return (
-                      <SpotlightCard
-                        key={card.slug}
-                        className="group rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-6 hover:border-[var(--accent-gold)] transition-colors"
-                      >
-                        <Link
-                          to={`/${lang}/${card.slug}`}
-                          className="flex flex-col justify-between h-full"
-                        >
-                          <div>
-                            <div className="w-11 h-11 rounded-xl bg-[var(--bg-secondary)] flex items-center justify-center text-[var(--accent-gold)] mb-4">
-                              <Icon className="w-5 h-5" />
-                            </div>
-                            <h3 className="text-xl font-semibold group-hover:text-[var(--accent-gold)] transition-colors">
-                              {card.titles[lang]}
-                            </h3>
-                            <p className="mt-2 text-sm text-[var(--text-secondary)]">{card.descriptions[lang]}</p>
-                          </div>
-                          <div className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--accent-gold)]">
-                            <span>{card.titles[lang]}</span>
-                            <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-                          </div>
-                        </Link>
-                      </SpotlightCard>
-                    );
-                  })}
-                </div>
-              </section>
-            );
-          })}
-        </div>
-        <section className="mt-14 grid grid-cols-1 md:grid-cols-3 gap-6 border-t border-[var(--border-subtle)] pt-10">
-          {copy.sections.map((section) => (
-            <article
-              key={section.title}
-              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-5"
-            >
-              <h2 className="text-base font-semibold mb-2">{section.title}</h2>
-              <p className="text-sm leading-relaxed text-[var(--text-secondary)]">{section.body}</p>
-            </article>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {LABS_HUB_APPS.map((app) => (
+            <LabsHubCard key={app.slug} app={app} lang={lang} />
           ))}
-        </section>
-
-        <section className="mt-8 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-6">
-          <h2 className="text-lg font-semibold">{copy.engineeringHeading}</h2>
-          <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)] max-w-3xl">
-            {copy.engineeringBody}
-          </p>
-          <div className="mt-4 flex flex-wrap gap-4">
-            {copy.engineeringLinks.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--accent-gold)] hover:underline"
-              >
-                {item.label}
-                <ArrowUpRight className="w-4 h-4" />
-              </a>
-            ))}
-          </div>
-        </section>
+        </div>
       </main>
-      </AuroraBackground>
 
       <Footer surface="labs" />
     </div>

@@ -1,7 +1,7 @@
 import { PublicWebsiteCheck } from './presentation/PublicWebsiteCheck';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Activity, AlertTriangle, CheckCircle2, RefreshCw, ShieldCheck, Zap } from 'lucide-react';
+import { Activity, AlertTriangle, CheckCircle2, Pause, Play, Zap } from 'lucide-react';
 import { HeaderShell } from '@yesode/shared/ui';
 import { Footer } from '@yesode/shared/ui';
 import { SeoHead } from '@yesode/shared/ui';
@@ -43,8 +43,8 @@ const COPY: Record<SupportedLang, {
     title: 'Verificar status de site | Yesode Observatory',
     description: 'Verifique o status HTTP, tempo de resposta e HTTPS de uma URL pública. Explore também uma simulação de incidentes.',
     badge: 'Sandbox Client-Side (Dados Sintéticos)',
-    heading: 'Verificador de status de sites — Yesode Observatory',
-    subtitle: 'Consulte uma URL pública quando a verificação estiver habilitada. A simulação de saúde de serviços abaixo é separada e não acessa dados administrativos.',
+    heading: 'Seu site está funcionando?',
+    subtitle: 'Verifique o status HTTP, HTTPS e o tempo de resposta do seu site em uma consulta pontual.',
     triggerBtn: 'Simular Degradação',
     resolveBtn: 'Resolver Incidente',
     resetBtn: 'Resetar Demo',
@@ -88,28 +88,33 @@ export const ObservatoryDemoPage: React.FC = () => {
   const lang = normalizeLang(rawLang);
   const tCopy = COPY[lang];
 
-  const [services, setServices] = useState<SimulatedService[]>(INITIAL_SERVICES);
-  const [incidentActive, setIncidentActive] = useState(false);
-
-  const avgP95 = useMemo(
-    () => Math.round(services.reduce((acc, s) => acc + s.p95Ms, 0) / services.length),
-    [services],
-  );
-
-  const triggerIncident = () => {
-    setIncidentActive(true);
-    setServices((prev) =>
-      prev.map((svc) =>
-        svc.id === 'media-worker'
-          ? { ...svc, status: 'degraded', p95Ms: 685, uptimePct: 98.42 }
-          : svc,
-      ),
-    );
-  };
-
-  const resolveIncident = () => {
-    setIncidentActive(false);
-    setServices(INITIAL_SERVICES);
+  const [phase, setPhase] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const demoRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (motion.matches) setPaused(true);
+    let visible = true;
+    const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; });
+    if (demoRef.current) observer.observe(demoRef.current);
+    const onMotion = () => { if (motion.matches) setPaused(true); };
+    motion.addEventListener('change', onMotion);
+    const timer = window.setInterval(() => {
+      if (!paused && visible && !document.hidden) setPhase(previous => (previous + 1) % 4);
+    }, 8000);
+    return () => { window.clearInterval(timer); observer.disconnect(); motion.removeEventListener('change', onMotion); };
+  }, [paused]);
+  const incidentActive = phase === 1 || phase === 2;
+  const services = useMemo<SimulatedService[]>(() => INITIAL_SERVICES.map(svc =>
+    svc.id === 'media-worker' && incidentActive
+      ? { ...svc, status: 'degraded', p95Ms: phase === 2 ? 685 : 340, uptimePct: 98.42 }
+      : svc
+  ), [phase, incidentActive]);
+  const avgP95 = Math.round(services.reduce((acc, s) => acc + s.p95Ms, 0) / services.length);
+  const phaseLabels = {
+    pt: ['Operação normal', 'Degradação detectada', 'Alerta de incidente', 'Recuperação'],
+    en: ['Normal operation', 'Degradation detected', 'Incident alert', 'Recovery'],
+    es: ['Operación normal', 'Degradación detectada', 'Alerta de incidente', 'Recuperación'],
   };
 
   return (
@@ -134,10 +139,6 @@ export const ObservatoryDemoPage: React.FC = () => {
       <main id="main" className="flex-1 pt-28 pb-16 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto w-full">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono uppercase tracking-wider bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[var(--accent-gold)] mb-3">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              {tCopy.badge}
-            </span>
             <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">{tCopy.heading}</h1>
             <p className="mt-2 text-sm sm:text-base text-[var(--text-secondary)] max-w-2xl">
               {tCopy.subtitle}
@@ -152,53 +153,29 @@ export const ObservatoryDemoPage: React.FC = () => {
         </div>
 
         <PublicWebsiteCheck lang={lang} />
-        <div className="mb-6 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
-            <Activity className="w-4 h-4 text-[var(--accent-gold)]" />
-            <span>{tCopy.sandboxNotice}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            {!incidentActive ? (
-              <button
-                type="button"
-                onClick={triggerIncident}
-                className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30 hover:bg-amber-500/25 transition-colors"
-              >
-                {tCopy.triggerBtn}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={resolveIncident}
-                className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25 transition-colors"
-              >
-                {tCopy.resolveBtn}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={resolveIncident}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium border border-[var(--border-subtle)] hover:bg-[var(--bg-secondary)] transition-colors"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              {tCopy.resetBtn}
+        <section ref={demoRef} className="mt-12 border-t border-[var(--border-subtle)] pt-8">
+          <h2 className="text-xl font-semibold">{lang === 'pt' ? 'Conheça o monitoramento contínuo' : lang === 'es' ? 'Conoce la monitorización continua' : 'Explore continuous monitoring'}</h2>
+          <p className="mt-2 mb-5 text-sm text-[var(--text-secondary)]">{tCopy.sandboxNotice}</p>
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-4">
+            <div className="flex items-center gap-2"><Activity className="w-5 h-5" /><span className="font-medium">{phaseLabels[lang][phase]}</span></div>
+            <button type="button" onClick={() => setPaused(value => !value)} className="inline-flex items-center gap-2 min-h-11 rounded-lg border border-[var(--border-subtle)] px-3 text-sm">
+              {paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+              {paused ? (lang === 'pt' ? 'Continuar' : lang === 'es' ? 'Continuar' : 'Resume') : (lang === 'pt' ? 'Pausar' : lang === 'es' ? 'Pausar' : 'Pause')}
             </button>
           </div>
-        </div>
-
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-4">
             <div className="text-xs font-mono uppercase text-[var(--text-secondary)]">Status Global</div>
             <div className="mt-2 flex items-center gap-2 text-xl font-bold">
               {incidentActive ? (
                 <>
-                  <AlertTriangle className="w-5 h-5 text-amber-400" />
-                  <span className="text-amber-400">{tCopy.statusWarn}</span>
+                  <AlertTriangle className="w-5 h-5 text-[var(--text-primary)]" />
+                  <span className="text-[var(--text-primary)]">{tCopy.statusWarn}</span>
                 </>
               ) : (
                 <>
-                  <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-                  <span className="text-emerald-400">{tCopy.statusOk}</span>
+                  <CheckCircle2 className="w-5 h-5 text-[var(--text-primary)]" />
+                  <span className="text-[var(--text-primary)]">{tCopy.statusOk}</span>
                 </>
               )}
             </div>
@@ -232,8 +209,8 @@ export const ObservatoryDemoPage: React.FC = () => {
                 <span
                   className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                     svc.status === 'operational'
-                      ? 'bg-emerald-500/15 text-emerald-400'
-                      : 'bg-amber-500/15 text-amber-400'
+                      ? 'bg-emerald-500/15 text-[var(--text-primary)]'
+                      : 'bg-amber-500/15 text-[var(--text-primary)]'
                   }`}
                 >
                   {svc.status === 'operational' ? tCopy.statusOk : tCopy.statusWarn}
@@ -245,6 +222,7 @@ export const ObservatoryDemoPage: React.FC = () => {
             </div>
           ))}
         </div>
+        </section>
       </main>
 
       <Footer surface="labs" />

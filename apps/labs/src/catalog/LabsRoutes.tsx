@@ -35,9 +35,9 @@ const LABS_CARDS: Array<{
       es: 'Observatory Live Demo',
     },
     descriptions: {
-      pt: 'Simulação interativa no navegador de telemetria, latência p95 e resposta a incidentes.',
-      en: 'Interactive browser simulation of telemetry, p95 latency, and incident response.',
-      es: 'Simulación interactiva en navegador de telemetría, latencia p95 y respuesta a incidentes.',
+      pt: 'Verificação pontual de URL pública, quando habilitada, e simulação de incidentes no navegador.',
+      en: 'Point-in-time public URL check, when enabled, and browser-based incident simulation.',
+      es: 'Comprobación puntual de URL pública, cuando esté habilitada, y simulación de incidentes.',
     },
   },
   {
@@ -160,7 +160,7 @@ const LabsCatalogPage: React.FC = () => {
         },
         {
           title: 'Privacidade e Arquitetura de Processamento',
-          body: 'Ferramentas como o Gerador de QR Code Pix EMV, o WhatsApp Sticker Studio e o Observatory Live Demo executam 100% no navegador do usuário, sem enviar chaves Pix, imagens ou dados simulados para bancos de dados da Yesode. Já o Media Downloader realiza apenas consultas serverless temporárias para URLs públicas sem proteção DRM, sem armazenar histórico de links ou arquivos.',
+          body: 'Ferramentas como o Gerador de QR Code Pix EMV, o WhatsApp Sticker Studio e a simulação do Observatory executam no navegador. A verificação de URL do Observatory, quando habilitada, utiliza uma API separada e limitada. Já o Media Downloader realiza apenas consultas serverless temporárias para URLs públicas sem proteção DRM, sem armazenar histórico de links ou arquivos.',
         },
         {
           title: 'Limites Técnicos e Escopo de Uso',
@@ -216,7 +216,7 @@ const LabsCatalogPage: React.FC = () => {
         },
         {
           title: 'Privacidad y Arquitectura de Procesamiento',
-          body: 'Herramientas como el Generador QR Pix EMV, WhatsApp Sticker Studio y Observatory Live Demo se ejecutan 100% en el navegador del usuario, sin enviar claves Pix, imágenes ni datos simulados a bases de datos de Yesode. Media Downloader realiza únicamente consultas serverless temporales sobre enlaces públicos sin DRM, sin almacenar historial ni archivos.',
+          body: 'Herramientas como el Generador QR Pix EMV, WhatsApp Sticker Studio y la simulación de Observatory se ejecutan en el navegador del usuario, sin enviar claves Pix, imágenes ni datos simulados a bases de datos de Yesode. Media Downloader realiza únicamente consultas serverless temporales sobre enlaces públicos sin DRM, sin almacenar historial ni archivos.',
         },
         {
           title: 'Límites Técnicos y Alcance de Uso',

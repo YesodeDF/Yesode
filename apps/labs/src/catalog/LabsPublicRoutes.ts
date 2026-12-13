@@ -31,7 +31,7 @@ export const MEDIA_SEARCH_PAGES: Record<MediaSearchSlug, MediaSearchPage> = {
       pt: {
         heading: 'Baixar vídeo do YouTube online',
         title: 'Baixar vídeo do YouTube online | Yesode Labs',
-        description: 'Consulte um link do YouTube e verifique os formatos disponíveis para salvar vídeos próprios ou cujo download seja permitido. Sem cadastro.',
+        description: 'Consulte formatos para baixar seus vídeos do YouTube ou mídias com download permitido. Ferramenta online gratuita e sem cadastro.',
         instructions: 'Copie o endereço do vídeo ou Short, cole no campo abaixo e adicione à fila. Confira os formatos antes de solicitar o arquivo.',
         limitations: 'Nem todo vídeo pode ser baixado. A disponibilidade depende da origem, do formato e das permissões. Não use a ferramenta para contornar restrições de acesso ou direitos autorais.',
         alternative: 'Para vídeos publicados por você, o YouTube Studio oferece uma opção oficial de download. Para assistir offline, verifique os recursos oficiais do YouTube.',
@@ -63,7 +63,7 @@ export const MEDIA_SEARCH_PAGES: Record<MediaSearchSlug, MediaSearchPage> = {
       pt: {
         heading: 'Baixar vídeo e Reels do Instagram',
         title: 'Baixar vídeo do Instagram e Reels online | Yesode Labs',
-        description: 'Consulte links de vídeos e Reels do Instagram para verificar a disponibilidade de download autorizado. Ferramenta online sem cadastro.',
+        description: 'Consulte links de vídeos e Reels do Instagram para verificar a disponibilidade de download autorizado. Sem cadastro.',
         instructions: 'No Instagram, copie o link do Reel ou da publicação de vídeo e cole abaixo. Adicione à fila e confira se o arquivo está disponível.',
         limitations: 'Publicações privadas, conteúdos removidos ou mídias indisponíveis podem não funcionar. Um perfil público não significa autorização para copiar ou redistribuir o conteúdo.',
         alternative: 'Para guardar seu próprio conteúdo, consulte as opções de download e exportação de dados oferecidas pelo Instagram.',

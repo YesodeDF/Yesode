@@ -42,102 +42,19 @@ const LabsCatalogPage: React.FC = () => {
   const { lang: rawLang = 'pt' } = useParams<{ lang: string }>();
   const lang = normalizeLang(rawLang);
 
-  const headings: Record<SupportedLang, {
-    seoTitle: string;
-    seoDesc: string;
-    title: string;
-    subtitle: string;
-    ctaSite: string;
-    sections: Array<{ title: string; body: string }>;
-    engineeringHeading: string;
-    engineeringBody: string;
-    engineeringLinks: Array<{ label: string; href: string }>;
-  }> = {
-    pt: {
-      seoTitle: 'Yesode Labs — Ferramentas Públicas e Demos',
-      seoDesc: 'Utilitários gratuitos e demonstrações técnicas da Yesode: gerador de QR Code Pix, Media Downloader, Sticker Studio e Observatory Live Demo.',
-      title: 'Yesode Labs — Ferramentas Públicas e Demos Interativas',
-      subtitle: 'Utilitários de alta performance e demonstrações técnicas mantidos pela engenharia da Yesode sem necessidade de cadastro.',
-      ctaSite: 'Conhecer a consultoria Yesode',
-      sections: [
-        {
-          title: 'Propósito do Yesode Labs',
-          body: 'O Yesode Labs reúne ferramentas públicas e sandboxes interativos criados pela nossa equipe de engenharia para resolver demandas cotidianas com rapidez e demonstrar padrões técnicos aplicados em produção. Cada utilitário é disponibilizado gratuitamente, sem pop-ups invasivos ou exigência de criação de conta.',
-        },
-        {
-          title: 'Privacidade e Arquitetura de Processamento',
-          body: 'Ferramentas como o Gerador de QR Code Pix EMV, o WhatsApp Sticker Studio e a simulação do Observatory executam no navegador. A verificação de URL do Observatory, quando habilitada, utiliza uma API separada e limitada. Já o Media Downloader realiza apenas consultas serverless temporárias para URLs públicas sem proteção DRM, sem armazenar histórico de links ou arquivos.',
-        },
-        {
-          title: 'Limites Técnicos e Escopo de Uso',
-          body: 'O gerador Pix produz payloads estáticos compatíveis com o manual EMV BR Code do Banco Central. O editor de figurinhas converte imagens localmente para WebP 512x512 com metadados compatíveis com WhatsApp. O downloader suporta exclusivamente mídias públicas acessíveis sem autenticação ou contorno de DRM, respeitando os termos das plataformas de origem.',
-        },
-      ],
-      engineeringHeading: 'Da bancada de testes para sistemas corporativos críticos',
-      engineeringBody: 'Enquanto o Yesode Labs oferece utilitários abertos ao público, a consultoria principal da Yesode atua na modernização incremental de sistemas legados, integração resiliente de ERPs e CRMs, software sob medida e observabilidade operacional para empresas.',
-      engineeringLinks: [
-        { label: 'Engenharia Enterprise', href: 'https://yesode.com/pt/enterprise' },
-        { label: 'Modernização de Legados', href: 'https://yesode.com/pt/servicos/modernizacao-de-sistemas' },
-        { label: 'Integração ERP e CRM', href: 'https://yesode.com/pt/servicos/integracao-erp-crm' },
-      ],
-    },
-    en: {
-      seoTitle: 'Yesode Labs — Free Tools & Interactive Demos',
-      seoDesc: 'Public engineering utilities and interactive demos by Yesode: Pix QR Code generator, Media Downloader, Sticker Studio, and Observatory.',
-      title: 'Yesode Labs — Public Tools & Interactive Demos',
-      subtitle: 'High-performance engineering utilities and technical demonstrations maintained by Yesode without sign-up walls.',
-      ctaSite: 'Visit Yesode Consulting',
-      sections: [
-        {
-          title: 'Purpose of Yesode Labs',
-          body: 'Yesode Labs brings together public developer utilities and interactive sandboxes built by our engineering team to solve practical day-to-day tasks while showcasing production-grade software craft. Every utility is free to use without intrusive pop-ups, mandatory accounts, or hidden paywalls.',
-        },
-        {
-          title: 'Privacy & Processing Model',
-          body: 'Browser-native tools such as the Pix EMV QR Code Generator, WhatsApp Sticker Studio, and Observatory Live Demo run 100% client-side in your browser, ensuring no Pix keys, images, or simulated telemetry records are persisted on Yesode servers. The Media Downloader executes stateless serverless metadata lookups solely for public, non-DRM URLs without retaining download histories.',
-        },
-        {
-          title: 'Usage Boundaries & Specifications',
-          body: 'The Pix utility outputs static QR payloads compliant with the Central Bank of Brazil EMV BR Code specification. The Sticker Studio exports 512x512 WebP images tailored for WhatsApp packs directly via Canvas APIs. The Media Downloader strictly processes publicly reachable links without DRM circumvention, respecting source platform policies.',
-        },
-      ],
-      engineeringHeading: 'From public engineering utilities to mission-critical platforms',
-      engineeringBody: 'Alongside these open utilities in Yesode Labs, Yesode partners with B2B organizations on incremental legacy modernization, idempotent ERP and CRM integration, custom operational software, and production observability.',
-      engineeringLinks: [
-        { label: 'Enterprise Engineering', href: 'https://yesode.com/en/enterprise' },
-        { label: 'Legacy Modernization', href: 'https://yesode.com/en/services/legacy-modernization' },
-        { label: 'ERP & CRM Integration', href: 'https://yesode.com/en/services/erp-crm-integration' },
-      ],
-    },
-    es: {
-      seoTitle: 'Yesode Labs — Herramientas Públicas y Demos',
-      seoDesc: 'Utilidades públicas y demostraciones técnicas de Yesode: generador QR Pix, Media Downloader, Sticker Studio y Observatory Live Demo.',
-      title: 'Yesode Labs — Herramientas Públicas y Demos Interactivas',
-      subtitle: 'Utilidades de alto rendimiento y demostraciones técnicas mantenidas por la ingeniería de Yesode sin registro obligatorio.',
-      ctaSite: 'Visitar Yesode Consultoría',
-      sections: [
-        {
-          title: 'Propósito de Yesode Labs',
-          body: 'Yesode Labs reúne herramientas públicas y sandboxes interactivos desarrollados por nuestro equipo de ingeniería para resolver tareas cotidianas con rapidez y mostrar estándares técnicos aplicados a producción. Todas las utilidades son gratuitas, sin ventanas intrusivas ni registro obligatorio.',
-        },
-        {
-          title: 'Privacidad y Arquitectura de Procesamiento',
-          body: 'Herramientas como el Generador QR Pix EMV, WhatsApp Sticker Studio y la simulación de Observatory se ejecutan en el navegador del usuario, sin enviar claves Pix, imágenes ni datos simulados a bases de datos de Yesode. Media Downloader realiza únicamente consultas serverless temporales sobre enlaces públicos sin DRM, sin almacenar historial ni archivos.',
-        },
-        {
-          title: 'Límites Técnicos y Alcance de Uso',
-          body: 'La utilidad Pix genera códigos estáticos compatibles con el estándar EMV BR Code del Banco Central de Brasil. Sticker Studio convierte imágenes localmente a WebP 512x512 con metadatos compatibles con WhatsApp. El descargador procesa exclusivamente URLs públicas accesibles sin eludir DRM ni controles de acceso.',
-        },
-      ],
-      engineeringHeading: 'Del laboratorio de utilidades a sistemas corporativos críticos',
-      engineeringBody: 'Mientras Yesode Labs ofrece utilidades abiertas al público, la consultoría principal de Yesode apoya a empresas en modernización incremental de sistemas legados, integración resiliente de ERP y CRM, software a medida y observabilidad operativa.',
-      engineeringLinks: [
-        { label: 'Ingeniería Enterprise', href: 'https://yesode.com/es/enterprise' },
-        { label: 'Modernización de Legados', href: 'https://yesode.com/es/servicios/modernizacion-de-sistemas' },
-        { label: 'Integración ERP y CRM', href: 'https://yesode.com/es/servicios/integracion-erp-crm' },
-      ],
-    },
+  const headings = {
+    pt: { seoTitle: 'Yesode Labs — Ferramentas gratuitas online', seoDesc: 'Ferramentas gratuitas para verificar sites, gerar códigos e trabalhar com dados.', title: 'O que você precisa fazer hoje?', subtitle: 'Ferramentas gratuitas, prontas para usar. Sem cadastro.' },
+    en: { seoTitle: 'Yesode Labs — Free online tools', seoDesc: 'Free tools to check websites, generate codes and work with data.', title: 'What do you need to do today?', subtitle: 'Free tools, ready to use. No sign-up.' },
+    es: { seoTitle: 'Yesode Labs — Herramientas gratuitas online', seoDesc: 'Herramientas gratuitas para comprobar sitios, generar códigos y trabajar con datos.', title: '¿Qué necesitas hacer hoy?', subtitle: 'Herramientas gratuitas, listas para usar. Sin registro.' },
   };
+  const [query, setQuery] = React.useState('');
+  const matches = (...values: string[]) => values.join(' ').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().includes(query.trim().normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase());
+  const utilities = [
+    { slug: 'json-formatter', ...JSON_FORMATTER_CONTENT[lang] },
+    ...DEVELOPER_TOOL_SLUGS.map(slug => ({ slug, ...DEVELOPER_TOOLS_CONTENT[slug][lang] })),
+  ];
+  const visibleApps = LABS_HUB_APPS.filter(app => matches(app.slug, app.titles[lang], app.descriptions[lang]));
+  const visibleUtilities = utilities.filter(tool => matches(tool.slug, tool.heading, tool.description));
 
   const copy = headings[lang];
 
@@ -161,55 +78,30 @@ const LabsCatalogPage: React.FC = () => {
       <HeaderShell surface="labs" logoTo={`/${lang}`} logoTitle="Yesode Labs" />
 
       <main id="main" className="flex-1 pt-28 pb-20 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto w-full">
-        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[var(--text-primary)] mb-8">
-          {copy.title}
-        </h1>
-
-        <nav className="mb-10 flex flex-wrap gap-4" aria-label={lang === 'pt' ? 'Download de vídeos' : lang === 'es' ? 'Descarga de videos' : 'Video download tools'}>
-          {MEDIA_SEARCH_SLUGS.map((slug) => (
-            <Link key={slug} to={getLabsPath(lang, slug)} className="rounded-lg border border-[var(--border-subtle)] p-4 text-[var(--accent-gold)] hover:underline">
-              {MEDIA_SEARCH_PAGES[slug].content[lang].heading}
-            </Link>
-          ))}
-        </nav>
-        <section className="mb-10 space-y-3">
-          <h2 className="text-lg font-semibold">{lang === 'pt' ? 'Produtos em desenvolvimento' : lang === 'es' ? 'Productos en desarrollo' : 'Products in development'}</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {PRODUCT_SLUGS.map((slug) => (
-              <Link key={slug} to={getLabsPath(lang, slug)} className="rounded-lg border border-[var(--border-subtle)] p-4 hover:underline">
-                <h3 className="font-semibold">{PRODUCT_DISCOVERY[slug][lang].heading}</h3>
-                <p className="text-sm text-[var(--text-secondary)]">{PRODUCT_DISCOVERY[slug][lang].description}</p>
+        <div className="mb-8 max-w-2xl">
+          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">{copy.title}</h1>
+          <p className="mt-3 text-[var(--text-secondary)]">{copy.subtitle}</p>
+          <label htmlFor="labs-search" className="sr-only">{lang === 'pt' ? 'Buscar ferramenta' : lang === 'es' ? 'Buscar herramienta' : 'Search tools'}</label>
+          <input id="labs-search" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={lang === 'pt' ? 'Buscar ferramenta...' : lang === 'es' ? 'Buscar herramienta...' : 'Search tools...'} className="mt-6 w-full min-h-12 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-4 text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--accent-gold)]" />
+        </div>
+        {visibleApps.filter(app => app.slug === 'observatory').map(app => (
+          <section key={app.slug} className="mb-8">
+            <h2 className="mb-3 text-sm font-semibold">{lang === 'pt' ? 'Diagnósticos para empresas' : lang === 'es' ? 'Diagnósticos para empresas' : 'Business diagnostics'}</h2>
+            <LabsHubCard app={app} lang={lang} />
+          </section>
+        ))}
+        <section>
+          <h2 className="mb-4 text-xl font-semibold">{lang === 'pt' ? 'Ferramentas' : lang === 'es' ? 'Herramientas' : 'Tools'}</h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {visibleApps.filter(app => app.slug !== 'observatory').map(app => <LabsHubCard key={app.slug} app={app} lang={lang} />)}
+            {visibleUtilities.map(tool => (
+              <Link key={tool.slug} to={getLabsPath(lang, tool.slug)} className="group flex flex-col justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-5 hover:border-[var(--accent-gold)] focus-visible:outline-2 focus-visible:outline-[var(--accent-gold)]">
+                <div><h3 className="font-semibold">{tool.heading}</h3><p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">{tool.description}</p></div>
+                <span className="mt-4 inline-flex items-center gap-2 text-sm font-medium">{lang === 'en' ? 'Open' : 'Abrir'} <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></span>
               </Link>
             ))}
           </div>
-        </section>
-        <div className="mb-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Link to={getLabsPath(lang, 'json-formatter')} className="rounded-lg border border-[var(--border-subtle)] p-4 hover:underline">
-            <span className="font-semibold">{JSON_FORMATTER_CONTENT[lang].heading}</span>
-            <p className="text-sm text-[var(--text-secondary)]">{JSON_FORMATTER_CONTENT[lang].description}</p>
-          </Link>
-          {DEVELOPER_TOOL_SLUGS.map((slug) => (
-            <Link key={slug} to={getLabsPath(lang, slug)} className="rounded-lg border border-[var(--border-subtle)] p-4 hover:underline">
-              <span className="font-semibold">{DEVELOPER_TOOLS_CONTENT[slug][lang].heading}</span>
-              <p className="text-sm text-[var(--text-secondary)]">{DEVELOPER_TOOLS_CONTENT[slug][lang].description}</p>
-            </Link>
-          ))}
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {LABS_HUB_APPS.map((app) => (
-            <LabsHubCard key={app.slug} app={app} lang={lang} />
-          ))}
-        </div>
-        <section className="mt-14 grid grid-cols-1 md:grid-cols-3 gap-6 border-t border-[var(--border-subtle)] pt-10">
-          {copy.sections.map((section) => (
-            <article
-              key={section.title}
-              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-5"
-            >
-              <h2 className="text-base font-semibold mb-2">{section.title}</h2>
-              <p className="text-sm leading-relaxed text-[var(--text-secondary)]">{section.body}</p>
-            </article>
-          ))}
+          {!visibleApps.length && !visibleUtilities.length && <p role="status" className="py-8 text-[var(--text-secondary)]">{lang === 'pt' ? 'Nenhuma ferramenta encontrada.' : lang === 'es' ? 'No se encontraron herramientas.' : 'No tools found.'}</p>}
         </section>
       </main>
 

@@ -1,7 +1,7 @@
 const MAX_DOCUMENT_LENGTH = 1_000_000;
 const MAX_FORMATTED_LENGTH = 4_000_000;
 const MAX_DEPTH = 200;
-const TOKEN_PATTERN = /"(?:\\.|[^"\\])*"|[{}\[\],:]|[^\s{}\[\],:"]+/g;
+const TOKEN_PATTERN = /"(?:\\.|[^"\\])*"|[{}[\],:]|[^\s{}[\],:"]+/g;
 
 export class JsonDocument {
   private constructor(private readonly tokens: readonly string[]) {}

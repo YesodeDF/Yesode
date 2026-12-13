@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { JSON_FORMATTER_CONTENT } from '../apps/labs/src/json-formatter/presentation/JsonFormatterContent.ts';
 import { PRODUCT_DISCOVERY, PRODUCT_SLUGS } from '../apps/labs/src/catalog/ProductDiscovery.ts';
 import { LABS_PUBLIC_SLUGS, MEDIA_SEARCH_PAGES, MEDIA_SEARCH_SLUGS, getLabsPath, getLabsAlternates } from '../apps/labs/src/catalog/LabsPublicRoutes.ts';
 import path from 'path';
@@ -251,6 +252,16 @@ function getFallbackMetaForRoute(route: string): {
         ogImage: resolveMediaUrl('labs/og-cover.webp'),
         alternates: getLabsAlternates(productSlug),
         semanticSummary: `<h1>${escapeHtml(copy.heading)}</h1><p>${escapeHtml(copy.description)}</p><p>${escapeHtml(copy.detail)}</p><p>${escapeHtml(copy.availability)}</p>`,
+      };
+    }
+    if (slug === 'json-formatter') {
+      const copy = JSON_FORMATTER_CONTENT[lang];
+      return {
+        lang, localeCode, title: copy.title, description: copy.description,
+        canonical: LABS_BASE_URL + getLabsPath(lang, slug),
+        ogImage: resolveMediaUrl('labs/og-cover.webp'),
+        alternates: getLabsAlternates(slug),
+        semanticSummary: `<h1>${escapeHtml(copy.heading)}</h1><p>${escapeHtml(copy.description)}</p><p>${escapeHtml(copy.instructions)}</p><p>${escapeHtml(copy.limits)}</p>`,
       };
     }
     const picked = labsMeta[slug] || labsMeta[''];

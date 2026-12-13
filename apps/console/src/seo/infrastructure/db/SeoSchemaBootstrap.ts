@@ -23,7 +23,7 @@ export const SEO_MVP_DDL_STATEMENTS: string[] = [
     default_expected_indexation TEXT NOT NULL DEFAULT 'indexable'
       CHECK (default_expected_indexation IN ('indexable', 'noindex', 'not_applicable')),
     verification_status TEXT NOT NULL DEFAULT 'pending'
-      CHECK (verification_status IN ('pending', 'verified_owner', 'dns_txt', 'meta_tag')),
+      CHECK (verification_status IN ('pending', 'verified_owner', 'verified_dns', 'verified_meta')),
     crawl_config_json JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

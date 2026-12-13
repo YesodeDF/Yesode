@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { LABS_PUBLIC_SLUGS, getLabsPath, getLabsAlternates } from '../apps/labs/src/catalog/LabsPublicRoutes.ts';
 import path from 'path';
 import { execSync } from 'child_process';
 import {
@@ -39,20 +40,11 @@ const LABS_BASE_URL = 'https://labs.yesode.com';
 const entries: SitemapEntry[] = [];
 
 if (isLabsTarget) {
-  const labsSlugs = ['', 'pix', 'media', 'sticker', 'observatory', 'idempotency', 'outbox'] as const;
-  for (const slug of labsSlugs) {
-    const suffix = slug ? `/${slug}` : '';
-    const alternates: AlternateLink[] = [
-      { hreflang: 'pt-BR', href: `${LABS_BASE_URL}/pt${suffix}` },
-      { hreflang: 'pt', href: `${LABS_BASE_URL}/pt${suffix}` },
-      { hreflang: 'en', href: `${LABS_BASE_URL}/en${suffix}` },
-      { hreflang: 'es', href: `${LABS_BASE_URL}/es${suffix}` },
-      { hreflang: 'x-default', href: `${LABS_BASE_URL}/pt${suffix}` },
-    ];
+  for (const slug of LABS_PUBLIC_SLUGS) {
     for (const lang of SUPPORTED_LANGS) {
       entries.push({
-        loc: `${LABS_BASE_URL}/${lang}${suffix}`,
-        alternates,
+        loc: LABS_BASE_URL + getLabsPath(lang, slug),
+        alternates: getLabsAlternates(slug),
         changefreq: 'weekly',
         priority: slug === '' ? (lang === 'pt' ? '1.0' : '0.95') : '0.85',
       });

@@ -1,3 +1,4 @@
+import { SearchWorkspace } from './search-intelligence/presentation/SearchWorkspace';
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ThemeProvider } from '@yesode/shared/theme';
@@ -87,6 +88,7 @@ export default function App() {
               }
             >
               <Route path="/" element={<PortalOverviewPage />} />
+              <Route path="/search-intelligence" element={<SearchWorkspace />} />
               <Route path="/projects" element={<PortalProjectsListPage />} />
               <Route path="/projects/:projectId" element={<PortalProjectDetailPage />} />
               <Route

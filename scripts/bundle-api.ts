@@ -25,6 +25,7 @@ export const TARGET_ENTRIES: Record<Exclude<BundleTarget, 'all'>, ApiEntry[]> = 
     { input: 'apps/site/src/leads/infrastructure/http/leadsHandler.ts', output: 'apps/site/api/leads.js' },
   ],
   labs: [
+    { input: 'apps/labs/src/observatory-demo/infrastructure/http/publicWebsiteCheckHandler.ts', output: 'apps/labs/api/website-check.js' },
     { input: 'packages/shared/src/health/livenessHandler.ts', output: 'apps/labs/api/health.js' },
     { input: 'apps/labs/src/media-downloader/infrastructure/http/mediaInfoHandler.ts', output: 'apps/labs/api/media-info.js' },
     { input: 'apps/labs/src/media-downloader/infrastructure/http/mediaDownloadHandler.ts', output: 'apps/labs/api/media-download.js' },

@@ -1,4 +1,8 @@
 import fs from 'fs';
+import { JSON_FORMATTER_CONTENT } from '../apps/labs/src/json-formatter/presentation/JsonFormatterContent.ts';
+import { DEVELOPER_TOOLS_CONTENT, DEVELOPER_TOOL_SLUGS } from '../apps/labs/src/developer-tools/presentation/DeveloperToolsContent.ts';
+import { PRODUCT_DISCOVERY, PRODUCT_SLUGS } from '../apps/labs/src/catalog/ProductDiscovery.ts';
+import { LABS_PUBLIC_SLUGS, MEDIA_SEARCH_PAGES, MEDIA_SEARCH_SLUGS, getLabsPath, getLabsAlternates } from '../apps/labs/src/catalog/LabsPublicRoutes.ts';
 import path from 'path';
 import { spawn } from 'child_process';
 import { chromium, type Browser } from '@playwright/test';
@@ -46,15 +50,7 @@ function buildRoutesList(): string[] {
   const routes: string[] = [];
   if (IS_LABS_TARGET) {
     for (const lang of SUPPORTED_LANGS) {
-      routes.push(
-        `/${lang}`,
-        `/${lang}/pix`,
-        `/${lang}/media`,
-        `/${lang}/sticker`,
-        `/${lang}/observatory`,
-        `/${lang}/idempotency`,
-        `/${lang}/outbox`,
-      );
+      routes.push(...LABS_PUBLIC_SLUGS.map((slug) => getLabsPath(lang, slug)));
     }
     return routes;
   }
@@ -168,16 +164,16 @@ function getFallbackMetaForRoute(route: string): {
     };
     const observatoryMeta: Record<SupportedLang, { title: string; description: string }> = {
       pt: {
-        title: 'Observatory Live Demo — Telemetria | Yesode Labs',
-        description: 'Simulação interativa no navegador de telemetria, latência p95, taxa de erro e resposta a incidentes desenvolvida pela engenharia da Yesode.',
+        title: 'Verificar status de site | Yesode Observatory',
+        description: 'Verifique o status HTTP, tempo de resposta e HTTPS de uma URL pública. Explore também uma simulação de incidentes.',
       },
       en: {
-        title: 'Observatory Live Demo — Telemetry | Yesode Labs',
-        description: 'Interactive browser simulation of telemetry, p95 latency, error rates, and incident response workflows engineered by Yesode.',
+        title: 'Website Status Checker | Yesode Observatory',
+        description: 'Check HTTP status, response time and HTTPS for a public URL. Explore a separate interactive incident simulation.',
       },
       es: {
-        title: 'Observatory Live Demo — Telemetría | Yesode Labs',
-        description: 'Simulación interactiva en el navegador de telemetría, latencia p95, tasa de error y respuesta a incidentes desarrollada por Yesode.',
+        title: 'Comprobar estado de sitio web | Yesode Observatory',
+        description: 'Comprueba estado HTTP, tiempo de respuesta y HTTPS de una URL pública. Explora una simulación de incidentes separada.',
       },
     };
     const labsMeta: Record<string, { title: string; description: string; ogImage: string }> = {
@@ -237,6 +233,49 @@ function getFallbackMetaForRoute(route: string): {
         ogImage: resolveMediaUrl('labs/og-cover.webp'),
       },
     };
+    const mediaSearchSlug = MEDIA_SEARCH_SLUGS.find((item) => item === slug);
+    if (mediaSearchSlug) {
+      const copy = MEDIA_SEARCH_PAGES[mediaSearchSlug].content[lang];
+      return {
+        lang, localeCode, title: copy.title, description: copy.description,
+        canonical: LABS_BASE_URL + getLabsPath(lang, mediaSearchSlug),
+        ogImage: resolveMediaUrl('labs/og-media.webp'),
+        alternates: getLabsAlternates(mediaSearchSlug),
+        semanticSummary: `<h1>${escapeHtml(copy.heading)}</h1><p>${escapeHtml(copy.description)}</p><p>${escapeHtml(copy.instructions)}</p><p>${escapeHtml(copy.limitations)}</p>`,
+      };
+    }
+    const productSlug = PRODUCT_SLUGS.find((item) => item === slug);
+    if (productSlug) {
+      const copy = PRODUCT_DISCOVERY[productSlug][lang];
+      return {
+        lang, localeCode, title: copy.title, description: copy.description,
+        canonical: LABS_BASE_URL + getLabsPath(lang, productSlug),
+        ogImage: resolveMediaUrl('labs/og-cover.webp'),
+        alternates: getLabsAlternates(productSlug),
+        semanticSummary: `<h1>${escapeHtml(copy.heading)}</h1><p>${escapeHtml(copy.description)}</p><p>${escapeHtml(copy.detail)}</p><p>${escapeHtml(copy.availability)}</p>`,
+      };
+    }
+    if (slug === 'json-formatter') {
+      const copy = JSON_FORMATTER_CONTENT[lang];
+      return {
+        lang, localeCode, title: copy.title, description: copy.description,
+        canonical: LABS_BASE_URL + getLabsPath(lang, slug),
+        ogImage: resolveMediaUrl('labs/og-cover.webp'),
+        alternates: getLabsAlternates(slug),
+        semanticSummary: `<h1>${escapeHtml(copy.heading)}</h1><p>${escapeHtml(copy.description)}</p><p>${escapeHtml(copy.instructions)}</p><p>${escapeHtml(copy.limits)}</p>`,
+      };
+    }
+    const devToolSlug = DEVELOPER_TOOL_SLUGS.find((item) => item === slug);
+    if (devToolSlug) {
+      const copy = DEVELOPER_TOOLS_CONTENT[devToolSlug][lang];
+      return {
+        lang, localeCode, title: copy.title, description: copy.description,
+        canonical: LABS_BASE_URL + getLabsPath(lang, devToolSlug),
+        ogImage: resolveMediaUrl('labs/og-cover.webp'),
+        alternates: getLabsAlternates(devToolSlug),
+        semanticSummary: `<h1>${escapeHtml(copy.heading)}</h1><p>${escapeHtml(copy.description)}</p><p>${escapeHtml(copy.instructions)}</p><p>${escapeHtml(copy.limits)}</p>`,
+      };
+    }
     const picked = labsMeta[slug] || labsMeta[''];
     return {
       lang,

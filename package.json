@@ -24,6 +24,7 @@
     "db:check": "tsx scripts/check-database.ts",
     "observatory:verify": "tsx scripts/verify-ecosystem-handshake.ts",
     "admin:password": "tsx scripts/set-admin-password.ts",
+    "admin:bootstrap-owner": "tsx scripts/bootstrap-owner.ts",
     "media:upload": "tsx scripts/upload-media-r2.ts",
     "r2:test": "tsx scripts/test-r2-connection.ts",
     "lint": "eslint .",
@@ -43,7 +44,7 @@
     "cors": "^2.8.6",
     "dotenv": "^17.3.1",
     "express": "^5.2.1",
-    "i18next": "^26.3.0",
+    "i18next": "^26.7.2",
     "i18next-browser-languagedetector": "^8.2.1",
     "lucide-react": "^0.563.0",
     "nodemailer": "^8.0.1",
@@ -53,12 +54,12 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-i18next": "^17.0.8",
-    "react-router-dom": "^7.13.1",
+    "react-router-dom": "^7.18.7",
     "resend": "^6.9.4",
     "sass": "^1.98.0",
     "sass-embedded": "^1.97.2",
     "sharp": "^0.35.6",
-    "zod": "^4.3.6"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@babel/core": "^7.29.0",

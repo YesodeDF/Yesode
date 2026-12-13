@@ -2,6 +2,241 @@
 import { createRequire as __yesodeCreateRequire } from 'module';
 const require = __yesodeCreateRequire(import.meta.url);
 
+// ../../packages/shared/src/search-access/SearchAccess.ts
+var VERIFIED_PROPERTY_STATUSES = [
+  "verified_owner",
+  "verified_dns",
+  "verified_meta"
+];
+var ALL_VERIFICATION_STATUSES = [
+  "pending",
+  ...VERIFIED_PROPERTY_STATUSES
+];
+function isSearchAccessNotProvisionedError(err) {
+  if (!err || typeof err !== "object") return false;
+  const code = err.code;
+  if (code === "42P01") return true;
+  const msg = err.message;
+  return typeof msg === "string" && msg.includes("client_portal.search_") && msg.includes("does not exist");
+}
+var SearchAccess = class {
+  constructor(sql) {
+    this.sql = sql;
+  }
+  sql;
+  async isEnabled(companyId) {
+    const rows = await this.sql.query(
+      "SELECT enabled FROM client_portal.search_access WHERE company_id = $1",
+      [companyId]
+    );
+    return rows[0]?.enabled === true;
+  }
+  async getEntitlement(companyId) {
+    const rows = await this.sql.query(
+      `SELECT company_id, plan_tier, max_projects, monthly_audit_limit, max_pages_per_audit,
+              audits_used_current_period, period_started_at
+       FROM client_portal.search_entitlements
+       WHERE company_id = $1
+       LIMIT 1`,
+      [companyId]
+    );
+    const r = rows[0];
+    if (!r) {
+      return {
+        companyId,
+        planTier: "starter",
+        maxProjects: 1,
+        monthlyAuditLimit: 4,
+        maxPagesPerAudit: 250,
+        auditsUsedCurrentPeriod: 0,
+        periodStartedAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+    }
+    return {
+      companyId: Number(r.company_id),
+      planTier: String(r.plan_tier),
+      maxProjects: Number(r.max_projects),
+      monthlyAuditLimit: Number(r.monthly_audit_limit),
+      maxPagesPerAudit: Number(r.max_pages_per_audit),
+      auditsUsedCurrentPeriod: Number(r.audits_used_current_period),
+      periodStartedAt: String(r.period_started_at)
+    };
+  }
+  async listProjects(companyId) {
+    return this.sql.query(
+      `SELECT p.id, p.name, p.base_url, p.verification_status
+       FROM client_portal.search_property_grants g
+       JOIN client_portal.search_access a ON a.company_id = g.company_id AND a.enabled = TRUE
+       JOIN seo_intelligence.seo_properties p ON p.id = g.property_id
+       WHERE g.company_id = $1
+         AND p.verification_status IN ('verified_owner', 'verified_dns', 'verified_meta')
+         AND p.default_access_policy = 'public'
+       ORDER BY p.id DESC
+       LIMIT 100`,
+      [companyId]
+    );
+  }
+  async listRuns(companyId, propertyId) {
+    return this.sql.query(
+      `SELECT r.id, r.status, r.pages_crawled, r.pages_failed, r.created_at, r.finished_at
+       FROM seo_intelligence.seo_crawl_runs r
+       JOIN seo_intelligence.seo_properties p ON p.id = r.property_id
+       JOIN client_portal.search_property_grants g ON g.property_id = p.id
+       JOIN client_portal.search_access a ON a.company_id = g.company_id AND a.enabled = TRUE
+       WHERE g.company_id = $1
+         AND p.id = $2
+         AND p.verification_status IN ('verified_owner', 'verified_dns', 'verified_meta')
+         AND p.default_access_policy = 'public'
+         AND r.status IN ('completed', 'completed_with_errors')
+         AND r.created_at >= g.granted_at
+       ORDER BY r.id DESC
+       LIMIT 50`,
+      [companyId, propertyId]
+    );
+  }
+  async listFindings(companyId, runId) {
+    return this.sql.query(
+      `SELECT o.issue_code, o.classification, o.severity, i.title, COUNT(*)::int AS affected_count
+       FROM seo_intelligence.seo_issue_occurrences o
+       JOIN seo_intelligence.seo_issues i ON i.code = o.issue_code
+       JOIN seo_intelligence.seo_crawl_runs r ON r.id = o.crawl_run_id AND r.property_id = o.property_id
+       JOIN seo_intelligence.seo_properties p ON p.id = r.property_id
+       JOIN client_portal.search_property_grants g ON g.property_id = p.id
+       JOIN client_portal.search_access a ON a.company_id = g.company_id AND a.enabled = TRUE
+       WHERE g.company_id = $1
+         AND r.id = $2
+         AND p.verification_status IN ('verified_owner', 'verified_dns', 'verified_meta')
+         AND p.default_access_policy = 'public'
+         AND r.status IN ('completed', 'completed_with_errors')
+         AND r.created_at >= g.granted_at
+       GROUP BY o.issue_code, o.classification, o.severity, i.title
+       ORDER BY o.classification, o.severity, o.issue_code
+       LIMIT 200`,
+      [companyId, runId]
+    );
+  }
+  async listRecommendations(companyId, runId) {
+    return this.sql.query(
+      `SELECT rec.issue_code, COALESCE(rec.title, i.title) AS title, rec.priority_score,
+              rec.affected_urls_count, COALESCE(rec.proposed_fix, i.remediation_guide) AS remediation_guide,
+              rec.impact, rec.effort
+       FROM seo_intelligence.seo_recommendations rec
+       JOIN seo_intelligence.seo_issues i ON i.code = rec.issue_code
+       JOIN seo_intelligence.seo_crawl_runs r ON r.id = rec.crawl_run_id AND r.property_id = rec.property_id
+       JOIN seo_intelligence.seo_properties p ON p.id = r.property_id
+       JOIN client_portal.search_property_grants g ON g.property_id = p.id
+       JOIN client_portal.search_access a ON a.company_id = g.company_id AND a.enabled = TRUE
+       WHERE g.company_id = $1
+         AND r.id = $2
+         AND p.verification_status IN ('verified_owner', 'verified_dns', 'verified_meta')
+         AND p.default_access_policy = 'public'
+         AND r.status IN ('completed', 'completed_with_errors')
+         AND r.created_at >= g.granted_at
+       ORDER BY rec.priority_score DESC, rec.id ASC
+       LIMIT 50`,
+      [companyId, runId]
+    );
+  }
+  async listAuditRequests(companyId, propertyId) {
+    if (propertyId) {
+      return this.sql.query(
+        `SELECT req.id, req.property_id, p.name AS property_name, req.status, req.crawl_run_id,
+                req.created_at, req.updated_at
+         FROM client_portal.search_audit_requests req
+         JOIN client_portal.search_property_grants g ON g.property_id = req.property_id AND g.company_id = req.company_id
+         JOIN seo_intelligence.seo_properties p ON p.id = req.property_id
+         WHERE req.company_id = $1
+           AND req.property_id = $2
+           AND p.verification_status IN ('verified_owner', 'verified_dns', 'verified_meta')
+           AND p.default_access_policy = 'public'
+         ORDER BY req.id DESC
+         LIMIT 20`,
+        [companyId, propertyId]
+      );
+    }
+    return this.sql.query(
+      `SELECT req.id, req.property_id, p.name AS property_name, req.status, req.crawl_run_id,
+              req.created_at, req.updated_at
+       FROM client_portal.search_audit_requests req
+       JOIN client_portal.search_property_grants g ON g.property_id = req.property_id AND g.company_id = req.company_id
+       JOIN seo_intelligence.seo_properties p ON p.id = req.property_id
+       WHERE req.company_id = $1
+         AND p.verification_status IN ('verified_owner', 'verified_dns', 'verified_meta')
+         AND p.default_access_policy = 'public'
+       ORDER BY req.id DESC
+       LIMIT 20`,
+      [companyId]
+    );
+  }
+  async requestAudit(companyId, propertyId, requestedByUserId) {
+    const eligible = await this.sql.query(
+      `SELECT p.id
+       FROM client_portal.search_property_grants g
+       JOIN client_portal.search_access a ON a.company_id = g.company_id AND a.enabled = TRUE
+       JOIN seo_intelligence.seo_properties p ON p.id = g.property_id
+       WHERE g.company_id = $1
+         AND p.id = $2
+         AND p.verification_status IN ('verified_owner', 'verified_dns', 'verified_meta')
+         AND p.default_access_policy = 'public'
+       LIMIT 1`,
+      [companyId, propertyId]
+    );
+    if (eligible.length === 0) {
+      return { ok: false, reason: "not_eligible" };
+    }
+    const active = await this.sql.query(
+      `SELECT id FROM client_portal.search_audit_requests
+       WHERE company_id = $1 AND property_id = $2 AND status IN ('requested', 'queued', 'running')
+       LIMIT 1`,
+      [companyId, propertyId]
+    );
+    if (active.length > 0) {
+      return { ok: false, reason: "active_request" };
+    }
+    await this.sql.query(
+      `INSERT INTO client_portal.search_entitlements (company_id)
+       VALUES ($1)
+       ON CONFLICT (company_id) DO NOTHING`,
+      [companyId]
+    );
+    const consumed = await this.sql.query(
+      `UPDATE client_portal.search_entitlements
+       SET audits_used_current_period = audits_used_current_period + 1,
+           updated_at = NOW()
+       WHERE company_id = $1
+         AND audits_used_current_period < monthly_audit_limit
+       RETURNING company_id, audits_used_current_period, monthly_audit_limit`,
+      [companyId]
+    );
+    if (consumed.length === 0) {
+      return { ok: false, reason: "quota_exceeded" };
+    }
+    try {
+      const inserted = await this.sql.query(
+        `INSERT INTO client_portal.search_audit_requests
+           (company_id, property_id, requested_by_user_id, status)
+         VALUES ($1, $2, $3, 'requested')
+         RETURNING id, company_id, property_id, status, created_at`,
+        [companyId, propertyId, requestedByUserId]
+      );
+      return { ok: true, request: inserted[0] };
+    } catch (err) {
+      await this.sql.query(
+        `UPDATE client_portal.search_entitlements
+         SET audits_used_current_period = GREATEST(0, audits_used_current_period - 1),
+             updated_at = NOW()
+         WHERE company_id = $1`,
+        [companyId]
+      ).catch(() => void 0);
+      const code = err?.code;
+      if (code === "23505") {
+        return { ok: false, reason: "active_request" };
+      }
+      throw err;
+    }
+  }
+};
+
 // ../../packages/shared/src/http-security/SecurityErrors.ts
 var SecurityError = class extends Error {
   constructor(message) {
@@ -5738,8 +5973,11 @@ function verifyPortalAccessJwt(token, secret = resolvePortalSessionSecret()) {
     if (sigBuf.length !== expBuf.length || !crypto2.timingSafeEqual(sigBuf, expBuf)) {
       return null;
     }
+    const tokenHeader = JSON.parse(base64UrlDecode(header));
+    if (tokenHeader.alg !== "HS256" || tokenHeader.typ !== "JWT") return null;
     const decoded = JSON.parse(base64UrlDecode(body));
-    if (decoded.iss !== "yesode-portal" || decoded.aud !== "portal.yesode.com" || typeof decoded.sub !== "number" || typeof decoded.cid !== "number" || typeof decoded.sv !== "number" || decoded.exp < Math.floor(Date.now() / 1e3)) {
+    const now = Math.floor(Date.now() / 1e3);
+    if (decoded.iss !== "yesode-portal" || decoded.aud !== "portal.yesode.com" || !Number.isSafeInteger(decoded.sub) || decoded.sub <= 0 || !Number.isSafeInteger(decoded.cid) || decoded.cid <= 0 || !Number.isSafeInteger(decoded.sv) || decoded.sv < 0 || !["client_owner", "client_member", "client_viewer"].includes(decoded.role) || !Number.isSafeInteger(decoded.iat) || !Number.isSafeInteger(decoded.exp) || decoded.iat > now + 30 || decoded.exp <= now || decoded.exp - decoded.iat > PORTAL_ACCESS_TTL_SECONDS) {
       return null;
     }
     return decoded;
@@ -5749,27 +5987,82 @@ function verifyPortalAccessJwt(token, secret = resolvePortalSessionSecret()) {
 }
 function parseCookieHeader(cookieHeader) {
   if (!cookieHeader) return {};
-  const result = {};
+  const result = /* @__PURE__ */ Object.create(null);
   for (const part of cookieHeader.split(";")) {
     const idx = part.indexOf("=");
     if (idx <= 0) continue;
     const key = part.slice(0, idx).trim();
     const val = part.slice(idx + 1).trim();
-    if (key) result[key] = decodeURIComponent(val);
+    if (key) {
+      try {
+        result[key] = decodeURIComponent(val);
+      } catch {
+      }
+    }
   }
   return result;
 }
+function normalizePortalOriginHost(raw) {
+  const trimmed = raw.trim().toLowerCase();
+  if (!trimmed) return "";
+  try {
+    const withScheme = trimmed.includes("://") ? trimmed : `https://${trimmed}`;
+    return new URL(withScheme).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+}
+function getAllowedPortalHosts(headers) {
+  const allowed = /* @__PURE__ */ new Set(["portal.yesode.com"]);
+  const isProd = process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production";
+  for (const entry of (process.env.PORTAL_ALLOWED_ORIGINS || "").split(",")) {
+    const host = normalizePortalOriginHost(entry);
+    if (host) allowed.add(host);
+  }
+  if (process.env.VERCEL_ENV === "preview") {
+    for (const previewVar of [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL]) {
+      if (previewVar) {
+        const host = normalizePortalOriginHost(previewVar);
+        if (host) allowed.add(host);
+      }
+    }
+  }
+  if (!isProd) {
+    allowed.add("localhost");
+    allowed.add("127.0.0.1");
+    const headerHost = String(headers.host || "").split(":")[0].trim().toLowerCase();
+    if (headerHost) allowed.add(headerHost);
+  }
+  return allowed;
+}
 function isPortalCsrfSafe(headers) {
-  const host = String(headers.host || "").split(":")[0].toLowerCase();
-  const origin = typeof headers.origin === "string" ? headers.origin : "";
-  const referer = typeof headers.referer === "string" ? headers.referer : "";
+  const fetchSite = String(headers["sec-fetch-site"] || "").trim().toLowerCase();
+  if (fetchSite === "cross-site") return false;
+  const origin = typeof headers.origin === "string" ? headers.origin.trim() : "";
+  const referer = typeof headers.referer === "string" ? headers.referer.trim() : "";
   const source = origin || referer;
-  if (!source) return true;
+  if (!source) {
+    return true;
+  }
+  const isProd = process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production";
+  const requestHost = String(headers.host || "").split(":")[0].trim().toLowerCase();
+  const allowedHosts = getAllowedPortalHosts(headers);
   try {
     const url = new URL(source);
+    if (isProd && url.protocol !== "https:") {
+      return false;
+    }
+    if (url.protocol !== "https:" && url.protocol !== "http:") {
+      return false;
+    }
     const sourceHost = url.hostname.toLowerCase();
-    if (host && sourceHost === host) return true;
-    return sourceHost === "portal.yesode.com" || sourceHost.endsWith(".vercel.app") || sourceHost === "localhost" || sourceHost === "127.0.0.1";
+    if (!allowedHosts.has(sourceHost)) {
+      return false;
+    }
+    if (requestHost && sourceHost !== requestHost) {
+      return false;
+    }
+    return true;
   } catch {
     return false;
   }
@@ -7867,6 +8160,49 @@ async function handler(req, res) {
     const { companyId, userId, email, role } = session;
     const resource = String(req.query.resource || "").trim();
     const action = String(req.query.action || "").trim();
+    if (resource === "search-intelligence") {
+      if (process.env.SEARCH_WORKSPACE_ENABLED !== "1") return res.status(503).json({ error: "Workspace unavailable." });
+      try {
+        const search = new SearchAccess(sql);
+        if (!await search.isEnabled(companyId)) return res.status(403).json({ error: "Product not enabled." });
+        if (req.method === "GET") {
+          if (action === "projects") return res.status(200).json({ items: await search.listProjects(companyId) });
+          if (action === "entitlement") {
+            const entitlement = await search.getEntitlement(companyId);
+            const requests = await search.listAuditRequests(companyId);
+            return res.status(200).json({ entitlement, requests });
+          }
+          const id = Number(req.query.id);
+          if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ error: "Invalid identifier." });
+          if (action === "runs") return res.status(200).json({ items: await search.listRuns(companyId, id) });
+          if (action === "findings") return res.status(200).json({ items: await search.listFindings(companyId, id) });
+          if (action === "recommendations") return res.status(200).json({ items: await search.listRecommendations(companyId, id) });
+          return res.status(404).json({ error: "Unknown resource." });
+        }
+        if (req.method === "POST" && action === "request-audit") {
+          if (role !== "client_owner" && role !== "client_member") {
+            return res.status(403).json({ error: "Read-only member cannot request audits." });
+          }
+          const body2 = typeof req.body === "object" && req.body ? req.body : {};
+          const propertyId = Number(body2.propertyId);
+          if (!Number.isSafeInteger(propertyId) || propertyId <= 0) {
+            return res.status(400).json({ error: "Invalid property identifier." });
+          }
+          const result = await search.requestAudit(companyId, propertyId, userId);
+          if (!result.ok) {
+            const status = result.reason === "not_eligible" ? 403 : 409;
+            return res.status(status).json({ error: result.reason });
+          }
+          return res.status(201).json({ ok: true, request: result.request });
+        }
+        return res.status(405).json({ error: "Method not allowed." });
+      } catch (err) {
+        if (isSearchAccessNotProvisionedError(err)) {
+          return res.status(503).json({ error: "Workspace unavailable." });
+        }
+        throw err;
+      }
+    }
     const projectsRepo = new PortalProjectsRepository(sql);
     const deliverablesRepo = new PortalDeliverablesRepository(sql);
     const requestsRepo = new PortalRequestsRepository(sql);

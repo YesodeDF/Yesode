@@ -30,7 +30,7 @@ test('Phase 2 manifests: defines exact serverless API outputs for site, labs, an
 
   assert.deepEqual(
     TARGET_ENTRIES.labs.map((e) => e.output),
-    ['apps/labs/api/health.js', 'apps/labs/api/media-info.js', 'apps/labs/api/media-download.js'],
+    ['apps/labs/api/website-check.js', 'apps/labs/api/health.js', 'apps/labs/api/media-info.js', 'apps/labs/api/media-download.js'],
   );
 
   assert.deepEqual(
@@ -71,7 +71,7 @@ test('Phase 2 isolation: apps/site and apps/labs never import AuthContext, Secre
   }
 });
 
-test('Phase 2 isolation: ObservatoryDemoPage in apps/labs is 100% client-side with zero admin/invite calls', () => {
+test('Phase 2 isolation: ObservatoryDemoPage in apps/labs has zero admin/invite calls', () => {
   const demoFile = path.join(ROOT, 'apps/labs/src/observatory-demo/ObservatoryDemoPage.tsx');
   const content = fs.readFileSync(demoFile, 'utf8');
   assert.equal(/\/api\/observatory\/admin/.test(content), false);

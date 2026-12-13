@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { LABS_PUBLIC_SLUGS, MEDIA_SEARCH_PAGES, MEDIA_SEARCH_SLUGS, getLabsPath, getLabsAlternates } from '../apps/labs/src/catalog/LabsPublicRoutes.ts';
 import path from 'path';
 import { spawn } from 'child_process';
 import { chromium, type Browser } from '@playwright/test';
@@ -46,15 +47,7 @@ function buildRoutesList(): string[] {
   const routes: string[] = [];
   if (IS_LABS_TARGET) {
     for (const lang of SUPPORTED_LANGS) {
-      routes.push(
-        `/${lang}`,
-        `/${lang}/pix`,
-        `/${lang}/media`,
-        `/${lang}/sticker`,
-        `/${lang}/observatory`,
-        `/${lang}/idempotency`,
-        `/${lang}/outbox`,
-      );
+      routes.push(...LABS_PUBLIC_SLUGS.map((slug) => getLabsPath(lang, slug)));
     }
     return routes;
   }
@@ -237,6 +230,17 @@ function getFallbackMetaForRoute(route: string): {
         ogImage: resolveMediaUrl('labs/og-cover.webp'),
       },
     };
+    const mediaSearchSlug = MEDIA_SEARCH_SLUGS.find((item) => item === slug);
+    if (mediaSearchSlug) {
+      const copy = MEDIA_SEARCH_PAGES[mediaSearchSlug].content[lang];
+      return {
+        lang, localeCode, title: copy.title, description: copy.description,
+        canonical: LABS_BASE_URL + getLabsPath(lang, mediaSearchSlug),
+        ogImage: resolveMediaUrl('labs/og-media.webp'),
+        alternates: getLabsAlternates(mediaSearchSlug),
+        semanticSummary: `<h1>${escapeHtml(copy.heading)}</h1><p>${escapeHtml(copy.description)}</p><p>${escapeHtml(copy.instructions)}</p><p>${escapeHtml(copy.limitations)}</p>`,
+      };
+    }
     const picked = labsMeta[slug] || labsMeta[''];
     return {
       lang,

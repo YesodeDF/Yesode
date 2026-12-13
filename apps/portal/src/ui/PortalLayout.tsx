@@ -79,7 +79,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ user, onLogout, onSw
             </div>
           </div>
 
-          <nav className="flex md:flex-col gap-1 overflow-x-auto pb-2 md:pb-0">
+          <nav aria-label="Navegação do Portal" className="flex md:flex-col gap-1 overflow-x-auto pb-2 md:pb-0">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               return (
@@ -122,7 +122,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({ user, onLogout, onSw
         </div>
       </aside>
 
-      <main className="flex-1 p-5 md:p-8 max-w-6xl w-full mx-auto">
+      <main className="flex-1 min-w-0 p-4 md:p-8 max-w-6xl w-full mx-auto">
         {user.isAdminPreview && (
           <div className="mb-6 rounded-xl bg-brand-surface border-2 border-brand-accent px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-sm">
             <div className="flex items-center gap-2.5 text-brand-ink text-xs sm:text-sm">

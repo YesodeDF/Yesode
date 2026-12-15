@@ -45,15 +45,29 @@ export const WhatsAppStickerWorkspace: React.FC<WhatsAppStickerWorkspaceProps> =
   const [authorName, setAuthorName] = useState('Yesode Studio');
 
   const [processing, setProcessing] = useState(false);
+  const [isAnimated, setIsAnimated] = useState(true);
   const [generatedStickerUrl, setGeneratedStickerUrl] = useState<string>('');
   const [livePreviewUrl, setLivePreviewUrl] = useState<string>('');
 
   const toast = useRef<Toast>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const objectUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (initialVideoUrl) {
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = null;
+      }
       setVideoSrc(initialVideoUrl);
       setGeneratedStickerUrl('');
       setLivePreviewUrl('');
@@ -118,7 +132,10 @@ export const WhatsAppStickerWorkspace: React.FC<WhatsAppStickerWorkspaceProps> =
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (!file.type.startsWith('video/') && !file.type.includes('gif')) {
+      const lowerName = file.name.toLowerCase();
+      const hasSupportedExt = /\.(mp4|mov|webm|m4v|ogg|gif)$/i.test(lowerName);
+      const hasSupportedMime = file.type.startsWith('video/') || file.type.includes('gif');
+      if (!hasSupportedMime && !hasSupportedExt) {
         toast.current?.show({
           severity: 'warn',
           summary: t('tools.sticker.toast_invalid_summary'),
@@ -127,12 +144,48 @@ export const WhatsAppStickerWorkspace: React.FC<WhatsAppStickerWorkspaceProps> =
         });
         return;
       }
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+      }
       setVideoFile(file);
       const objectUrl = URL.createObjectURL(file);
+      objectUrlRef.current = objectUrl;
       setVideoSrc(objectUrl);
+      setStartTime(0);
       setGeneratedStickerUrl('');
       setLivePreviewUrl('');
     }
+  };
+
+  const seekVideoTo = (video: HTMLVideoElement, targetTime: number): Promise<void> => {
+    return new Promise((resolve) => {
+      if (Math.abs(video.currentTime - targetTime) < 0.01) {
+        resolve();
+        return;
+      }
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        video.removeEventListener('seeked', done);
+        resolve();
+      };
+      video.addEventListener('seeked', done);
+      setTimeout(done, 450);
+      video.currentTime = targetTime;
+    });
+  };
+
+  const captureWebpFrame = async (
+    canvas: HTMLCanvasElement,
+    quality: number
+  ): Promise<ArrayBuffer> => {
+    const dataUrl = canvas.toDataURL('image/webp', quality);
+    if (!dataUrl.startsWith('data:image/webp')) {
+      throw new Error(t('tools.sticker.err_webp_unsupported'));
+    }
+    const res = await fetch(dataUrl);
+    return res.arrayBuffer();
   };
 
   const handleCreateSticker = async () => {
@@ -147,41 +200,94 @@ export const WhatsAppStickerWorkspace: React.FC<WhatsAppStickerWorkspaceProps> =
         cropSize,
       });
 
-      setProcessing(true);
-
       const video = videoRef.current;
       const canvas = canvasRef.current;
       if (!video || !canvas) {
         throw new Error('Media element not initialized.');
       }
 
+      if (video.readyState < 2 || video.videoWidth <= 0 || video.videoHeight <= 0) {
+        throw new Error(t('tools.sticker.err_video_not_ready'));
+      }
+
+      setProcessing(true);
+
       canvas.width = StickerSpec.TARGET_DIMENSION;
       canvas.height = StickerSpec.TARGET_DIMENSION;
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Unable to acquire 2D Canvas context.');
 
-      ctx.clearRect(0, 0, 512, 512);
+      const rect = spec.calculateCropRect(video.videoWidth, video.videoHeight);
+      const drawFrame = () => {
+        ctx.clearRect(0, 0, StickerSpec.TARGET_DIMENSION, StickerSpec.TARGET_DIMENSION);
+        ctx.drawImage(
+          video,
+          rect.sx,
+          rect.sy,
+          rect.sWidth,
+          rect.sHeight,
+          rect.dx,
+          rect.dy,
+          rect.dWidth,
+          rect.dHeight
+        );
+      };
 
-      const rect = spec.calculateCropRect(video.videoWidth || 512, video.videoHeight || 512);
-      ctx.drawImage(
-        video,
-        rect.sx,
-        rect.sy,
-        rect.sWidth,
-        rect.sHeight,
-        rect.dx,
-        rect.dy,
-        rect.dWidth,
-        rect.dHeight
-      );
-
-      const rawWebpDataUrl = canvas.toDataURL('image/webp', 0.9);
-
-      const stickerBlob = await WhatsAppStickerExifService.processCanvasDataUrl(rawWebpDataUrl, {
+      const metadata = {
         packName,
         authorName,
         emojis: ['✨', '🚀'],
-      });
+      };
+
+      let stickerBlob: Blob;
+
+      if (isAnimated && spec.duration > 0.4) {
+        const originalTime = video.currentTime;
+        const presets = [
+          { fps: 12, quality: 0.8 },
+          { fps: 10, quality: 0.65 },
+          { fps: 8, quality: 0.5 },
+          { fps: 6, quality: 0.4 },
+        ];
+
+        let bestBuffer: ArrayBuffer | null = null;
+        for (const preset of presets) {
+          const totalFrames = Math.max(2, Math.min(48, Math.round(spec.duration * preset.fps)));
+          const frameDurationMs = Math.round((spec.duration * 1000) / totalFrames);
+          const frames: { buffer: ArrayBuffer; durationMs: number }[] = [];
+
+          for (let i = 0; i < totalFrames; i++) {
+            const tPos = Math.min(
+              spec.endTime,
+              spec.startTime + (i * spec.duration) / totalFrames
+            );
+            await seekVideoTo(video, tPos);
+            drawFrame();
+            const buffer = await captureWebpFrame(canvas, preset.quality);
+            frames.push({ buffer, durationMs: frameDurationMs });
+          }
+
+          const candidateBuffer = WhatsAppStickerExifService.buildAnimatedWebp(frames, metadata);
+          bestBuffer = candidateBuffer;
+          if (candidateBuffer.byteLength <= StickerSpec.MAX_SIZE_BYTES) {
+            break;
+          }
+        }
+
+        await seekVideoTo(video, originalTime);
+
+        if (!bestBuffer) {
+          throw new Error('Failed to build animated WebP.');
+        }
+        stickerBlob = new Blob([bestBuffer], { type: 'image/webp' });
+      } else {
+        drawFrame();
+        const rawWebpDataUrl = canvas.toDataURL('image/webp', 0.9);
+        if (!rawWebpDataUrl.startsWith('data:image/webp')) {
+          throw new Error(t('tools.sticker.err_webp_unsupported'));
+        }
+        stickerBlob = await WhatsAppStickerExifService.processCanvasDataUrl(rawWebpDataUrl, metadata);
+      }
 
       const stickerBlobUrl = URL.createObjectURL(stickerBlob);
       setGeneratedStickerUrl(stickerBlobUrl);
@@ -239,7 +345,7 @@ export const WhatsAppStickerWorkspace: React.FC<WhatsAppStickerWorkspaceProps> =
               type="file"
               id="sticker-file-input"
               className="ys-hidden-file"
-              accept="video/*,image/gif"
+              accept="video/*,image/gif,.mp4,.mov,.webm,.m4v,.ogg,.gif"
               onChange={handleFileUpload}
             />
             <label htmlFor="sticker-file-input" className="ys-upload-label">
@@ -259,11 +365,16 @@ export const WhatsAppStickerWorkspace: React.FC<WhatsAppStickerWorkspaceProps> =
                   src={videoSrc}
                   className="ys-source-video"
                   controls
-                  crossOrigin="anonymous"
+                  crossOrigin={
+                    videoSrc.startsWith('blob:') || videoSrc.startsWith('data:')
+                      ? undefined
+                      : 'anonymous'
+                  }
                   onLoadedMetadata={() => {
                     if (videoRef.current) {
                       const dur = videoRef.current.duration || 3;
                       setVideoDuration(dur);
+                      setStartTime(0);
                       setEndTime(Math.min(dur, 4));
                       updatePreview();
                     }
@@ -451,6 +562,22 @@ export const WhatsAppStickerWorkspace: React.FC<WhatsAppStickerWorkspaceProps> =
                       onChange={(e) => setEndTime(parseFloat(e.target.value) || 1)}
                     />
                   </div>
+                </div>
+                <div className="ys-trim-mode-toggle" style={{ display: 'flex', gap: '0.5rem', marginTop: '0.65rem' }}>
+                  <button
+                    type="button"
+                    className={`ys-crop-pill ${isAnimated ? 'is-active' : ''}`}
+                    onClick={() => setIsAnimated(true)}
+                  >
+                    {t('tools.sticker.mode_animated')}
+                  </button>
+                  <button
+                    type="button"
+                    className={`ys-crop-pill ${!isAnimated ? 'is-active' : ''}`}
+                    onClick={() => setIsAnimated(false)}
+                  >
+                    {t('tools.sticker.mode_static')}
+                  </button>
                 </div>
               </div>
 

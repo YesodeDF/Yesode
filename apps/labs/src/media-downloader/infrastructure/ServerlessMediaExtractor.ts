@@ -180,6 +180,19 @@ export class ServerlessMediaExtractor {
 
     const clients = [
       {
+        id: '5',
+        ctx: {
+          clientName: 'IOS',
+          clientVersion: '19.45.4',
+          deviceMake: 'Apple',
+          deviceModel: 'iPhone16,2',
+          osName: 'iPhone',
+          osVersion: '18.0.0.22A3354',
+          userAgent:
+            'com.google.ios.youtube/19.45.4 (iPhone16,2; U; CPU iOS 18_0_0 like Mac OS X; en_US)',
+        },
+      },
+      {
         id: '28',
         ctx: {
           clientName: 'ANDROID_VR',
@@ -191,6 +204,29 @@ export class ServerlessMediaExtractor {
             'com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip',
           osName: 'Android',
           osVersion: '12L',
+        },
+      },
+      {
+        id: '85',
+        ctx: {
+          clientName: 'TVHTML5_SIMPLY_EMBEDDED_PLAYER',
+          clientVersion: '2.0',
+          userAgent:
+            'Mozilla/5.0 (SMART-TV; Linux; Tizen 6.0) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/4.0 Chrome/76.0.3809.109 TV Safari/537.36',
+          thirdParty: {
+            embedUrl: 'https://www.youtube.com/',
+          },
+        },
+      },
+      {
+        id: '56',
+        ctx: {
+          clientName: 'WEB_EMBEDDED_PLAYER',
+          clientVersion: '1.20241201.00.00',
+          userAgent: DEFAULT_BROWSER_UA,
+          thirdParty: {
+            embedUrl: 'https://www.youtube.com/',
+          },
         },
       },
       {
@@ -207,8 +243,11 @@ export class ServerlessMediaExtractor {
       },
     ];
 
+    let lastReason = '';
+
     for (const client of clients) {
       try {
+        const { thirdParty, ...clientCtx } = client.ctx as Record<string, any>;
         const res = await fetch(
           'https://www.youtube.com/youtubei/v1/player?prettyPrint=false',
           {
@@ -227,12 +266,13 @@ export class ServerlessMediaExtractor {
               racyCheckOk: true,
               context: {
                 client: {
-                  ...client.ctx,
+                  ...clientCtx,
                   hl: 'en',
                   timeZone: 'UTC',
                   utcOffsetMinutes: 0,
                   ...(visitorData ? { visitorData } : {}),
                 },
+                ...(thirdParty ? { thirdParty } : {}),
               },
             }),
             signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -241,6 +281,10 @@ export class ServerlessMediaExtractor {
 
         if (!res.ok) continue;
         const data = await res.json();
+        const status = data?.playabilityStatus?.status;
+        if (status && status !== 'OK' && data?.playabilityStatus?.reason) {
+          lastReason = String(data.playabilityStatus.reason);
+        }
         const hasStreams =
           (data?.streamingData?.formats?.length || 0) > 0 ||
           (data?.streamingData?.adaptiveFormats?.length || 0) > 0;
@@ -253,7 +297,7 @@ export class ServerlessMediaExtractor {
       }
     }
 
-    throw new Error('Unable to extract YouTube streams for this video.');
+    throw new Error(lastReason || 'Unable to extract YouTube streams for this video.');
   }
 
   private static async resolveYouTubePipedStream(
@@ -262,21 +306,24 @@ export class ServerlessMediaExtractor {
   ): Promise<ResolvedMediaStream | null> {
     const pipedInstances = [
       'https://pipedapi.kavin.rocks',
+      'https://pipedapi.adminforge.de',
+      'https://pipedapi.ducks.party',
       'https://pipedapi.tokhmi.xyz',
-      'https://pipedapi.moomoo.me',
     ];
     for (const instance of pipedInstances) {
       try {
         const pRes = await fetch(`${instance}/streams/${videoId}`, {
           headers: { 'User-Agent': 'Mozilla/5.0 (compatible; YesodeMediaEngine/1.0)' },
-          signal: AbortSignal.timeout(8000),
+          signal: AbortSignal.timeout(7000),
         });
         if (!pRes.ok) continue;
         const pData = await pRes.json();
         const streams: any[] =
           format === 'audio_only' ? pData?.audioStreams || [] : pData?.videoStreams || [];
         const chosen =
-          streams.find((s) => !s.videoOnly && s.format === 'MPEG_4') || streams[0];
+          streams.find((s) => !s.videoOnly && (s.format === 'MPEG_4' || s.mimeType?.includes('mp4'))) ||
+          streams.find((s) => s.url) ||
+          streams[0];
         if (chosen?.url) {
           return {
             streamUrl: chosen.url,
@@ -292,10 +339,79 @@ export class ServerlessMediaExtractor {
         continue;
       }
     }
+
+    const invidiousInstances = [
+      'https://inv.nadeko.net',
+      'https://invidious.nerdvpn.de',
+      'https://yewtu.be',
+    ];
+    for (const instance of invidiousInstances) {
+      try {
+        const iRes = await fetch(`${instance}/api/v1/videos/${videoId}`, {
+          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; YesodeMediaEngine/1.0)' },
+          signal: AbortSignal.timeout(7000),
+        });
+        if (!iRes.ok) continue;
+        const iData = await iRes.json();
+        let chosenUrl = '';
+        if (format === 'audio_only') {
+          const audioList: any[] = iData?.adaptiveFormats || [];
+          const audio =
+            audioList.find((f) => f.type?.includes('audio/mp4') && f.url) ||
+            audioList.find((f) => f.type?.startsWith('audio/') && f.url);
+          chosenUrl = audio?.url || '';
+        } else {
+          const muxedList: any[] = iData?.formatStreams || [];
+          const muxed =
+            muxedList.find((f) => f.container === 'mp4' && f.url) ||
+            muxedList.find((f) => f.url);
+          chosenUrl = muxed?.url || '';
+        }
+        if (chosenUrl) {
+          return {
+            streamUrl: chosenUrl,
+            title: iData?.title || `youtube-${videoId}`,
+            contentType: format === 'audio_only' ? 'audio/mp4' : 'video/mp4',
+            extension: format === 'audio_only' ? 'm4a' : 'mp4',
+            requestHeaders: { 'User-Agent': DEFAULT_BROWSER_UA },
+            browserDirectSafe: false,
+          };
+        }
+      } catch {
+        continue;
+      }
+    }
     return null;
   }
 
-  private static async fetchTwitterMedia(tweetId: string): Promise<{
+  public static pickBestMp4VariantUrl(
+    variants: Array<{ content_type?: string; bitrate?: number; url?: string }> | undefined,
+    fallbackUrl?: string
+  ): string | null {
+    if (Array.isArray(variants) && variants.length > 0) {
+      const mp4s = variants
+        .filter(
+          (v) =>
+            v?.url &&
+            (v.content_type === 'video/mp4' ||
+              (!v.content_type && /\.mp4(\?|$)/i.test(v.url))) &&
+            !/\.m3u8(\?|$)/i.test(v.url)
+        )
+        .sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
+      if (mp4s.length > 0 && mp4s[0].url) {
+        return mp4s[0].url;
+      }
+    }
+    if (fallbackUrl && !/\.m3u8(\?|$)/i.test(fallbackUrl)) {
+      return fallbackUrl;
+    }
+    return null;
+  }
+
+  private static async fetchTwitterMedia(
+    tweetId: string,
+    videoIndex: number | null = null
+  ): Promise<{
     title: string;
     duration: number;
     thumbnail: string;
@@ -312,24 +428,70 @@ export class ServerlessMediaExtractor {
       if (fxRes.ok) {
         const fxData = await fxRes.json();
         const tweet = fxData?.tweet;
-        const video =
-          tweet?.media?.videos?.[0] ||
-          tweet?.media?.all?.find((m: any) => m.type === 'video' || m.type === 'gif');
+        const videosList: any[] =
+          tweet?.media?.videos ||
+          (tweet?.media?.all || []).filter((m: any) => m.type === 'video' || m.type === 'gif');
+        const pickedIndex =
+          videoIndex !== null && videoIndex >= 0 && videoIndex < videosList.length
+            ? videoIndex
+            : 0;
+        const video = videosList[pickedIndex] || videosList[0];
+        const mp4Url = this.pickBestMp4VariantUrl(video?.variants, video?.url);
 
-        if (video?.url) {
+        if (mp4Url) {
           return {
             title:
               (tweet?.text ? tweet.text.slice(0, 60).trim() : '') ||
               `x-video-${tweetId}`,
-            duration: Math.round(video.duration || 0),
-            thumbnail: video.thumbnail_url || '',
+            duration: Math.round(video?.duration || 0),
+            thumbnail: video?.thumbnail_url || '',
             uploader: tweet?.author?.name || tweet?.author?.screen_name || 'X',
-            videoUrl: video.url,
+            videoUrl: mp4Url,
           };
         }
       }
     } catch {
-      // Tenta fallback Syndication
+      // Fallback para vxtwitter / syndication
+    }
+
+    try {
+      const vxRes = await fetch(`https://api.vxtwitter.com/Twitter/status/${tweetId}`, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; YesodeMediaEngine/1.0)',
+        },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      if (vxRes.ok) {
+        const vxData = await vxRes.json();
+        const mediaExtended: any[] = (vxData?.media_extended || []).filter(
+          (m: any) => m.type === 'video' || m.type === 'gif'
+        );
+        const pickedIndex =
+          videoIndex !== null && videoIndex >= 0 && videoIndex < mediaExtended.length
+            ? videoIndex
+            : 0;
+        const mediaItem = mediaExtended[pickedIndex] || mediaExtended[0];
+        const directUrl =
+          mediaItem?.url && !/\.m3u8(\?|$)/i.test(mediaItem.url)
+            ? mediaItem.url
+            : (vxData?.mediaURLs || []).find(
+                (u: string) => typeof u === 'string' && /\.mp4(\?|$)/i.test(u)
+              );
+
+        if (directUrl) {
+          return {
+            title:
+              (vxData?.text ? vxData.text.slice(0, 60).trim() : '') ||
+              `x-video-${tweetId}`,
+            duration: Math.round((mediaItem?.duration_millis || 0) / 1000),
+            thumbnail: mediaItem?.thumbnail_url || '',
+            uploader: vxData?.user_name || vxData?.user_screen_name || 'X',
+            videoUrl: directUrl,
+          };
+        }
+      }
+    } catch {
+      // Fallback para Syndication
     }
 
     const token = ((Number(tweetId) / 1e15) * Math.PI)
@@ -345,14 +507,15 @@ export class ServerlessMediaExtractor {
 
     if (synRes.ok) {
       const synData = await synRes.json();
-      const mediaDetails = synData?.mediaDetails?.[0];
-      const variants: Array<{ content_type: string; bitrate?: number; url: string }> =
-        mediaDetails?.video_info?.variants || [];
-      const mp4Variants = variants
-        .filter((v) => v.content_type === 'video/mp4' && v.url)
-        .sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
+      const detailsList: any[] = synData?.mediaDetails || [];
+      const pickedIndex =
+        videoIndex !== null && videoIndex >= 0 && videoIndex < detailsList.length
+          ? videoIndex
+          : 0;
+      const mediaDetails = detailsList[pickedIndex] || detailsList[0];
+      const mp4Url = this.pickBestMp4VariantUrl(mediaDetails?.video_info?.variants);
 
-      if (mp4Variants.length > 0) {
+      if (mp4Url) {
         return {
           title:
             (synData?.text ? synData.text.slice(0, 60).trim() : '') ||
@@ -362,12 +525,12 @@ export class ServerlessMediaExtractor {
           ),
           thumbnail: mediaDetails?.media_url_https || '',
           uploader: synData?.user?.name || 'X',
-          videoUrl: mp4Variants[0].url,
+          videoUrl: mp4Url,
         };
       }
     }
 
-    throw new Error('Unable to locate a public video in this X/Twitter post.');
+    throw new Error('Unable to locate a public MP4 video in this X/Twitter post.');
   }
 
   private static async resolveSocialMirror(
@@ -468,6 +631,108 @@ export class ServerlessMediaExtractor {
     );
   }
 
+  public static extractFacebookVideoUrlFromHtml(html: string): string | null {
+    const cleanEscapes = (raw: string): string =>
+      raw
+        .replace(/\\u0025/gi, '%')
+        .replace(/\\u0026/gi, '&')
+        .replace(/\\u002F/gi, '/')
+        .replace(/\\\//g, '/')
+        .replace(/&amp;/g, '&');
+
+    const patterns = [
+      /"browser_native_hd_url"\s*:\s*"([^"]+)"/,
+      /"browser_native_sd_url"\s*:\s*"([^"]+)"/,
+      /"playable_url_quality_hd"\s*:\s*"([^"]+)"/,
+      /"playable_url"\s*:\s*"([^"]+)"/,
+      /"hd_src_no_ratelimit"\s*:\s*"([^"]+)"/,
+      /"hd_src"\s*:\s*"([^"]+)"/,
+      /"sd_src_no_ratelimit"\s*:\s*"([^"]+)"/,
+      /"sd_src"\s*:\s*"([^"]+)"/,
+      /<meta\s+property=["']og:video(?::secure_url|:url)?["']\s+content=["']([^"']+)["']/i,
+      /<meta\s+content=["']([^"']+)["']\s+property=["']og:video(?::secure_url|:url)?["']/i,
+    ];
+
+    for (const re of patterns) {
+      const m = html.match(re);
+      if (m?.[1]) {
+        const candidate = cleanEscapes(m[1]);
+        if (candidate.startsWith('http')) {
+          return candidate;
+        }
+      }
+    }
+
+    const directFbcdn = html.match(/https?:\/\/video[^"'\s\\<>]*\.fbcdn\.net\/[^"'\s\\<>]+/i);
+    if (directFbcdn?.[0]) {
+      return cleanEscapes(directFbcdn[0]);
+    }
+
+    return null;
+  }
+
+  private static async fetchFacebookMedia(targetUrl: string): Promise<{
+    title: string;
+    thumbnail: string;
+    uploader: string;
+    videoUrl: string;
+    contentLength?: number;
+  }> {
+    const fbTarget = MediaSourceUrl.extractFacebookTarget(targetUrl);
+    if (fbTarget?.kind === 'story') {
+      throw new Error(
+        'FB_STORY_AUTH_REQUIRED: Facebook Stories are private/ephemeral and require authentication.'
+      );
+    }
+
+    const candidates: string[] = [targetUrl];
+    try {
+      const parsed = new URL(targetUrl);
+      if (!parsed.hostname.startsWith('mbasic.')) {
+        const mbasic = new URL(targetUrl);
+        mbasic.hostname = 'mbasic.facebook.com';
+        candidates.push(mbasic.toString());
+      }
+    } catch {
+      // ignore invalid
+    }
+
+    for (const candidateUrl of candidates) {
+      try {
+        const res = await fetch(candidateUrl, {
+          headers: {
+            'User-Agent': DEFAULT_BROWSER_UA,
+            Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.9,pt-BR;q=0.8',
+            'Sec-Fetch-Dest': 'document',
+            'Sec-Fetch-Mode': 'navigate',
+          },
+          redirect: 'follow',
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        });
+        if (!res.ok) continue;
+        const html = await res.text();
+        const videoUrl = this.extractFacebookVideoUrlFromHtml(html);
+        if (videoUrl) {
+          const titleMatch = html.match(/<title>([^<]+)<\/title>/i);
+          const ogImageMatch = html.match(
+            /<meta\s+property=["']og:image["']\s+content=["']([^"']+)["']/i
+          );
+          return {
+            title: titleMatch?.[1]?.trim() || 'facebook-video',
+            thumbnail: ogImageMatch?.[1]?.replace(/&amp;/g, '&') || '',
+            uploader: 'Facebook',
+            videoUrl,
+          };
+        }
+      } catch {
+        continue;
+      }
+    }
+
+    return this.resolveSocialMirror(targetUrl, 'facebook-video', 'Facebook');
+  }
+
   private static async fetchGenericOpenGraphVideo(targetUrl: string): Promise<{
     title: string;
     thumbnail: string;
@@ -512,7 +777,8 @@ export class ServerlessMediaExtractor {
 
     const tweetId = MediaSourceUrl.extractTweetId(targetUrl);
     if (tweetId) {
-      const info = await this.fetchTwitterMedia(tweetId);
+      const videoIndex = MediaSourceUrl.extractTweetVideoIndex(targetUrl);
+      const info = await this.fetchTwitterMedia(tweetId, videoIndex);
       return {
         title: info.title,
         duration: info.duration,
@@ -524,6 +790,17 @@ export class ServerlessMediaExtractor {
     const igTarget = MediaSourceUrl.extractInstagramTarget(targetUrl);
     if (igTarget) {
       const info = await this.fetchInstagramMedia(targetUrl);
+      return {
+        title: info.title,
+        duration: 0,
+        thumbnail: info.thumbnail,
+        uploader: info.uploader,
+      };
+    }
+
+    const fbTarget = MediaSourceUrl.extractFacebookTarget(targetUrl);
+    if (fbTarget) {
+      const info = await this.fetchFacebookMedia(targetUrl);
       return {
         title: info.title,
         duration: 0,
@@ -612,7 +889,8 @@ export class ServerlessMediaExtractor {
     // 2. X / Twitter
     const tweetId = MediaSourceUrl.extractTweetId(targetUrl);
     if (tweetId) {
-      const info = await this.fetchTwitterMedia(tweetId);
+      const videoIndex = MediaSourceUrl.extractTweetVideoIndex(targetUrl);
+      const info = await this.fetchTwitterMedia(tweetId, videoIndex);
       const headers = { 'User-Agent': DEFAULT_BROWSER_UA };
       const probe = await this.probeStreamHeaders(info.videoUrl, headers);
       return {
@@ -644,7 +922,25 @@ export class ServerlessMediaExtractor {
       };
     }
 
-    // 4. Facebook / Generic
+    // 4. Facebook
+    const fbTarget = MediaSourceUrl.extractFacebookTarget(targetUrl);
+    if (fbTarget) {
+      const info = await this.fetchFacebookMedia(targetUrl);
+      const headers = { 'User-Agent': DEFAULT_BROWSER_UA };
+      const probe = await this.probeStreamHeaders(info.videoUrl, headers);
+
+      return {
+        streamUrl: probe.finalUrl || info.videoUrl,
+        title: info.title,
+        contentType: 'video/mp4',
+        extension: 'mp4',
+        contentLength: info.contentLength || probe.contentLength,
+        requestHeaders: headers,
+        browserDirectSafe: true,
+      };
+    }
+
+    // 5. Generic fallback
     const og = await this.fetchGenericOpenGraphVideo(targetUrl);
     const headers = { 'User-Agent': DEFAULT_BROWSER_UA };
     const probe = await this.probeStreamHeaders(og.videoUrl, headers);

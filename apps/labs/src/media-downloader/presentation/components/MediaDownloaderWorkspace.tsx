@@ -62,7 +62,11 @@ export const MediaDownloaderWorkspace: React.FC<MediaDownloaderWorkspaceProps> =
       const translated = t(`tools.errors.${err.code}`, { defaultValue: '' });
       if (translated) return translated;
     }
-    return err?.message || t(fallbackKey);
+    const msg = typeof err?.message === 'string' ? err.message : '';
+    if (msg.includes('FB_STORY_AUTH_REQUIRED')) {
+      return t('tools.media.fb_story_auth_error');
+    }
+    return msg || t(fallbackKey);
   };
 
   const handleAddLinks = (e: React.FormEvent) => {

@@ -7,6 +7,11 @@ export interface InstagramTarget {
   shortcode: string;
 }
 
+export interface FacebookTarget {
+  kind: 'story' | 'reel' | 'watch' | 'video' | 'share';
+  id: string | null;
+}
+
 const INSTAGRAM_HOSTS = ['instagram.com', 'ddinstagram.com', 'vxinstagram.com', 'kkinstagram.com'];
 const TRACKING_PARAMS = new Set([
   'utm_source',
@@ -99,6 +104,54 @@ export class MediaSourceUrl {
     }
   }
 
+  public static extractTweetVideoIndex(rawUrl: string): number | null {
+    try {
+      const parsed = new URL(rawUrl);
+      if (!this.isTwitterHost(parsed.hostname)) {
+        return null;
+      }
+      const match = parsed.pathname.match(/(?:status|statuses)\/\d+\/(?:video|photo)\/(\d+)/i);
+      if (!match) return null;
+      const idx = parseInt(match[1], 10);
+      return Number.isFinite(idx) && idx > 0 ? idx - 1 : null;
+    } catch {
+      return null;
+    }
+  }
+
+  public static extractFacebookTarget(rawUrl: string): FacebookTarget | null {
+    try {
+      const parsed = new URL(rawUrl);
+      if (!this.isFacebookHost(parsed.hostname)) {
+        return null;
+      }
+      const path = parsed.pathname;
+      if (/\/stories\//i.test(path)) {
+        const m = path.match(/\/stories\/([^/]+)/i);
+        return { kind: 'story', id: m ? m[1] : null };
+      }
+      if (/\/reel\//i.test(path)) {
+        const m = path.match(/\/reel\/([^/?]+)/i);
+        return { kind: 'reel', id: m ? m[1] : null };
+      }
+      if (/\/share\/[rv]\//i.test(path)) {
+        const m = path.match(/\/share\/[rv]\/([^/?]+)/i);
+        return { kind: 'share', id: m ? m[1] : null };
+      }
+      if (/\/videos\//i.test(path)) {
+        const m = path.match(/\/videos\/(\d+)/i);
+        return { kind: 'video', id: m ? m[1] : null };
+      }
+      if (/\/watch/i.test(path) || parsed.hostname.toLowerCase().includes('fb.watch')) {
+        const vParam = parsed.searchParams.get('v');
+        return { kind: 'watch', id: vParam };
+      }
+      return { kind: 'video', id: null };
+    } catch {
+      return null;
+    }
+  }
+
   public static extractInstagramTarget(rawUrl: string): InstagramTarget | null {
     try {
       const parsed = new URL(rawUrl);
@@ -121,6 +174,10 @@ export class MediaSourceUrl {
       if (target) {
         return `https://www.instagram.com/${target.kind}/${target.shortcode}/`;
       }
+    }
+
+    if (platform === 'facebook') {
+      parsed.searchParams.delete('locale');
     }
 
     for (const key of [...parsed.searchParams.keys()]) {

@@ -30,18 +30,10 @@ export class CorporateEmail {
   public static create(raw: string): CorporateEmail {
     const trimmed = (raw || '').trim().toLowerCase();
     if (!trimmed) {
-      throw new DomainError('email', 'validation_email_required', 'Corporate email is required.');
+      throw new DomainError('email', 'validation_email_required', 'Email is required.');
     }
-    if (!EMAIL_RE.test(trimmed)) {
+    if (trimmed.length > 180 || !EMAIL_RE.test(trimmed)) {
       throw new DomainError('email', 'validation_email_invalid', 'Invalid email format.');
-    }
-    const domain = trimmed.split('@')[1];
-    if (BLOCKED_EMAIL_DOMAINS.has(domain)) {
-      throw new DomainError(
-        'email',
-        'validation_email_personal',
-        'Please use a corporate email address (not a personal provider).'
-      );
     }
     return new CorporateEmail(trimmed);
   }

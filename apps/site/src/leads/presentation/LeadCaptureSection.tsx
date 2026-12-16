@@ -10,7 +10,7 @@ import './LeadCaptureSection.css';
 type Errors = Partial<Record<LeadField, string>>;
 
 export const LeadCaptureSection: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [formData, setFormData] = useState({ name: '', email: '', company: '' });
   const [honeypot, setHoneypot] = useState('');
   const [mountedAt] = useState(() => Date.now());
@@ -86,6 +86,7 @@ export const LeadCaptureSection: React.FC = () => {
         },
         body: JSON.stringify({
           ...formData,
+          locale: i18n.language,
           website_url: honeypot,
           attribution: referral
             ? {

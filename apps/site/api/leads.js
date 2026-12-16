@@ -13745,23 +13745,6 @@ var DomainError = class extends Error {
 };
 
 // src/leads/domain/CorporateEmail.ts
-var BLOCKED_EMAIL_DOMAINS = /* @__PURE__ */ new Set([
-  "gmail.com",
-  "hotmail.com",
-  "outlook.com",
-  "yahoo.com",
-  "yahoo.com.br",
-  "live.com",
-  "msn.com",
-  "icloud.com",
-  "me.com",
-  "proton.me",
-  "protonmail.com",
-  "bol.com.br",
-  "uol.com.br",
-  "terra.com.br",
-  "ig.com.br"
-]);
 var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 var CorporateEmail = class _CorporateEmail {
   _value;
@@ -13771,18 +13754,10 @@ var CorporateEmail = class _CorporateEmail {
   static create(raw) {
     const trimmed = (raw || "").trim().toLowerCase();
     if (!trimmed) {
-      throw new DomainError("email", "validation_email_required", "Corporate email is required.");
+      throw new DomainError("email", "validation_email_required", "Email is required.");
     }
-    if (!EMAIL_RE.test(trimmed)) {
+    if (trimmed.length > 180 || !EMAIL_RE.test(trimmed)) {
       throw new DomainError("email", "validation_email_invalid", "Invalid email format.");
-    }
-    const domain = trimmed.split("@")[1];
-    if (BLOCKED_EMAIL_DOMAINS.has(domain)) {
-      throw new DomainError(
-        "email",
-        "validation_email_personal",
-        "Please use a corporate email address (not a personal provider)."
-      );
     }
     return new _CorporateEmail(trimmed);
   }
@@ -14004,6 +13979,216 @@ var HtmlSanitizer = class _HtmlSanitizer {
   }
 };
 
+// src/leads/infrastructure/email/LeadEmailHtmlRenderer.ts
+var CONFIRMATION_COPY = {
+  pt: {
+    subject: "Recebemos sua solicita\xE7\xE3o de diagn\xF3stico t\xE9cnico \u2014 Yesode",
+    headline: "Diagn\xF3stico t\xE9cnico solicitado.",
+    greetingPrefix: "Ol\xE1",
+    intro: "Recebemos sua solicita\xE7\xE3o de diagn\xF3stico estrat\xE9gico para",
+    nextStepText: "Um de nossos engenheiros fundadores j\xE1 est\xE1 analisando o seu contexto e entrar\xE1 em contato diretamente em at\xE9 24 horas \xFAteis para propor o melhor pr\xF3ximo passo arquitetural.",
+    requesterLabel: "Solicitante",
+    companyLabel: "Empresa",
+    emailLabel: "E-mail",
+    slaLabel: "Pr\xF3ximo passo",
+    slaValue: "Retorno direto em at\xE9 24h \xFAteis",
+    ctaLabel: "Conhecer casos de engenharia",
+    ctaUrl: "https://yesode.com/pt/cases",
+    footerNote: "Este e-mail confirma o recebimento da sua solicita\xE7\xE3o no site oficial da Yesode. Se precisar complementar alguma informa\xE7\xE3o, basta responder diretamente a esta mensagem.",
+    tagline: "Arquitetura sob medida. Engenharia direta."
+  },
+  en: {
+    subject: "We received your technical diagnosis request \u2014 Yesode",
+    headline: "Technical diagnosis requested.",
+    greetingPrefix: "Hello",
+    intro: "We have received your strategic consultation request for",
+    nextStepText: "One of our founding engineers is reviewing your context and will reach out directly within 24 business hours to propose the architecture for your next step.",
+    requesterLabel: "Requester",
+    companyLabel: "Company",
+    emailLabel: "Email",
+    slaLabel: "Next step",
+    slaValue: "Direct response within 24 business hours",
+    ctaLabel: "Explore engineering cases",
+    ctaUrl: "https://yesode.com/en/cases",
+    footerNote: "This email confirms receipt of your request on the official Yesode website. If you need to share additional context, simply reply directly to this message.",
+    tagline: "Bespoke architecture. Direct engineering."
+  },
+  es: {
+    subject: "Recibimos tu solicitud de diagn\xF3stico t\xE9cnico \u2014 Yesode",
+    headline: "Diagn\xF3stico t\xE9cnico solicitado.",
+    greetingPrefix: "Hola",
+    intro: "Hemos recibido tu solicitud de consultor\xEDa estrat\xE9gica para",
+    nextStepText: "Uno de nuestros ingenieros fundadores ya est\xE1 analizando tu contexto y se pondr\xE1 en contacto contigo en un plazo de 24 horas h\xE1biles para proponer el siguiente paso arquitect\xF3nico.",
+    requesterLabel: "Solicitante",
+    companyLabel: "Empresa",
+    emailLabel: "Correo",
+    slaLabel: "Siguiente paso",
+    slaValue: "Respuesta directa en hasta 24h h\xE1biles",
+    ctaLabel: "Ver casos de ingenier\xEDa",
+    ctaUrl: "https://yesode.com/es/cases",
+    footerNote: "Este correo confirma la recepci\xF3n de tu solicitud en el sitio oficial de Yesode. Si deseas agregar m\xE1s informaci\xF3n, solo responde directamente a este mensaje.",
+    tagline: "Arquitectura a medida. Ingenier\xEDa directa."
+  }
+};
+var LeadEmailHtmlRenderer = class {
+  static resolveLocale(rawLocale, acceptLanguageHeader) {
+    const normalize = (val) => {
+      if (!val) return null;
+      const lower = val.toLowerCase().trim();
+      if (lower.startsWith("pt")) return "pt";
+      if (lower.startsWith("es")) return "es";
+      if (lower.startsWith("en")) return "en";
+      return null;
+    };
+    const fromBody = normalize(rawLocale);
+    if (fromBody) return fromBody;
+    if (acceptLanguageHeader) {
+      for (const token of acceptLanguageHeader.split(",")) {
+        const lang = normalize(token.split(";")[0]);
+        if (lang) return lang;
+      }
+    }
+    return "pt";
+  }
+  static wrapInConsoleCard(bodyHtml, footerHtml) {
+    return `
+      <div style="font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #FBF5F2; padding: 40px 20px; color: #000022;">
+        <div style="max-width: 560px; margin: 0 auto; background-color: #FFFFFF; border: 1px solid #E5D7CE; border-radius: 16px; padding: 40px; box-shadow: 0 4px 20px rgba(0, 0, 34, 0.04);">
+          <div style="display: flex; align-items: center; margin-bottom: 32px;">
+            <div style="display: inline-block; vertical-align: middle;">
+              <span style="display: inline-block; width: 14px; height: 14px; border-radius: 999px; background-color: #E28413; vertical-align: middle;"></span>
+              <span style="display: inline-block; width: 14px; height: 14px; border-radius: 999px; background-color: #000022; margin-left: -6px; vertical-align: middle;"></span>
+            </div>
+            <strong style="font-size: 18px; color: #000022; margin-left: 10px; letter-spacing: -0.4px;">Yesode</strong>
+          </div>
+
+          ${bodyHtml}
+
+          <hr style="border: none; border-top: 1px solid #E5D7CE; margin: 36px 0 24px 0;" />
+
+          <p style="font-size: 13px; color: #6B6570; line-height: 1.55; margin: 0;">
+            ${footerHtml}
+          </p>
+        </div>
+      </div>
+    `.trim();
+  }
+  static buildLeadConfirmation(input) {
+    const locale = this.resolveLocale(input.locale);
+    const copy = CONFIRMATION_COPY[locale];
+    const safeName = HtmlSanitizer.escape(input.name);
+    const safeCompany = HtmlSanitizer.escape(input.company);
+    const safeEmail = HtmlSanitizer.escape(input.email);
+    const bodyHtml = `
+      <h1 style="font-size: 28px; font-weight: 800; color: #000022; margin: 0 0 18px 0; line-height: 1.15; letter-spacing: -0.6px;">
+        ${HtmlSanitizer.escape(copy.headline)}
+      </h1>
+
+      <p style="font-size: 16px; color: #414158; line-height: 1.6; margin: 0 0 14px 0;">
+        ${HtmlSanitizer.escape(copy.greetingPrefix)} <strong>${safeName}</strong>,
+      </p>
+
+      <p style="font-size: 15px; color: #414158; line-height: 1.6; margin: 0 0 24px 0;">
+        ${HtmlSanitizer.escape(copy.intro)} <strong>${safeCompany}</strong>. ${HtmlSanitizer.escape(copy.nextStepText)}
+      </p>
+
+      <div style="background-color: #FBF5F2; border: 1px solid #E5D7CE; border-radius: 12px; padding: 20px 24px; margin-bottom: 28px;">
+        <p style="margin: 0 0 10px 0; font-size: 14px; color: #000022;">
+          <strong>${HtmlSanitizer.escape(copy.requesterLabel)}:</strong> ${safeName}
+        </p>
+        <p style="margin: 0 0 10px 0; font-size: 14px; color: #000022;">
+          <strong>${HtmlSanitizer.escape(copy.companyLabel)}:</strong> ${safeCompany}
+        </p>
+        <p style="margin: 0 0 10px 0; font-size: 14px; color: #000022;">
+          <strong>${HtmlSanitizer.escape(copy.emailLabel)}:</strong> ${safeEmail}
+        </p>
+        <p style="margin: 0; font-size: 14px; color: #A85408; font-weight: 600;">
+          <strong>${HtmlSanitizer.escape(copy.slaLabel)}:</strong> ${HtmlSanitizer.escape(copy.slaValue)}
+        </p>
+      </div>
+
+      <div style="margin-bottom: 8px;">
+        <a href="${copy.ctaUrl}" style="display: inline-block; background-color: #000022; color: #FBF5F2; text-decoration: none; font-weight: 600; padding: 14px 28px; border-radius: 8px; font-size: 15px;">
+          ${HtmlSanitizer.escape(copy.ctaLabel)}
+        </a>
+      </div>
+    `;
+    const footerHtml = `
+      ${HtmlSanitizer.escape(copy.footerNote)}<br/><br/>
+      <strong style="color: #000022;">Yesode</strong> &bull; ${HtmlSanitizer.escape(copy.tagline)}
+    `;
+    const text = `${copy.greetingPrefix} ${input.name},
+
+${copy.intro} ${input.company}. ${copy.nextStepText}
+
+${copy.requesterLabel}: ${input.name}
+${copy.companyLabel}: ${input.company}
+${copy.emailLabel}: ${input.email}
+${copy.slaLabel}: ${copy.slaValue}
+
+Yesode \u2014 ${copy.tagline}
+https://yesode.com/${locale}`;
+    return {
+      subject: copy.subject,
+      html: this.wrapInConsoleCard(bodyHtml, footerHtml),
+      text
+    };
+  }
+  static buildInternalAlert(input) {
+    const safeName = HtmlSanitizer.escape(input.name);
+    const safeCompany = HtmlSanitizer.escape(input.company);
+    const safeEmail = HtmlSanitizer.escape(input.email);
+    const safeAttribution = input.attribution ? HtmlSanitizer.escape(input.attribution) : null;
+    const safeTimestamp = HtmlSanitizer.escape(input.timestamp);
+    const bodyHtml = `
+      <p style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #A85408; margin: 0 0 10px 0;">
+        Novo Lead Capturado
+      </p>
+
+      <h1 style="font-size: 26px; font-weight: 800; color: #000022; margin: 0 0 20px 0; line-height: 1.15; letter-spacing: -0.5px;">
+        ${safeCompany}
+      </h1>
+
+      <div style="background-color: #FBF5F2; border: 1px solid #E5D7CE; border-radius: 12px; padding: 20px 24px; margin-bottom: 24px;">
+        <p style="margin: 0 0 10px 0; font-size: 14px; color: #000022;">
+          <strong>Nome:</strong> ${safeName}
+        </p>
+        <p style="margin: 0 0 10px 0; font-size: 14px; color: #000022;">
+          <strong>E-mail:</strong> ${safeEmail}
+        </p>
+        <p style="margin: 0 0 10px 0; font-size: 14px; color: #000022;">
+          <strong>Empresa:</strong> ${safeCompany}
+        </p>
+        ${safeAttribution ? `<p style="margin: 0 0 10px 0; font-size: 14px; color: #000022;"><strong>Origem:</strong> ${safeAttribution}</p>` : ""}
+        <p style="margin: 0; font-size: 14px; color: #414158;">
+          <strong>Hor\xE1rio (BRT):</strong> ${safeTimestamp}
+        </p>
+      </div>
+
+      <div>
+        <a href="https://console.yesode.com" style="display: inline-block; background-color: #000022; color: #FBF5F2; text-decoration: none; font-weight: 600; padding: 13px 24px; border-radius: 8px; font-size: 14px;">
+          Abrir no Yesode Console
+        </a>
+      </div>
+    `;
+    const footerHtml = `
+      Responda diretamente este e-mail para falar com <strong>${safeName}</strong> (${safeEmail}).<br/><br/>
+      <strong style="color: #000022;">Yesode</strong> &bull; Gateway de Capta\xE7\xE3o de Leads
+    `;
+    const text = `[YESODE] Novo Lead: ${input.company}
+Nome: ${input.name}
+E-mail: ${input.email}
+Empresa: ${input.company}${input.attribution ? `
+Origem: ${input.attribution}` : ""}
+Hor\xE1rio (BRT): ${input.timestamp}`;
+    return {
+      subject: `[YESODE] Novo Lead: ${safeCompany}`,
+      html: this.wrapInConsoleCard(bodyHtml, footerHtml),
+      text
+    };
+  }
+};
+
 // src/leads/infrastructure/http/leadsHandler.ts
 import_dotenv.default.config();
 var rateLimiter = InMemoryRateLimiter.getInstance();
@@ -14038,12 +14223,26 @@ async function handler(req, res) {
       }
       return res.status(400).json({ success: false, message: "Invalid lead payload." });
     }
-    const safeName = HtmlSanitizer.escape(lead.name);
-    const safeCompany = HtmlSanitizer.escape(lead.company);
-    const safeEmail = HtmlSanitizer.escape(lead.email.value);
     const attrRaw = req.body?.attribution;
-    const safeAttribution = attrRaw && typeof attrRaw === "object" && typeof attrRaw.source === "string" ? `${HtmlSanitizer.escape(String(attrRaw.source).slice(0, 60))} \xB7 ${HtmlSanitizer.escape(String(attrRaw.campaign || "footer").slice(0, 60))}` : null;
-    const timestamp = (/* @__PURE__ */ new Date()).toLocaleString("en-US", { timeZone: "America/Sao_Paulo" });
+    const rawAttribution = attrRaw && typeof attrRaw === "object" && typeof attrRaw.source === "string" ? `${String(attrRaw.source).slice(0, 60)} \xB7 ${String(attrRaw.campaign || "footer").slice(0, 60)}` : null;
+    const timestamp = (/* @__PURE__ */ new Date()).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
+    const locale = LeadEmailHtmlRenderer.resolveLocale(
+      typeof req.body?.locale === "string" ? req.body.locale : null,
+      typeof req.headers["accept-language"] === "string" ? req.headers["accept-language"] : null
+    );
+    const confirmationEmail = LeadEmailHtmlRenderer.buildLeadConfirmation({
+      name: lead.name,
+      email: lead.email.value,
+      company: lead.company,
+      locale
+    });
+    const internalAlertEmail = LeadEmailHtmlRenderer.buildInternalAlert({
+      name: lead.name,
+      email: lead.email.value,
+      company: lead.company,
+      attribution: rawAttribution,
+      timestamp
+    });
     const ingestSecret = (process.env.INTERNAL_LEAD_INGEST_SECRET || process.env.OBSERVATORY_CRON_SECRET || "").trim();
     const ingestUrl = (process.env.CONSOLE_LEAD_INGEST_URL || "https://console.yesode.com/api/crm/ingest-lead").trim();
     const rawIdem = String(req.headers["x-idempotency-key"] || "").trim();
@@ -14109,33 +14308,18 @@ async function handler(req, res) {
         resend.emails.send({
           from: contactFrom,
           to: ["filipe@yesode.com", "davi@yesode.com"],
-          subject: `[YESODE B2B] New High-Ticket Lead: ${safeCompany}`,
-          html: `
-            <div style="font-family: monospace; font-size: 14px; max-width: 600px;">
-              <strong style="color: #C4A962;">[ New Lead Detected ]</strong><br/><br/>
-              Name:&emsp;&emsp;${safeName}<br/>
-              Email:&emsp;&nbsp;${safeEmail}<br/>
-              Company:&nbsp;${safeCompany}<br/>
-              ${safeAttribution ? `Origin:&emsp;&nbsp;Powered by Yesode (${safeAttribution})<br/>` : ""}
-              Time:&emsp;&emsp;${timestamp}<br/><br/>
-              <em>Via Protected API Gateway</em>
-            </div>
-          `
+          replyTo: lead.email.value,
+          subject: internalAlertEmail.subject,
+          html: internalAlertEmail.html,
+          text: internalAlertEmail.text
         }),
         resend.emails.send({
           from: contactFrom,
           to: lead.email.value,
-          subject: "Mapping your corporate software architecture",
-          text: `Hello ${lead.name},
-
-We have received your strategic consultation request for ${lead.company}.
-
-One of our founding engineers is reviewing your context and will reach out directly to propose the architecture for your next step.
-
-Best regards,
-
-Yesode Engineering Team
-yesode.com`
+          replyTo: "contact@yesode.com",
+          subject: confirmationEmail.subject,
+          html: confirmationEmail.html,
+          text: confirmationEmail.text
         })
       ]);
       if (persistedLeadId !== null && ingestSecret) {

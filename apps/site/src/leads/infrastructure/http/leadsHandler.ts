@@ -4,10 +4,10 @@ import { Resend } from 'resend';
 import dotenv from 'dotenv';
 import { Lead } from '../../domain/Lead.ts';
 import { DomainError } from '../../domain/LeadErrors.ts';
+import { LeadEmailHtmlRenderer } from '../email/LeadEmailHtmlRenderer.ts';
 import {
   applyPublicCors,
   BotTrapValidator,
-  HtmlSanitizer,
   InMemoryRateLimiter,
   RateLimitExceededError,
   resolveClientIp,
@@ -57,15 +57,31 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(400).json({ success: false, message: 'Invalid lead payload.' });
     }
 
-    const safeName = HtmlSanitizer.escape(lead.name);
-    const safeCompany = HtmlSanitizer.escape(lead.company);
-    const safeEmail = HtmlSanitizer.escape(lead.email.value);
     const attrRaw = req.body?.attribution;
-    const safeAttribution =
+    const rawAttribution =
       attrRaw && typeof attrRaw === 'object' && typeof attrRaw.source === 'string'
-        ? `${HtmlSanitizer.escape(String(attrRaw.source).slice(0, 60))} · ${HtmlSanitizer.escape(String(attrRaw.campaign || 'footer').slice(0, 60))}`
+        ? `${String(attrRaw.source).slice(0, 60)} · ${String(attrRaw.campaign || 'footer').slice(0, 60)}`
         : null;
-    const timestamp = new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' });
+    const timestamp = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+    const locale = LeadEmailHtmlRenderer.resolveLocale(
+      typeof req.body?.locale === 'string' ? req.body.locale : null,
+      typeof req.headers['accept-language'] === 'string'
+        ? req.headers['accept-language']
+        : null
+    );
+    const confirmationEmail = LeadEmailHtmlRenderer.buildLeadConfirmation({
+      name: lead.name,
+      email: lead.email.value,
+      company: lead.company,
+      locale,
+    });
+    const internalAlertEmail = LeadEmailHtmlRenderer.buildInternalAlert({
+      name: lead.name,
+      email: lead.email.value,
+      company: lead.company,
+      attribution: rawAttribution,
+      timestamp,
+    });
 
     const ingestSecret = (
       process.env.INTERNAL_LEAD_INGEST_SECRET ||
@@ -147,24 +163,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         resend.emails.send({
           from: contactFrom,
           to: ['filipe@yesode.com', 'davi@yesode.com'],
-          subject: `[YESODE B2B] New High-Ticket Lead: ${safeCompany}`,
-          html: `
-            <div style="font-family: monospace; font-size: 14px; max-width: 600px;">
-              <strong style="color: #C4A962;">[ New Lead Detected ]</strong><br/><br/>
-              Name:&emsp;&emsp;${safeName}<br/>
-              Email:&emsp;&nbsp;${safeEmail}<br/>
-              Company:&nbsp;${safeCompany}<br/>
-              ${safeAttribution ? `Origin:&emsp;&nbsp;Powered by Yesode (${safeAttribution})<br/>` : ''}
-              Time:&emsp;&emsp;${timestamp}<br/><br/>
-              <em>Via Protected API Gateway</em>
-            </div>
-          `,
+          replyTo: lead.email.value,
+          subject: internalAlertEmail.subject,
+          html: internalAlertEmail.html,
+          text: internalAlertEmail.text,
         }),
         resend.emails.send({
           from: contactFrom,
           to: lead.email.value,
-          subject: 'Mapping your corporate software architecture',
-          text: `Hello ${lead.name},\n\nWe have received your strategic consultation request for ${lead.company}.\n\nOne of our founding engineers is reviewing your context and will reach out directly to propose the architecture for your next step.\n\nBest regards,\n\nYesode Engineering Team\nyesode.com`,
+          replyTo: 'contact@yesode.com',
+          subject: confirmationEmail.subject,
+          html: confirmationEmail.html,
+          text: confirmationEmail.text,
         }),
       ]);
 

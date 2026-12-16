@@ -14192,6 +14192,16 @@ Hor\xE1rio (BRT): ${input.timestamp}`;
 // src/leads/infrastructure/http/leadsHandler.ts
 import_dotenv.default.config();
 var rateLimiter = InMemoryRateLimiter.getInstance();
+function resolveLeadNotifyRecipients(env = process.env) {
+  const raw = (env.LEADS_NOTIFY_TO || env.OBSERVATORY_ALERT_TO || "").trim();
+  if (raw) {
+    const parsed = raw.split(/[,;]+/).map((item) => item.trim()).filter((item) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(item));
+    if (parsed.length > 0) {
+      return Array.from(new Set(parsed));
+    }
+  }
+  return ["filipe@yesode.com", "davi@yesode.com"];
+}
 async function handler(req, res) {
   const { origin, originAllowed } = applyPublicCors(req, res, "POST,OPTIONS");
   if (req.method === "OPTIONS") {
@@ -14249,7 +14259,11 @@ async function handler(req, res) {
     const hourBucket = (/* @__PURE__ */ new Date()).toISOString().slice(0, 13);
     const idempotencyKey = rawIdem.length >= 8 ? rawIdem.slice(0, 160) : crypto5.createHash("sha256").update(`${lead.email.value}:${lead.company}:${hourBucket}`).digest("hex");
     let persistedLeadId = null;
-    if (ingestSecret && ingestUrl) {
+    if (!ingestSecret || !ingestUrl) {
+      console.warn(
+        "[leads] INTERNAL_LEAD_INGEST_SECRET / OBSERVATORY_CRON_SECRET ausente \u2014 lead n\xE3o enviado ao Console."
+      );
+    } else {
       const ingestRes = await fetch(ingestUrl, {
         method: "POST",
         headers: {
@@ -14263,14 +14277,29 @@ async function handler(req, res) {
           companyName: lead.company,
           source: attrRaw?.source ? String(attrRaw.source).slice(0, 80) : "site_form",
           utmSource: attrRaw?.source ? String(attrRaw.source).slice(0, 120) : void 0,
-          utmCampaign: attrRaw?.campaign ? String(attrRaw.campaign).slice(0, 120) : void 0
-        })
-      }).catch(() => null);
+          utmMedium: attrRaw?.medium ? String(attrRaw.medium).slice(0, 120) : void 0,
+          utmCampaign: attrRaw?.campaign ? String(attrRaw.campaign).slice(0, 120) : void 0,
+          landingPage: attrRaw?.landingRoute ? String(attrRaw.landingRoute).slice(0, 240) : void 0
+        }),
+        signal: AbortSignal.timeout(8e3)
+      }).catch((err) => {
+        console.error(
+          "[leads] Falha de rede ao enviar lead ao Console:",
+          err instanceof Error ? err.message : err
+        );
+        return null;
+      });
       if (ingestRes && ingestRes.ok) {
         const ingestJson = await ingestRes.json().catch(() => ({}));
         if (typeof ingestJson.leadId === "number") {
           persistedLeadId = ingestJson.leadId;
         }
+      } else if (ingestRes) {
+        const errBody = await ingestRes.text().catch(() => "");
+        console.error(
+          `[leads] Console /api/crm/ingest-lead retornou HTTP ${ingestRes.status}:`,
+          errBody.slice(0, 200)
+        );
       }
     }
     const resendApiKey = (process.env.RESEND_API_KEY || "").trim();
@@ -14303,11 +14332,12 @@ async function handler(req, res) {
     }
     const resend = new Resend(resendApiKey);
     const contactFrom = process.env.LEADS_FROM_EMAIL?.trim() || "Yesode <contact@yesode.com>";
+    const notifyTo = resolveLeadNotifyRecipients(process.env);
     try {
-      await Promise.all([
+      const [alertOutcome, confirmOutcome] = await Promise.allSettled([
         resend.emails.send({
           from: contactFrom,
-          to: ["filipe@yesode.com", "davi@yesode.com"],
+          to: notifyTo,
           replyTo: lead.email.value,
           subject: internalAlertEmail.subject,
           html: internalAlertEmail.html,
@@ -14322,6 +14352,21 @@ async function handler(req, res) {
           text: confirmationEmail.text
         })
       ]);
+      const errors = [];
+      if (alertOutcome.status === "rejected") {
+        errors.push(`alert: ${alertOutcome.reason instanceof Error ? alertOutcome.reason.message : String(alertOutcome.reason)}`);
+      } else if (alertOutcome.value?.error) {
+        errors.push(`alert: ${alertOutcome.value.error.message}`);
+      }
+      if (confirmOutcome.status === "rejected") {
+        errors.push(`confirm: ${confirmOutcome.reason instanceof Error ? confirmOutcome.reason.message : String(confirmOutcome.reason)}`);
+      } else if (confirmOutcome.value?.error) {
+        errors.push(`confirm: ${confirmOutcome.value.error.message}`);
+      }
+      if (errors.length > 0) {
+        console.error("[leads] Erro no envio via Resend:", errors.join(" | "));
+      }
+      const confirmSucceeded = confirmOutcome.status === "fulfilled" && !confirmOutcome.value?.error;
       if (persistedLeadId !== null && ingestSecret) {
         await fetch(ingestUrl, {
           method: "PATCH",
@@ -14329,15 +14374,23 @@ async function handler(req, res) {
             "Content-Type": "application/json",
             "x-lead-ingest-secret": ingestSecret
           },
-          body: JSON.stringify({ leadId: persistedLeadId, emailDeliveryStatus: "sent" })
+          body: JSON.stringify({
+            leadId: persistedLeadId,
+            emailDeliveryStatus: errors.length === 0 ? "sent" : "failed",
+            emailDeliveryError: errors.length > 0 ? errors.join(" | ").slice(0, 280) : null
+          }),
+          signal: AbortSignal.timeout(5e3)
         }).catch(() => {
         });
+      }
+      if (!confirmSucceeded && persistedLeadId === null) {
+        throw new Error(errors.join(" | ") || "Email delivery failed.");
       }
       return res.status(200).json({
         success: true,
         persisted: persistedLeadId !== null,
-        emailSent: true,
-        message: "Lead routing completed."
+        emailSent: errors.length === 0,
+        message: errors.length === 0 ? "Lead routing completed." : "Lead routed with partial email warning."
       });
     } catch (emailErr) {
       if (persistedLeadId !== null && ingestSecret) {
@@ -14381,5 +14434,6 @@ async function handler(req, res) {
   }
 }
 export {
-  handler as default
+  handler as default,
+  resolveLeadNotifyRecipients
 };

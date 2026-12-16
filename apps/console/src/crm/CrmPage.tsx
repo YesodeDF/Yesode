@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Building2, Calendar, Plus, Search, Target, UserPlus } from 'lucide-react';
+import { Building2, Calendar, Plus, RefreshCw, Search, Target, UserPlus } from 'lucide-react';
 import { adminFetch } from '@/auth/adminFetch';
 import { MeetingsPage } from '@/meetings/presentation/MeetingsPage';
 import { useConsoleLang } from '@/i18n/consoleLocale';
@@ -272,36 +272,57 @@ export const CrmPage: React.FC = () => {
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-        {(
-          [
-            ['leads', `Leads (${leads.length})`, UserPlus],
-            ['opportunities', `Oportunidades (${opps.length})`, Target],
-            ['companies', `Empresas (${companies.length})`, Building2],
-            ['contacts', `Contatos (${contacts.length})`, UserPlus],
-            ['meetings', 'Reuniões', Calendar],
-          ] as const
-        ).map(([key, label, Icon]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              padding: '0.5rem 0.85rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-strong)',
-              background: tab === key ? 'var(--accent-primary)' : 'var(--bg-surface)',
-              color: tab === key ? 'var(--accent-on-primary)' : 'var(--text-primary)',
-              fontSize: '0.83rem',
-              cursor: 'pointer',
-            }}
-          >
-            <Icon size={14} /> {label}
-          </button>
-        ))}
+      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          {(
+            [
+              ['leads', `Leads (${leads.length})`, UserPlus],
+              ['opportunities', `Oportunidades (${opps.length})`, Target],
+              ['companies', `Empresas (${companies.length})`, Building2],
+              ['contacts', `Contatos (${contacts.length})`, UserPlus],
+              ['meetings', 'Reuniões', Calendar],
+            ] as const
+          ).map(([key, label, Icon]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setTab(key)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                padding: '0.5rem 0.85rem',
+                borderRadius: '8px',
+                border: '1px solid var(--border-strong)',
+                background: tab === key ? 'var(--accent-primary)' : 'var(--bg-surface)',
+                color: tab === key ? 'var(--accent-on-primary)' : 'var(--text-primary)',
+                fontSize: '0.83rem',
+                cursor: 'pointer',
+              }}
+            >
+              <Icon size={14} /> {label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => void loadData()}
+          disabled={loading}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.4rem',
+            padding: '0.48rem 0.85rem',
+            borderRadius: '8px',
+            border: '1px solid var(--border-strong)',
+            background: 'var(--bg-surface)',
+            color: 'var(--text-primary)',
+            fontSize: '0.82rem',
+            cursor: loading ? 'wait' : 'pointer',
+          }}
+        >
+          <RefreshCw size={13} /> Atualizar
+        </button>
       </div>
 
       <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '0.6rem 0.85rem' }}>
@@ -334,30 +355,69 @@ export const CrmPage: React.FC = () => {
           {leads.length === 0 ? (
             <div style={emptyStyle}>Nenhum lead capturado ainda. Cadastre manualmente acima ou aguarde envios pelo formulário do Site.</div>
           ) : (
-            leads.map((l) => (
-              <div key={l.id} style={cardStyle}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
-                  <div>
-                    <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{l.name} — {l.companyName || 'Sem empresa'}</div>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                      {l.emailNormalized} · origem: {l.source} · e-mail: {l.emailDeliveryStatus}
+            leads.map((l) => {
+              const isSite = l.source !== 'manual';
+              const emailBadge =
+                l.emailDeliveryStatus === 'sent'
+                  ? { label: 'E-mail enviado', bg: 'rgba(16,185,129,0.12)', color: '#047857' }
+                  : l.emailDeliveryStatus === 'failed'
+                    ? { label: 'Falha no e-mail', bg: 'rgba(220,38,38,0.12)', color: '#b91c1c' }
+                    : { label: 'Pendente', bg: 'rgba(226,132,19,0.14)', color: '#a85408' };
+              return (
+                <div key={l.id} style={cardStyle}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                          {l.name} — {l.companyName || 'Sem empresa'}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: '0.72rem',
+                            fontWeight: 600,
+                            padding: '0.15rem 0.5rem',
+                            borderRadius: '999px',
+                            background: isSite ? 'rgba(37,99,235,0.1)' : 'var(--bg-elevated)',
+                            color: isSite ? '#1d4ed8' : 'var(--text-muted)',
+                          }}
+                        >
+                          {isSite ? `Site${l.utmSource ? ` · ${l.utmSource}` : ''}` : 'Manual'}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: '0.72rem',
+                            fontWeight: 600,
+                            padding: '0.15rem 0.5rem',
+                            borderRadius: '999px',
+                            background: emailBadge.bg,
+                            color: emailBadge.color,
+                          }}
+                        >
+                          {emailBadge.label}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                        {l.emailNormalized}
+                        {l.phone ? ` · ${l.phone}` : ''}
+                        {l.landingPage ? ` · ${l.landingPage}` : ''}
+                      </div>
                     </div>
+                    <select
+                      value={l.status}
+                      onChange={(e) => void handleTriageLead(l.id, e.target.value)}
+                      style={selectStyle}
+                    >
+                      <option value="new">Novo</option>
+                      <option value="reviewing">Em análise</option>
+                      <option value="qualified">Qualificado</option>
+                      <option value="nurture">Nutrir</option>
+                      <option value="disqualified">Desqualificado</option>
+                      <option value="converted">Convertido</option>
+                    </select>
                   </div>
-                  <select
-                    value={l.status}
-                    onChange={(e) => void handleTriageLead(l.id, e.target.value)}
-                    style={selectStyle}
-                  >
-                    <option value="new">Novo</option>
-                    <option value="reviewing">Em análise</option>
-                    <option value="qualified">Qualificado</option>
-                    <option value="nurture">Nutrir</option>
-                    <option value="disqualified">Desqualificado</option>
-                    <option value="converted">Convertido</option>
-                  </select>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       )}

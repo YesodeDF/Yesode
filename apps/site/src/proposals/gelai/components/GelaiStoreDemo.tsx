@@ -181,7 +181,7 @@ export const GelaiStoreDemo: React.FC<GelaiStoreDemoProps> = ({ onOrderCreated }
               <article key={product.id} className="ys-gelai-product">
                 <div
                   className="ys-gelai-product__swatch"
-                  style={{ borderTopColor: product.accentColor }}
+                  style={{ '--gelai-product-accent': product.accentColor } as React.CSSProperties}
                 >
                   <div className="ys-gelai-product__head">
                     <span className="ys-gelai-product__cat">{product.categoryLabel}</span>

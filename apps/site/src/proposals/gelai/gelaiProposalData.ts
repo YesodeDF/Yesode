@@ -112,7 +112,7 @@ export const GELAI_PRODUCTS: GelaiProduct[] = [
     categoryLabel: 'Açaí',
     description: 'Cremoso, gelado e pronto para beber. O clássico do Gelaí sem perder a textura.',
     badge: 'Mais pedido',
-    accentColor: '#581c87',
+    accentColor: '#552044',
     prices: { '300ml': 16.0, '500ml': 24.0 },
   },
   {
@@ -122,7 +122,7 @@ export const GELAI_PRODUCTS: GelaiProduct[] = [
     categoryLabel: 'Açaí',
     description: 'Camadas generosas de creme de avelã original com nosso açaí artesanal na garrafa.',
     badge: 'Destaque',
-    accentColor: '#6b21a8',
+    accentColor: '#6b287b',
     prices: { '300ml': 21.0, '500ml': 29.0 },
   },
   {
@@ -131,7 +131,7 @@ export const GELAI_PRODUCTS: GelaiProduct[] = [
     category: 'acai',
     categoryLabel: 'Açaí',
     description: 'Crocância de Ovomaltine combinada com açaí cremoso de alta densidade.',
-    accentColor: '#7e22ce',
+    accentColor: '#874a9b',
     prices: { '300ml': 19.0, '500ml': 27.0 },
   },
   {
@@ -140,7 +140,7 @@ export const GELAI_PRODUCTS: GelaiProduct[] = [
     category: 'acai',
     categoryLabel: 'Açaí',
     description: 'Três camadas equilibradas em uma apresentação visual marcante para o feed e entrega.',
-    accentColor: '#9d174d',
+    accentColor: '#a23e68',
     prices: { '300ml': 20.0, '500ml': 28.0 },
   },
   {
@@ -149,7 +149,7 @@ export const GELAI_PRODUCTS: GelaiProduct[] = [
     category: 'batida',
     categoryLabel: 'Batidas',
     description: 'Linha refrescante em garrafa selada, ideal para dias quentes e combos.',
-    accentColor: '#ca8a04',
+    accentColor: '#b47d29',
     prices: { '300ml': 15.0, '500ml': 22.0 },
   },
   {
@@ -169,7 +169,7 @@ export const GELAI_PRODUCTS: GelaiProduct[] = [
     categoryLabel: 'Festas & Empresas',
     description: 'Mix personalizável de sabores para aniversários, eventos corporativos e revenda local.',
     badge: 'Eventos & Atacado',
-    accentColor: '#E28413',
+    accentColor: '#356a39',
     prices: { '300ml': 159.0 },
   },
 ];

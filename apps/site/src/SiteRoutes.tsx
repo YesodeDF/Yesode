@@ -23,6 +23,7 @@ import { AboutPage } from '@/marketing/presentation/pages/About/AboutPage';
 import { ServicePage } from '@/marketing/presentation/pages/Services/ServicePage';
 import { InsightsPage } from '@/marketing/presentation/pages/Insights/InsightsPage';
 import { NotFoundPage } from '@/marketing/presentation/pages/NotFound/NotFoundPage';
+import { GelaiProposalPage } from '@/proposals/gelai/GelaiProposalPage';
 import { SeoHead } from '@yesode/shared/seo-head';
 import {
   BASE_URL,
@@ -218,6 +219,7 @@ const SiteLanguageLayout: React.FC = () => {
           <Route path="/termos-de-uso" element={<TermsOfUse />} />
           <Route path="/terms-of-use" element={<TermsOfUse />} />
           <Route path="/terminos-de-uso" element={<TermsOfUse />} />
+          <Route path="/proposta/gelai" element={<GelaiProposalPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
@@ -231,6 +233,7 @@ export const SiteRoutes: React.FC = () => {
     <Routes>
       <Route path="/home" element={<Navigate to="/pt" replace />} />
       <Route path="/home/*" element={<Navigate to="/pt" replace />} />
+      <Route path="/proposta/gelai" element={<Navigate to="/pt/proposta/gelai" replace />} />
       <Route path="/:lang/*" element={<SiteLanguageLayout />} />
       <Route path="*" element={<SiteLanguageLayout />} />
     </Routes>

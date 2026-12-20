@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Building2, Calendar, Plus, RefreshCw, Search, Target, UserPlus } from 'lucide-react';
+import { Building2, Calendar, Copy, ExternalLink, FileText, Plus, RefreshCw, Search, Target, UserPlus } from 'lucide-react';
 import { adminFetch } from '@/auth/adminFetch';
 import { MeetingsPage } from '@/meetings/presentation/MeetingsPage';
 import { useConsoleLang } from '@/i18n/consoleLocale';
@@ -17,8 +17,9 @@ import {
   validateRequiredText,
 } from '@/presentation/forms/formValidation';
 import type { CompanyRecord, ContactRecord, LeadRecord, OpportunityRecord } from './CrmRepository';
+import { COMMERCIAL_PROPOSALS, SITE_BASE_URL } from './proposalsCatalog';
 
-type CrmTab = 'leads' | 'opportunities' | 'companies' | 'contacts' | 'meetings';
+type CrmTab = 'leads' | 'opportunities' | 'companies' | 'contacts' | 'meetings' | 'proposals';
 
 const TAB_DESCRIPTIONS: Record<CrmTab, string> = {
   leads: 'Contatos iniciais capturados pelo site ou cadastrados manualmente para qualificação.',
@@ -26,6 +27,7 @@ const TAB_DESCRIPTIONS: Record<CrmTab, string> = {
   companies: 'Empresas prospectadas, em negociação ou já convertidas em clientes.',
   contacts: 'Pessoas de contato vinculadas às empresas cadastradas no CRM.',
   meetings: 'Reuniões de diagnóstico, alinhamento comercial e acompanhamento (com prospects ou clientes).',
+  proposals: 'Páginas exclusivas de proposta e demonstrações interativas hospedadas no Site (noindex).',
 };
 
 export const CrmPage: React.FC = () => {
@@ -281,6 +283,7 @@ export const CrmPage: React.FC = () => {
               ['companies', `Empresas (${companies.length})`, Building2],
               ['contacts', `Contatos (${contacts.length})`, UserPlus],
               ['meetings', 'Reuniões', Calendar],
+              ['proposals', `Propostas (${COMMERCIAL_PROPOSALS.length})`, FileText],
             ] as const
           ).map(([key, label, Icon]) => (
             <button
@@ -333,6 +336,164 @@ export const CrmPage: React.FC = () => {
       {error && <div style={{ color: 'var(--color-danger)', fontSize: '0.85rem' }}>{error}</div>}
 
       {tab === 'meetings' && <MeetingsPage />}
+
+      {tab === 'proposals' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          {COMMERCIAL_PROPOSALS.filter((p) => {
+            const q = search.trim().toLowerCase();
+            if (!q) return true;
+            return (
+              p.title.toLowerCase().includes(q) ||
+              p.client.toLowerCase().includes(q) ||
+              p.routePath.toLowerCase().includes(q)
+            );
+          }).map((proposal) => {
+            const fullUrl = `${SITE_BASE_URL}${proposal.routePath}`;
+            const isLocal =
+              typeof window !== 'undefined' &&
+              (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+            const localUrl = `http://localhost:5173${proposal.routePath}`;
+
+            const copyUrl = async (urlToCopy: string) => {
+              try {
+                await navigator.clipboard.writeText(urlToCopy);
+                toast.success('URL copiada', urlToCopy);
+              } catch {
+                toast.warning('Não foi possível copiar automaticamente', urlToCopy);
+              }
+            };
+
+            return (
+              <div key={proposal.id} style={cardStyle}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'flex-start' }}>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        <strong style={{ fontSize: '1rem', color: 'var(--text-primary)' }}>{proposal.title}</strong>
+                        <span
+                          style={{
+                            fontSize: '0.72rem',
+                            fontWeight: 600,
+                            padding: '0.15rem 0.5rem',
+                            borderRadius: '999px',
+                            background: 'rgba(16,185,129,0.12)',
+                            color: '#047857',
+                          }}
+                        >
+                          {proposal.status}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: '0.72rem',
+                            fontWeight: 600,
+                            padding: '0.15rem 0.5rem',
+                            borderRadius: '999px',
+                            background: 'var(--bg-elevated)',
+                            color: 'var(--text-muted)',
+                          }}
+                        >
+                          {proposal.visibility}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '0.83rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                        Cliente: {proposal.client}
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        onClick={() => void copyUrl(fullUrl)}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.35rem',
+                          padding: '0.48rem 0.8rem',
+                          borderRadius: '8px',
+                          border: '1px solid var(--border-strong)',
+                          background: 'var(--bg-surface)',
+                          color: 'var(--text-primary)',
+                          fontSize: '0.82rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Copy size={13} /> Copiar URL
+                      </button>
+                      <a
+                        href={fullUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{
+                          ...btnPrimary,
+                          textDecoration: 'none',
+                        }}
+                      >
+                        <ExternalLink size={13} /> Abrir Proposta
+                      </a>
+                      {isLocal && (
+                        <a
+                          href={localUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.35rem',
+                            padding: '0.48rem 0.8rem',
+                            borderRadius: '8px',
+                            border: '1px solid var(--border-strong)',
+                            background: 'var(--bg-elevated)',
+                            color: 'var(--text-primary)',
+                            fontSize: '0.82rem',
+                            fontWeight: 600,
+                            textDecoration: 'none',
+                          }}
+                        >
+                          <ExternalLink size={13} /> Abrir Local
+                        </a>
+                      )}
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      fontFamily: 'monospace',
+                      fontSize: '0.82rem',
+                      padding: '0.55rem 0.75rem',
+                      borderRadius: '6px',
+                      background: 'var(--bg-elevated)',
+                      border: '1px solid var(--border-subtle)',
+                      color: 'var(--text-primary)',
+                      wordBreak: 'break-all',
+                    }}
+                  >
+                    {fullUrl}
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                    {proposal.highlights.map((item) => (
+                      <span
+                        key={item}
+                        style={{
+                          fontSize: '0.75rem',
+                          padding: '0.2rem 0.55rem',
+                          borderRadius: '6px',
+                          background: 'var(--bg-elevated)',
+                          border: '1px solid var(--border-subtle)',
+                          color: 'var(--text-muted)',
+                        }}
+                      >
+                        {item}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {tab === 'leads' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>

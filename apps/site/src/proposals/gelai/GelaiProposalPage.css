@@ -479,7 +479,7 @@
 }
 
 .ys-gelai-product__swatch {
-  border-top: 4px solid var(--gelai-primary);
+  border-top: 4px solid var(--gelai-product-accent, var(--gelai-primary));
   padding: 1rem;
 }
 
@@ -1509,6 +1509,7 @@
 
 .ys-gelai-product__swatch {
   background: var(--gelai-tint);
+  background: color-mix(in srgb, var(--gelai-product-accent, var(--gelai-primary)) 13%, var(--gelai-paper));
   min-height: 126px;
 }
 

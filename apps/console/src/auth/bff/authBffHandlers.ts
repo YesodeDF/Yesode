@@ -278,6 +278,7 @@ export async function resolveOidcSession(
 ): Promise<{
   authenticated: boolean;
   email?: string;
+  issuer?: string;
   subject?: string;
   identitySid?: string;
   scopes?: string[];
@@ -293,12 +294,16 @@ export async function resolveOidcSession(
   const d = deps ?? defaultDeps();
   const sessionIdHash = sha256Hex(rawSessionId);
   const session = await d.store.getActiveSession(sessionIdHash, new Date().toISOString());
-  if (!session) return { authenticated: false };
+  const cfg = getOidcConfig();
+  if (!session || session.issuer !== cfg.issuer || session.clientId !== cfg.clientId) {
+    return { authenticated: false };
+  }
 
   const decrypted = decryptSessionPayload(d.cipher, sessionIdHash, session.encryptedTokens);
   return {
     authenticated: true,
     email: session.email,
+    issuer: session.issuer,
     subject: session.subject,
     identitySid: session.identitySid,
     scopes: session.scopes,

@@ -1,3 +1,4 @@
+import { resolveAdminBinding } from '../../../auth/bff/AdminBinding.ts';
 import crypto from 'crypto';
 import type { IncomingMessage } from 'http';
 import { isOidcEnabled, resolveOidcSession } from '../../../auth/bff/authBffHandlers.ts';
@@ -473,35 +474,26 @@ export class AdminCookieSessionManager {
     buffer?: ITelemetryBufferPort
   ): Promise<{ authenticated: boolean; adminId?: number; username?: string; email?: string }> {
     if (isOidcEnabled()) {
-      const authHeader = String(req.headers.authorization || '');
-      if (authHeader.startsWith('Bearer ')) {
-        try {
-          const claims = await verifyGatewayInternalRequest(req, 'console.access');
-          return {
-            authenticated: true,
-            adminId: 1,
-            username: claims.email || claims.sub,
-            email: claims.email || claims.sub,
-          };
-        } catch {
-          return { authenticated: false };
-        }
-      }
-
+      if (!storage) return { authenticated: false };
       try {
-        const oidc = await resolveOidcSession(req);
-        if (oidc.authenticated) {
-          return {
-            authenticated: true,
-            adminId: 1,
-            username: oidc.email || oidc.subject,
-            email: oidc.email || oidc.subject,
-          };
+        const authorization = req.headers.authorization;
+        let adminId: number | null;
+        if (authorization !== undefined) {
+          const claims = await verifyGatewayInternalRequest(req, 'console.access');
+          adminId = resolveAdminBinding(claims.iss, claims.sub);
+        } else {
+          const oidc = await resolveOidcSession(req);
+          if (!oidc.authenticated || !oidc.issuer || !oidc.subject ||
+              !oidc.scopes?.includes('console.access')) return { authenticated: false };
+          adminId = resolveAdminBinding(oidc.issuer, oidc.subject);
         }
+        if (adminId === null) return { authenticated: false };
+        const admin = await storage.getActiveAdminById(adminId);
+        if (!admin?.isActive || admin.id !== adminId) return { authenticated: false };
+        return { authenticated: true, adminId, username: admin.username, email: admin.email };
       } catch {
         return { authenticated: false };
       }
-      return { authenticated: false };
     }
 
     if (!storage) return { authenticated: false };

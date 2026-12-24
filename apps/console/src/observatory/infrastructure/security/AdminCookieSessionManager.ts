@@ -1,5 +1,7 @@
 import crypto from 'crypto';
 import type { IncomingMessage } from 'http';
+import { isOidcEnabled, resolveOidcSession } from '../../../auth/bff/authBffHandlers.ts';
+import { verifyGatewayInternalRequest } from '../../../auth/bff/GatewayJwtVerifier.ts';
 import type { AdminUserRecord } from '../../domain/entities/ObservatoryTypes.ts';
 import type { IObservatoryStoragePort } from '../../domain/ObservatoryPorts.ts';
 import type { ITelemetryBufferPort } from '../../domain/ObservatoryPorts.ts';
@@ -470,6 +472,38 @@ export class AdminCookieSessionManager {
     storage: IObservatoryStoragePort | null,
     buffer?: ITelemetryBufferPort
   ): Promise<{ authenticated: boolean; adminId?: number; username?: string; email?: string }> {
+    if (isOidcEnabled()) {
+      const authHeader = String(req.headers.authorization || '');
+      if (authHeader.startsWith('Bearer ')) {
+        try {
+          const claims = await verifyGatewayInternalRequest(req, 'console.access');
+          return {
+            authenticated: true,
+            adminId: 1,
+            username: claims.email || claims.sub,
+            email: claims.email || claims.sub,
+          };
+        } catch {
+          return { authenticated: false };
+        }
+      }
+
+      try {
+        const oidc = await resolveOidcSession(req);
+        if (oidc.authenticated) {
+          return {
+            authenticated: true,
+            adminId: 1,
+            username: oidc.email || oidc.subject,
+            email: oidc.email || oidc.subject,
+          };
+        }
+      } catch {
+        return { authenticated: false };
+      }
+      return { authenticated: false };
+    }
+
     if (!storage) return { authenticated: false };
 
     const cookies = AdminCookieSessionManager.parseCookies(req.headers.cookie);

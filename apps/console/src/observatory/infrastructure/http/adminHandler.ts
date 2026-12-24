@@ -10,6 +10,7 @@ import {
 import { BudgetGuardService } from '../../domain/services/BudgetGuardService.ts';
 import { getObservatoryRuntime, tryGetObservatoryStorage } from '../../application/ObservatoryContainer.ts';
 import { AdminCookieSessionManager } from '../../infrastructure/security/AdminCookieSessionManager.ts';
+import { isOidcEnabled } from '../../../auth/bff/authBffHandlers.ts';
 import { AdminHostGuard } from '../../../security/AdminHostGuard.ts';
 import { PasswordHasher } from '../../infrastructure/security/PasswordHasher.ts';
 import { TotpService } from '../../infrastructure/security/TotpService.ts';
@@ -60,6 +61,19 @@ export async function handleAdmin(req: VercelRequest, res: VercelResponse) {
 
   if (!AdminCookieSessionManager.verifyOriginForMutation(req) || !AdminHostGuard.isCsrfSafe(req)) {
     return res.status(403).json({ error: 'Invalid request origin (CSRF protection).' });
+  }
+
+  if (
+    isOidcEnabled() &&
+    (action === 'login' ||
+      action === 'setup-initial-admin' ||
+      action === 'change-password' ||
+      action === 'totp-setup')
+  ) {
+    return res.status(410).json({
+      code: 'OIDC_ONLY_MODE',
+      error: 'Legacy authentication disabled; use Identity Admin OIDC Passkey.',
+    });
   }
 
   if (action === 'session' && req.method === 'GET') {

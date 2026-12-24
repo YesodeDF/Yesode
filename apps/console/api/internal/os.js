@@ -28901,10 +28901,449 @@ function getObservatoryRuntime() {
 }
 
 // src/observatory/infrastructure/security/AdminCookieSessionManager.ts
-import crypto10 from "crypto";
+import crypto12 from "crypto";
+
+// src/security/AdminHostGuard.ts
+var STRICT_CONSOLE_HOSTS = /* @__PURE__ */ new Set(["console.yesode.com"]);
+var TRANSITION_ALLOWED_HOSTS = /* @__PURE__ */ new Set([
+  "console.yesode.com",
+  "admin.yesode.com",
+  "yesode.com",
+  "www.yesode.com",
+  "yesode.com.br",
+  "www.yesode.com.br"
+]);
+function normalizeHost(raw) {
+  const first = raw.split(",")[0]?.trim().toLowerCase() || "";
+  if (!first) return "";
+  return first.replace(/:\d+$/, "");
+}
+function getExtraAllowedHosts() {
+  return (process.env.ADMIN_ALLOWED_HOSTS || "").split(",").map((h2) => normalizeHost(h2)).filter(Boolean);
+}
+var AdminHostGuard = class _AdminHostGuard {
+  static extractHost(req) {
+    const rawHeader = String(req.headers["x-forwarded-host"] || req.headers.host || "");
+    return normalizeHost(rawHeader);
+  }
+  static isStrictModeEnabled() {
+    return process.env.OBSERVATORY_ENFORCE_CONSOLE_HOST === "true";
+  }
+  static isPreviewBlocked() {
+    return process.env.VERCEL_ENV === "preview" && process.env.ALLOW_PREVIEW_ADMIN !== "true";
+  }
+  static isAllowed(req) {
+    if (_AdminHostGuard.isPreviewBlocked()) {
+      return false;
+    }
+    if (process.env.VERCEL_ENV !== "production") {
+      return true;
+    }
+    const host = _AdminHostGuard.extractHost(req);
+    if (!host) {
+      return false;
+    }
+    const extraHosts = getExtraAllowedHosts();
+    if (extraHosts.includes(host)) {
+      return true;
+    }
+    if (_AdminHostGuard.isStrictModeEnabled()) {
+      return STRICT_CONSOLE_HOSTS.has(host);
+    }
+    return TRANSITION_ALLOWED_HOSTS.has(host);
+  }
+  static isCsrfSafe(req) {
+    const method = String(req.method || "GET").toUpperCase();
+    if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+      return true;
+    }
+    const fetchSite = String(req.headers["sec-fetch-site"] || "").trim().toLowerCase();
+    if (fetchSite === "cross-site") {
+      return false;
+    }
+    const originHeader = String(req.headers.origin || "").trim();
+    if (originHeader) {
+      try {
+        const originHost = normalizeHost(new URL(originHeader).host);
+        const requestHost = _AdminHostGuard.extractHost(req);
+        if (requestHost && originHost !== requestHost) {
+          return false;
+        }
+        if (process.env.VERCEL_ENV === "production" && !TRANSITION_ALLOWED_HOSTS.has(originHost)) {
+          const extra = getExtraAllowedHosts();
+          if (!extra.includes(originHost)) {
+            return false;
+          }
+        }
+      } catch {
+        return false;
+      }
+    }
+    return true;
+  }
+};
+
+// src/auth/bff/OidcCryptoVerifier.ts
+import crypto9 from "node:crypto";
+function sha256Hex(value) {
+  return crypto9.createHash("sha256").update(value, "utf8").digest("hex");
+}
+function constantTimeEqual(a2, b2) {
+  const bufA = Buffer.from(a2, "utf8");
+  const bufB = Buffer.from(b2, "utf8");
+  if (bufA.length !== bufB.length) return false;
+  return crypto9.timingSafeEqual(bufA, bufB);
+}
+async function verifySignedJwt(jwt, jwks, expectedIssuer, expectedAudience, options = {}) {
+  const parts = jwt.split(".");
+  if (parts.length !== 3) {
+    throw new Error("Malformed JWT.");
+  }
+  const [headerB64, payloadB64, sigB64] = parts;
+  const header = JSON.parse(Buffer.from(headerB64, "base64url").toString("utf8"));
+  const allowedAlgs = options.allowedAlgs ?? /* @__PURE__ */ new Set(["ES256", "RS256"]);
+  if (!header.alg || !allowedAlgs.has(header.alg)) {
+    throw new Error(`Disallowed JWT algorithm '${header.alg ?? "none"}'.`);
+  }
+  const keyEntry = header.kid ? jwks.keys.find((k) => k.kid === header.kid) : jwks.keys[0];
+  if (!keyEntry) {
+    throw new Error("No matching JWK found for token.");
+  }
+  const publicKey = crypto9.createPublicKey({ key: keyEntry, format: "jwk" });
+  const signingInput = Buffer.from(`${headerB64}.${payloadB64}`, "ascii");
+  const signature = Buffer.from(sigB64, "base64url");
+  const verified = header.alg === "ES256" ? crypto9.verify("sha256", signingInput, { key: publicKey, dsaEncoding: "ieee-p1363" }, signature) : crypto9.verify("RSA-SHA256", signingInput, publicKey, signature);
+  if (!verified) {
+    throw new Error("Invalid JWT signature.");
+  }
+  const claims = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8"));
+  const normExpectedIss = expectedIssuer.replace(/\/+$/, "");
+  const normActualIss = String(claims.iss || "").replace(/\/+$/, "");
+  if (normActualIss !== normExpectedIss) {
+    throw new Error("JWT issuer mismatch.");
+  }
+  const audList = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+  if (!audList.includes(expectedAudience)) {
+    throw new Error("JWT audience mismatch.");
+  }
+  const nowSec = Math.floor(Date.now() / 1e3);
+  const skew = options.clockSkewSeconds ?? 30;
+  if (typeof claims.exp !== "number" || claims.exp + skew <= nowSec) {
+    throw new Error("JWT expired.");
+  }
+  if (typeof claims.nbf === "number" && claims.nbf - skew > nowSec) {
+    throw new Error("JWT not yet valid.");
+  }
+  if (options.expectedNonce) {
+    if (!claims.nonce || !constantTimeEqual(claims.nonce, options.expectedNonce)) {
+      throw new Error("ID token nonce mismatch.");
+    }
+  }
+  if (options.requireAdminPasskey) {
+    if (String(claims.realm || "").toLowerCase() !== "admin") {
+      throw new Error("Admin realm claim required.");
+    }
+    const amrValues = Array.isArray(claims.amr) ? claims.amr : typeof claims.amr === "string" ? [claims.amr] : [];
+    if (!amrValues.includes("hwk")) {
+      throw new Error("Phishing-resistant Passkey (amr=hwk) required.");
+    }
+  }
+  return claims;
+}
+
+// src/auth/bff/OidcSessionStore.ts
+var PostgresOidcSessionStore = class {
+  sql;
+  schemaReady = false;
+  constructor(databaseUrl) {
+    this.sql = ys(databaseUrl);
+  }
+  async ensureSchema() {
+    if (this.schemaReady) return;
+    await this.sql`CREATE SCHEMA IF NOT EXISTS console_auth`;
+    await this.sql`
+      CREATE TABLE IF NOT EXISTS console_auth.oidc_transactions (
+        tx_id_hash text PRIMARY KEY,
+        state text NOT NULL,
+        nonce text NOT NULL,
+        code_verifier text NOT NULL,
+        return_to text NOT NULL,
+        expires_at timestamptz NOT NULL
+      )
+    `;
+    await this.sql`
+      CREATE TABLE IF NOT EXISTS console_auth.oidc_sessions (
+        session_id_hash text PRIMARY KEY,
+        issuer text NOT NULL,
+        subject text NOT NULL,
+        identity_sid text NOT NULL,
+        client_id text NOT NULL,
+        email text NOT NULL,
+        scopes text[] NOT NULL,
+        encrypted_tokens jsonb NOT NULL,
+        version integer NOT NULL DEFAULT 1,
+        expires_at timestamptz NOT NULL,
+        idle_expires_at timestamptz NOT NULL,
+        revoked_at timestamptz NULL
+      )
+    `;
+    await this.sql`
+      CREATE INDEX IF NOT EXISTS ix_oidc_sessions_sid ON console_auth.oidc_sessions (identity_sid)
+    `;
+    this.schemaReady = true;
+  }
+  async saveTransaction(tx) {
+    await this.ensureSchema();
+    await this.sql`
+      INSERT INTO console_auth.oidc_transactions (tx_id_hash, state, nonce, code_verifier, return_to, expires_at)
+      VALUES (${tx.txIdHash}, ${tx.state}, ${tx.nonce}, ${tx.codeVerifier}, ${tx.returnTo}, ${tx.expiresAtIso})
+    `;
+  }
+  async consumeTransaction(txIdHash) {
+    await this.ensureSchema();
+    const rows = await this.sql`
+      DELETE FROM console_auth.oidc_transactions
+      WHERE tx_id_hash = ${txIdHash} AND expires_at > NOW()
+      RETURNING tx_id_hash, state, nonce, code_verifier, return_to, expires_at
+    `;
+    const r = rows[0];
+    if (!r) return null;
+    return {
+      txIdHash: String(r.tx_id_hash),
+      state: String(r.state),
+      nonce: String(r.nonce),
+      codeVerifier: String(r.code_verifier),
+      returnTo: String(r.return_to),
+      expiresAtIso: new Date(String(r.expires_at)).toISOString()
+    };
+  }
+  async createSession(s) {
+    await this.ensureSchema();
+    await this.sql`
+      INSERT INTO console_auth.oidc_sessions (
+        session_id_hash, issuer, subject, identity_sid, client_id, email, scopes,
+        encrypted_tokens, version, expires_at, idle_expires_at, revoked_at
+      ) VALUES (
+        ${s.sessionIdHash}, ${s.issuer}, ${s.subject}, ${s.identitySid}, ${s.clientId}, ${s.email}, ${s.scopes},
+        ${JSON.stringify(s.encryptedTokens)}::jsonb, ${s.version}, ${s.expiresAtIso}, ${s.idleExpiresAtIso}, ${s.revokedAtIso}
+      )
+    `;
+  }
+  async getActiveSession(sessionIdHash, nowIso) {
+    await this.ensureSchema();
+    const rows = await this.sql`
+      SELECT * FROM console_auth.oidc_sessions
+      WHERE session_id_hash = ${sessionIdHash}
+        AND revoked_at IS NULL
+        AND expires_at > ${nowIso}::timestamptz
+        AND idle_expires_at > ${nowIso}::timestamptz
+    `;
+    const r = rows[0];
+    if (!r) return null;
+    return {
+      sessionIdHash: String(r.session_id_hash),
+      issuer: String(r.issuer),
+      subject: String(r.subject),
+      identitySid: String(r.identity_sid),
+      clientId: String(r.client_id),
+      email: String(r.email),
+      scopes: Array.isArray(r.scopes) ? r.scopes : [],
+      encryptedTokens: r.encrypted_tokens,
+      version: Number(r.version),
+      expiresAtIso: new Date(String(r.expires_at)).toISOString(),
+      idleExpiresAtIso: new Date(String(r.idle_expires_at)).toISOString(),
+      revokedAtIso: r.revoked_at ? new Date(String(r.revoked_at)).toISOString() : null
+    };
+  }
+  async touchIdle(sessionIdHash, newIdleIso) {
+    await this.ensureSchema();
+    await this.sql`
+      UPDATE console_auth.oidc_sessions
+      SET idle_expires_at = ${newIdleIso}::timestamptz
+      WHERE session_id_hash = ${sessionIdHash} AND revoked_at IS NULL
+    `;
+  }
+  async rotateSessionTokens(sessionIdHash, expectedVersion, newEncrypted, newExpiresIso, newIdleIso) {
+    await this.ensureSchema();
+    const rows = await this.sql`
+      UPDATE console_auth.oidc_sessions
+      SET encrypted_tokens = ${JSON.stringify(newEncrypted)}::jsonb,
+          version = version + 1,
+          expires_at = ${newExpiresIso}::timestamptz,
+          idle_expires_at = ${newIdleIso}::timestamptz
+      WHERE session_id_hash = ${sessionIdHash}
+        AND version = ${expectedVersion}
+        AND revoked_at IS NULL
+      RETURNING session_id_hash
+    `;
+    return rows.length === 1;
+  }
+  async revokeSession(sessionIdHash, nowIso) {
+    await this.ensureSchema();
+    await this.sql`
+      UPDATE console_auth.oidc_sessions
+      SET revoked_at = ${nowIso}::timestamptz
+      WHERE session_id_hash = ${sessionIdHash}
+    `;
+  }
+  async revokeByIdentitySid(identitySid, nowIso) {
+    await this.ensureSchema();
+    await this.sql`
+      UPDATE console_auth.oidc_sessions
+      SET revoked_at = ${nowIso}::timestamptz
+      WHERE identity_sid = ${identitySid} AND revoked_at IS NULL
+    `;
+  }
+};
+function decryptSessionPayload(cipher, sessionIdHash, bundle) {
+  return JSON.parse(cipher.decrypt(sessionIdHash, bundle));
+}
+
+// src/auth/bff/TokenCipher.ts
+import crypto10 from "node:crypto";
+var TokenCipher = class _TokenCipher {
+  activeKeyId;
+  keys;
+  constructor(activeKeyId, activeKeyB64, legacyKeys = {}) {
+    this.activeKeyId = activeKeyId;
+    this.keys = /* @__PURE__ */ new Map();
+    const active = Buffer.from(activeKeyB64.trim(), "base64");
+    if (active.length !== 32) {
+      throw new Error("CONSOLE_SESSION_KEY_B64 must decode to exactly 32 bytes.");
+    }
+    this.keys.set(activeKeyId, active);
+    for (const [kId, b64] of Object.entries(legacyKeys)) {
+      const buf = Buffer.from(b64.trim(), "base64");
+      if (buf.length === 32) {
+        this.keys.set(kId, buf);
+      }
+    }
+  }
+  static fromEnv() {
+    const keyB64 = (process.env.CONSOLE_SESSION_KEY_B64 || "").trim();
+    const keyId = (process.env.CONSOLE_SESSION_KEY_ID || "v1").trim();
+    const legacyRaw = (process.env.CONSOLE_SESSION_LEGACY_KEYS_JSON || "").trim();
+    const legacy = legacyRaw ? JSON.parse(legacyRaw) : {};
+    return new _TokenCipher(keyId, keyB64, legacy);
+  }
+  encrypt(aad, plaintextJson) {
+    const key = this.keys.get(this.activeKeyId);
+    if (!key) throw new Error("Active session encryption key missing.");
+    const iv = crypto10.randomBytes(12);
+    const cipher = crypto10.createCipheriv("aes-256-gcm", key, iv);
+    cipher.setAAD(Buffer.from(aad, "utf8"));
+    const encrypted = Buffer.concat([cipher.update(plaintextJson, "utf8"), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    return {
+      keyId: this.activeKeyId,
+      ivB64: iv.toString("base64"),
+      tagB64: tag.toString("base64"),
+      ciphertextB64: encrypted.toString("base64")
+    };
+  }
+  decrypt(aad, bundle) {
+    const key = this.keys.get(bundle.keyId);
+    if (!key) throw new Error(`Unknown session encryption keyId '${bundle.keyId}'.`);
+    const iv = Buffer.from(bundle.ivB64, "base64");
+    const tag = Buffer.from(bundle.tagB64, "base64");
+    const ciphertext = Buffer.from(bundle.ciphertextB64, "base64");
+    const decipher = crypto10.createDecipheriv("aes-256-gcm", key, iv);
+    decipher.setAAD(Buffer.from(aad, "utf8"));
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8");
+  }
+};
+
+// src/auth/bff/authBffHandlers.ts
+var SESSION_COOKIE_NAME = "__Host-yesode_console_session";
+var IDLE_TIMEOUT_MS = 30 * 60 * 1e3;
+var ABSOLUTE_TIMEOUT_MS = 8 * 60 * 60 * 1e3;
+function isOidcEnabled() {
+  return process.env.YESODE_OIDC_ENABLED === "true";
+}
+function parseCookies(req) {
+  const header = String(req.headers.cookie || "");
+  const out = {};
+  for (const part of header.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx <= 0) continue;
+    const k = part.slice(0, idx).trim();
+    const v2 = part.slice(idx + 1).trim();
+    if (k) out[k] = decodeURIComponent(v2);
+  }
+  return out;
+}
+function defaultDeps() {
+  const dbUrl = (process.env.DATABASE_URL || "").trim();
+  if (!dbUrl) {
+    throw new Error("DATABASE_URL is required for OIDC BFF session persistence.");
+  }
+  return {
+    store: new PostgresOidcSessionStore(dbUrl),
+    cipher: TokenCipher.fromEnv(),
+    fetchImpl: fetch
+  };
+}
+async function resolveOidcSession(req, deps) {
+  const cookies = parseCookies(req);
+  const rawSessionId = cookies[SESSION_COOKIE_NAME] || "";
+  if (!rawSessionId) return { authenticated: false };
+  const d2 = deps ?? defaultDeps();
+  const sessionIdHash = sha256Hex(rawSessionId);
+  const session = await d2.store.getActiveSession(sessionIdHash, (/* @__PURE__ */ new Date()).toISOString());
+  if (!session) return { authenticated: false };
+  const decrypted = decryptSessionPayload(d2.cipher, sessionIdHash, session.encryptedTokens);
+  return {
+    authenticated: true,
+    email: session.email,
+    subject: session.subject,
+    identitySid: session.identitySid,
+    scopes: session.scopes,
+    accessToken: decrypted.accessToken,
+    refreshToken: decrypted.refreshToken,
+    sessionIdHash,
+    version: session.version
+  };
+}
+
+// src/auth/bff/GatewayJwtVerifier.ts
+var cachedJwks = null;
+async function fetchJwks(jwksUrl) {
+  const now = Date.now();
+  if (cachedJwks && cachedJwks.expiresAt > now) {
+    return cachedJwks.keys;
+  }
+  const resp = await fetch(jwksUrl, { headers: { accept: "application/json" } });
+  if (!resp.ok) {
+    throw new Error(`Failed to fetch Identity JWKS (HTTP ${resp.status}).`);
+  }
+  const keys = await resp.json();
+  cachedJwks = { expiresAt: now + 5 * 60 * 1e3, keys };
+  return keys;
+}
+async function verifyGatewayInternalRequest(req, requiredScope, injectedJwks) {
+  const authHeader = String(req.headers.authorization || "");
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  if (!token) {
+    throw new Error("Missing Gateway internal Bearer JWT.");
+  }
+  const issuer = (process.env.IDENTITY_ADMIN_ISSUER || "https://admin-id.yesode.com").replace(/\/+$/, "");
+  const audience = (process.env.CONSOLE_API_AUDIENCE || "yesode-console-api").trim();
+  const jwksUrl = (process.env.IDENTITY_ADMIN_JWKS_URL || `${issuer}/.well-known/jwks.json`).trim();
+  const jwks = injectedJwks ?? await fetchJwks(jwksUrl);
+  const claims = await verifySignedJwt(token, jwks, issuer, audience, {
+    requireAdminPasskey: true,
+    allowedAlgs: /* @__PURE__ */ new Set(["ES256", "RS256"])
+  });
+  const scopes = String(claims.scope || "").split(/\s+/).filter(Boolean);
+  if (!scopes.includes(requiredScope)) {
+    throw new Error(`Missing required scope '${requiredScope}'.`);
+  }
+  return claims;
+}
 
 // src/observatory/infrastructure/security/PasswordHasher.ts
-import crypto9 from "crypto";
+import crypto11 from "crypto";
 var SCRYPT_N = 16384;
 var SCRYPT_R = 8;
 var SCRYPT_P = 1;
@@ -28951,8 +29390,8 @@ var PasswordHasher = class {
     return { ok: true };
   }
   static hashPassword(plainPassword) {
-    const saltHex = crypto9.randomBytes(SALT_BYTES).toString("hex");
-    const derived = crypto9.scryptSync(plainPassword, saltHex, KEY_LENGTH, {
+    const saltHex = crypto11.randomBytes(SALT_BYTES).toString("hex");
+    const derived = crypto11.scryptSync(plainPassword, saltHex, KEY_LENGTH, {
       N: SCRYPT_N,
       r: SCRYPT_R,
       p: SCRYPT_P
@@ -28967,13 +29406,13 @@ var PasswordHasher = class {
     if (!saltHex || !/^[a-f0-9]{64,}$/i.test(hashHex)) return false;
     try {
       const expectedBuf = Buffer.from(hashHex, "hex");
-      const actualBuf = crypto9.scryptSync(plainPassword, saltHex, expectedBuf.length, {
+      const actualBuf = crypto11.scryptSync(plainPassword, saltHex, expectedBuf.length, {
         N: SCRYPT_N,
         r: SCRYPT_R,
         p: SCRYPT_P
       });
       if (actualBuf.length !== expectedBuf.length) return false;
-      return crypto9.timingSafeEqual(actualBuf, expectedBuf);
+      return crypto11.timingSafeEqual(actualBuf, expectedBuf);
     } catch {
       return false;
     }
@@ -29023,7 +29462,7 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
     }
     const dbSecret = await storage.getOrCreateSecuritySecret(
       "admin_session_secret",
-      () => crypto10.randomBytes(32).toString("hex")
+      () => crypto12.randomBytes(32).toString("hex")
     );
     cachedSigningSecret = dbSecret;
     return dbSecret;
@@ -29068,24 +29507,24 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
       sv: admin.sessionVersion,
       iat: Math.floor(now / 1e3),
       exp: Math.floor((now + ACCESS_DURATION_MS) / 1e3),
-      jti: crypto10.randomBytes(12).toString("hex")
+      jti: crypto12.randomBytes(12).toString("hex")
     };
     const payloadB64 = Buffer.from(JSON.stringify(payload)).toString("base64url");
     const signingInput = `${JWT_HEADER_B64}.${payloadB64}`;
-    const sig = crypto10.createHmac("sha256", secret).update(signingInput).digest("base64url");
+    const sig = crypto12.createHmac("sha256", secret).update(signingInput).digest("base64url");
     return {
       token: `${signingInput}.${sig}`,
       expiresAt: now + ACCESS_DURATION_MS
     };
   }
   static hashRefreshToken(rawToken) {
-    return crypto10.createHash("sha256").update(rawToken).digest("hex");
+    return crypto12.createHash("sha256").update(rawToken).digest("hex");
   }
   static async createAuthSessionPair(admin, storage, buffer, meta) {
     const access = await _AdminCookieSessionManager.createSessionToken(admin, storage, buffer);
-    const refreshToken = crypto10.randomBytes(32).toString("base64url");
+    const refreshToken = crypto12.randomBytes(32).toString("base64url");
     const tokenHash = _AdminCookieSessionManager.hashRefreshToken(refreshToken);
-    const familyId = crypto10.randomBytes(16).toString("hex");
+    const familyId = crypto12.randomBytes(16).toString("hex");
     const refreshExpiresAt = new Date(Date.now() + REFRESH_DURATION_MS).toISOString();
     await storage.createRefreshToken({
       adminId: admin.id,
@@ -29129,7 +29568,7 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
       await _AdminCookieSessionManager.invalidateSessionCache(buffer, existing.adminId);
       return { ok: false, reason: "inactive" };
     }
-    const nextRawRefresh = crypto10.randomBytes(32).toString("base64url");
+    const nextRawRefresh = crypto12.randomBytes(32).toString("base64url");
     const nextHash = _AdminCookieSessionManager.hashRefreshToken(nextRawRefresh);
     const nextExpiresAt = new Date(Date.now() + REFRESH_DURATION_MS).toISOString();
     const rotated = await storage.rotateRefreshToken({
@@ -29211,10 +29650,10 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
     } else {
       return { valid: false };
     }
-    const expectedSig = crypto10.createHmac("sha256", secret).update(signingInput).digest("base64url");
+    const expectedSig = crypto12.createHmac("sha256", secret).update(signingInput).digest("base64url");
     const a2 = Buffer.from(signature, "utf8");
     const b2 = Buffer.from(expectedSig, "utf8");
-    if (a2.length !== b2.length || !crypto10.timingSafeEqual(a2, b2)) {
+    if (a2.length !== b2.length || !crypto12.timingSafeEqual(a2, b2)) {
       return { valid: false };
     }
     try {
@@ -29309,6 +29748,36 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
     }
   }
   static async isAuthenticatedRequest(req, storage, buffer) {
+    if (isOidcEnabled()) {
+      const authHeader = String(req.headers.authorization || "");
+      if (authHeader.startsWith("Bearer ")) {
+        try {
+          const claims = await verifyGatewayInternalRequest(req, "console.access");
+          return {
+            authenticated: true,
+            adminId: 1,
+            username: claims.email || claims.sub,
+            email: claims.email || claims.sub
+          };
+        } catch {
+          return { authenticated: false };
+        }
+      }
+      try {
+        const oidc = await resolveOidcSession(req);
+        if (oidc.authenticated) {
+          return {
+            authenticated: true,
+            adminId: 1,
+            username: oidc.email || oidc.subject,
+            email: oidc.email || oidc.subject
+          };
+        }
+      } catch {
+        return { authenticated: false };
+      }
+      return { authenticated: false };
+    }
     if (!storage) return { authenticated: false };
     const cookies = _AdminCookieSessionManager.parseCookies(req.headers.cookie);
     const cookieToken = cookies[ACCESS_COOKIE_HOST] || cookies[ACCESS_COOKIE_LOCAL] || cookies[HOST_COOKIE_NAME] || cookies[LEGACY_COOKIE_NAME];
@@ -29392,7 +29861,7 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
     return storage.checkAndIncrementRateLimit(key, 8, 600);
   }
   static async checkIdentifierLoginRateLimit(storage, buffer, identifier) {
-    const idHash = crypto10.createHash("sha256").update((identifier || "").trim().toLowerCase()).digest("hex").slice(0, 24);
+    const idHash = crypto12.createHash("sha256").update((identifier || "").trim().toLowerCase()).digest("hex").slice(0, 24);
     const key = `admin_login_id:${idHash}`;
     if (buffer && buffer.backendKind === "upstash_redis") {
       return buffer.checkAndIncrementRateLimit(key, 8, 600);
@@ -29403,7 +29872,7 @@ var AdminCookieSessionManager = class _AdminCookieSessionManager {
 };
 
 // src/observatory/infrastructure/http/httpUtils.ts
-import crypto11 from "node:crypto";
+import crypto13 from "node:crypto";
 var HttpDomainError = class extends Error {
   status;
   code;
@@ -29451,7 +29920,7 @@ function handleObservatoryHttpError(res, err) {
     });
   }
   const rawMsg = err instanceof Error ? err.message : String(err);
-  const errorId = crypto11.randomUUID().slice(0, 8);
+  const errorId = crypto13.randomUUID().slice(0, 8);
   console.error(`[Observatory Ops Error][${errorId}]:`, rawMsg);
   const dbClassified = classifyDatabaseError(err);
   if (dbClassified) {
@@ -29470,86 +29939,6 @@ function handleObservatoryHttpError(res, err) {
     hint: "Consulte os logs do servidor com este c\xF3digo para diagn\xF3stico."
   });
 }
-
-// src/security/AdminHostGuard.ts
-var STRICT_CONSOLE_HOSTS = /* @__PURE__ */ new Set(["console.yesode.com"]);
-var TRANSITION_ALLOWED_HOSTS = /* @__PURE__ */ new Set([
-  "console.yesode.com",
-  "admin.yesode.com",
-  "yesode.com",
-  "www.yesode.com",
-  "yesode.com.br",
-  "www.yesode.com.br"
-]);
-function normalizeHost(raw) {
-  const first = raw.split(",")[0]?.trim().toLowerCase() || "";
-  if (!first) return "";
-  return first.replace(/:\d+$/, "");
-}
-function getExtraAllowedHosts() {
-  return (process.env.ADMIN_ALLOWED_HOSTS || "").split(",").map((h2) => normalizeHost(h2)).filter(Boolean);
-}
-var AdminHostGuard = class _AdminHostGuard {
-  static extractHost(req) {
-    const rawHeader = String(req.headers["x-forwarded-host"] || req.headers.host || "");
-    return normalizeHost(rawHeader);
-  }
-  static isStrictModeEnabled() {
-    return process.env.OBSERVATORY_ENFORCE_CONSOLE_HOST === "true";
-  }
-  static isPreviewBlocked() {
-    return process.env.VERCEL_ENV === "preview" && process.env.ALLOW_PREVIEW_ADMIN !== "true";
-  }
-  static isAllowed(req) {
-    if (_AdminHostGuard.isPreviewBlocked()) {
-      return false;
-    }
-    if (process.env.VERCEL_ENV !== "production") {
-      return true;
-    }
-    const host = _AdminHostGuard.extractHost(req);
-    if (!host) {
-      return false;
-    }
-    const extraHosts = getExtraAllowedHosts();
-    if (extraHosts.includes(host)) {
-      return true;
-    }
-    if (_AdminHostGuard.isStrictModeEnabled()) {
-      return STRICT_CONSOLE_HOSTS.has(host);
-    }
-    return TRANSITION_ALLOWED_HOSTS.has(host);
-  }
-  static isCsrfSafe(req) {
-    const method = String(req.method || "GET").toUpperCase();
-    if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
-      return true;
-    }
-    const fetchSite = String(req.headers["sec-fetch-site"] || "").trim().toLowerCase();
-    if (fetchSite === "cross-site") {
-      return false;
-    }
-    const originHeader = String(req.headers.origin || "").trim();
-    if (originHeader) {
-      try {
-        const originHost = normalizeHost(new URL(originHeader).host);
-        const requestHost = _AdminHostGuard.extractHost(req);
-        if (requestHost && originHost !== requestHost) {
-          return false;
-        }
-        if (process.env.VERCEL_ENV === "production" && !TRANSITION_ALLOWED_HOSTS.has(originHost)) {
-          const extra = getExtraAllowedHosts();
-          if (!extra.includes(originHost)) {
-            return false;
-          }
-        }
-      } catch {
-        return false;
-      }
-    }
-    return true;
-  }
-};
 
 // src/security/AuthorizationGuard.ts
 var ROLE_WEIGHT = {
@@ -30777,9 +31166,9 @@ var CrmRepository = class {
 };
 
 // src/internal-os/PortalBridgeService.ts
-import crypto12 from "node:crypto";
+import crypto14 from "node:crypto";
 function hashToken(raw) {
-  return crypto12.createHash("sha256").update(raw).digest("hex");
+  return crypto14.createHash("sha256").update(raw).digest("hex");
 }
 var PortalBridgeService = class {
   constructor(sql) {
@@ -31012,9 +31401,9 @@ var PortalBridgeService = class {
       );
       validProjects = projRows.map((p) => ({ id: Number(p.id), name: String(p.name) }));
     }
-    const rawToken = crypto12.randomBytes(32).toString("base64url");
+    const rawToken = crypto14.randomBytes(32).toString("base64url");
     const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
-    const bytes = crypto12.randomBytes(8);
+    const bytes = crypto14.randomBytes(8);
     let rawCode = "";
     for (let i2 = 0; i2 < 8; i2++) rawCode += alphabet[bytes[i2] % alphabet.length];
     const activationCode = `YSD-${rawCode.slice(0, 4)}-${rawCode.slice(4, 8)}`;
@@ -31228,7 +31617,7 @@ var PortalBridgeService = class {
     if (!companyRows[0]) {
       throw new HttpDomainError(404, "COMPANY_NOT_FOUND", "Empresa/Cliente n\xE3o encontrado.");
     }
-    const rawToken = crypto12.randomBytes(32).toString("base64url");
+    const rawToken = crypto14.randomBytes(32).toString("base64url");
     const expiresAt = new Date(Date.now() + 5 * 6e4).toISOString();
     await this.sql.query(
       `INSERT INTO client_portal.admin_preview_tokens (company_id, admin_email, token_hash, expires_at)

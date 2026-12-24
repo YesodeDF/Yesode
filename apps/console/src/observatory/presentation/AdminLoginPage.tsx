@@ -11,7 +11,7 @@ export interface AdminLoginPageProps {
 
 export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ redirectTo = '/admin' }) => {
   const { t } = useTranslation();
-  const { isAuthenticated, isCheckingAuth, login, setupRequired, sessionError, setupInitialAdmins } =
+  const { isAuthenticated, isCheckingAuth, oidcEnabled, login, setupRequired, sessionError, setupInitialAdmins } =
     useAuth();
   const [email, setEmail] = useState('');
   const [totpRequired, setTotpRequired] = useState(false);
@@ -135,6 +135,47 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ redirectTo = '/a
           <ThemeToggle />
         </div>
 
+        {oidcEnabled ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            {activeError && (
+              <div
+                role="alert"
+                style={{
+                  padding: '0.65rem 0.85rem',
+                  borderRadius: '8px',
+                  background: 'rgba(239, 68, 68, 0.12)',
+                  border: '1px solid rgba(239, 68, 68, 0.35)',
+                  color: 'var(--color-danger)',
+                  fontSize: '0.84rem',
+                }}
+              >
+                {activeError}
+              </div>
+            )}
+            <a
+              href={`/api/auth/login?returnTo=${encodeURIComponent(redirectTo)}`}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.5rem',
+                padding: '0.75rem 1rem',
+                borderRadius: '8px',
+                border: 'none',
+                background: 'var(--accent-primary)',
+                color: 'var(--accent-on-primary)',
+                fontWeight: 700,
+                fontSize: '0.92rem',
+                textDecoration: 'none',
+                cursor: 'pointer',
+              }}
+            >
+              <ShieldCheck size={16} />
+              <span>Entrar com Yesode Passkey</span>
+              <ArrowRight size={16} />
+            </a>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.85rem' }}>
             <span style={{ color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
@@ -289,6 +330,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ redirectTo = '/a
             <ArrowRight size={16} />
           </button>
         </form>
+        )}
       </div>
     </div>
   );

@@ -4,6 +4,14 @@ async function refreshAdminSession(): Promise<boolean> {
   if (!inFlightRefresh) {
     inFlightRefresh = (async () => {
       try {
+        const oidcRes = await fetch('/api/auth/refresh', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'X-Requested-With': 'yesode-admin' },
+        });
+        if (oidcRes.ok) return true;
+        if (oidcRes.status !== 404 && oidcRes.status !== 401) return false;
+
         const res = await fetch('/api/observatory/admin?action=refresh', {
           method: 'POST',
           credentials: 'include',

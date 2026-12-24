@@ -37,6 +37,12 @@ test('Phase 2 manifests: defines exact serverless API outputs for site, labs, an
     TARGET_ENTRIES.console.map((e) => e.output),
     [
       'apps/console/api/health.js',
+      'apps/console/api/auth/login.js',
+      'apps/console/api/auth/callback.js',
+      'apps/console/api/auth/session.js',
+      'apps/console/api/auth/me.js',
+      'apps/console/api/auth/refresh.js',
+      'apps/console/api/auth/logout.js',
       'apps/console/api/send-invite.js',
       'apps/console/api/observatory/collect.js',
       'apps/console/api/observatory/events.js',

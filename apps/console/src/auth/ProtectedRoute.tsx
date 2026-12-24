@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 
@@ -7,10 +7,17 @@ interface ProtectedRouteProps {
 }
 
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
-  const { isAuthenticated, isCheckingAuth } = useAuth();
+  const { isAuthenticated, isCheckingAuth, oidcEnabled } = useAuth();
   const location = useLocation();
+  const returnTo = `${location.pathname}${location.search}${location.hash}`;
 
-  if (isCheckingAuth) {
+  useEffect(() => {
+    if (!isCheckingAuth && !isAuthenticated && oidcEnabled) {
+      window.location.assign(`/api/auth/login?returnTo=${encodeURIComponent(returnTo)}`);
+    }
+  }, [isCheckingAuth, isAuthenticated, oidcEnabled, returnTo]);
+
+  if (isCheckingAuth || (!isAuthenticated && oidcEnabled)) {
     return (
       <div
         style={{

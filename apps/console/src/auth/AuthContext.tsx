@@ -18,6 +18,7 @@ export interface AdminSessionUser {
 interface AuthContextType {
   isAuthenticated: boolean;
   isCheckingAuth: boolean;
+  oidcEnabled: boolean;
   setupRequired: boolean;
   sessionError: string | null;
   currentUser: AdminSessionUser | null;
@@ -45,6 +46,7 @@ const DB_CODE_MESSAGES: Record<string, string> = {
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(true);
+  const [oidcEnabled, setOidcEnabled] = useState<boolean>(false);
   const [setupRequired, setSetupRequired] = useState<boolean>(false);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<AdminSessionUser | null>(null);
@@ -54,6 +56,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsCheckingAuth(true);
     setSessionError(null);
     try {
+      const oidcRes = await fetch('/api/auth/session', {
+        method: 'GET',
+        credentials: 'include',
+        headers: { Accept: 'application/json' },
+      });
+      if (oidcRes.ok) {
+        const oidcData = (await oidcRes.json().catch(() => null)) as {
+          oidcEnabled?: boolean;
+          authenticated?: boolean;
+          email?: string | null;
+        } | null;
+        if (oidcData?.oidcEnabled === true) {
+          setOidcEnabled(true);
+          const authenticated = Boolean(oidcData.authenticated);
+          setIsAuthenticated(authenticated);
+          setCurrentUser(
+            authenticated && oidcData.email ? { email: String(oidcData.email) } : null
+          );
+          setSetupRequired(false);
+          return;
+        }
+      }
+      setOidcEnabled(false);
+
       const res = await fetch('/api/observatory/admin?action=session', {
         method: 'GET',
         credentials: 'include',
@@ -237,7 +263,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = useCallback(async (): Promise<void> => {
     try {
-      await fetch('/api/observatory/admin?action=logout', {
+      await fetch(oidcEnabled ? '/api/auth/logout' : '/api/observatory/admin?action=logout', {
         method: 'POST',
         credentials: 'include',
         headers: { 'X-Requested-With': 'yesode-admin' },
@@ -248,7 +274,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setIsAuthenticated(false);
       setCurrentUser(null);
     }
-  }, []);
+  }, [oidcEnabled]);
 
   const openLoginModal = () => {
     setIsLoginModalOpen(true);
@@ -261,6 +287,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       value={{
         isAuthenticated,
         isCheckingAuth,
+        oidcEnabled,
         setupRequired,
         sessionError,
         currentUser,

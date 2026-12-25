@@ -68,7 +68,12 @@ export async function handleAdmin(req: VercelRequest, res: VercelResponse) {
     (action === 'login' ||
       action === 'setup-initial-admin' ||
       action === 'change-password' ||
-      action === 'totp-setup')
+      action === 'reset-admin-password' ||
+      action === 'create-admin' ||
+      action === 'refresh' ||
+      action === 'setup-2fa' ||
+      action === 'verify-2fa' ||
+      action === 'disable-2fa')
   ) {
     return res.status(410).json({
       code: 'OIDC_ONLY_MODE',

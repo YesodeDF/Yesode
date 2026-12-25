@@ -2,7 +2,7 @@
 import { createRequire as __yesodeCreateRequire } from 'module';
 const require = __yesodeCreateRequire(import.meta.url);
 
-// src/security/AdminHostGuard.ts
+// apps/console/src/security/AdminHostGuard.ts
 var STRICT_CONSOLE_HOSTS = /* @__PURE__ */ new Set(["console.yesode.com"]);
 var TRANSITION_ALLOWED_HOSTS = /* @__PURE__ */ new Set([
   "console.yesode.com",
@@ -82,13 +82,13 @@ var AdminHostGuard = class _AdminHostGuard {
   }
 };
 
-// src/auth/bff/OidcCryptoVerifier.ts
+// apps/console/src/auth/bff/OidcCryptoVerifier.ts
 import crypto2 from "node:crypto";
 function sha256Hex(value) {
   return crypto2.createHash("sha256").update(value, "utf8").digest("hex");
 }
 
-// ../../node_modules/.pnpm/@neondatabase+serverless@1.2.2/node_modules/@neondatabase/serverless/index.mjs
+// node_modules/.pnpm/@neondatabase+serverless@1.2.2/node_modules/@neondatabase/serverless/index.mjs
 var Ro = Object.create;
 var Ie = Object.defineProperty;
 var Lo = Object.getOwnPropertyDescriptor;
@@ -5377,7 +5377,7 @@ var export_escapeIdentifier = ct.escapeIdentifier;
 var export_escapeLiteral = ct.escapeLiteral;
 var export_types = ct.types;
 
-// src/auth/bff/OidcSessionStore.ts
+// apps/console/src/auth/bff/OidcSessionStore.ts
 var PostgresOidcSessionStore = class {
   sql;
   schemaReady = false;
@@ -5522,7 +5522,7 @@ var PostgresOidcSessionStore = class {
   }
 };
 
-// src/auth/bff/TokenCipher.ts
+// apps/console/src/auth/bff/TokenCipher.ts
 import crypto3 from "node:crypto";
 var TokenCipher = class _TokenCipher {
   activeKeyId;
@@ -5577,7 +5577,7 @@ var TokenCipher = class _TokenCipher {
   }
 };
 
-// src/auth/bff/authBffHandlers.ts
+// apps/console/src/auth/bff/authBffHandlers.ts
 var SESSION_COOKIE_NAME = "__Host-yesode_console_session";
 var IDLE_TIMEOUT_MS = 30 * 60 * 1e3;
 var ABSOLUTE_TIMEOUT_MS = 8 * 60 * 60 * 1e3;
@@ -5600,9 +5600,9 @@ function setNoStoreHeaders(res) {
   res.setHeader("X-Content-Type-Options", "nosniff");
 }
 function defaultDeps() {
-  const dbUrl = (process.env.DATABASE_URL || "").trim();
+  const dbUrl = (process.env.DATABASE_URL || process.env.OBSERVATORY_DATABASE_URL || process.env.POSTGRES_URL || "").trim();
   if (!dbUrl) {
-    throw new Error("DATABASE_URL is required for OIDC BFF session persistence.");
+    throw new Error("DATABASE_URL (or OBSERVATORY_DATABASE_URL / POSTGRES_URL) is required for OIDC BFF session persistence.");
   }
   return {
     store: new PostgresOidcSessionStore(dbUrl),
@@ -5629,7 +5629,7 @@ async function handleOidcLogout(req, res, deps) {
   res.status(200).json({ signedOut: true });
 }
 
-// src/auth/bff/logoutEntry.ts
+// apps/console/src/auth/bff/logoutEntry.ts
 async function handler(req, res) {
   return handleOidcLogout(req, res);
 }

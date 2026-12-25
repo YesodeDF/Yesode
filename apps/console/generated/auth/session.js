@@ -2,7 +2,31 @@
 import { createRequire as __yesodeCreateRequire } from 'module';
 const require = __yesodeCreateRequire(import.meta.url);
 
-// src/security/AdminHostGuard.ts
+// apps/console/src/auth/bff/AdminBinding.ts
+function resolveAdminBinding(issuer, subject, config = process.env.CONSOLE_ADMIN_BINDINGS_JSON) {
+  if (!config || !issuer || !subject) return null;
+  let bindings;
+  try {
+    bindings = JSON.parse(config);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(bindings)) return null;
+  const identities = /* @__PURE__ */ new Set();
+  const ids = /* @__PURE__ */ new Set();
+  let result = null;
+  for (const row of bindings) {
+    if (!row || typeof row.issuer !== "string" || !row.issuer || typeof row.subject !== "string" || !row.subject || !Number.isSafeInteger(row.adminId) || row.adminId <= 0) return null;
+    const key = JSON.stringify([row.issuer, row.subject]);
+    if (identities.has(key) || ids.has(row.adminId)) return null;
+    identities.add(key);
+    ids.add(row.adminId);
+    if (issuer === row.issuer && subject === row.subject) result = row.adminId;
+  }
+  return result;
+}
+
+// apps/console/src/security/AdminHostGuard.ts
 var STRICT_CONSOLE_HOSTS = /* @__PURE__ */ new Set(["console.yesode.com"]);
 var TRANSITION_ALLOWED_HOSTS = /* @__PURE__ */ new Set([
   "console.yesode.com",
@@ -82,13 +106,13 @@ var AdminHostGuard = class _AdminHostGuard {
   }
 };
 
-// src/auth/bff/OidcCryptoVerifier.ts
+// apps/console/src/auth/bff/OidcCryptoVerifier.ts
 import crypto2 from "node:crypto";
 function sha256Hex(value) {
   return crypto2.createHash("sha256").update(value, "utf8").digest("hex");
 }
 
-// ../../node_modules/.pnpm/@neondatabase+serverless@1.2.2/node_modules/@neondatabase/serverless/index.mjs
+// node_modules/.pnpm/@neondatabase+serverless@1.2.2/node_modules/@neondatabase/serverless/index.mjs
 var Ro = Object.create;
 var Ie = Object.defineProperty;
 var Lo = Object.getOwnPropertyDescriptor;
@@ -5377,7 +5401,7 @@ var export_escapeIdentifier = ct.escapeIdentifier;
 var export_escapeLiteral = ct.escapeLiteral;
 var export_types = ct.types;
 
-// src/auth/bff/OidcSessionStore.ts
+// apps/console/src/auth/bff/OidcSessionStore.ts
 var PostgresOidcSessionStore = class {
   sql;
   schemaReady = false;
@@ -5525,7 +5549,7 @@ function decryptSessionPayload(cipher, sessionIdHash, bundle) {
   return JSON.parse(cipher.decrypt(sessionIdHash, bundle));
 }
 
-// src/auth/bff/TokenCipher.ts
+// apps/console/src/auth/bff/TokenCipher.ts
 import crypto3 from "node:crypto";
 var TokenCipher = class _TokenCipher {
   activeKeyId;
@@ -5580,12 +5604,22 @@ var TokenCipher = class _TokenCipher {
   }
 };
 
-// src/auth/bff/authBffHandlers.ts
+// apps/console/src/auth/bff/authBffHandlers.ts
 var SESSION_COOKIE_NAME = "__Host-yesode_console_session";
 var IDLE_TIMEOUT_MS = 30 * 60 * 1e3;
 var ABSOLUTE_TIMEOUT_MS = 8 * 60 * 60 * 1e3;
 function isOidcEnabled() {
   return process.env.YESODE_OIDC_ENABLED === "true";
+}
+function getOidcConfig() {
+  const issuer = (process.env.IDENTITY_ADMIN_ISSUER || "https://admin-id.yesode.com").replace(/\/+$/, "");
+  const clientId = (process.env.IDENTITY_CONSOLE_CLIENT_ID || "yesode-console-bff").trim();
+  const clientSecret = (process.env.IDENTITY_CONSOLE_CLIENT_SECRET || "").trim();
+  const origin = (process.env.CONSOLE_PUBLIC_ORIGIN || "https://console.yesode.com").replace(/\/+$/, "");
+  const redirectUri = `${origin}/api/auth/callback`;
+  const postLogoutUri = `${origin}/`;
+  const scopes = (process.env.IDENTITY_CONSOLE_SCOPES || "openid profile email offline_access console.access console.observatory.read console.observatory.manage console.crm.read console.crm.manage console.internal.os.read console.internal.os.manage console.seo.read console.seo.manage console.audit.read").trim();
+  return { issuer, clientId, clientSecret, origin, redirectUri, postLogoutUri, scopes };
 }
 function parseCookies(req) {
   const header = String(req.headers.cookie || "");
@@ -5606,9 +5640,9 @@ function setNoStoreHeaders(res) {
   res.setHeader("X-Content-Type-Options", "nosniff");
 }
 function defaultDeps() {
-  const dbUrl = (process.env.DATABASE_URL || "").trim();
+  const dbUrl = (process.env.DATABASE_URL || process.env.OBSERVATORY_DATABASE_URL || process.env.POSTGRES_URL || "").trim();
   if (!dbUrl) {
-    throw new Error("DATABASE_URL is required for OIDC BFF session persistence.");
+    throw new Error("DATABASE_URL (or OBSERVATORY_DATABASE_URL / POSTGRES_URL) is required for OIDC BFF session persistence.");
   }
   return {
     store: new PostgresOidcSessionStore(dbUrl),
@@ -5623,18 +5657,28 @@ async function resolveOidcSession(req, deps) {
   const d2 = deps ?? defaultDeps();
   const sessionIdHash = sha256Hex(rawSessionId);
   const session = await d2.store.getActiveSession(sessionIdHash, (/* @__PURE__ */ new Date()).toISOString());
-  if (!session) return { authenticated: false };
+  const cfg = getOidcConfig();
+  if (!session || session.issuer !== cfg.issuer || session.clientId !== cfg.clientId) {
+    return { authenticated: false };
+  }
+  const enforceBinding = !deps || process.env.CONSOLE_ADMIN_BINDINGS_JSON !== void 0;
+  if (!session.scopes.includes("console.access") || enforceBinding && resolveAdminBinding(session.issuer, session.subject) === null) {
+    return { authenticated: false };
+  }
+  await d2.store.touchIdle(sessionIdHash, new Date(Date.now() + IDLE_TIMEOUT_MS).toISOString());
   const decrypted = decryptSessionPayload(d2.cipher, sessionIdHash, session.encryptedTokens);
   return {
     authenticated: true,
     email: session.email,
+    issuer: session.issuer,
     subject: session.subject,
     identitySid: session.identitySid,
     scopes: session.scopes,
     accessToken: decrypted.accessToken,
     refreshToken: decrypted.refreshToken,
     sessionIdHash,
-    version: session.version
+    version: session.version,
+    expiresAtIso: session.expiresAtIso
   };
 }
 async function handleOidcSession(req, res, deps) {
@@ -5656,7 +5700,7 @@ async function handleOidcSession(req, res, deps) {
   });
 }
 
-// src/auth/bff/sessionEntry.ts
+// apps/console/src/auth/bff/sessionEntry.ts
 async function handler(req, res) {
   return handleOidcSession(req, res);
 }

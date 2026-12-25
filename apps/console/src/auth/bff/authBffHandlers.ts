@@ -1,5 +1,6 @@
 import type { IncomingMessage } from 'node:http';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { resolveAdminBinding } from './AdminBinding.ts';
 import { AdminHostGuard } from '../../security/AdminHostGuard.ts';
 import {
   computeS256Challenge,
@@ -69,9 +70,14 @@ function setNoStoreHeaders(res: VercelResponse): void {
 }
 
 function defaultDeps(): BffDependencies {
-  const dbUrl = (process.env.DATABASE_URL || '').trim();
+  const dbUrl = (
+    process.env.DATABASE_URL ||
+    process.env.OBSERVATORY_DATABASE_URL ||
+    process.env.POSTGRES_URL ||
+    ''
+  ).trim();
   if (!dbUrl) {
-    throw new Error('DATABASE_URL is required for OIDC BFF session persistence.');
+    throw new Error('DATABASE_URL (or OBSERVATORY_DATABASE_URL / POSTGRES_URL) is required for OIDC BFF session persistence.');
   }
   return {
     store: new PostgresOidcSessionStore(dbUrl),
@@ -181,13 +187,16 @@ export async function handleOidcCallback(
     tokenHeaders.authorization = `Basic ${basic}`;
   }
 
-  const form = new URLSearchParams({
+  const formParams: Record<string, string> = {
     grant_type: 'authorization_code',
-    client_id: cfg.clientId,
     code,
     redirect_uri: cfg.redirectUri,
     code_verifier: tx.codeVerifier,
-  });
+  };
+  if (!cfg.clientSecret) {
+    formParams.client_id = cfg.clientId;
+  }
+  const form = new URLSearchParams(formParams);
 
   const tokenResp = await doFetch(`${cfg.issuer}/connect/token`, {
     method: 'POST',
@@ -241,6 +250,16 @@ export async function handleOidcCallback(
   const scopes = String(tokenBody.scope || cfg.scopes)
     .split(/\s+/)
     .filter(Boolean);
+
+  const enforceBinding = !deps || process.env.CONSOLE_ADMIN_BINDINGS_JSON !== undefined;
+  if (!scopes.includes('console.access') || (enforceBinding && resolveAdminBinding(cfg.issuer, claims.sub) === null)) {
+    res.setHeader(
+      'Set-Cookie',
+      `${TX_COOKIE_NAME}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0`
+    );
+    res.status(403).json({ error: 'admin_not_bound' });
+    return;
+  }
   const now = Date.now();
   const encryptedTokens = encryptSessionPayload(d.cipher, rawSessionId, {
     accessToken: tokenBody.access_token,
@@ -286,6 +305,7 @@ export async function resolveOidcSession(
   sessionIdHash?: string;
   version?: number;
   refreshToken?: string;
+  expiresAtIso?: string;
 }> {
   const cookies = parseCookies(req);
   const rawSessionId = cookies[SESSION_COOKIE_NAME] || '';
@@ -299,6 +319,16 @@ export async function resolveOidcSession(
     return { authenticated: false };
   }
 
+  const enforceBinding = !deps || process.env.CONSOLE_ADMIN_BINDINGS_JSON !== undefined;
+  if (
+    !session.scopes.includes('console.access') ||
+    (enforceBinding && resolveAdminBinding(session.issuer, session.subject) === null)
+  ) {
+    return { authenticated: false };
+  }
+
+  await d.store.touchIdle(sessionIdHash, new Date(Date.now() + IDLE_TIMEOUT_MS).toISOString());
+
   const decrypted = decryptSessionPayload(d.cipher, sessionIdHash, session.encryptedTokens);
   return {
     authenticated: true,
@@ -311,6 +341,7 @@ export async function resolveOidcSession(
     refreshToken: decrypted.refreshToken,
     sessionIdHash,
     version: session.version,
+    expiresAtIso: session.expiresAtIso,
   };
 }
 
@@ -373,14 +404,18 @@ export async function handleOidcRefresh(
     headers.authorization = `Basic ${basic}`;
   }
 
+  const refreshParams: Record<string, string> = {
+    grant_type: 'refresh_token',
+    refresh_token: resolved.refreshToken,
+  };
+  if (!cfg.clientSecret) {
+    refreshParams.client_id = cfg.clientId;
+  }
+
   const resp = await doFetch(`${cfg.issuer}/connect/token`, {
     method: 'POST',
     headers,
-    body: new URLSearchParams({
-      grant_type: 'refresh_token',
-      client_id: cfg.clientId,
-      refresh_token: resolved.refreshToken,
-    }).toString(),
+    body: new URLSearchParams(refreshParams).toString(),
   });
   if (!resp.ok) {
     await d.store.revokeSession(resolved.sessionIdHash, new Date().toISOString());
@@ -407,7 +442,7 @@ export async function handleOidcRefresh(
     resolved.sessionIdHash,
     resolved.version,
     newPayload,
-    new Date(now + ABSOLUTE_TIMEOUT_MS).toISOString(),
+    resolved.expiresAtIso || new Date(now + ABSOLUTE_TIMEOUT_MS).toISOString(),
     new Date(now + IDLE_TIMEOUT_MS).toISOString()
   );
   if (!rotated) {

@@ -2,7 +2,31 @@
 import { createRequire as __yesodeCreateRequire } from 'module';
 const require = __yesodeCreateRequire(import.meta.url);
 
-// src/security/AdminHostGuard.ts
+// apps/console/src/auth/bff/AdminBinding.ts
+function resolveAdminBinding(issuer, subject, config = process.env.CONSOLE_ADMIN_BINDINGS_JSON) {
+  if (!config || !issuer || !subject) return null;
+  let bindings;
+  try {
+    bindings = JSON.parse(config);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(bindings)) return null;
+  const identities = /* @__PURE__ */ new Set();
+  const ids = /* @__PURE__ */ new Set();
+  let result = null;
+  for (const row of bindings) {
+    if (!row || typeof row.issuer !== "string" || !row.issuer || typeof row.subject !== "string" || !row.subject || !Number.isSafeInteger(row.adminId) || row.adminId <= 0) return null;
+    const key = JSON.stringify([row.issuer, row.subject]);
+    if (identities.has(key) || ids.has(row.adminId)) return null;
+    identities.add(key);
+    ids.add(row.adminId);
+    if (issuer === row.issuer && subject === row.subject) result = row.adminId;
+  }
+  return result;
+}
+
+// apps/console/src/security/AdminHostGuard.ts
 var STRICT_CONSOLE_HOSTS = /* @__PURE__ */ new Set(["console.yesode.com"]);
 var TRANSITION_ALLOWED_HOSTS = /* @__PURE__ */ new Set([
   "console.yesode.com",
@@ -82,7 +106,7 @@ var AdminHostGuard = class _AdminHostGuard {
   }
 };
 
-// src/auth/bff/OidcCryptoVerifier.ts
+// apps/console/src/auth/bff/OidcCryptoVerifier.ts
 import crypto2 from "node:crypto";
 function generateRandomBase64Url(bytes = 32) {
   return crypto2.randomBytes(bytes).toString("base64url");
@@ -170,7 +194,7 @@ async function verifySignedJwt(jwt, jwks, expectedIssuer, expectedAudience, opti
   return claims;
 }
 
-// ../../node_modules/.pnpm/@neondatabase+serverless@1.2.2/node_modules/@neondatabase/serverless/index.mjs
+// node_modules/.pnpm/@neondatabase+serverless@1.2.2/node_modules/@neondatabase/serverless/index.mjs
 var Ro = Object.create;
 var Ie = Object.defineProperty;
 var Lo = Object.getOwnPropertyDescriptor;
@@ -5459,7 +5483,7 @@ var export_escapeIdentifier = ct.escapeIdentifier;
 var export_escapeLiteral = ct.escapeLiteral;
 var export_types = ct.types;
 
-// src/auth/bff/OidcSessionStore.ts
+// apps/console/src/auth/bff/OidcSessionStore.ts
 var PostgresOidcSessionStore = class {
   sql;
   schemaReady = false;
@@ -5607,7 +5631,7 @@ function encryptSessionPayload(cipher, rawSessionId, payload) {
   return cipher.encrypt(sha256Hex(rawSessionId), JSON.stringify(payload));
 }
 
-// src/auth/bff/TokenCipher.ts
+// apps/console/src/auth/bff/TokenCipher.ts
 import crypto3 from "node:crypto";
 var TokenCipher = class _TokenCipher {
   activeKeyId;
@@ -5662,7 +5686,7 @@ var TokenCipher = class _TokenCipher {
   }
 };
 
-// src/auth/bff/authBffHandlers.ts
+// apps/console/src/auth/bff/authBffHandlers.ts
 var SESSION_COOKIE_NAME = "__Host-yesode_console_session";
 var TX_COOKIE_NAME = "__Host-yesode_console_tx";
 var IDLE_TIMEOUT_MS = 30 * 60 * 1e3;
@@ -5696,9 +5720,9 @@ function setNoStoreHeaders(res) {
   res.setHeader("X-Content-Type-Options", "nosniff");
 }
 function defaultDeps() {
-  const dbUrl = (process.env.DATABASE_URL || "").trim();
+  const dbUrl = (process.env.DATABASE_URL || process.env.OBSERVATORY_DATABASE_URL || process.env.POSTGRES_URL || "").trim();
   if (!dbUrl) {
-    throw new Error("DATABASE_URL is required for OIDC BFF session persistence.");
+    throw new Error("DATABASE_URL (or OBSERVATORY_DATABASE_URL / POSTGRES_URL) is required for OIDC BFF session persistence.");
   }
   return {
     store: new PostgresOidcSessionStore(dbUrl),
@@ -5747,13 +5771,16 @@ async function handleOidcCallback(req, res, deps) {
     ).toString("base64");
     tokenHeaders.authorization = `Basic ${basic}`;
   }
-  const form = new URLSearchParams({
+  const formParams = {
     grant_type: "authorization_code",
-    client_id: cfg.clientId,
     code,
     redirect_uri: cfg.redirectUri,
     code_verifier: tx.codeVerifier
-  });
+  };
+  if (!cfg.clientSecret) {
+    formParams.client_id = cfg.clientId;
+  }
+  const form = new URLSearchParams(formParams);
   const tokenResp = await doFetch(`${cfg.issuer}/connect/token`, {
     method: "POST",
     headers: tokenHeaders,
@@ -5795,6 +5822,15 @@ async function handleOidcCallback(req, res, deps) {
   const rawSessionId = generateRandomBase64Url(32);
   const sessionIdHash = sha256Hex(rawSessionId);
   const scopes = String(tokenBody.scope || cfg.scopes).split(/\s+/).filter(Boolean);
+  const enforceBinding = !deps || process.env.CONSOLE_ADMIN_BINDINGS_JSON !== void 0;
+  if (!scopes.includes("console.access") || enforceBinding && resolveAdminBinding(cfg.issuer, claims.sub) === null) {
+    res.setHeader(
+      "Set-Cookie",
+      `${TX_COOKIE_NAME}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0`
+    );
+    res.status(403).json({ error: "admin_not_bound" });
+    return;
+  }
   const now = Date.now();
   const encryptedTokens = encryptSessionPayload(d2.cipher, rawSessionId, {
     accessToken: tokenBody.access_token,
@@ -5824,7 +5860,7 @@ async function handleOidcCallback(req, res, deps) {
   res.end();
 }
 
-// src/auth/bff/callbackEntry.ts
+// apps/console/src/auth/bff/callbackEntry.ts
 async function handler(req, res) {
   return handleOidcCallback(req, res);
 }

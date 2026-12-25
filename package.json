@@ -11,7 +11,7 @@
     "prerender": "tsx scripts/prerender.ts",
     "verify:seo": "tsx scripts/verify-seo.ts",
     "typecheck": "pnpm --filter @yesode/shared run typecheck && pnpm --filter @yesode/seo-core run typecheck && pnpm --filter @yesode/site run typecheck && pnpm --filter @yesode/labs run typecheck && pnpm --filter @yesode/console run typecheck && pnpm --filter @yesode/portal run typecheck",
-    "test": "tsx --test tests/integration/*.test.ts",
+    "test": "tsx --test tests/integration/*.test.ts tests/integration/*.test.mjs",
     "build": "pnpm run build:apps",
     "build:site": "pnpm --filter @yesode/site run build",
     "build:labs": "pnpm --filter @yesode/labs run build",

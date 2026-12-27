@@ -22,6 +22,12 @@ var APP_SURFACES = {
     canonicalHost: "console.yesode.com",
     visibility: "private"
   },
+  mail: {
+    id: "mail",
+    name: "Yesode Mail",
+    canonicalHost: "mail.yesode.com",
+    visibility: "private"
+  },
   portal: {
     id: "portal",
     name: "Yesode Portal",

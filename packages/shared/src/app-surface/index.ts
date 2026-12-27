@@ -1,4 +1,4 @@
-export type AppSurfaceId = 'site' | 'labs' | 'console' | 'portal';
+export type AppSurfaceId = 'site' | 'labs' | 'console' | 'portal' | 'mail';
 
 export interface AppSurfaceMeta {
   id: AppSurfaceId;
@@ -24,6 +24,12 @@ export const APP_SURFACES: Record<AppSurfaceId, AppSurfaceMeta> = {
     id: 'console',
     name: 'Yesode Console',
     canonicalHost: 'console.yesode.com',
+    visibility: 'private',
+  },
+  mail: {
+    id: 'mail',
+    name: 'Yesode Mail',
+    canonicalHost: 'mail.yesode.com',
     visibility: 'private',
   },
   portal: {

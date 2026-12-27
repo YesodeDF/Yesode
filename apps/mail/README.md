@@ -1,0 +1,7 @@
+# Yesode Mail
+
+Local-only interaction study for the private Mail surface. Use Node 24, pnpm install --frozen-lockfile and pnpm --filter @yesode/mail dev. Visit the printed loopback address. Use synthetic examples only. No network delivery, authentication, persistence or analytics. Reload clears the session. No browser storage. The production bundle must display only an unavailable screen, including on the canonical host.
+
+Run pnpm --filter @yesode/mail typecheck, pnpm exec tsx --test tests/integration/mail.test.ts and pnpm run build:mail. Confirm that apps/mail/dist contains neither the sample addresses nor the fixture text. Review the list and message panes side by side. At phone width open an item and use Back to return to the list. Reply with a literal HTML string, save a draft, reopen it and simulate sending. The string must render as text and trigger no external requests. Archive, trash and restore the result. Add and remove a synthetic contact. Close the dialog with Escape.
+
+The next integration requires an authoritative employee binding and a confidential OIDC client. Require a same-origin backend with exact host validation, PKCE, transaction state and nonce, anti-CSRF checks, secure host-only cookies, server-side tokens and revocation. Browser host checks only restrict the local fixture. Do not route to a live mailbox until end-to-end authorization has been verified. Roll back the surface independently of the Console. No database changes or configuration flags are required.

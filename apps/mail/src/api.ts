@@ -23,6 +23,7 @@ export interface StoredMailDetail {
   textBody: string;
   htmlBody?: string;
   receivedAtUtc?: string;
+  replyToAddress?: string;
 }
 
 export async function getSession(): Promise<MailSession> {
@@ -70,6 +71,31 @@ export async function updateMessageView(
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
 }
 
+export interface SavedDraft {
+  id: string;
+  revision: number;
+  draft: { recipient: string; subject: string; body: string; reply_to: string | null };
+}
+
+export async function listDrafts(): Promise<string[]> {
+  const response = await fetch('/api/mail/drafts', {credentials:'same-origin'});
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return await response.json() as string[];
+}
+
+export async function readDraft(id: string): Promise<SavedDraft> {
+  const response = await fetch(`/api/mail/drafts/${encodeURIComponent(id)}`, {credentials:'same-origin'});
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return await response.json() as SavedDraft;
+}
+
+export async function deleteDraft(id: string, revision: number, csrfToken: string): Promise<void> {
+  const response = await fetch(`/api/mail/drafts/${encodeURIComponent(id)}?revision=${revision}`, {
+    method:'DELETE', credentials:'same-origin', headers:{'X-CSRF-TOKEN':csrfToken},
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+}
+
 export async function saveDraft(
   draftId: string,
   revision: number,
@@ -104,4 +130,6 @@ export async function sendMail(
     body: JSON.stringify({ idempotencyKey, to, subject, body, replyTo: replyTo ?? null }),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const { status } = await res.json() as {status: string};
+  if (status === 'Suppressed') throw new Error('recipient_suppressed');
 }

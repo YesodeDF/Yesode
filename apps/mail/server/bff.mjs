@@ -1,18 +1,16 @@
-// Same-origin OIDC BFF and static asset server for Yesode Mail (mail.yesode.com).
+// Same-origin OIDC BFF for Yesode Mail (mail.yesode.com).
 // Zero external dependencies (Node 22 built-ins only). Tokens stay strictly server-side.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DIST_DIR = path.resolve(__dirname, '../dist');
+import { oidcUrl, verifyIdentityToken } from './oidc.mjs';
+import { allowsRequest } from './routes.mjs';
 const PORT = Number(process.env.MAIL_BFF_PORT || '8080');
 const BIND_HOST = process.env.MAIL_BFF_BIND_HOST || '0.0.0.0';
 const PUBLIC_ORIGIN = (process.env.MAIL_PUBLIC_ORIGIN || 'https://mail.yesode.com').replace(/\/$/, '');
 const IDENTITY_ISSUER = (process.env.MAIL_IDENTITY_ISSUER || '').replace(/\/$/, '');
-const CLIENT_ID = process.env.MAIL_OIDC_CLIENT_ID || 'yesode-mail-bff';
+const CLIENT_ID = 'yesode-mail-bff';
+const BRIDGE_SECRET = readSecret('MAIL_BRIDGE_SECRET');
 const CLIENT_SECRET = readSecret('MAIL_OIDC_CLIENT_SECRET');
 const MESSAGING_API_URL = (process.env.MAIL_MESSAGING_API_URL || '').replace(/\/$/, '');
 const MAILBOX_ID = process.env.MAIL_SHARED_MAILBOX_ID || '';
@@ -23,6 +21,8 @@ const SESSION_COOKIE = '__Host-yesode_mail_session';
 const CSRF_HEADER = 'x-csrf-token';
 const MAX_BODY_BYTES = 1024 * 1024;
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
+const IDLE_TTL_MS = 30 * 60 * 1000;
+const OIDC_TIMEOUT_MS = 7000;
 const TX_TTL_MS = 10 * 60 * 1000;
 
 const transactions = new Map();
@@ -44,7 +44,10 @@ function parseCookies(req) {
   for (const part of raw.split(';')) {
     const idx = part.indexOf('=');
     if (idx <= 0) continue;
-    out[part.slice(0, idx).trim()] = decodeURIComponent(part.slice(idx + 1).trim());
+    const name = part.slice(0, idx).trim();
+    const value = part.slice(idx + 1).trim();
+    if (/^[A-Za-z0-9_-]+$/.test(value) && !(name in out)) out[name] = value;
+    else out[name] = '';
   }
   return out;
 }
@@ -76,14 +79,85 @@ function sendJson(res, status, data) {
   res.end(raw);
 }
 
-function decodeJwtPayload(jwt) {
-  const parts = jwt.split('.');
-  if (parts.length !== 3) return null;
+let discovery;
+async function configuration() {
+  if (discovery && discovery.until > Date.now()) return discovery.value;
+  const response = await secureFetch(oidcUrl(IDENTITY_ISSUER + '/.well-known/openid-configuration', IDENTITY_ISSUER));
+  if (!response.ok) throw new Error('issuer unavailable');
+  const document = await response.json();
+  if (![IDENTITY_ISSUER, IDENTITY_ISSUER + '/'].includes(document.issuer)) throw new Error('issuer mismatch');
+  const value = Object.fromEntries(['authorization_endpoint','token_endpoint','jwks_uri','revocation_endpoint']
+    .map(name => [name, oidcUrl(document[name], IDENTITY_ISSUER)]));
+  value.issuer = document.issuer;
+  discovery = { value, until: Date.now() + 300000 };
+  return value;
+}
+
+function secureFetch(url, options = {}) {
+  return fetch(url, {...options, redirect:'error', signal:AbortSignal.timeout(OIDC_TIMEOUT_MS)});
+}
+
+async function tokenRequest(values) {
+  const cfg = await configuration();
+  return secureFetch(cfg.token_endpoint, {
+    method: 'POST',
+    body: new URLSearchParams({...values, client_id:CLIENT_ID, client_secret:CLIENT_SECRET}),
+  });
+}
+
+async function identityClaims(token, expected) {
+  const cfg = await configuration();
+  const result = await secureFetch(cfg.jwks_uri);
+  if (!result.ok) throw new Error('JWKS unavailable');
+  return verifyIdentityToken(token, await result.json(), cfg.issuer, CLIENT_ID, expected);
+}
+
+function accessExpiry(tokens) {
+  if (typeof tokens.access_token !== 'string' || !tokens.access_token ||
+      String(tokens.token_type).toLowerCase() !== 'bearer' ||
+      !Number.isFinite(tokens.expires_in) || tokens.expires_in <= 0) throw new Error('invalid token response');
+  return Date.now() + tokens.expires_in * 1000;
+}
+
+async function refresh(active) {
+  const { sid, sess } = active;
+  if (sess.accessExpiresAt > Date.now() + 20000) return true;
+  if (!sess.refreshToken) { sessions.delete(sid); return false; }
+  if (sess.refreshing) return sess.refreshing;
+  sess.refreshing = (async () => {
+    try {
+      const response = await tokenRequest({grant_type:'refresh_token', refresh_token:sess.refreshToken});
+      if (!response.ok) throw new Error('refresh rejected');
+      const tokens = await response.json();
+      const expires = accessExpiry(tokens);
+      if (tokens.id_token) await identityClaims(tokens.id_token, {nonce:sess.nonce, subject:sess.subject});
+      if (sessions.get(sid) !== sess || sess.expiresAt <= Date.now()) {
+        await Promise.all([revoke(tokens.access_token, 'access_token'), revoke(tokens.refresh_token, 'refresh_token')]);
+        return false;
+      }
+      sess.accessToken = tokens.access_token;
+      sess.refreshToken = tokens.refresh_token ?? sess.refreshToken;
+      sess.accessExpiresAt = expires;
+      return true;
+    } catch {
+      sessions.delete(sid);
+      return false;
+    } finally {
+      sess.refreshing = null;
+    }
+  })();
+  return sess.refreshing;
+}
+
+async function revoke(token, hint) {
+  if (!token) return true;
   try {
-    return JSON.parse(Buffer.from(parts[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
-  } catch {
-    return null;
-  }
+    const cfg = await configuration();
+    const response = await secureFetch(cfg.revocation_endpoint, { method: 'POST',
+      body: new URLSearchParams({token, token_type_hint:hint, client_id:CLIENT_ID, client_secret:CLIENT_SECRET}),
+    });
+    return response.ok;
+  } catch { return false; }
 }
 
 async function readBody(req) {
@@ -101,70 +175,69 @@ function getActiveSession(req) {
   const sid = parseCookies(req)[SESSION_COOKIE];
   if (!sid) return null;
   const sess = sessions.get(sid);
-  if (!sess || sess.expiresAt < Date.now()) {
+  if (!sess || sess.expiresAt <= Date.now() || sess.lastSeen + IDLE_TTL_MS <= Date.now()) {
     sessions.delete(sid);
     return null;
   }
   return { sid, sess };
 }
 
-function requireCsrf(req, sess) {
-  const provided = String(req.headers[CSRF_HEADER] || '');
-  const expected = sess.csrfToken;
-  if (!provided || provided.length !== expected.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
+function equalSecret(provided, expected) {
+  if (typeof provided !== 'string' || !expected) return false;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-function serveStatic(req, res, pathname) {
-  const safePath = pathname === '/' ? '/index.html' : pathname;
-  const full = path.resolve(DIST_DIR, `.${safePath}`);
-  if (!full.startsWith(DIST_DIR)) {
-    sendJson(res, 403, { error: 'forbidden' });
-    return;
-  }
-  const target = fs.existsSync(full) && fs.statSync(full).isFile()
-    ? full
-    : path.join(DIST_DIR, 'index.html');
-  if (!fs.existsSync(target)) {
-    sendJson(res, 503, { error: 'frontend_not_built' });
-    return;
-  }
-  const ext = path.extname(target).toLowerCase();
-  const mime = {
-    '.html': 'text/html; charset=utf-8',
-    '.js': 'application/javascript; charset=utf-8',
-    '.css': 'text/css; charset=utf-8',
-    '.svg': 'image/svg+xml',
-    '.png': 'image/png',
-    '.json': 'application/json',
-  }[ext] || 'application/octet-stream';
-  const data = fs.readFileSync(target);
-  res.writeHead(200, {
-    'Content-Type': mime,
-    'Content-Length': data.length,
-    'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'",
-    'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'no-referrer',
-    'Cache-Control': ext === '.html' ? 'no-store' : 'public, max-age=3600',
-  });
-  res.end(data);
+function requireCsrf(req, sess) {
+  return req.headers.origin === PUBLIC_ORIGIN && equalSecret(req.headers[CSRF_HEADER], sess.csrfToken);
 }
+
+async function verifyMailboxAccess(session) {
+  if (!MESSAGING_API_URL.startsWith('https://') || !/^[0-9a-f-]{36}$/i.test(MAILBOX_ID)) return false;
+  const response = await secureFetch(`${MESSAGING_API_URL}/api/v1/mailboxes/${MAILBOX_ID}/messages?limit=1`, {
+    headers: {Authorization: `Bearer ${session.accessToken}`},
+  });
+  await response.body?.cancel();
+  return response.ok;
+}
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [id, tx] of transactions) if (tx.expiresAt <= now) transactions.delete(id);
+  for (const [id, session] of sessions) {
+    if (session.expiresAt <= now || session.lastSeen + IDLE_TTL_MS <= now) sessions.delete(id);
+  }
+}, 60000).unref();
 
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', PUBLIC_ORIGIN);
     const p = url.pathname;
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('CDN-Cache-Control', 'no-store');
+    res.setHeader('Vercel-CDN-Cache-Control', 'no-store');
 
     if (p === '/health/live' && (req.method === 'GET' || req.method === 'HEAD')) {
       sendJson(res, 200, { status: 'alive', service: 'yesode-mail-bff' });
       return;
     }
 
+    if (BRIDGE_SECRET.length < 32 || !equalSecret(req.headers['x-yesode-mail-bridge'], BRIDGE_SECRET)
+      || !allowsRequest(p, req.method)) {
+      sendJson(res, 404, {error:'not_found'});
+      return;
+    }
     if (p === '/api/auth/login' && req.method === 'GET') {
       if (!IDENTITY_ISSUER || !CLIENT_SECRET) {
         sendJson(res, 503, { error: 'oidc_not_configured' });
         return;
       }
+      if (transactions.size >= 2048) {
+        sendJson(res, 503, {error:'login_capacity_exceeded'});
+        return;
+      }
+      const cfg = await configuration();
       const state = b64url(crypto.randomBytes(24));
       const nonce = b64url(crypto.randomBytes(24));
       const verifier = b64url(crypto.randomBytes(32));
@@ -172,7 +245,7 @@ const server = http.createServer(async (req, res) => {
       const txId = b64url(crypto.randomBytes(24));
       transactions.set(txId, { state, nonce, verifier, expiresAt: Date.now() + TX_TTL_MS });
       setCookie(res, TX_COOKIE, txId, 600, true);
-      const authUrl = new URL(`${IDENTITY_ISSUER}/connect/authorize`);
+      const authUrl = new URL(cfg.authorization_endpoint);
       authUrl.searchParams.set('client_id', CLIENT_ID);
       authUrl.searchParams.set('redirect_uri', `${PUBLIC_ORIGIN}/api/auth/callback`);
       authUrl.searchParams.set('response_type', 'code');
@@ -197,28 +270,19 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { error: 'invalid_oidc_callback' });
         return;
       }
-      const basic = Buffer.from(`${CLIENT_ID}:${CLIENT_SECRET}`).toString('base64');
-      const tokenRes = await fetch(`${IDENTITY_ISSUER}/connect/token`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Basic ${basic}`,
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: new URLSearchParams({
-          grant_type: 'authorization_code',
-          code,
-          redirect_uri: `${PUBLIC_ORIGIN}/api/auth/callback`,
-          code_verifier: tx.verifier,
-        }),
+      const tokenRes = await tokenRequest({
+        grant_type: 'authorization_code', code, redirect_uri: `${PUBLIC_ORIGIN}/api/auth/callback`,
+        code_verifier: tx.verifier,
       });
-      if (!tokenRes.ok) {
-        sendJson(res, 401, { error: 'token_exchange_failed' });
-        return;
-      }
-      const tokens = await tokenRes.json();
-      const claims = tokens.id_token ? decodeJwtPayload(tokens.id_token) : null;
-      if (!claims || claims.nonce !== tx.nonce) {
-        sendJson(res, 401, { error: 'invalid_id_token' });
+      let tokens, claims, expires;
+      try {
+        if (!tokenRes.ok) throw new Error('token exchange failed');
+        tokens = await tokenRes.json();
+        expires = accessExpiry(tokens);
+        claims = await identityClaims(tokens.id_token, {nonce:tx.nonce});
+        if (!tokens.refresh_token || sessions.size >= 2048) throw new Error('session unavailable');
+      } catch {
+        sendJson(res, 401, {error:'invalid_oidc_token'});
         return;
       }
       const sid = b64url(crypto.randomBytes(32));
@@ -230,6 +294,9 @@ const server = http.createServer(async (req, res) => {
         name: claims.name || claims.email || 'Member',
         subject: claims.sub || '',
         csrfToken,
+        nonce:tx.nonce,
+        accessExpiresAt:expires,
+        lastSeen:Date.now(),
         expiresAt: Date.now() + SESSION_TTL_MS,
       });
       setCookie(res, SESSION_COOKIE, sid, SESSION_TTL_MS / 1000, true);
@@ -240,7 +307,8 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/api/auth/session' && req.method === 'GET') {
       const active = getActiveSession(req);
-      if (!active) {
+      if (!active || !await refresh(active) || !await verifyMailboxAccess(active.sess)) {
+        setCookie(res, SESSION_COOKIE, '', 0);
         sendJson(res, 200, { authenticated: false });
         return;
       }
@@ -262,6 +330,16 @@ const server = http.createServer(async (req, res) => {
           return;
         }
         sessions.delete(active.sid);
+        await active.sess.refreshing;
+        const checks = await Promise.all([
+          revoke(active.sess.accessToken, 'access_token'),
+          revoke(active.sess.refreshToken, 'refresh_token'),
+        ]);
+        if (checks.includes(false)) {
+          setCookie(res, SESSION_COOKIE, '', 0);
+          sendJson(res, 502, {error:'remote_revocation_failed'});
+          return;
+        }
       }
       setCookie(res, SESSION_COOKIE, '', 0, true);
       sendJson(res, 200, { loggedOut: true });
@@ -274,7 +352,7 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 401, { error: 'unauthorized' });
         return;
       }
-      if (!MESSAGING_API_URL || !MAILBOX_ID) {
+      if (!MESSAGING_API_URL.startsWith('https://') || !/^[0-9a-f-]{36}$/i.test(MAILBOX_ID)) {
         sendJson(res, 503, { error: 'mail_backend_not_configured' });
         return;
       }
@@ -286,6 +364,11 @@ const server = http.createServer(async (req, res) => {
       // Strictly scope upstream path to the server-configured MAILBOX_ID (never trust browser mailbox IDs).
       const relPath = p.slice('/api/mail'.length);
       const upstreamUrl = `${MESSAGING_API_URL}/api/v1/mailboxes/${encodeURIComponent(MAILBOX_ID)}${relPath}${url.search}`;
+      if (!await refresh(active)) {
+        setCookie(res, SESSION_COOKIE, '', 0);
+        sendJson(res, 401, {error:'session_expired'});
+        return;
+      }
       const body = isMutation ? await readBody(req) : undefined;
       const upstream = await fetch(upstreamUrl, {
         method: req.method,
@@ -293,8 +376,14 @@ const server = http.createServer(async (req, res) => {
           Authorization: `Bearer ${active.sess.accessToken}`,
           'Content-Type': 'application/json',
         },
-        body,
+        body, redirect:'error', signal:AbortSignal.timeout(16000),
       });
+      if (upstream.status === 401) {
+        sessions.delete(active.sid);
+        setCookie(res, SESSION_COOKIE, '', 0);
+      } else if (upstream.ok) {
+        active.sess.lastSeen = Date.now();
+      }
       const text = await upstream.text();
       res.writeHead(upstream.status, {
         'Content-Type': upstream.headers.get('content-type') || 'application/json',
@@ -305,7 +394,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    serveStatic(req, res, p);
+    sendJson(res, 404, {error:'not_found'});
   } catch (err) {
     const code = err?.message === 'payload_too_large' ? 413 : 500;
     sendJson(res, code, { error: code === 413 ? 'payload_too_large' : 'internal_error' });

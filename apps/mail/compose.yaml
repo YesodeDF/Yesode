@@ -14,7 +14,11 @@ services:
     env_file: ["/etc/yesode/mail/production.env"]
     volumes:
       - /etc/yesode/mail/secrets/MAIL_OIDC_CLIENT_SECRET:/run/secrets/MAIL_OIDC_CLIENT_SECRET:ro
+      - /etc/yesode/mail/secrets/MAIL_BRIDGE_SECRET:/run/secrets/MAIL_BRIDGE_SECRET:ro
+      - /etc/yesode/secrets/shared/internal-ca.crt:/run/secrets/internal-ca.crt:ro
     environment:
+      MAIL_BRIDGE_SECRET_FILE: /run/secrets/MAIL_BRIDGE_SECRET
+      NODE_EXTRA_CA_CERTS: /run/secrets/internal-ca.crt
       MAIL_OIDC_CLIENT_SECRET_FILE: /run/secrets/MAIL_OIDC_CLIENT_SECRET
     ports:
       - "127.0.0.1:8095:8080"

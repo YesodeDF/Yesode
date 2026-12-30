@@ -1,0 +1,31 @@
+name: yesode-mail
+services:
+  yesode-mail:
+    image: ghcr.io/yesodedf/yesode-mail@${MAIL_IMAGE_DIGEST}
+    container_name: yesode-mail
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    cpus: "0.25"
+    mem_limit: 256m
+    env_file: ["/etc/yesode/mail/production.env"]
+    volumes:
+      - /etc/yesode/mail/secrets/MAIL_OIDC_CLIENT_SECRET:/run/secrets/MAIL_OIDC_CLIENT_SECRET:ro
+    environment:
+      MAIL_OIDC_CLIENT_SECRET_FILE: /run/secrets/MAIL_OIDC_CLIENT_SECRET
+    ports:
+      - "127.0.0.1:8095:8080"
+    networks: [yesode_identity_edge]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health/live >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+networks:
+  yesode_identity_edge:
+    external: true
+    name: yesode_identity_edge

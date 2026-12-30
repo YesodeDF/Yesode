@@ -1,0 +1,107 @@
+import type { Folder } from './mailbox';
+
+export interface MailSession {
+  authenticated: boolean;
+  email?: string;
+  name?: string;
+  csrfToken?: string;
+  mailbox?: string;
+}
+
+export interface MailRow {
+  id: string;
+  cursor: number;
+  read: boolean;
+  sender: string;
+  subject: string;
+}
+
+export interface StoredMailDetail {
+  id: string;
+  fromAddress: string;
+  subject: string;
+  textBody: string;
+  htmlBody?: string;
+  receivedAtUtc?: string;
+}
+
+export async function getSession(): Promise<MailSession> {
+  const res = await fetch('/api/auth/session', { credentials: 'include' });
+  if (!res.ok) return { authenticated: false };
+  return (await res.json()) as MailSession;
+}
+
+export async function logout(csrfToken: string): Promise<void> {
+  await fetch('/api/auth/logout', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'X-CSRF-TOKEN': csrfToken },
+  });
+}
+
+export async function listMessages(folder: Folder, limit = 25): Promise<MailRow[]> {
+  const res = await fetch(`/api/mail/messages?folder=${encodeURIComponent(folder)}&limit=${limit}`, {
+    credentials: 'include',
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as MailRow[];
+}
+
+export async function readMessage(itemId: string): Promise<StoredMailDetail> {
+  const res = await fetch(`/api/mail/messages/${encodeURIComponent(itemId)}`, {
+    credentials: 'include',
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as StoredMailDetail;
+}
+
+export async function updateMessageView(
+  itemId: string,
+  folder: Folder,
+  read: boolean,
+  csrfToken: string,
+): Promise<void> {
+  const res = await fetch(`/api/mail/messages/${encodeURIComponent(itemId)}`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+    body: JSON.stringify({ folder, read }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+}
+
+export async function saveDraft(
+  draftId: string,
+  revision: number,
+  recipient: string,
+  subject: string,
+  body: string,
+  csrfToken: string,
+  replyTo?: string,
+): Promise<{ id: string; revision: number }> {
+  const res = await fetch(`/api/mail/drafts/${encodeURIComponent(draftId)}`, {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+    body: JSON.stringify({ revision, recipient, subject, body, replyTo: replyTo ?? null }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as { id: string; revision: number };
+}
+
+export async function sendMail(
+  idempotencyKey: string,
+  to: string,
+  subject: string,
+  body: string,
+  csrfToken: string,
+  replyTo?: string,
+): Promise<void> {
+  const res = await fetch('/api/mail/send', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+    body: JSON.stringify({ idempotencyKey, to, subject, body, replyTo: replyTo ?? null }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+}

@@ -1,4 +1,4 @@
-@import '@yesode/shared/brand/brand.css';
+@import '../../../packages/shared/src/brand/brand.css';
 * {
   box-sizing: border-box;
 }

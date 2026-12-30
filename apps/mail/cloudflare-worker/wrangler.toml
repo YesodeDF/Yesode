@@ -1,0 +1,8 @@
+# Disabled/staging template — DO NOT deploy or attach MX route until approved.
+name = "yesode-mail-inbound-worker"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+# INBOUND_URL = "https://inbound-mail.yesode.com/private/inbound/cloudflare"
+# Configure INBOUND_HMAC_KEY_HEX via `wrangler secret put INBOUND_HMAC_KEY_HEX`.

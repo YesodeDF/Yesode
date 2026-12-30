@@ -48,3 +48,40 @@ test('discovery stays at the trusted issuer and the bridge matches exact route/m
   assert.ok(!allowsRequest('/api/mail/messages/'+subject,'DELETE'));
   assert.ok(!allowsRequest('/api/mail/../auth/login','GET'));
 });
+
+test('Vercel bridge keeps cookies and cache controls, and uses only its configured origin', async (t) => {
+  const { default: bridge } = await import('../api/oracle/[kind]/[...segments].mjs');
+  const originalOrigin = process.env.MAIL_BFF_ORIGIN;
+  const originalSecret = process.env.MAIL_BRIDGE_SECRET;
+  process.env.MAIL_BFF_ORIGIN = 'https://origin.example.invalid/';
+  process.env.MAIL_BRIDGE_SECRET = 'test-bridge-secret-with-32-bytes-minimum';
+  t.after(() => {
+    if (originalOrigin === undefined) delete process.env.MAIL_BFF_ORIGIN;
+    else process.env.MAIL_BFF_ORIGIN = originalOrigin;
+    if (originalSecret === undefined) delete process.env.MAIL_BRIDGE_SECRET;
+    else process.env.MAIL_BRIDGE_SECRET = originalSecret;
+  });
+  const upstreamHeaders = new Headers({location:'/'});
+  upstreamHeaders.append('set-cookie','__Host-yesode_mail_tx=; Path=/; Secure; HttpOnly; Max-Age=0');
+  upstreamHeaders.append('set-cookie','__Host-yesode_mail_session=fixture; Path=/; Secure; HttpOnly');
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url.origin,'https://origin.example.invalid');
+    assert.equal(url.pathname,'/api/auth/callback');
+    assert.deepEqual([...url.searchParams], [['code','test'],['state','test']]);
+    assert.equal(options.redirect,'manual');
+    assert.equal(options.headers['X-Yesode-Mail-Bridge'],process.env.MAIL_BRIDGE_SECRET);
+    assert.equal(options.headers.authorization,undefined);
+    return new Response(null,{status:302,headers:upstreamHeaders});
+  });
+  const captured = new Map();
+  const res = { setHeader: (k,v) => captured.set(k,v), status(n) { captured.set('status',n);return this; }, end() {} };
+  const req = {method:'GET',headers:{host:'mail.yesode.com',authorization:'client-controlled'},
+    query:{kind:'auth',segments:['callback'],code:'test',state:'test'}};
+  await bridge(req,res);
+  assert.equal(captured.get('status'),302);
+  assert.equal(captured.get('Vercel-CDN-Cache-Control'),'no-store');
+  assert.equal(captured.get('Set-Cookie').length,2);
+  await bridge({...req,headers:{host:'unknown.example.invalid'}},res);
+  assert.equal(captured.get('status'),404);
+  assert.equal(fetch.mock.callCount(),1);
+});

@@ -1,4 +1,4 @@
-@import '@yesode/shared/brand/brand.css';
+@import '../../../packages/shared/src/brand/brand.css';
 * {
   box-sizing: border-box;
 }
@@ -422,3 +422,9 @@ textarea {
     padding: 16px;
   }
 }
+
+.mail-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.mail-list { list-style: none; padding: 0; margin: 0; overflow: auto; }
+.messages > p { padding-inline: 18px; }
+.mail-text { font: inherit; }

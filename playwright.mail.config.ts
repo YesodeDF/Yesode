@@ -1,4 +1,4 @@
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 
 const port = process.env.YESODE_DEV_HTTPS_PORT || '8443';
 const suffix = port === '443' ? '' : `:${port}`;
@@ -16,8 +16,9 @@ export default defineConfig({
   use: {
     baseURL,
     ignoreHTTPSErrors: false,
-    screenshot: 'only-on-failure',
-    trace: 'retain-on-failure',
+    // The onboarding scenario handles one-time credentials. Capture only explicit sanitized screenshots.
+    screenshot: 'off',
+    trace: 'off',
   },
   projects: [
     {
@@ -26,6 +27,10 @@ export default defineConfig({
         channel: process.env.PW_CHANNEL || 'chrome',
         viewport: { width: 1280, height: 800 },
       },
+    },
+    {
+      name: 'mail-mobile',
+      use: { ...devices['Pixel 7'], channel: process.env.PW_CHANNEL || 'chrome' },
     },
   ],
 });

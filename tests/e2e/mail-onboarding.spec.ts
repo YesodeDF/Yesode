@@ -141,7 +141,7 @@ async function loginToMail(
   usedCodes: Set<string>,
 ) {
   await page.goto(MAIL_ORIGIN);
-  await page.getByRole('link', { name: /Entrar com Yesode Identity/i }).click();
+  await page.getByRole('link', { name: /Entrar com Yesode Identity/i }).first().click();
   await page.waitForURL(/identity\.yesode\.test/);
   await page.fill('#login-email', email);
   await page.fill('#login-password', password);
@@ -198,10 +198,25 @@ test.describe('Yesode Mail integrated real onboarding & mailbox E2E (empty DB ->
     expect(filipeIdentity?.oauthSub).toBeTruthy();
     invokeDevBridge(['-Action', 'GrantDevMailbox', '-TargetSub', filipeIdentity!.oauthSub]);
 
-    // 3. Filipe logs in via button click -> OAuth PKCE -> TOTP.
+    // 3. Filipe logs in via button click -> OAuth PKCE -> TOTP -> Welcome Modal + Consent + Tour.
     const evidenceDir = path.join(REPO_ROOT, 'test-results', 'mail-e2e', 'evidence');
     fs.mkdirSync(evidenceDir, { recursive: true });
     await loginToMail(filipePage, 'filipe@yesode.test', filipePw, filipeMfa.secret, filipeMfa.usedCodes);
+    const welcomeDialog = filipePage.getByRole('dialog', { name: /Bem-vindo ao Yesode Mail/i });
+    await expect(welcomeDialog).toBeVisible({ timeout: 15_000 });
+    await expect(welcomeDialog.getByRole('button', { name: /Iniciar tour/i })).toBeDisabled();
+    await welcomeDialog.locator('input[type="checkbox"]').check();
+    await expect(welcomeDialog.getByRole('button', { name: /Iniciar tour/i })).toBeEnabled();
+    await filipePage.screenshot({ path: path.join(evidenceDir, 'mail-welcome-modal.png') });
+    await welcomeDialog.getByRole('button', { name: /Iniciar tour/i }).click();
+    const tourDialog = filipePage.getByRole('dialog', { name: /Tour guiado/i });
+    await expect(tourDialog).toContainText(/Passo 1 de 5/i);
+    await filipePage.screenshot({ path: path.join(evidenceDir, 'mail-guided-tour.png') });
+    for (let step = 0; step < 4; step++) {
+      await tourDialog.getByRole('button', { name: /Próximo/i }).click();
+    }
+    await tourDialog.getByRole('button', { name: /Concluir tour/i }).click();
+    await expect(tourDialog).toBeHidden();
     await expect(filipePage.getByRole('button', { name: /Nova mensagem/i }).first()).toBeVisible({ timeout: 15_000 });
     await filipePage.screenshot({ path: path.join(evidenceDir, 'mail-authenticated.png') });
 
@@ -218,12 +233,12 @@ test.describe('Yesode Mail integrated real onboarding & mailbox E2E (empty DB ->
       dialog.getByRole('button', { name: /Salvar rascunho/i }).click(),
     ]);
     expect(saveRes.ok()).toBe(true);
-    await dialog.getByRole('button', { name: /Fechar/i }).click();
+    await dialog.locator('.compose-actions').getByRole('button', { name: /Fechar/i }).click();
     await expect(filipePage.getByRole('status')).toContainText(/Rascunho salvo/i);
 
     await filipePage.reload();
     await filipePage.getByRole('button', { name: /^Rascunhos$/i }).click();
-    const draftRow = filipePage.getByRole('button', { name: draftSubject });
+    const draftRow = filipePage.locator('.mail-list button.row', { hasText: draftSubject });
     await expect(draftRow).toBeVisible({ timeout: 10_000 });
 
     // 5. Simulated send from the saved draft + verify delivery in Dev Inbox.
@@ -271,16 +286,16 @@ test.describe('Yesode Mail integrated real onboarding & mailbox E2E (empty DB ->
 
     // 7. Confirmed logout (revokes tokens via discovery /connect/revoke) and verify reload stays logged out.
     await filipePage.getByRole('button', { name: /^Sair \(/i }).click();
-    await expect(filipePage.getByRole('link', { name: /Entrar com Yesode Identity/i })).toBeVisible({ timeout: 10_000 });
+    await expect(filipePage.getByRole('link', { name: /Entrar com Yesode Identity/i }).first()).toBeVisible({ timeout: 10_000 });
     await filipePage.reload();
-    await expect(filipePage.getByRole('link', { name: /Entrar com Yesode Identity/i })).toBeVisible({ timeout: 10_000 });
+    await expect(filipePage.getByRole('link', { name: /Entrar com Yesode Identity/i }).first()).toBeVisible({ timeout: 10_000 });
     const deniedAfterLogout = await filipePage.request.get(`${MAIL_ORIGIN}/api/mail/messages?folder=inbox`);
     expect(deniedAfterLogout.status()).toBe(401);
     await filipeCtx.close();
 
     // 8. Third user with valid MFA & org membership but NO mailbox grant must be denied.
     await loginToMail(thirdPage, 'terceiro@yesode.test', terceiroPw, thirdMfa.secret, thirdMfa.usedCodes);
-    await expect(thirdPage.getByRole('link', { name: /Entrar com Yesode Identity/i })).toBeVisible({ timeout: 15_000 });
+    await expect(thirdPage.getByRole('link', { name: /Entrar com Yesode Identity/i }).first()).toBeVisible({ timeout: 15_000 });
     await expect(thirdPage.getByText(draftSubject)).toHaveCount(0);
     await thirdPage.screenshot({ path: path.join(evidenceDir, 'mail-third-user-denied.png') });
     const thirdMailRes = await thirdPage.request.get(`${MAIL_ORIGIN}/api/mail/messages?folder=sent`);

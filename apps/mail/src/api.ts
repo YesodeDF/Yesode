@@ -133,3 +133,24 @@ export async function sendMail(
   const { status } = await res.json() as {status: string};
   if (status === 'Suppressed') throw new Error('recipient_suppressed');
 }
+
+export interface AccessRequestPayload {
+  name: string;
+  email: string;
+  companyName?: string;
+  message?: string;
+  website?: string;
+}
+
+export async function submitAccessRequest(payload: AccessRequestPayload): Promise<void> {
+  const res = await fetch('/api/public/access-request', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(data?.error || `HTTP ${res.status}`);
+  }
+}

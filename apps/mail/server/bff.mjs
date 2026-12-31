@@ -14,7 +14,11 @@ const BRIDGE_SECRET = readSecret('MAIL_BRIDGE_SECRET');
 const CLIENT_SECRET = readSecret('MAIL_OIDC_CLIENT_SECRET');
 const MESSAGING_API_URL = (process.env.MAIL_MESSAGING_API_URL || '').replace(/\/$/, '');
 const MAILBOX_ID = process.env.MAIL_SHARED_MAILBOX_ID || '';
+const CONSOLE_LEAD_INGEST_URL = (process.env.CONSOLE_LEAD_INGEST_URL || '').trim();
+const CONSOLE_LEAD_INGEST_SECRET = readSecret('INTERNAL_LEAD_INGEST_SECRET');
+const ACCESS_REQUEST_SINK_URL = (process.env.MAIL_ACCESS_REQUEST_SINK_URL || '').trim();
 const SCOPES = 'openid profile email offline_access mail.read mail.send mail.manage';
+const accessRequestHits = [];
 
 const TX_COOKIE = '__Host-yesode_mail_tx';
 const SESSION_COOKIE = '__Host-yesode_mail_session';
@@ -343,6 +347,102 @@ const server = http.createServer(async (req, res) => {
       }
       setCookie(res, SESSION_COOKIE, '', 0, true);
       sendJson(res, 200, { loggedOut: true });
+      return;
+    }
+
+    if (p === '/api/public/access-request' && req.method === 'POST') {
+      if (req.headers.origin !== PUBLIC_ORIGIN) {
+        sendJson(res, 403, { error: 'invalid_origin' });
+        return;
+      }
+      const now = Date.now();
+      while (accessRequestHits.length && accessRequestHits[0] < now - 60000) accessRequestHits.shift();
+      if (accessRequestHits.length >= 20) {
+        sendJson(res, 429, { error: 'rate_limited' });
+        return;
+      }
+      accessRequestHits.push(now);
+
+      const raw = await readBody(req);
+      if (raw.length > 16384) {
+        sendJson(res, 413, { error: 'payload_too_large' });
+        return;
+      }
+      let payload;
+      try {
+        payload = JSON.parse(raw.toString('utf8'));
+      } catch {
+        sendJson(res, 400, { error: 'invalid_payload' });
+        return;
+      }
+      // Honeypot field silently accepted to avoid tipping off bots.
+      if (typeof payload?.website === 'string' && payload.website.trim().length > 0) {
+        sendJson(res, 202, { ok: true, status: 'received' });
+        return;
+      }
+      const name = typeof payload?.name === 'string' ? payload.name.trim() : '';
+      const email = typeof payload?.email === 'string' ? payload.email.trim().toLowerCase() : '';
+      const companyName = typeof payload?.companyName === 'string' ? payload.companyName.trim().slice(0, 160) : '';
+      const message = typeof payload?.message === 'string' ? payload.message.trim().slice(0, 2000) : '';
+      if (
+        name.length < 2 || name.length > 140 ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 180
+      ) {
+        sendJson(res, 400, { error: 'invalid_fields' });
+        return;
+      }
+
+      const idempotencyKey = `mail-access:${crypto.createHash('sha256').update(`${email}:${Math.floor(now / 3600000)}`).digest('hex')}`;
+      const leadBody = {
+        idempotencyKey,
+        name,
+        email,
+        companyName: companyName || undefined,
+        message: message || 'Solicitação de acesso ao Yesode Mail.',
+        source: 'yesode-mail',
+        landingPage: PUBLIC_ORIGIN,
+      };
+
+      if (CONSOLE_LEAD_INGEST_URL.startsWith('https://') && CONSOLE_LEAD_INGEST_SECRET) {
+        const ingestRes = await secureFetch(CONSOLE_LEAD_INGEST_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-lead-ingest-secret': CONSOLE_LEAD_INGEST_SECRET,
+          },
+          body: JSON.stringify(leadBody),
+        });
+        await ingestRes.body?.cancel();
+        if (!ingestRes.ok) {
+          sendJson(res, 502, { error: 'access_request_failed' });
+          return;
+        }
+        sendJson(res, 202, { ok: true, status: 'received' });
+        return;
+      }
+
+      if (/^http:\/\/127\.0\.0\.1:\d+\/emails$/.test(ACCESS_REQUEST_SINK_URL)) {
+        const sinkRes = await fetch(ACCESS_REQUEST_SINK_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
+          body: JSON.stringify({
+            from: 'Yesode Mail <no-reply@yesode.com>',
+            to: ['console@yesode.com'],
+            subject: `[Yesode Mail] Solicitação de acesso: ${name}`,
+            text: `Nome: ${name}\nE-mail: ${email}\nOrganização: ${companyName || '-'}\nMensagem: ${leadBody.message}\nOrigem: ${PUBLIC_ORIGIN}`,
+          }),
+          signal: AbortSignal.timeout(5000),
+        });
+        await sinkRes.body?.cancel();
+        if (!sinkRes.ok) {
+          sendJson(res, 502, { error: 'access_request_failed' });
+          return;
+        }
+        sendJson(res, 202, { ok: true, status: 'received' });
+        return;
+      }
+
+      sendJson(res, 503, { error: 'access_request_not_configured' });
       return;
     }
 

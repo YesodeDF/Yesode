@@ -9,6 +9,7 @@
     { "source": "/api/auth/callback", "destination": "/api/proxy?__yesode_route=/api/auth/callback" },
     { "source": "/api/auth/session", "destination": "/api/proxy?__yesode_route=/api/auth/session" },
     { "source": "/api/auth/logout", "destination": "/api/proxy?__yesode_route=/api/auth/logout" },
+    { "source": "/api/public/access-request", "destination": "/api/proxy?__yesode_route=/api/public/access-request" },
     { "source": "/api/mail/messages", "destination": "/api/proxy?__yesode_route=/api/mail/messages" },
     { "source": "/api/mail/messages/:id", "destination": "/api/proxy?__yesode_route=/api/mail/messages/:id" },
     { "source": "/api/mail/drafts", "destination": "/api/proxy?__yesode_route=/api/mail/drafts" },

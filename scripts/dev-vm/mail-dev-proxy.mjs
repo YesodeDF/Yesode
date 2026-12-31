@@ -48,7 +48,11 @@ export function createMailDevProxyPlugin() {
           return;
         }
 
-        if (!rawUrl.startsWith('/api/auth/') && !rawUrl.startsWith('/api/mail/')) {
+        if (
+          !rawUrl.startsWith('/api/auth/') &&
+          !rawUrl.startsWith('/api/mail/') &&
+          !rawUrl.startsWith('/api/public/')
+        ) {
           next();
           return;
         }

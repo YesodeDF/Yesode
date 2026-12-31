@@ -132,9 +132,11 @@ export default async function proxy(req, res) {
       signal: AbortSignal.timeout(24000),
     });
 
+    const retryAfter = upstream.headers.get("retry-after");
+    if (retryAfter) res.setHeader("Retry-After", retryAfter);
     const cookies = upstream.headers.getSetCookie();
     if (cookies.length) res.setHeader('Set-Cookie', cookies);
-    for (const name of ['content-type', 'location']) {
+    for (const name of ['content-type', 'location', 'retry-after']) {
       const value = upstream.headers.get(name);
       if (value) res.setHeader(name, value);
     }

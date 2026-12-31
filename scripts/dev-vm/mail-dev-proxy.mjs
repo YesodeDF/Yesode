@@ -117,7 +117,7 @@ export function createMailDevProxyPlugin() {
           res.setHeader('Cache-Control', 'private, no-store');
           const cookies = upstream.headers.getSetCookie();
           if (cookies.length) res.setHeader('Set-Cookie', cookies);
-          for (const h of ['content-type', 'location']) {
+          for (const h of ['content-type', 'location', 'retry-after']) {
             const v = upstream.headers.get(h);
             if (v) res.setHeader(h, v);
           }

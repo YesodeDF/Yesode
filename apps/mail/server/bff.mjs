@@ -131,7 +131,14 @@ async function refresh(active) {
   sess.refreshing = (async () => {
     try {
       const response = await tokenRequest({grant_type:'refresh_token', refresh_token:sess.refreshToken});
-      if (!response.ok) throw new Error('refresh rejected');
+      if (!response.ok) {
+        const problem = await response.json().catch(() => null);
+        if (response.status === 400 && problem?.error === 'invalid_grant') {
+          sessions.delete(sid);
+          return false;
+        }
+        throw new MailUpstreamUnavailable();
+      }
       const tokens = await response.json();
       const expires = accessExpiry(tokens);
       if (tokens.id_token) await identityClaims(tokens.id_token, {nonce:sess.nonce, subject:sess.subject});
@@ -144,8 +151,8 @@ async function refresh(active) {
       sess.accessExpiresAt = expires;
       return true;
     } catch {
-      sessions.delete(sid);
-      return false;
+      // Keep the local session for a retry. No token is forwarded without a successful refresh.
+      throw new MailUpstreamUnavailable();
     } finally {
       sess.refreshing = null;
     }
@@ -197,13 +204,32 @@ function requireCsrf(req, sess) {
   return req.headers.origin === PUBLIC_ORIGIN && equalSecret(req.headers[CSRF_HEADER], sess.csrfToken);
 }
 
+class MailUpstreamUnavailable extends Error {}
+
+async function checkGateway(response) {
+  if (response.status >= 500) throw new MailUpstreamUnavailable();
+  if (response.status !== 401) return;
+  const problem = await response.clone().json().catch(() => null);
+  if (['exchange_unavailable_fail_closed', 'phantom_exchange_unconfigured', 'invalid_exchange_payload', 'mtls_required'].includes(problem?.error) ||
+      /^exchange_rejected_(429|5\d\d)$/.test(problem?.error ?? '')) {
+    throw new MailUpstreamUnavailable();
+  }
+}
+
 async function verifyMailboxAccess(session) {
-  if (!MESSAGING_API_URL.startsWith('https://') || !/^[0-9a-f-]{36}$/i.test(MAILBOX_ID)) return false;
+  if (!MESSAGING_API_URL.startsWith('https://') || !/^[0-9a-f-]{36}$/i.test(MAILBOX_ID)) throw new MailUpstreamUnavailable();
   const response = await secureFetch(`${MESSAGING_API_URL}/api/v1/mailboxes/${MAILBOX_ID}/messages?limit=1`, {
     headers: {Authorization: `Bearer ${session.accessToken}`},
   });
-  await response.body?.cancel();
-  return response.ok;
+  try {
+    await checkGateway(response);
+    if (response.ok) return null;
+    if (response.status === 401) return 'expired';
+    if ([403, 404].includes(response.status)) return 'forbidden';
+    throw new MailUpstreamUnavailable();
+  } finally {
+    await response.body?.cancel();
+  }
 }
 
 setInterval(() => {
@@ -258,6 +284,10 @@ const server = http.createServer(async (req, res) => {
       authUrl.searchParams.set('nonce', nonce);
       authUrl.searchParams.set('code_challenge', challenge);
       authUrl.searchParams.set('code_challenge_method', 'S256');
+      if (url.searchParams.get('mode') === 'json') {
+        sendJson(res, 200, { authorizationUrl: authUrl.toString() });
+        return;
+      }
       res.writeHead(302, { Location: authUrl.toString(), 'Cache-Control': 'no-store' });
       res.end();
       return;
@@ -311,9 +341,17 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/api/auth/session' && req.method === 'GET') {
       const active = getActiveSession(req);
-      if (!active || !await refresh(active) || !await verifyMailboxAccess(active.sess)) {
+      if (!active) {
+        const reason = parseCookies(req)[SESSION_COOKIE] ? 'expired' : undefined;
         setCookie(res, SESSION_COOKIE, '', 0);
-        sendJson(res, 200, { authenticated: false });
+        sendJson(res, 200, { authenticated: false, reason });
+        return;
+      }
+      const reason = await refresh(active) ? await verifyMailboxAccess(active.sess) : 'expired';
+      if (reason) {
+        sessions.delete(active.sid);
+        setCookie(res, SESSION_COOKIE, '', 0);
+        sendJson(res, 200, { authenticated: false, reason });
         return;
       }
       sendJson(res, 200, {
@@ -478,6 +516,7 @@ const server = http.createServer(async (req, res) => {
         },
         body, redirect:'error', signal:AbortSignal.timeout(16000),
       });
+      await checkGateway(upstream);
       if (upstream.status === 401) {
         sessions.delete(active.sid);
         setCookie(res, SESSION_COOKIE, '', 0);
@@ -489,6 +528,7 @@ const server = http.createServer(async (req, res) => {
         'Content-Type': upstream.headers.get('content-type') || 'application/json',
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
+        ...(upstream.headers.has('retry-after') ? { 'Retry-After': upstream.headers.get('retry-after') } : {}),
       });
       res.end(text);
       return;
@@ -496,8 +536,8 @@ const server = http.createServer(async (req, res) => {
 
     sendJson(res, 404, {error:'not_found'});
   } catch (err) {
-    const code = err?.message === 'payload_too_large' ? 413 : 500;
-    sendJson(res, code, { error: code === 413 ? 'payload_too_large' : 'internal_error' });
+    const code = err?.message === 'payload_too_large' ? 413 : 503;
+    sendJson(res, code, { error: code === 413 ? 'payload_too_large' : 'temporarily_unavailable' });
   }
 });
 

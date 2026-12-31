@@ -5,10 +5,23 @@ import { allowsRequest } from '../../apps/mail/server/routes.mjs';
 const FORWARDED_HEADERS = ['cookie', 'origin', 'x-csrf-token', 'content-type'];
 const MAX_BODY_BYTES = 1024 * 1024;
 
+function resolveRequestAuthority(headers) {
+  const authority = headers[':authority'];
+  const host = headers.host;
+  if (typeof authority === 'string' && typeof host === 'string' && authority.toLowerCase() !== host.toLowerCase()) {
+    return '';
+  }
+  const raw = typeof authority === 'string' ? authority : typeof host === 'string' ? host : '';
+  if (!raw || /[\s@/\\,]/.test(raw)) return '';
+  return raw;
+}
+
 export function createMailDevProxyPlugin() {
   const bffOriginRaw = process.env.MAIL_DEV_BFF_ORIGIN || 'http://127.0.0.1:18095';
   const bridgeSecret = process.env.MAIL_DEV_BRIDGE_SECRET || '';
   const allowedHost = (process.env.MAIL_DEV_ALLOWED_HOST || 'mail.yesode.test').toLowerCase();
+  const publicPort = process.env.YESODE_DEV_HTTPS_PORT || '8443';
+  const publicOrigin = `https://${allowedHost}${publicPort === '443' ? '' : `:${publicPort}`}`;
 
   return {
     name: 'yesode-mail-dev-proxy',
@@ -16,19 +29,37 @@ export function createMailDevProxyPlugin() {
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         const rawUrl = req.url || '/';
+        const authority = resolveRequestAuthority(req.headers);
+        const [hostHeader, portPart] = authority.toLowerCase().split(':');
+
+        // Prevent accidental direct use of Vite's internal port (5177); route to the official SNI origin (8443).
+        if (portPart === '5177' && rawUrl.startsWith('/') && !rawUrl.startsWith('//')) {
+          if (req.method === 'GET' || req.method === 'HEAD') {
+            res.statusCode = 302;
+            res.setHeader('Location', `${publicOrigin}${rawUrl}`);
+            res.setHeader('Cache-Control', 'no-store');
+            res.end();
+          } else {
+            res.statusCode = 421;
+            res.setHeader('Content-Type', 'application/json');
+            res.setHeader('Cache-Control', 'no-store');
+            res.end(JSON.stringify({ error: 'use_official_origin', origin: publicOrigin }));
+          }
+          return;
+        }
+
         if (!rawUrl.startsWith('/api/auth/') && !rawUrl.startsWith('/api/mail/')) {
           next();
           return;
         }
 
-        const hostHeader = String(req.headers.host || '').split(':')[0].toLowerCase();
         if (hostHeader !== allowedHost && hostHeader !== 'localhost' && hostHeader !== '127.0.0.1') {
           res.statusCode = 404;
           res.end();
           return;
         }
 
-        const parsed = new URL(rawUrl, `https://${req.headers.host || allowedHost}`);
+        const parsed = new URL(rawUrl, `https://${authority || allowedHost}`);
         if (!allowsRequest(parsed.pathname, req.method || 'GET')) {
           res.statusCode = 404;
           res.end();

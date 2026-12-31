@@ -10,13 +10,14 @@
 # and Vite HTTPS hot reload with full TLS validation preserved.
 [CmdletBinding()]
 param(
-    [ValidateSet('Setup','Sync','Up','Down','Status','Reset','Clean','Restart','Logs','Invites','Identities','GrantSocial','GrantDevMailbox','StartMail')]
+    [ValidateSet('Setup','Sync','Up','Down','Status','Reset','Clean','Restart','Logs','Invites','Identities','GrantSocial','GrantDevMailbox','StartMail','StopMail')]
     [string]$Action = 'Status',
     [string]$VmIp = '',
     [string]$Service = '',
     [switch]$Rebuild,
     [switch]$TrustCa,
     [switch]$SyncOnStart,
+    [switch]$NoOpen,
     [string]$FilipeSub = '',
     [string]$DaviSub = '',
     [string]$TargetSub = '',
@@ -38,6 +39,7 @@ $mailCaCert = Join-Path $localTls 'mail-local-ca.crt'
 $mailLeafKey = Join-Path $localTls 'mail.yesode.test.key'
 $mailLeafCert = Join-Path $localTls 'mail.yesode.test.crt'
 $invitesPath = Join-Path $localState 'invites.json'
+$localPidsPath = Join-Path $localState 'local-pids.json'
 $common = @('-o','ForwardAgent=no','-o','ConnectTimeout=10','-o','ServerAliveInterval=20','-o','ServerAliveCountMax=6')
 
 New-Item -ItemType Directory -Force -Path $localState, $localTls | Out-Null
@@ -189,93 +191,172 @@ function Invoke-DevCtl([string]$RemoteCmd) {
     return @($out | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
 }
 
+function Stop-LocalMailProcesses {
+    if (Test-Path -LiteralPath $localPidsPath) {
+        try {
+            $rec = Get-Content -LiteralPath $localPidsPath -Raw | ConvertFrom-Json
+            foreach ($prop in @('vitePid', 'routerPid', 'tunnelPid')) {
+                $pidVal = $rec.$prop
+                if ($pidVal -and [int]$pidVal -gt 0) {
+                    $p = Get-Process -Id ([int]$pidVal) -ErrorAction SilentlyContinue
+                    if ($p) {
+                        Stop-Process -Id ([int]$pidVal) -Force -ErrorAction SilentlyContinue
+                    }
+                }
+            }
+        } catch {
+            Write-Warning 'Could not parse local-pids.json while stopping local mail processes.'
+        }
+        Remove-Item -LiteralPath $localPidsPath -Force -ErrorAction SilentlyContinue
+    }
+    # Ensure no orphaned listener stays bound on Mail dev loopback ports.
+    $ports = @(5177, $HttpsPort, 18448, 18449, 18095)
+    $owners = Get-NetTCPConnection -State Listen -LocalPort $ports -ErrorAction SilentlyContinue |
+        Where-Object { $_.LocalAddress -eq '127.0.0.1' } |
+        Select-Object -ExpandProperty OwningProcess -Unique
+    foreach ($procId in $owners) {
+        $p = Get-Process -Id $procId -ErrorAction SilentlyContinue
+        if ($p -and $p.ProcessName -in @('node', 'ssh')) {
+            Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
+function Wait-LocalMailReady([string]$Origin, [string]$CaFile, [int]$Attempts = 40) {
+    $probeScript = "const fs=require('fs'),https=require('https');const ca=fs.readFileSync(process.argv[2]);const req=https.get(process.argv[1]+'/api/auth/session',{ca,timeout:3000},r=>{r.resume();r.on('end',()=>process.exit(r.statusCode===200?0:1))});req.on('error',()=>process.exit(1));req.on('timeout',()=>{req.destroy();process.exit(1)});"
+    for ($i = 1; $i -le $Attempts; $i++) {
+        & node -e $probeScript $Origin $CaFile *> $null
+        if ($LASTEXITCODE -eq 0) { return $true }
+        Start-Sleep -Milliseconds 750
+    }
+    return $false
+}
+
+function Show-WrapperUpgradeHint {
+    $ctlPath = Join-Path $Repos 'messaging\infrastructure\local\dev-vm\yesode-dev-ctl'
+    $lfHash = '<sha256-of-yesode-dev-ctl>'
+    if (Test-Path -LiteralPath $ctlPath) {
+        $bytes = [Text.Encoding]::UTF8.GetBytes(([IO.File]::ReadAllText($ctlPath) -replace "`r`n", "`n"))
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        try {
+            $lfHash = ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '').ToLowerInvariant()
+        } finally {
+            $sha.Dispose()
+        }
+    }
+    Write-Warning 'VM wrapper /usr/local/bin/yesode-dev-ctl needs a one-time update to enable passwordless yesode-dev repo sync (repo-sha / sync-repo).'
+    Write-Host "Run ONCE as operator 'filipe' (verifies exact SHA-256 before root install):" -ForegroundColor Cyan
+    Write-Host "  scp `"$ctlPath`" filipe@${VmIp}:/tmp/yesode-dev-ctl.new; ssh filipe@${VmIp} `"set -e; sed -i 's/\r$//' /tmp/yesode-dev-ctl.new; echo '${lfHash}  /tmp/yesode-dev-ctl.new' | sha256sum -c -; sudo install -o root -g root -m 0755 /tmp/yesode-dev-ctl.new /usr/local/bin/yesode-dev-ctl; rm -f /tmp/yesode-dev-ctl.new`"" -ForegroundColor Cyan
+}
+
+function Invoke-SshBundleUpload([string]$RepoName, [string]$ObjFmt, [string]$HeadSha, [string]$Digest, [string]$BundlePath) {
+    $argStr = (($common + @(
+        '-T', '-i', "`"$keyPath`"", '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes',
+        '-o', 'StrictHostKeyChecking=yes', '-o', 'ClearAllForwardings=yes',
+        "yesode-dev@$VmIp",
+        "`"sync-repo $RepoName $ObjFmt $HeadSha $Digest`""
+    )) -join ' ')
+
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $sshBin
+    $psi.Arguments = $argStr
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardInput = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+
+    $proc = New-Object System.Diagnostics.Process
+    $proc.StartInfo = $psi
+    [void]$proc.Start()
+
+    $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
+    $stderrTask = $proc.StandardError.ReadToEndAsync()
+
+    $fs = [IO.File]::OpenRead($BundlePath)
+    try {
+        $fs.CopyTo($proc.StandardInput.BaseStream)
+        $proc.StandardInput.BaseStream.Flush()
+    } finally {
+        $fs.Dispose()
+        $proc.StandardInput.BaseStream.Close()
+    }
+
+    $proc.WaitForExit()
+    $stdoutText = $stdoutTask.GetAwaiter().GetResult().Trim()
+    $stderrText = $stderrTask.GetAwaiter().GetResult().Trim()
+    if ($proc.ExitCode -ne 0) {
+        $diag = Format-SanitizedDiagnostics -Lines ($stderrText -split "`r?`n")
+        if ($diag.Count -gt 0) {
+            foreach ($line in $diag) { Write-Host "  $line" -ForegroundColor Yellow }
+        }
+        throw "sync-repo '$RepoName' failed (exit $($proc.ExitCode))."
+    }
+    if ($stdoutText) { Write-Host "  $stdoutText" }
+}
+
 function Invoke-RepoSync {
+    if (-not (Test-Path -LiteralPath $keyPath)) {
+        throw "Dedicated key missing ($keyPath). Run -Action Setup -VmIp $VmIp first."
+    }
     $stage = Join-Path $env:TEMP ('yesode-dev-sync-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $stage | Out-Null
     try {
         $repoSpecs = @(
-            @{ Name = 'identity';  Path = (Join-Path $Repos 'identity') },
-            @{ Name = 'messaging'; Path = (Join-Path $Repos 'messaging') },
-            @{ Name = 'yesode';    Path = (Join-Path $Repos 'Yesod') }
+            @{ Name = 'identity';  Path = (Join-Path $Repos 'identity');  ExpectedFmt = 'sha256' },
+            @{ Name = 'messaging'; Path = (Join-Path $Repos 'messaging'); ExpectedFmt = 'sha256' },
+            @{ Name = 'yesode';    Path = (Join-Path $Repos 'Yesod');     ExpectedFmt = 'sha1' }
         )
-        $metaLines = @()
+
+        # Probe wrapper capability first using repo-sha on yesode-dev (no sudo, no filipe, no password).
+        $probePrevEap = $ErrorActionPreference
+        $probeOut = @()
+        $probeExit = 0
+        try {
+            $ErrorActionPreference = 'Continue'
+            $probeOut = @(& $sshBin @common -T -i $keyPath -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ClearAllForwardings=yes "yesode-dev@$VmIp" 'repo-sha identity' 2>&1)
+            $probeExit = $LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $probePrevEap
+        }
+        $probeText = ($probeOut | ForEach-Object { [string]$_ }) -join "`n"
+        if ($probeExit -ne 0 -and $probeText -match 'Allowed commands:') {
+            Show-WrapperUpgradeHint
+            throw 'WRAPPER_UPGRADE_REQUIRED'
+        }
+        if ($probeExit -ne 0) {
+            throw "Failed to probe remote repo-sha on yesode-dev (exit $probeExit): $probeText"
+        }
+
+        $syncedCount = 0
+        $skippedCount = 0
         foreach ($spec in $repoSpecs) {
             $name = $spec.Name
             $dir = $spec.Path
             $objFmt = (& git.exe -C $dir rev-parse --show-object-format).Trim()
-            if ($LASTEXITCODE -ne 0 -or $objFmt -notin @('sha1','sha256')) {
-                throw "Unsupported or unreadable Git object format for $name ($objFmt)."
+            if ($LASTEXITCODE -ne 0 -or $objFmt -ne $spec.ExpectedFmt) {
+                throw "Unsupported or unexpected Git object format for $name ($objFmt != $($spec.ExpectedFmt))."
             }
             $sha = (& git.exe -C $dir rev-parse HEAD).Trim()
             if ($LASTEXITCODE -ne 0 -or ($objFmt -eq 'sha1' -and $sha -notmatch '^[a-f0-9]{40}$') -or ($objFmt -eq 'sha256' -and $sha -notmatch '^[a-f0-9]{64}$')) {
                 throw "Invalid full HEAD SHA for $name ($objFmt): $sha"
             }
-            Write-Host "[Yesode-Dev] Bundling $name (format=$objFmt, sha=$sha)..."
+
+            $remoteSha = ((Invoke-DevCtl "repo-sha $name") -join '').Trim()
+            if ($remoteSha -eq $sha) {
+                Write-Host "[Yesode-Dev] [skip] $name already synced ($($sha.Substring(0, 12)))."
+                $skippedCount++
+                continue
+            }
+
+            Write-Host "[Yesode-Dev] Syncing $name ($objFmt $remoteSha -> $sha) via yesode-dev..."
             $bundlePath = Join-Path $stage "$name.bundle"
             & git.exe -C $dir bundle create $bundlePath HEAD
             if ($LASTEXITCODE -ne 0) { throw "git bundle failed for $name" }
             $digest = (Get-FileHash -LiteralPath $bundlePath -Algorithm SHA256).Hash.ToLowerInvariant()
-            $metaLines += "$name|$objFmt|$sha|$digest"
+            Invoke-SshBundleUpload -RepoName $name -ObjFmt $objFmt -HeadSha $sha -Digest $digest -BundlePath $bundlePath
+            $syncedCount++
         }
-        [IO.File]::WriteAllText((Join-Path $stage 'manifest.txt'), ($metaLines -join "`n") + "`n", [Text.Encoding]::ASCII)
-
-        $dirName = Split-Path -Leaf $stage
-        & $scpBin @common -r $stage "filipe@${VmIp}:/home/filipe/"
-        if ($LASTEXITCODE -ne 0) { throw 'SCP bundles failed.' }
-
-        # Safely copy bundles out of /home/filipe into a private yesode-dev temp dir (never opens /home/filipe to yesode-dev).
-        # Initializes each target repo with the exact Git object-format (sha256 for identity/messaging, sha1 for yesode)
-        # and verifies the full SHA after checkout.
-        $remoteScript = @'
-set -euo pipefail
-STAGE_DIR="$1"
-DEV_USER="yesode-dev"
-DEV_REPOS="/srv/yesode-dev/repos"
-cd "$STAGE_DIR"
-chmod 700 "$STAGE_DIR"
-DEV_WORK="$(sudo -H -u "$DEV_USER" mktemp -d /srv/yesode-dev/.sync.XXXXXX)"
-trap 'sudo -H -u "$DEV_USER" rm -rf -- "$DEV_WORK"; rm -rf -- "$STAGE_DIR"' EXIT
-
-while IFS='|' read -r name fmt expected_sha expected_hash; do
-  [[ -n "$name" ]] || continue
-  [[ "$fmt" == "sha1" || "$fmt" == "sha256" ]] || { echo "Invalid format: $fmt" >&2; exit 1; }
-  actual_hash="$(sha256sum "${name}.bundle" | awk '{print $1}')"
-  [[ "$actual_hash" == "$expected_hash" ]] || { echo "Checksum mismatch for ${name}.bundle" >&2; exit 1; }
-  sudo -H -u "$DEV_USER" sh -c 'cat > "$1"' sh "${DEV_WORK}/${name}.bundle" < "${name}.bundle"
-  sudo -H -u "$DEV_USER" bash -s -- "$DEV_REPOS/$name" "${DEV_WORK}/${name}.bundle" "$fmt" "$expected_sha" "$name" <<'INNER'
-set -euo pipefail
-TARGET="$1"
-BUNDLE="$2"
-FMT="$3"
-EXPECTED_SHA="$4"
-NAME="$5"
-mkdir -p "$TARGET"
-if [[ ! -d "$TARGET/.git" ]]; then
-  git init --quiet --object-format="$FMT" "$TARGET"
-else
-  EXISTING_FMT="$(git -C "$TARGET" rev-parse --show-object-format)"
-  if [[ "$EXISTING_FMT" != "$FMT" ]]; then
-    echo "ERROR: $NAME existing object-format ($EXISTING_FMT) != expected ($FMT). Remove $TARGET before syncing." >&2
-    exit 1
-  fi
-fi
-git -C "$TARGET" bundle verify "$BUNDLE" >/dev/null
-git -C "$TARGET" fetch --force --no-tags "$BUNDLE" HEAD
-git -C "$TARGET" checkout --force --detach FETCH_HEAD >/dev/null
-ACTUAL_SHA="$(git -C "$TARGET" rev-parse HEAD)"
-if [[ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]]; then
-  echo "ERROR: $NAME SHA mismatch (actual=$ACTUAL_SHA expected=$EXPECTED_SHA)" >&2
-  exit 1
-fi
-echo "[sync] OK $NAME format=$FMT sha=$ACTUAL_SHA"
-INNER
-done < manifest.txt
-'@ -replace "`r", ''
-
-        $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($remoteScript))
-        & $sshBin @common -tt "filipe@$VmIp" "echo $encoded | base64 -d | bash -s -- /home/filipe/$dirName"
-        if ($LASTEXITCODE -ne 0) { throw 'Sync onto yesode-dev failed.' }
-        Write-Host '[Yesode-Dev] All three repos synced and verified (SHA-256 / SHA-1 exact match).'
+        Write-Host "[Yesode-Dev] Sync complete (updated=$syncedCount, unchanged=$skippedCount, zero password/sudo)."
     } finally {
         Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
     }
@@ -327,10 +408,23 @@ switch ($Action) {
     }
     'Sync'            { Invoke-RepoSync }
     'Up'              { Invoke-DevCtl 'up' | Out-Host; Ensure-VmCaExport -ImportTrust:$TrustCa }
-    'Down'            { Invoke-DevCtl 'down' | Out-Host }
-    'Status'          { Invoke-DevCtl 'status' | Out-Host }
+    'Down'            { Stop-LocalMailProcesses; Invoke-DevCtl 'down' | Out-Host }
+    'StopMail'        { Stop-LocalMailProcesses; Invoke-DevCtl 'down' | Out-Host; Write-Host '[Yesode-Dev] Local Mail processes and VM stack stopped.' }
+    'Status'          {
+        Invoke-DevCtl 'status' | Out-Host
+        $ports = @(5177, $HttpsPort, 18448, 18449, 18095)
+        $listening = Get-NetTCPConnection -State Listen -LocalPort $ports -ErrorAction SilentlyContinue |
+            Where-Object { $_.LocalAddress -eq '127.0.0.1' } |
+            Select-Object LocalPort, OwningProcess | Sort-Object LocalPort
+        Write-Host '=== windows local mail ==='
+        if ($listening) {
+            foreach ($row in $listening) { Write-Host "  [LISTEN] 127.0.0.1:$($row.LocalPort) (pid=$($row.OwningProcess))" }
+        } else {
+            Write-Host '  [DOWN] No local Mail listeners active.'
+        }
+    }
     'Reset'           { Invoke-DevCtl 'reset' | Out-Host; Ensure-VmCaExport -ImportTrust:$TrustCa }
-    'Clean'           { Invoke-DevCtl 'clean' | Out-Host }
+    'Clean'           { Stop-LocalMailProcesses; Invoke-DevCtl 'clean' | Out-Host; Write-Host '[Yesode-Dev] Local processes stopped and VM disposable state cleaned.' }
     'Invites'         { $json = Invoke-DevCtl 'invites'; [IO.File]::WriteAllText($invitesPath, ($json -join "`n") + "`n", (New-Object System.Text.UTF8Encoding($false))); Write-Host "[Yesode-Dev] Saved invites to $invitesPath" }
     'Identities'      { Invoke-DevCtl 'identities' | Out-Host }
     'GrantDevMailbox' {
@@ -353,10 +447,18 @@ switch ($Action) {
     'StartMail' {
         Ensure-HostsWarning
         if ($SyncOnStart) {
-            Invoke-RepoSync
+            try {
+                Invoke-RepoSync
+            } catch {
+                if ($_.Exception.Message -eq 'WRAPPER_UPGRADE_REQUIRED') {
+                    Write-Warning 'Continuing with already-synced VM repos. Run the one-time sudo install above to enable automatic yesode-dev sync.'
+                } else {
+                    throw
+                }
+            }
         }
         $statusText = (Invoke-DevCtl 'status') -join "`n"
-        if ($statusText -match '\[DOWN\]') {
+        if ($statusText -match '\[DOWN\]' -or $statusText -notmatch 'yesode_dev-postgres-1') {
             Write-Host '[Yesode-Dev] Starting VM backend services (incremental build)...'
             Invoke-DevCtl 'up' | Out-Host
         }
@@ -368,7 +470,12 @@ switch ($Action) {
         } catch {
             Write-Warning 'Could not refresh invites.json (check VM stack status).'
         }
-        $bridgeSecret = (Invoke-DevCtl 'bridge-secret' -join '').Trim()
+        $bridgeSecret = ((Invoke-DevCtl 'bridge-secret') -join '').Trim()
+        if ($bridgeSecret.Length -lt 32) {
+            throw 'Invalid bridge secret received from VM.'
+        }
+
+        Stop-LocalMailProcesses
 
         $tunnelArgs = @($common) + @(
             '-N', '-T', '-i', $keyPath, '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes',
@@ -381,6 +488,8 @@ switch ($Action) {
         $tunnel = Start-Process -FilePath $sshBin -ArgumentList $tunnelArgs -PassThru -NoNewWindow
         $yesodRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
         $router = $null
+        $vite = $null
+        $mailOrigin = "https://mail.yesode.test:$HttpsPort"
         try {
             $env:YESODE_DEV_HTTPS_PORT = "$HttpsPort"
             $env:YESODE_DEV_STACK = '1'
@@ -391,15 +500,38 @@ switch ($Action) {
             $env:MAIL_DEV_TLS_KEY = $mailLeafKey
             $env:NODE_EXTRA_CA_CERTS = $caPath
             $router = Start-Process -FilePath node -ArgumentList (Join-Path $yesodRoot 'scripts\dev-vm\local-https-router.mjs') -PassThru -NoNewWindow
-            Write-Host "[Yesode-Dev] Mail:     https://mail.yesode.test:$HttpsPort"
-            Write-Host "[Yesode-Dev] Identity: https://identity.yesode.test:$HttpsPort"
-            Write-Host "[Yesode-Dev] Inbox:    https://inbox.yesode.test:$HttpsPort"
-            Write-Host "[Yesode-Dev] Invites:  $invitesPath"
-            Set-Location $yesodRoot
-            pnpm --filter @yesode/mail run dev
+            $viteEntry = Join-Path $yesodRoot 'node_modules\vite\bin\vite.js'
+            if (Test-Path -LiteralPath $viteEntry) {
+                $vite = Start-Process -FilePath node -ArgumentList @($viteEntry, '--host', '127.0.0.1', '--port', '5177', '--clearScreen', 'false') -WorkingDirectory (Join-Path $yesodRoot 'apps\mail') -PassThru -NoNewWindow
+            } else {
+                $vite = Start-Process -FilePath 'cmd.exe' -ArgumentList @('/c', 'pnpm', '--filter', '@yesode/mail', 'run', 'dev', '--clearScreen', 'false') -WorkingDirectory $yesodRoot -PassThru -NoNewWindow
+            }
+            $pidObj = @{ tunnelPid = $tunnel.Id; routerPid = $router.Id; vitePid = $vite.Id } | ConvertTo-Json
+            [IO.File]::WriteAllText($localPidsPath, $pidObj, (New-Object System.Text.UTF8Encoding($false)))
+
+            if (-not (Wait-LocalMailReady -Origin $mailOrigin -CaFile $mailCaCert -Attempts 40)) {
+                throw "Yesode Mail did not become ready at $mailOrigin/api/auth/session."
+            }
+
+            Write-Host ''
+            Write-Host '================================================================' -ForegroundColor Green
+            Write-Host "  Yesode Mail (OFFICIAL):  $mailOrigin" -ForegroundColor Green
+            Write-Host "  Identity Account UI:     https://identity.yesode.test:$HttpsPort" -ForegroundColor Cyan
+            Write-Host "  Dev Inbox (simulated):   https://inbox.yesode.test:$HttpsPort" -ForegroundColor Cyan
+            Write-Host "  Invites file:            $invitesPath" -ForegroundColor Gray
+            Write-Host "  (Direct port 5177 redirects automatically to :$HttpsPort)" -ForegroundColor Gray
+            Write-Host '================================================================' -ForegroundColor Green
+            Write-Host ''
+
+            if (-not $NoOpen) {
+                Start-Process $mailOrigin | Out-Null
+            }
+            Wait-Process -Id $vite.Id
         } finally {
-            if ($router -and -not $router.HasExited) { Stop-Process -Id $router.Id -Force }
-            if ($tunnel -and -not $tunnel.HasExited) { Stop-Process -Id $tunnel.Id -Force }
+            if ($vite -and -not $vite.HasExited) { Stop-Process -Id $vite.Id -Force -ErrorAction SilentlyContinue }
+            if ($router -and -not $router.HasExited) { Stop-Process -Id $router.Id -Force -ErrorAction SilentlyContinue }
+            if ($tunnel -and -not $tunnel.HasExited) { Stop-Process -Id $tunnel.Id -Force -ErrorAction SilentlyContinue }
+            Remove-Item -LiteralPath $localPidsPath -Force -ErrorAction SilentlyContinue
         }
     }
 }

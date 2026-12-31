@@ -156,7 +156,7 @@ test.describe('Yesode Mail integrated real onboarding & mailbox E2E (empty DB ->
   test.skip(!RUN_E2E, 'Set YESODE_DEV_E2E=1 with yesode-dev stack running on yesode-ci-local-01.');
   test.setTimeout(240_000);
 
-  test('empty DB -> invite -> confirm -> TOTP QR -> grant -> login -> draft/send/archive/trash/logout -> 3rd user denied', async ({ browser }) => {
+  test('empty DB -> invite -> confirm -> TOTP QR -> grant -> login -> draft/send/archive/trash/logout -> 3rd user denied', async ({ browser, viewport, isMobile, hasTouch }, testInfo) => {
     // 0. Start from a clean empty database with fresh single-use invitations.
     invokeDevBridge(['-Action', 'Reset']);
     const invites = loadInvites();
@@ -169,7 +169,7 @@ test.describe('Yesode Mail integrated real onboarding & mailbox E2E (empty DB ->
     const terceiroPw = `YesodeThird!${crypto.randomBytes(8).toString('hex')}`;
 
     // 1. Onboard Filipe and 3rd user through the real Identity account-ui (no DB TOTP seeding).
-    const filipeCtx = await browser.newContext();
+    const filipeCtx = await browser.newContext({ viewport: viewport ?? undefined, isMobile, hasTouch });
     const filipePage = await filipeCtx.newPage();
     const filipeMfa = await completeOnboarding(
       filipePage,
@@ -179,7 +179,7 @@ test.describe('Yesode Mail integrated real onboarding & mailbox E2E (empty DB ->
       filipePw,
     );
 
-    const thirdCtx = await browser.newContext();
+    const thirdCtx = await browser.newContext({ viewport: viewport ?? undefined, isMobile, hasTouch });
     const thirdPage = await thirdCtx.newPage();
     const thirdMfa = await completeOnboarding(
       thirdPage,
@@ -199,8 +199,16 @@ test.describe('Yesode Mail integrated real onboarding & mailbox E2E (empty DB ->
     invokeDevBridge(['-Action', 'GrantDevMailbox', '-TargetSub', filipeIdentity!.oauthSub]);
 
     // 3. Filipe logs in via button click -> OAuth PKCE -> TOTP -> Welcome Modal + Consent + Tour.
-    const evidenceDir = path.join(REPO_ROOT, 'test-results', 'mail-e2e', 'evidence');
+    const evidenceDir = testInfo.outputPath('evidence');
     fs.mkdirSync(evidenceDir, { recursive: true });
+    async function openFolders() {
+      const toggle = filipePage.getByRole('button', { name: 'Abrir pastas' });
+      if (await toggle.isVisible()) await toggle.click();
+    }
+    async function selectFolder(name: RegExp) {
+      await openFolders();
+      await filipePage.getByRole('navigation', { name: 'Pastas' }).getByRole('button', { name }).click();
+    }
     await loginToMail(filipePage, 'filipe@yesode.test', filipePw, filipeMfa.secret, filipeMfa.usedCodes);
     const welcomeDialog = filipePage.getByRole('dialog', { name: /Bem-vindo ao Yesode Mail/i });
     await expect(welcomeDialog).toBeVisible({ timeout: 15_000 });
@@ -233,39 +241,37 @@ test.describe('Yesode Mail integrated real onboarding & mailbox E2E (empty DB ->
       dialog.getByRole('button', { name: /Salvar rascunho/i }).click(),
     ]);
     expect(saveRes.ok()).toBe(true);
-    await dialog.locator('.compose-actions').getByRole('button', { name: /Fechar/i }).click();
-    await expect(filipePage.getByRole('status')).toContainText(/Rascunho salvo/i);
+    await expect(dialog.getByText('Rascunho salvo.', { exact: true })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
 
     await filipePage.reload();
-    await filipePage.getByRole('button', { name: /^Rascunhos$/i }).click();
+    await expect(filipePage.getByRole('heading', { name: 'Entrada' })).toBeVisible();
+    await selectFolder(/^Rascunhos$/i);
     const draftRow = filipePage.locator('.mail-list button.row', { hasText: draftSubject });
     await expect(draftRow).toBeVisible({ timeout: 10_000 });
 
     // 5. Simulated send from the saved draft + verify delivery in Dev Inbox.
     await draftRow.click();
     await filipePage.locator('dialog[open]').getByRole('button', { name: /^Enviar$/i }).click();
-    await expect(filipePage.getByRole('status')).toContainText(/enfileirada/i, { timeout: 15_000 });
+    await expect(filipePage.getByText('Mensagem enviada.', { exact: true })).toBeVisible({ timeout: 15_000 });
 
     await expect.poll(async () => {
       const resp = await filipePage.request.get(`${INBOX_ORIGIN}/api/messages`);
       if (!resp.ok()) return false;
       const data = (await resp.json()) as { items: Array<{ subject: string }> };
-      return data.items.some((m) => m.subject.includes(draftSubject));
+      return data.items.filter((m) => m.subject.includes(draftSubject)).length === 1;
     }, { timeout: 30_000 }).toBe(true);
 
     // 6. Open sent message (wait for the sent-folder API response before checking visibility),
     // archive it, verify in Archive, move to Trash, verify in Trash.
     const sentRow = filipePage.locator('.mail-list button.row', { hasText: draftSubject });
+    await selectFolder(/^Enviados$/i);
     await expect.poll(async () => {
-      await filipePage.getByRole('button', { name: /^Entrada$/i }).click();
-      const [sentRes] = await Promise.all([
-        filipePage.waitForResponse((r) => r.url().includes('/api/mail/messages') && r.url().includes('folder=sent')),
-        filipePage.getByRole('button', { name: /^Enviados$/i }).click(),
-      ]);
-      if (!sentRes.ok()) return false;
-      return await sentRow.waitFor({ state: 'visible', timeout: 3_000 }).then(() => true, () => false);
+      if (await sentRow.isVisible()) return true;
+      const refresh = filipePage.getByRole('button', { name: 'Atualizar', exact:true });
+      if (await refresh.isEnabled()) await refresh.click();
+      return false;
     }, { timeout: 30_000, intervals: [1000] }).toBe(true);
-    const nav = filipePage.locator('nav[aria-label="Pastas"]');
     const reader = filipePage.locator('main[aria-label="Leitura"]');
     await sentRow.click();
     await expect(filipePage.getByRole('heading', { name: draftSubject })).toBeVisible({ timeout: 10_000 });
@@ -273,18 +279,19 @@ test.describe('Yesode Mail integrated real onboarding & mailbox E2E (empty DB ->
     await reader.getByRole('button', { name: /^Arquivar$/i }).click();
     await expect(filipePage.getByRole('status')).toContainText(/Arquivo/i);
 
-    await nav.getByRole('button', { name: /^Arquivo$/i }).click();
+    await selectFolder(/^Arquivo$/i);
     const archivedRow = filipePage.locator('.mail-list button.row', { hasText: draftSubject });
     await expect(archivedRow).toBeVisible({ timeout: 10_000 });
     await archivedRow.click();
-    await reader.getByRole('button', { name: /^Lixeira$/i }).click();
+    await reader.getByRole('button', { name: /^Mover para lixeira$/i }).click();
     await expect(filipePage.getByRole('status')).toContainText(/Lixeira/i);
 
-    await nav.getByRole('button', { name: /^Lixeira$/i }).click();
+    await selectFolder(/^Lixeira$/i);
     await expect(filipePage.locator('.mail-list button.row', { hasText: draftSubject })).toBeVisible({ timeout: 10_000 });
     await filipePage.screenshot({ path: path.join(evidenceDir, 'mail-trash.png') });
 
     // 7. Confirmed logout (revokes tokens via discovery /connect/revoke) and verify reload stays logged out.
+    await openFolders();
     await filipePage.getByRole('button', { name: /^Sair \(/i }).click();
     await expect(filipePage.getByRole('link', { name: /Entrar com Yesode Identity/i }).first()).toBeVisible({ timeout: 10_000 });
     await filipePage.reload();

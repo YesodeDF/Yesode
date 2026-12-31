@@ -6,6 +6,7 @@ export interface MailSession {
   name?: string;
   csrfToken?: string;
   mailbox?: string;
+  reason?: 'expired' | 'forbidden';
 }
 
 export interface MailRow {
@@ -49,34 +50,84 @@ export interface DomainDecisionResult {
   movedMessages: number;
 }
 
-export async function getSession(): Promise<MailSession> {
-  const res = await fetch('/api/auth/session', { credentials: 'include' });
-  if (!res.ok) return { authenticated: false };
-  return (await res.json()) as MailSession;
+export class MailRequestError extends Error {
+  constructor(readonly status: number, readonly code?: string, readonly retryAt?: number) {
+    super('Mail request failed');
+  }
+}
+
+async function mailFetch(path: string, options: RequestInit = {}): Promise<Response> {
+  let response: Response;
+  try {
+    const timeout = AbortSignal.timeout(25_000);
+    const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+    response = await fetch(path, { credentials: 'same-origin', ...options, signal });
+  } catch (error) {
+    if (options.signal?.aborted) throw error;
+    throw new MailRequestError(0);
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    const after = response.headers.get('Retry-After');
+    const retryAt = after && /^\d+$/.test(after) ? Date.now() + Number(after) * 1000 : Date.parse(after ?? '');
+    throw new MailRequestError(response.status, body?.error, Number.isFinite(retryAt) ? retryAt : undefined);
+  }
+  return response;
+}
+
+export function mailErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof MailRequestError) {
+    if (error.status === 401) return 'Sua sessão expirou.';
+    if (error.status === 0 || error.status >= 500) return 'Serviço temporariamente indisponível.';
+    if (error.status === 429) return 'Muitas solicitações. Aguarde um momento e tente novamente.';
+    if (error.status === 409) return 'Este rascunho mudou em outra janela. Reabra a versão salva.';
+    if (error.status === 403) return 'Você não tem permissão para esta ação.';
+  }
+  return fallback;
+}
+
+export async function getSession(signal?: AbortSignal): Promise<MailSession> {
+  const res = await mailFetch('/api/auth/session', { signal }).catch(cause => {
+    if (cause instanceof MailRequestError && (cause.status === 401 || cause.status === 403)) return cause.status;
+    throw cause;
+  });
+  if (res === 401) return { authenticated: false, reason: 'expired' };
+  if (res === 403) return { authenticated: false, reason: 'forbidden' };
+  const session = await res.json().catch(() => null);
+  if (typeof session?.authenticated !== 'boolean' || (session.authenticated && !session.csrfToken)) {
+    throw new MailRequestError(502);
+  }
+  return session as MailSession;
+}
+
+export async function beginLogin(): Promise<string> {
+  const response = await mailFetch('/api/auth/login?mode=json');
+  const payload = await response.json().catch(() => null);
+  const target = URL.parse(payload?.authorizationUrl ?? '');
+  if (!target || target.protocol !== 'https:') throw new MailRequestError(502);
+  return target.href;
 }
 
 export async function logout(csrfToken: string): Promise<void> {
-  await fetch('/api/auth/logout', {
+  await mailFetch('/api/auth/logout', {
     method: 'POST',
     credentials: 'include',
     headers: { 'X-CSRF-TOKEN': csrfToken },
   });
 }
 
-export async function listMessages(folder: Folder, limit = 25): Promise<MailRow[]> {
-  const res = await fetch(`/api/mail/messages?folder=${encodeURIComponent(folder)}&limit=${limit}`, {
-    credentials: 'include',
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return (await res.json()) as MailRow[];
+export const MESSAGE_PAGE_SIZE = 25;
+
+export async function listMessages(folder: Folder, before?: number, signal?: AbortSignal): Promise<MailRow[]> {
+  const query = new URLSearchParams({ folder, limit: String(MESSAGE_PAGE_SIZE) });
+  if (before !== undefined) query.set('before', String(before));
+  const response = await mailFetch(`/api/mail/messages?${query}`, { signal });
+  return await response.json() as MailRow[];
 }
 
-export async function readMessage(itemId: string): Promise<StoredMailDetail> {
-  const res = await fetch(`/api/mail/messages/${encodeURIComponent(itemId)}`, {
-    credentials: 'include',
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return (await res.json()) as StoredMailDetail;
+export async function readMessage(itemId: string, signal?: AbortSignal): Promise<StoredMailDetail> {
+  const response = await mailFetch(`/api/mail/messages/${encodeURIComponent(itemId)}`, { signal });
+  return await response.json() as StoredMailDetail;
 }
 
 export async function updateMessageView(
@@ -85,13 +136,12 @@ export async function updateMessageView(
   read: boolean,
   csrfToken: string,
 ): Promise<void> {
-  const res = await fetch(`/api/mail/messages/${encodeURIComponent(itemId)}`, {
+  await mailFetch(`/api/mail/messages/${encodeURIComponent(itemId)}`, {
     method: 'PATCH',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
     body: JSON.stringify({ folder, read }),
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
 }
 
 export interface SavedDraft {
@@ -100,23 +150,20 @@ export interface SavedDraft {
   draft: { recipient: string; subject: string; body: string; reply_to: string | null };
 }
 
-export async function listDrafts(): Promise<string[]> {
-  const response = await fetch('/api/mail/drafts', {credentials:'same-origin'});
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+export async function listDrafts(signal?: AbortSignal): Promise<string[]> {
+  const response = await mailFetch('/api/mail/drafts', { signal });
   return await response.json() as string[];
 }
 
-export async function readDraft(id: string): Promise<SavedDraft> {
-  const response = await fetch(`/api/mail/drafts/${encodeURIComponent(id)}`, {credentials:'same-origin'});
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+export async function readDraft(id: string, signal?: AbortSignal): Promise<SavedDraft> {
+  const response = await mailFetch(`/api/mail/drafts/${encodeURIComponent(id)}`, { signal });
   return await response.json() as SavedDraft;
 }
 
 export async function deleteDraft(id: string, revision: number, csrfToken: string): Promise<void> {
-  const response = await fetch(`/api/mail/drafts/${encodeURIComponent(id)}?revision=${revision}`, {
+  await mailFetch(`/api/mail/drafts/${encodeURIComponent(id)}?revision=${revision}`, {
     method:'DELETE', credentials:'same-origin', headers:{'X-CSRF-TOKEN':csrfToken},
   });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
 }
 
 export async function saveDraft(
@@ -128,14 +175,18 @@ export async function saveDraft(
   csrfToken: string,
   replyTo?: string,
 ): Promise<{ id: string; revision: number }> {
-  const res = await fetch(`/api/mail/drafts/${encodeURIComponent(draftId)}`, {
+  const res = await mailFetch(`/api/mail/drafts/${encodeURIComponent(draftId)}`, {
     method: 'PUT',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
     body: JSON.stringify({ revision, recipient, subject, body, replyTo: replyTo ?? null }),
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return (await res.json()) as { id: string; revision: number };
+}
+
+export interface AcceptedMail {
+  messageId: string;
+  status: 'Queued' | 'Processing' | 'Sent';
 }
 
 export async function sendMail(
@@ -145,16 +196,20 @@ export async function sendMail(
   body: string,
   csrfToken: string,
   replyTo?: string,
-): Promise<void> {
-  const res = await fetch('/api/mail/send', {
+): Promise<AcceptedMail> {
+  const res = await mailFetch('/api/mail/send', {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
     body: JSON.stringify({ idempotencyKey, to, subject, body, replyTo: replyTo ?? null }),
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const { status } = await res.json() as {status: string};
-  if (status === 'Suppressed') throw new Error('recipient_suppressed');
+  const result = await res.json().catch(() => null);
+  if (result?.status === 'Suppressed') throw new MailRequestError(422, 'recipient_suppressed');
+  if (res.status !== 202 || !['Queued', 'Processing', 'Sent'].includes(result?.status) ||
+      typeof result.messageId !== 'string' || !/^[0-9a-f-]{36}$/i.test(result.messageId)) {
+    throw new MailRequestError(502, 'unconfirmed_send');
+  }
+  return result as AcceptedMail;
 }
 
 export interface AccessRequestPayload {
@@ -166,21 +221,16 @@ export interface AccessRequestPayload {
 }
 
 export async function submitAccessRequest(payload: AccessRequestPayload): Promise<void> {
-  const res = await fetch('/api/public/access-request', {
+  await mailFetch('/api/public/access-request', {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  if (!res.ok) {
-    const data = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(data?.error || `HTTP ${res.status}`);
-  }
 }
 
-export async function listDomainPolicies(): Promise<DomainPoliciesOverview> {
-  const res = await fetch('/api/mail/domain-policies', { credentials: 'include' });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+export async function listDomainPolicies(signal?: AbortSignal): Promise<DomainPoliciesOverview> {
+  const res = await mailFetch('/api/mail/domain-policies', { signal });
   return (await res.json()) as DomainPoliciesOverview;
 }
 
@@ -190,7 +240,7 @@ export async function decideDomainPolicy(
   csrfToken: string,
   includeSubdomains?: boolean,
 ): Promise<DomainDecisionResult> {
-  const res = await fetch(`/api/mail/domain-policies/${encodeURIComponent(domain)}`, {
+  const res = await mailFetch(`/api/mail/domain-policies/${encodeURIComponent(domain)}`, {
     method: 'PUT',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
@@ -198,6 +248,5 @@ export async function decideDomainPolicy(
       includeSubdomains === undefined ? { decision } : { decision, includeSubdomains },
     ),
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return (await res.json()) as DomainDecisionResult;
 }

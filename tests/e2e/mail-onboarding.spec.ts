@@ -99,13 +99,15 @@ async function completeOnboarding(
   await page.click('button[type="submit"]');
   await expect(page.getByRole('status')).toBeVisible({ timeout: 15_000 });
 
-  // Retrieve confirmation link from Dev Inbox (never exposes TOTP/passwords).
-  await page.goto(INBOX_ORIGIN);
+  // Retrieve confirmation link from Dev Inbox (poll because page is static HTML; never exposes TOTP/passwords).
   const confirmLink = page
     .locator('article.card', { hasText: email })
     .getByRole('link', { name: /Confirmar e-mail no Identity/i })
     .first();
-  await expect(confirmLink).toBeVisible({ timeout: 30_000 });
+  await expect.poll(async () => {
+    await page.goto(INBOX_ORIGIN);
+    return await confirmLink.isVisible().catch(() => false);
+  }, { timeout: 35_000, intervals: [1500] }).toBe(true);
   await confirmLink.click();
 
   await page.locator('#confirm-token').waitFor();

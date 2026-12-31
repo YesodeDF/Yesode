@@ -125,15 +125,68 @@ if ($VmIp -notmatch '^192\.168\.15\.[0-9]{1,3}$' -or [int]($VmIp.Split('.')[-1])
 }
 [IO.File]::WriteAllText($configPath, $VmIp, [Text.Encoding]::ASCII)
 
+function Format-SanitizedDiagnostics([object[]]$Lines, [int]$MaxLines = 60) {
+    $sanitized = New-Object System.Collections.Generic.List[string]
+    $inPrivateKey = $false
+    foreach ($item in $Lines) {
+        if ($null -eq $item) { continue }
+        $line = if ($item -is [System.Management.Automation.ErrorRecord]) {
+            $item.Exception.Message
+        } else {
+            [string]$item
+        }
+        if ($line -match '-----BEGIN .*PRIVATE KEY-----') {
+            $inPrivateKey = $true
+            $sanitized.Add('<redacted-private-key>')
+            continue
+        }
+        if ($inPrivateKey) {
+            if ($line -match '-----END .*PRIVATE KEY-----') {
+                $inPrivateKey = $false
+            }
+            continue
+        }
+        $line = [regex]::Replace($line, '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '<redacted-email>')
+        $line = [regex]::Replace($line, '(?i)\b(Bearer|Basic)\s+[^ "\r\n&,};]+', '$1 <redacted>')
+        $line = [regex]::Replace($line, '(?i)otpauth://[^ "\r\n&,};]+', 'otpauth://<redacted>')
+        $line = [regex]::Replace($line, '(?i)(client_secret=|Password=|password["=: ]+|token["=: ]+|secret["=: ]+|api[_-]?key["=: ]+|authorization["=: ]+)[^ "&,};]*', '$1<redacted>')
+        $line = [regex]::Replace($line, '(?i)(postgres(?:ql)?://[^:/\s]+:)[^@\s]+(@)', '$1<redacted>$2')
+        $sanitized.Add($line)
+    }
+    if ($sanitized.Count -gt $MaxLines) {
+        return @($sanitized.GetRange($sanitized.Count - $MaxLines, $MaxLines))
+    }
+    return @($sanitized)
+}
+
 function Invoke-DevCtl([string]$RemoteCmd) {
     if (-not (Test-Path -LiteralPath $keyPath)) {
         throw "Dedicated key missing ($keyPath). Run -Action Setup -VmIp $VmIp first."
     }
-    $out = & $sshBin @common -T -i $keyPath -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ClearAllForwardings=yes "yesode-dev@$VmIp" $RemoteCmd
-    if ($LASTEXITCODE -ne 0) {
-        throw "yesode-dev-ctl '$RemoteCmd' failed (exit $LASTEXITCODE)."
+    $prevEap = $ErrorActionPreference
+    $exitCode = 0
+    $out = @()
+    try {
+        $ErrorActionPreference = 'Continue'
+        $out = @(& $sshBin @common -T -i $keyPath -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ClearAllForwardings=yes "yesode-dev@$VmIp" $RemoteCmd 2>&1)
+        $exitCode = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $prevEap
     }
-    return $out
+    if ($exitCode -ne 0) {
+        $actionName = ($RemoteCmd.Trim() -split '\s+')[0]
+        if ($actionName -notin @('bridge-secret', 'export-ca')) {
+            $diag = Format-SanitizedDiagnostics -Lines $out
+            if ($diag.Count -gt 0) {
+                Write-Host "[Yesode-Dev] Sanitized diagnostics for '$actionName' (exit $exitCode):" -ForegroundColor Yellow
+                foreach ($line in $diag) {
+                    Write-Host "  $line" -ForegroundColor Yellow
+                }
+            }
+        }
+        throw "yesode-dev-ctl '$RemoteCmd' failed (exit $exitCode)."
+    }
+    return @($out | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
 }
 
 function Invoke-RepoSync {

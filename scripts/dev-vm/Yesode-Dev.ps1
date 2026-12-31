@@ -278,7 +278,7 @@ switch ($Action) {
     'Status'          { Invoke-DevCtl 'status' | Out-Host }
     'Reset'           { Invoke-DevCtl 'reset' | Out-Host; Ensure-VmCaExport -ImportTrust:$TrustCa }
     'Clean'           { Invoke-DevCtl 'clean' | Out-Host }
-    'Invites'         { $json = Invoke-DevCtl 'invites'; [IO.File]::WriteAllText($invitesPath, ($json -join "`n") + "`n", [Text.Encoding]::UTF8); Write-Host "[Yesode-Dev] Saved invites to $invitesPath" }
+    'Invites'         { $json = Invoke-DevCtl 'invites'; [IO.File]::WriteAllText($invitesPath, ($json -join "`n") + "`n", (New-Object System.Text.UTF8Encoding($false))); Write-Host "[Yesode-Dev] Saved invites to $invitesPath" }
     'Identities'      { Invoke-DevCtl 'identities' | Out-Host }
     'GrantDevMailbox' {
         if (-not $TargetSub) { throw 'Pass -TargetSub <oauth-sub-uuid>' }
@@ -311,7 +311,7 @@ switch ($Action) {
         Ensure-LocalMailCert -ImportTrust:$TrustCa
         try {
             $invJson = Invoke-DevCtl 'invites'
-            [IO.File]::WriteAllText($invitesPath, ($invJson -join "`n") + "`n", [Text.Encoding]::UTF8)
+            [IO.File]::WriteAllText($invitesPath, ($invJson -join "`n") + "`n", (New-Object System.Text.UTF8Encoding($false)))
         } catch {
             Write-Warning 'Could not refresh invites.json (check VM stack status).'
         }

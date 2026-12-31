@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   ArrowLeft,
+  Ban,
+  CheckCircle2,
   Compass,
   FilePenLine,
   Inbox,
@@ -14,13 +16,17 @@ import {
   Reply,
   Search,
   Send,
+  ShieldAlert,
+  ShieldCheck,
   Trash2,
   X,
 } from 'lucide-react';
 import { ensureAddress, type Folder } from './mailbox';
 import {
+  decideDomainPolicy,
   deleteDraft,
   getSession,
+  listDomainPolicies,
   listDrafts,
   readDraft,
   listMessages,
@@ -29,12 +35,14 @@ import {
   saveDraft,
   sendMail,
   updateMessageView,
+  type DomainPoliciesOverview,
   type MailRow,
   type MailSession,
   type StoredMailDetail,
   type SavedDraft,
 } from './api';
 import { MailLanding } from './components/MailLanding';
+import { DomainPoliciesModal } from './components/DomainPoliciesModal';
 import {
   MessageDetailSkeleton,
   MessageListSkeleton,
@@ -48,6 +56,7 @@ import {
 
 const FOLDERS: Array<{ key: Folder; label: string; Icon: typeof Inbox }> = [
   { key: 'inbox', label: 'Entrada', Icon: Inbox },
+  { key: 'requests', label: 'Solicitações', Icon: ShieldAlert },
   { key: 'sent', label: 'Enviados', Icon: Send },
   { key: 'archive', label: 'Arquivo', Icon: Archive },
   { key: 'trash', label: 'Lixeira', Icon: Trash2 },
@@ -109,13 +118,34 @@ export function MailApp() {
   const [replyTo, setReplyTo] = useState<string | undefined>(undefined);
   const [showWelcome, setShowWelcome] = useState(false);
   const [tourStep, setTourStep] = useState<number | null>(null);
+  const [domainOverview, setDomainOverview] = useState<DomainPoliciesOverview | null>(null);
+  const [showDomains, setShowDomains] = useState(false);
+  const [loadingDomains, setLoadingDomains] = useState(false);
+  const [busyDomain, setBusyDomain] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+
+  const loadDomainPolicies = useCallback(async () => {
+    setLoadingDomains(true);
+    try {
+      const overview = await listDomainPolicies();
+      setDomainOverview(overview);
+    } catch {
+      // Non-fatal on initial load; sidebar/badge falls back gracefully.
+    } finally {
+      setLoadingDomains(false);
+    }
+  }, []);
 
   useEffect(() => {
     void getSession()
       .then(setSession)
       .catch(() => setSession({ authenticated: false }));
   }, []);
+
+  useEffect(() => {
+    if (!session?.authenticated) return;
+    void loadDomainPolicies();
+  }, [session?.authenticated, loadDomainPolicies]);
 
   useEffect(() => {
     if (!session?.authenticated || !session.email) return;
@@ -314,11 +344,36 @@ export function MailApp() {
     setSession({ authenticated: false });
   }
 
+  async function handleDomainDecision(domain: string, decision: 'approve' | 'block') {
+    setBusyDomain(domain);
+    setError('');
+    try {
+      const res = await decideDomainPolicy(domain, decision, csrf);
+      setNotice(
+        decision === 'approve'
+          ? `Domínio ${res.domain} aceito (${res.movedMessages} mensagem(ns) movida(s) para a Entrada).`
+          : `Domínio ${res.domain} bloqueado (${res.movedMessages} mensagem(ns) movida(s) para a Lixeira).`,
+      );
+      if (selected?.senderDomain === res.domain && folder === 'requests') {
+        setSelected(null);
+      }
+      await Promise.all([loadDomainPolicies(), loadFolder(folder, showDrafts)]);
+    } catch {
+      setError(`Não foi possível atualizar a política do domínio ${domain}.`);
+    } finally {
+      setBusyDomain(null);
+    }
+  }
+
   const activeFolderLabel = showDrafts
     ? 'Rascunhos'
     : FOLDERS.find((pane) => pane.key === folder)?.label ?? 'Entrada';
   const activeCount = showDrafts ? filteredDrafts.length : filteredRows.length;
   const unreadCount = rows.filter((r) => !r.read).length;
+  const pendingDomainCount = (domainOverview?.policies ?? []).filter(
+    (p) => p.status === 'pending',
+  ).length;
+  const isNoReply = domainOverview?.sendProfile === 'no_reply';
 
   return (
     <>
@@ -379,6 +434,9 @@ export function MailApp() {
                 {!showDrafts && folder === key && key === 'inbox' && unreadCount > 0 && (
                   <small className="nav-badge">{unreadCount}</small>
                 )}
+                {key === 'requests' && pendingDomainCount > 0 && (
+                  <small className="nav-badge nav-badge-warn">{pendingDomainCount}</small>
+                )}
               </button>
             ))}
             <button
@@ -397,9 +455,24 @@ export function MailApp() {
                 <small className="nav-badge">{drafts.length}</small>
               )}
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowFolders(false);
+                setShowDomains(true);
+                void loadDomainPolicies();
+              }}
+            >
+              <ShieldCheck size={16} /> Domínios permitidos
+            </button>
           </div>
 
           <div className="sidebar-footer">
+            {isNoReply && (
+              <div className="noreply-pill" title="Envios liberados para todos com aviso no-reply; recebimento direto apenas de domínios oficiais ou aprovados.">
+                No-Reply · Somente domínios oficiais
+              </div>
+            )}
             <div className="profile-chip">
               <span className="profile-avatar" aria-hidden="true">
                 {initialsFrom(userEmail)}
@@ -617,6 +690,36 @@ export function MailApp() {
                 </button>
               </header>
               <article className="reader-card">
+                {selected.folder === 'requests' && selected.senderDomain && (
+                  <div className="pending-domain-banner" role="region" aria-label="Domínio aguardando aceite">
+                    <div>
+                      <strong>Domínio não oficial: {selected.senderDomain}</strong>
+                      <p>
+                        Esta mensagem passou em DMARC, mas não pertence à lista oficial. Aceite para
+                        mover todas as mensagens deste domínio para a Entrada ou bloqueie futuros
+                        recebimentos.
+                      </p>
+                    </div>
+                    <div className="domain-actions">
+                      <button
+                        type="button"
+                        className="btn-domain-approve"
+                        disabled={busyDomain === selected.senderDomain}
+                        onClick={() => void handleDomainDecision(selected.senderDomain!, 'approve')}
+                      >
+                        <CheckCircle2 size={15} /> Aceitar domínio
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-domain-block"
+                        disabled={busyDomain === selected.senderDomain}
+                        onClick={() => void handleDomainDecision(selected.senderDomain!, 'block')}
+                      >
+                        <Ban size={15} /> Bloquear
+                      </button>
+                    </div>
+                  </div>
+                )}
                 <h2>{selected.subject}</h2>
                 <div className="by">
                   <span className={`avatar ${avatarTone(selected.fromAddress)}`} aria-hidden="true">
@@ -658,6 +761,12 @@ export function MailApp() {
             </button>
           </header>
           <div className="compose-fields">
+            {isNoReply && (
+              <p className="noreply-note">
+                Enviando como <strong>{mailboxLabel} (no-reply)</strong>: o envio é liberado para
+                qualquer destinatário e inclui automaticamente aviso de não-resposta.
+              </p>
+            )}
             <label>
               Para
               <input
@@ -730,6 +839,16 @@ export function MailApp() {
             )
           }
           onFinish={() => setTourStep(null)}
+        />
+      )}
+
+      {showDomains && (
+        <DomainPoliciesModal
+          overview={domainOverview}
+          loading={loadingDomains}
+          busyDomain={busyDomain}
+          onClose={() => setShowDomains(false)}
+          onDecide={(domain, decision) => void handleDomainDecision(domain, decision)}
         />
       )}
     </>

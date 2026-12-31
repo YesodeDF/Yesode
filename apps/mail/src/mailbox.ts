@@ -1,4 +1,4 @@
-export type Folder = 'inbox' | 'sent' | 'drafts' | 'archive' | 'trash';
+export type Folder = 'inbox' | 'requests' | 'sent' | 'drafts' | 'archive' | 'trash';
 export type Message = {
   id: string;
   folder: Folder;

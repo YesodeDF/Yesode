@@ -27,13 +27,13 @@ export const MAIL_TOUR_STEPS: TourStep[] = [
     target: 'compose',
     title: '2. Nova mensagem e rascunhos',
     description:
-      'Escreva novos e-mails com salvamento automático de rascunho no servidor e envio seguro pela fila transacional.',
+      'Escreva novos e-mails com rascunho salvo automaticamente e botão de envio.',
   },
   {
     target: 'search',
     title: '3. Busca e filtros rápidos',
     description:
-      'Pesquise por remetente ou assunto e filtre apenas mensagens não lidas com resposta instantânea.',
+      'Pesquise por remetente ou assunto nas mensagens carregadas e filtre as não lidas.',
   },
   {
     target: 'reader',
@@ -45,7 +45,7 @@ export const MAIL_TOUR_STEPS: TourStep[] = [
     target: 'logout',
     title: '5. Segurança e encerrar sessão',
     description:
-      'Sua sessão usa cookies HttpOnly + MFA. Ao concluir, saia por aqui para revogar os tokens no Yesode Identity.',
+      'Ao concluir, abra Pastas e encerre a sessão com o botão Sair.',
   },
 ];
 
@@ -106,8 +106,7 @@ export function WelcomeConsentModal({
               <Cookie size={16} /> Cookies e privacidade
             </div>
             <p>
-              Utilizamos exclusivamente cookies essenciais de sessão e proteção CSRF (HttpOnly e
-              Secure). Não usamos anúncios nem rastreadores de terceiros.
+              Usamos cookies essenciais para proteger sua sessão. Não usamos anúncios nem rastreadores de terceiros.
             </p>
             <label className="consent-check">
               <input
@@ -157,10 +156,10 @@ export function GuidedTourCard({ stepIndex, onPrev, onNext, onFinish }: TourOver
 
   useEffect(() => {
     const selector = `[data-tour="${step.target}"]`;
-    const el = document.querySelector<HTMLElement>(selector);
+    const el = [...document.querySelectorAll<HTMLElement>(selector)].find(item => item.getClientRects().length);
     if (!el) return;
     el.setAttribute('data-tour-active', 'true');
-    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    el.scrollIntoView({ block: 'nearest' });
     return () => {
       el.removeAttribute('data-tour-active');
     };

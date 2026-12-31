@@ -1,9 +1,13 @@
+import { useEffect, useRef } from 'react';
+import { MessageListSkeleton } from './MailSkeletons';
 import { Ban, CheckCircle2, ShieldCheck, X } from 'lucide-react';
 import type { DomainPoliciesOverview } from '../api';
 
 interface Props {
   overview: DomainPoliciesOverview | null;
   loading: boolean;
+  error: string;
+  onRetry: () => void;
   busyDomain: string | null;
   onClose: () => void;
   onDecide: (domain: string, decision: 'approve' | 'block') => void;
@@ -18,12 +22,12 @@ const GROUP_LABELS: Array<{
     key: 'pending',
     title: 'Aguardando aceite',
     description:
-      'E-mails autenticados por DMARC vindos de domínios fora da lista oficial ficam retidos em Solicitações até sua decisão.',
+      'Mensagens de remetentes ainda não aprovados ficam em Solicitações até sua decisão.',
   },
   {
     key: 'official',
     title: 'Domínios oficiais (Redes Sociais)',
-    description: 'Entram diretamente na Caixa de Entrada quando autenticados por DMARC.',
+    description: 'Mensagens verificadas desses domínios entram diretamente na Caixa de Entrada.',
   },
   {
     key: 'approved',
@@ -40,20 +44,19 @@ const GROUP_LABELS: Array<{
 export function DomainPoliciesModal({
   overview,
   loading,
+  error,
+  onRetry,
   busyDomain,
   onClose,
   onDecide,
 }: Props) {
   const policies = overview?.policies ?? [];
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => { dialog.current?.showModal(); }, []);
 
   return (
-    <div
-      className="welcome-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="domain-policies-title"
-    >
-      <div className="domain-modal">
+    <dialog ref={dialog} className="domain-modal" aria-labelledby="domain-policies-title"
+      onCancel={event => { event.preventDefault(); onClose(); }}>
         <header className="dialog-header">
           <h3 id="domain-policies-title">
             <ShieldCheck size={18} /> Domínios permitidos
@@ -66,15 +69,16 @@ export function DomainPoliciesModal({
         <div className="domain-modal-body">
           {overview?.sendProfile === 'no_reply' && (
             <p className="noreply-note">
-              <strong>Modo No-Reply ativo:</strong> envios saem liberados para qualquer destinatário
-              com aviso automático de não-resposta. O recebimento direto na Entrada aceita apenas
-              domínios oficiais ou aprovados com DMARC válido.
+              As respostas a este endereço não são recebidas. Mensagens verificadas de domínios permitidos entram na caixa.
             </p>
           )}
 
-          {loading ? (
-            <p className="domain-empty">Carregando lista de domínios…</p>
-          ) : (
+          {error && <div className="list-feedback" role="alert">{error}
+            <button type="button" onClick={onRetry}>Tentar novamente</button>
+          </div>}
+          {loading && !overview ? (
+            <MessageListSkeleton rows={4} label="Carregando domínios" />
+          ) : !overview ? null : (
             GROUP_LABELS.map((group) => {
               const items = policies.filter((p) => p.status === group.key);
               return (
@@ -99,7 +103,7 @@ export function DomainPoliciesModal({
                                 `${item.pendingMessageCount} mensagem(ns) aguardando aceite`}
                               {item.status === 'official' && 'Lista oficial · Redes sociais'}
                               {item.status === 'approved' && 'Aprovado manualmente'}
-                              {item.status === 'blocked' && 'Bloqueado no ingresso'}
+                              {item.status === 'blocked' && 'Novas mensagens bloqueadas'}
                             </small>
                           </div>
                           <div className="domain-actions">
@@ -133,7 +137,6 @@ export function DomainPoliciesModal({
             })
           )}
         </div>
-      </div>
-    </div>
+    </dialog>
   );
 }

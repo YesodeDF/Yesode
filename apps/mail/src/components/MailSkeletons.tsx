@@ -1,6 +1,8 @@
-export function MessageListSkeleton({ rows = 6 }: { rows?: number }) {
+import { useEffect, useRef } from 'react';
+
+export function MessageListSkeleton({ rows = 6, label = 'Carregando mensagens' }: { rows?: number; label?: string }) {
   return (
-    <div className="skeleton-list" role="status" aria-label="Carregando mensagens">
+    <div className="skeleton-list" role="status" aria-label={label}>
       {Array.from({ length: rows }).map((_, i) => (
         <div className="skeleton-row" key={i} aria-hidden="true">
           <span className="sk sk-avatar" />
@@ -42,8 +44,8 @@ export function MessageDetailSkeleton() {
 
 export function ShellSkeleton() {
   return (
-    <div className="shell shell-loading" aria-busy="true" aria-label="Verificando sessão">
-      <nav aria-hidden="true" className="sidebar-skeleton">
+    <div className="shell shell-loading" role="status" aria-busy="true" aria-label="Verificando sessão">
+      <nav aria-hidden="true" className="sidebar-skeleton desktop-folders">
         <div className="sk sk-dark sk-brand" />
         <div className="sk sk-dark sk-cta" />
         {Array.from({ length: 5 }).map((_, i) => (
@@ -60,7 +62,7 @@ export function ShellSkeleton() {
         </div>
         <MessageListSkeleton rows={6} />
       </section>
-      <main aria-hidden="true">
+      <main className="reader-pane" aria-hidden="true">
         <header className="tools">
           <div className="sk sk-pill" />
           <div className="sk sk-pill" />
@@ -70,4 +72,14 @@ export function ShellSkeleton() {
       </main>
     </div>
   );
+}
+
+export function OverlaySkeleton({ label, onClose }: { label: string; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => { dialog.current?.showModal(); }, []);
+  return <dialog ref={dialog} className="overlay-loading" aria-label={label}
+    onCancel={event => { event.preventDefault(); onClose(); }}>
+    <button onClick={onClose} type="button">Fechar</button>
+    <MessageListSkeleton rows={3} label={label} />
+  </dialog>;
 }

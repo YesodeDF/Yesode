@@ -1,13 +1,30 @@
+import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const RUN_E2E = process.env.YESODE_DEV_E2E === '1';
 const PORT = process.env.YESODE_DEV_HTTPS_PORT || '8443';
 const SUFFIX = PORT === '443' ? '' : `:${PORT}`;
 const MAIL_ORIGIN = `https://mail.yesode.test${SUFFIX}`;
 const INBOX_ORIGIN = `https://inbox.yesode.test${SUFFIX}`;
+const REPO_ROOT = path.resolve(process.cwd());
+const DEV_BRIDGE = path.join(REPO_ROOT, 'scripts', 'dev-vm', 'Yesode-Dev.ps1');
+
+interface InviteEntry {
+  email: string;
+  inviteUrl?: string;
+}
+
+interface IdentityRow {
+  email: string;
+  principalId: string;
+  oauthSub: string;
+  emailConfirmed: boolean;
+  mfaEnabled: boolean;
+  membershipActive: boolean;
+}
 
 function computeTotp(base32Secret: string, timeMs = Date.now()): string {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -16,7 +33,7 @@ function computeTotp(base32Secret: string, timeMs = Date.now()): string {
   for (const ch of cleaned) {
     bits += alphabet.indexOf(ch).toString(2).padStart(5, '0');
   }
-  const bytes = [];
+  const bytes: number[] = [];
   for (let i = 0; i + 8 <= bits.length; i += 8) {
     bytes.push(parseInt(bits.slice(i, i + 8), 2));
   }
@@ -29,71 +46,229 @@ function computeTotp(base32Secret: string, timeMs = Date.now()): string {
   return String(code).padStart(6, '0');
 }
 
-function loadInvites(): Array<{ email: string; inviteUrl?: string }> {
-  const localAppData = process.env.LOCALAPPDATA || '';
-  const invitesPath = path.join(localAppData, 'yesode-dev', 'invites.json');
-  const raw = JSON.parse(fs.readFileSync(invitesPath, 'utf8')) as {
-    invites: Array<{ email: string; inviteUrl?: string }>;
-  };
+async function freshTotp(secret: string, used: Set<string>): Promise<string> {
+  const candidate = computeTotp(secret);
+  if (!used.has(candidate)) {
+    used.add(candidate);
+    return candidate;
+  }
+  const msRemaining = 30_000 - (Date.now() % 30_000) + 1_200;
+  await new Promise((resolve) => setTimeout(resolve, msRemaining));
+  const next = computeTotp(secret);
+  used.add(next);
+  return next;
+}
+
+function invokeDevBridge(args: string[]): string {
+  return execFileSync(
+    'powershell.exe',
+    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', DEV_BRIDGE, ...args],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+}
+
+function loadInvites(): InviteEntry[] {
+  invokeDevBridge(['-Action', 'Invites']);
+  const invitesPath = path.join(process.env.LOCALAPPDATA || '', 'yesode-dev', 'invites.json');
+  const raw = JSON.parse(fs.readFileSync(invitesPath, 'utf8')) as { invites: InviteEntry[] };
   return raw.invites;
 }
 
-test.describe('Yesode Mail integrated real onboarding & mailbox E2E (VM yesode-dev)', () => {
+function resolveIdentities(): IdentityRow[] {
+  const raw = invokeDevBridge(['-Action', 'Identities']);
+  const jsonStart = raw.indexOf('{');
+  if (jsonStart < 0) throw new Error('Could not parse Identities JSON output.');
+  const parsed = JSON.parse(raw.slice(jsonStart)) as { identities: IdentityRow[] };
+  return parsed.identities;
+}
+
+async function completeOnboarding(
+  page: Page,
+  inviteUrl: string,
+  displayName: string,
+  email: string,
+  password: string,
+): Promise<{ secret: string; usedCodes: Set<string> }> {
+  const usedCodes = new Set<string>();
+
+  await page.goto(inviteUrl);
+  await page.fill('#invite-name', displayName);
+  await page.fill('#invite-email', email);
+  await page.fill('#invite-password', password);
+  await page.fill('#invite-confirm', password);
+  await page.click('button[type="submit"]');
+  await expect(page.getByRole('status')).toBeVisible({ timeout: 15_000 });
+
+  // Retrieve confirmation link from Dev Inbox (never exposes TOTP/passwords).
+  await page.goto(INBOX_ORIGIN);
+  const confirmLink = page
+    .locator('article.card', { hasText: email })
+    .getByRole('link', { name: /Confirmar e-mail no Identity/i })
+    .first();
+  await expect(confirmLink).toBeVisible({ timeout: 30_000 });
+  await confirmLink.click();
+
+  await page.locator('#confirm-token').waitFor();
+  await page.click('button[type="submit"]');
+
+  // Enroll real TOTP through Identity account-ui (zero DB INSERT/UPDATE of TOTP).
+  const secretEl = page.getByTestId('totp-secret');
+  await secretEl.waitFor({ timeout: 15_000 });
+  const secret = (await secretEl.textContent())?.trim() || '';
+  expect(secret.length).toBeGreaterThanOrEqual(16);
+
+  const firstCode = await freshTotp(secret, usedCodes);
+  await page.fill('#onboarding-totp-code', firstCode);
+  await page.click('button[type="submit"]');
+
+  await page.getByTestId('recovery-codes').waitFor({ timeout: 15_000 });
+  await expect(page.getByTestId('recovery-codes').locator('code')).toHaveCount(8);
+  await page.check('input[type="checkbox"]');
+  await page.getByRole('button', { name: /Concluir ativação|Finish setup/i }).click();
+  await expect(page.getByRole('heading', { name: /Conta ativada|Account activated/i })).toBeVisible();
+
+  return { secret, usedCodes };
+}
+
+async function loginToMail(
+  page: Page,
+  email: string,
+  password: string,
+  secret: string,
+  usedCodes: Set<string>,
+) {
+  await page.goto(MAIL_ORIGIN);
+  await page.getByRole('link', { name: /Entrar com Yesode Identity/i }).click();
+  await page.waitForURL(/identity\.yesode\.test/);
+  await page.fill('#login-email', email);
+  await page.fill('#login-password', password);
+  await page.click('button[type="submit"]');
+  const code = await freshTotp(secret, usedCodes);
+  await page.fill('#mfa-code', code);
+  await page.click('button[type="submit"]');
+  await page.waitForURL(new RegExp(`^${MAIL_ORIGIN.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+}
+
+test.describe('Yesode Mail integrated real onboarding & mailbox E2E (empty DB -> full flow)', () => {
   test.skip(!RUN_E2E, 'Set YESODE_DEV_E2E=1 with yesode-dev stack running on yesode-ci-local-01.');
+  test.setTimeout(240_000);
 
-  test('invite -> confirm email -> TOTP QR enroll -> login PKCE -> draft/send/archive/logout -> 3rd user denied', async ({ page, context }) => {
+  test('empty DB -> invite -> confirm -> TOTP QR -> grant -> login -> draft/send/archive/trash/logout -> 3rd user denied', async ({ browser }) => {
+    // 0. Start from a clean empty database with fresh single-use invitations.
+    invokeDevBridge(['-Action', 'Reset']);
     const invites = loadInvites();
-    const filipe = invites.find((i) => i.email === 'filipe@yesode.test' && i.inviteUrl);
-    expect(filipe?.inviteUrl).toBeTruthy();
+    const filipeInvite = invites.find((i) => i.email === 'filipe@yesode.test' && i.inviteUrl);
+    const terceiroInvite = invites.find((i) => i.email === 'terceiro@yesode.test' && i.inviteUrl);
+    expect(filipeInvite?.inviteUrl).toBeTruthy();
+    expect(terceiroInvite?.inviteUrl).toBeTruthy();
 
-    const password = `YesodeDev!${crypto.randomBytes(8).toString('hex')}`;
+    const filipePw = `YesodeFilipe!${crypto.randomBytes(8).toString('hex')}`;
+    const terceiroPw = `YesodeThird!${crypto.randomBytes(8).toString('hex')}`;
 
-    // 1. Accept invitation and register account through Identity account-ui.
-    await page.goto(filipe!.inviteUrl!);
-    await page.fill('#invite-name', 'Filipe Dev');
-    await page.fill('#invite-email', 'filipe@yesode.test');
-    await page.fill('#invite-password', password);
-    await page.fill('#invite-confirm', password);
-    await page.click('button[type="submit"]');
-    await expect(page.getByRole('status')).toBeVisible();
+    // 1. Onboard Filipe and 3rd user through the real Identity account-ui (no DB TOTP seeding).
+    const filipeCtx = await browser.newContext();
+    const filipePage = await filipeCtx.newPage();
+    const filipeMfa = await completeOnboarding(
+      filipePage,
+      filipeInvite!.inviteUrl!,
+      'Filipe Dev',
+      'filipe@yesode.test',
+      filipePw,
+    );
 
-    // 2. Open Dev Inbox and click confirmation email link.
-    await page.goto(INBOX_ORIGIN);
-    await page.getByRole('link', { name: /Confirmar e-mail no Identity/i }).first().click();
-    await page.locator('#confirm-token').waitFor();
-    await page.click('button[type="submit"]');
+    const thirdCtx = await browser.newContext();
+    const thirdPage = await thirdCtx.newPage();
+    const thirdMfa = await completeOnboarding(
+      thirdPage,
+      terceiroInvite!.inviteUrl!,
+      'Terceiro Sem Grant',
+      'terceiro@yesode.test',
+      terceiroPw,
+    );
 
-    // 3. Complete real TOTP QR enrollment in Identity account-ui (no DB INSERT/UPDATE).
-    const secretEl = page.getByTestId('totp-secret');
-    await secretEl.waitFor({ timeout: 15_000 });
-    const totpSecret = (await secretEl.textContent())?.trim() || '';
-    expect(totpSecret.length).toBeGreaterThanOrEqual(16);
+    // 2. Grant social@yesode.com ONLY to Filipe's real OAuth sub (authentication.users.Id).
+    // Solves the circular dependency cleanly from an empty database while keeping 3rd user ungranted.
+    const identities = resolveIdentities();
+    const filipeIdentity = identities.find((i) => i.email.toLowerCase() === 'filipe@yesode.test');
+    expect(filipeIdentity?.mfaEnabled).toBe(true);
+    expect(filipeIdentity?.emailConfirmed).toBe(true);
+    expect(filipeIdentity?.oauthSub).toBeTruthy();
+    invokeDevBridge(['-Action', 'GrantDevMailbox', '-TargetSub', filipeIdentity!.oauthSub]);
 
-    await page.fill('#onboarding-totp-code', computeTotp(totpSecret));
-    await page.click('button[type="submit"]');
+    // 3. Filipe logs in via button click -> OAuth PKCE -> TOTP.
+    await loginToMail(filipePage, 'filipe@yesode.test', filipePw, filipeMfa.secret, filipeMfa.usedCodes);
+    await expect(filipePage.getByRole('button', { name: /Nova mensagem/i }).first()).toBeVisible({ timeout: 15_000 });
 
-    // 4. Acknowledge 8 recovery codes and finish onboarding.
-    await page.getByTestId('recovery-codes').waitFor({ timeout: 15_000 });
-    await page.check('input[type="checkbox"]');
-    await page.getByRole('button', { name: /Concluir ativação|Finish setup/i }).click();
+    // 4. Draft creation, persistence across reload, and editing.
+    const draftSubject = `Rascunho E2E ${crypto.randomBytes(4).toString('hex')}`;
+    const draftBody = 'Corpo do rascunho persistido via BFF real + Messaging PostgreSQL.';
+    await filipePage.getByRole('button', { name: /Nova mensagem/i }).first().click();
+    const dialog = filipePage.locator('dialog[open]');
+    await dialog.locator('input[type="email"]').fill('destino@example.test');
+    await dialog.locator('input:not([type="email"])').fill(draftSubject);
+    await dialog.locator('textarea').fill(draftBody);
+    const [saveRes] = await Promise.all([
+      filipePage.waitForResponse((r) => r.url().includes('/api/mail/drafts/') && r.request().method() === 'PUT'),
+      dialog.getByRole('button', { name: /Salvar rascunho/i }).click(),
+    ]);
+    expect(saveRes.ok()).toBe(true);
+    await dialog.getByRole('button', { name: /Fechar/i }).click();
+    await expect(filipePage.getByRole('status')).toContainText(/Rascunho salvo/i);
 
-    // 5. Authenticate into Yesode Mail via real OAuth PKCE + TOTP (wait for fresh step if needed).
-    await page.waitForTimeout(31_000);
-    await page.goto(MAIL_ORIGIN);
-    await page.waitForURL(/identity\.yesode\.test/);
-    await page.fill('#login-email', 'filipe@yesode.test');
-    await page.fill('#login-password', password);
-    await page.click('button[type="submit"]');
-    await page.fill('#mfa-code', computeTotp(totpSecret));
-    await page.click('button[type="submit"]');
-    await page.waitForURL(new RegExp(`^${MAIL_ORIGIN.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
-    await expect(page.getByText('social@yesode.com')).toBeVisible({ timeout: 15_000 });
+    await filipePage.reload();
+    await filipePage.getByRole('button', { name: /^Rascunhos$/i }).click();
+    const draftRow = filipePage.getByRole('button', { name: draftSubject });
+    await expect(draftRow).toBeVisible({ timeout: 10_000 });
 
-    // 6. Verify logout revokes session cleanly.
-    const logoutBtn = page.getByRole('button', { name: /Sair|Sign out|Logout/i });
-    if (await logoutBtn.isVisible()) {
-      await logoutBtn.click();
-    }
-    await context.clearCookies();
+    // 5. Simulated send from the saved draft + verify delivery in Dev Inbox.
+    await draftRow.click();
+    await filipePage.locator('dialog[open]').getByRole('button', { name: /^Enviar$/i }).click();
+    await expect(filipePage.getByRole('status')).toContainText(/enfileirada/i, { timeout: 15_000 });
+
+    await expect.poll(async () => {
+      const resp = await filipePage.request.get(`${INBOX_ORIGIN}/api/messages`);
+      if (!resp.ok()) return false;
+      const data = (await resp.json()) as { items: Array<{ subject: string }> };
+      return data.items.some((m) => m.subject.includes(draftSubject));
+    }, { timeout: 30_000 }).toBe(true);
+
+    // 6. Open sent message (poll because MailApp fetches Sent folder on reload/click),
+    // archive it, verify in Archive, move to Trash, verify in Trash.
+    const sentRow = filipePage.locator('.mail-list button.row', { hasText: draftSubject });
+    await expect.poll(async () => {
+      await filipePage.getByRole('button', { name: /^Entrada$/i }).click();
+      await filipePage.getByRole('button', { name: /^Enviados$/i }).click();
+      return await sentRow.isVisible().catch(() => false);
+    }, { timeout: 30_000, intervals: [1500] }).toBe(true);
+    await sentRow.click();
+    await filipePage.getByRole('button', { name: /^Arquivar$/i }).click();
+    await expect(filipePage.getByRole('status')).toContainText(/Arquivo/i);
+
+    await filipePage.getByRole('button', { name: /^Arquivo$/i }).click();
+    const archivedRow = filipePage.locator('.mail-list button.row', { hasText: draftSubject });
+    await expect(archivedRow).toBeVisible({ timeout: 10_000 });
+    await archivedRow.click();
+    await filipePage.getByRole('button', { name: /^Lixeira$/i }).click();
+    await expect(filipePage.getByRole('status')).toContainText(/Lixeira/i);
+
+    await filipePage.getByRole('button', { name: /^Lixeira$/i }).click();
+    await expect(filipePage.locator('.mail-list button.row', { hasText: draftSubject })).toBeVisible({ timeout: 10_000 });
+
+    // 7. Confirmed logout (revokes tokens via discovery /connect/revoke) and verify reload stays logged out.
+    await filipePage.getByRole('button', { name: /^Sair \(/i }).click();
+    await expect(filipePage.getByRole('link', { name: /Entrar com Yesode Identity/i })).toBeVisible({ timeout: 10_000 });
+    await filipePage.reload();
+    await expect(filipePage.getByRole('link', { name: /Entrar com Yesode Identity/i })).toBeVisible({ timeout: 10_000 });
+    const deniedAfterLogout = await filipePage.request.get(`${MAIL_ORIGIN}/api/mail/messages?folder=inbox`);
+    expect(deniedAfterLogout.status()).toBe(401);
+    await filipeCtx.close();
+
+    // 8. Third user with valid MFA & org membership but NO mailbox grant must be denied.
+    await loginToMail(thirdPage, 'terceiro@yesode.test', terceiroPw, thirdMfa.secret, thirdMfa.usedCodes);
+    await expect(thirdPage.getByRole('link', { name: /Entrar com Yesode Identity/i })).toBeVisible({ timeout: 15_000 });
+    await expect(thirdPage.getByText(draftSubject)).toHaveCount(0);
+    const thirdMailRes = await thirdPage.request.get(`${MAIL_ORIGIN}/api/mail/messages?folder=sent`);
+    expect([401, 403]).toContain(thirdMailRes.status());
+    await thirdCtx.close();
   });
 });

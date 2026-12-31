@@ -30,7 +30,7 @@
     "r2:test": "tsx scripts/test-r2-connection.ts",
     "lint": "eslint .",
     "start": "concurrently -n site,labs,console,portal -c cyan,green,yellow,magenta \"pnpm --filter @yesode/site run dev\" \"pnpm --filter @yesode/labs run dev\" \"pnpm --filter @yesode/console run dev\" \"pnpm --filter @yesode/portal run dev\"",
-    "start:mail": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/dev-vm/Yesode-Dev.ps1 -Action StartMail",
+    "start:mail": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/dev-vm/Yesode-Dev.ps1 -Action StartMail -SyncOnStart -TrustCa",
     "start:all": "concurrently -n site,labs,console,portal,mail -c cyan,green,yellow,magenta,blue \"pnpm --filter @yesode/site run dev\" \"pnpm --filter @yesode/labs run dev\" \"pnpm --filter @yesode/console run dev\" \"pnpm --filter @yesode/portal run dev\" \"pnpm run start:mail\"",
     "test:mail:e2e": "playwright test tests/e2e/mail-onboarding.spec.ts",
     "dev:status": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/dev-vm/Yesode-Dev.ps1 -Action Status",

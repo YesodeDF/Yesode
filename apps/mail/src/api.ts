@@ -19,11 +19,34 @@ export interface MailRow {
 export interface StoredMailDetail {
   id: string;
   fromAddress: string;
+  senderDomain?: string;
   subject: string;
   textBody: string;
   htmlBody?: string;
+  folder?: Folder;
   receivedAtUtc?: string;
   replyToAddress?: string;
+}
+
+export interface DomainPolicyRow {
+  domain: string;
+  includeSubdomains: boolean;
+  status: 'official' | 'approved' | 'pending' | 'blocked';
+  category?: string | null;
+  pendingMessageCount: number;
+  lastSeenAt?: string | null;
+  decidedAt?: string | null;
+}
+
+export interface DomainPoliciesOverview {
+  sendProfile: 'standard' | 'no_reply';
+  policies: DomainPolicyRow[];
+}
+
+export interface DomainDecisionResult {
+  domain: string;
+  status: string;
+  movedMessages: number;
 }
 
 export async function getSession(): Promise<MailSession> {
@@ -153,4 +176,28 @@ export async function submitAccessRequest(payload: AccessRequestPayload): Promis
     const data = (await res.json().catch(() => null)) as { error?: string } | null;
     throw new Error(data?.error || `HTTP ${res.status}`);
   }
+}
+
+export async function listDomainPolicies(): Promise<DomainPoliciesOverview> {
+  const res = await fetch('/api/mail/domain-policies', { credentials: 'include' });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as DomainPoliciesOverview;
+}
+
+export async function decideDomainPolicy(
+  domain: string,
+  decision: 'approve' | 'block',
+  csrfToken: string,
+  includeSubdomains?: boolean,
+): Promise<DomainDecisionResult> {
+  const res = await fetch(`/api/mail/domain-policies/${encodeURIComponent(domain)}`, {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+    body: JSON.stringify(
+      includeSubdomains === undefined ? { decision } : { decision, includeSubdomains },
+    ),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as DomainDecisionResult;
 }

@@ -60,13 +60,19 @@ test('discovery stays at the trusted issuer and routes match exact pairs', () =>
   assert.ok(allowsRequest('/api/auth/login', 'GET'));
   assert.ok(allowsRequest('/api/mail/drafts/' + subject, 'DELETE'));
   assert.ok(!allowsRequest('/api/mail/messages/' + subject, 'DELETE'));
+  assert.ok(allowsRequest('/api/mail/domain-policies', 'GET'));
+  assert.ok(allowsRequest('/api/mail/domain-policies/mail.instagram.com', 'PUT'));
+  assert.ok(!allowsRequest('/api/mail/domain-policies/mail.instagram.com', 'DELETE'));
+  assert.ok(!allowsRequest('/api/mail/domain-policies/bad..domain', 'PUT'));
   assert.ok(!allowsRequest('/api/mail/../auth/login', 'GET'));
 });
 
 test('vercel.json explicitly maps every allowed route to /api/proxy', () => {
   const cfg = JSON.parse(fs.readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
-  assert.ok(Array.isArray(cfg.rewrites) && cfg.rewrites.length === 11);
+  assert.ok(Array.isArray(cfg.rewrites) && cfg.rewrites.length === 13);
   assert.ok(cfg.rewrites.some((rule) => rule.source === '/api/public/access-request'));
+  assert.ok(cfg.rewrites.some((rule) => rule.source === '/api/mail/domain-policies'));
+  assert.ok(cfg.rewrites.some((rule) => rule.source === '/api/mail/domain-policies/:domain'));
   for (const rule of cfg.rewrites) {
     assert.ok(rule.destination.startsWith('/api/proxy?__yesode_route=/api/'), `Unexpected destination: ${rule.destination}`);
   }

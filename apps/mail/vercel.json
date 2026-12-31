@@ -15,7 +15,9 @@
     { "source": "/api/mail/drafts", "destination": "/api/proxy?__yesode_route=/api/mail/drafts" },
     { "source": "/api/mail/drafts/:id", "destination": "/api/proxy?__yesode_route=/api/mail/drafts/:id" },
     { "source": "/api/mail/send", "destination": "/api/proxy?__yesode_route=/api/mail/send" },
-    { "source": "/api/mail/contacts", "destination": "/api/proxy?__yesode_route=/api/mail/contacts" }
+    { "source": "/api/mail/contacts", "destination": "/api/proxy?__yesode_route=/api/mail/contacts" },
+    { "source": "/api/mail/domain-policies", "destination": "/api/proxy?__yesode_route=/api/mail/domain-policies" },
+    { "source": "/api/mail/domain-policies/:domain", "destination": "/api/proxy?__yesode_route=/api/mail/domain-policies/:domain" }
   ],
   "headers": [
     {

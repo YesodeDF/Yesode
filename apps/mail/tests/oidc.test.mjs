@@ -95,6 +95,7 @@ test('Vercel single proxy covers login, callback, session, logout, and message r
   const fetchMock = t.mock.method(globalThis, 'fetch', async (url, options) => {
     seen.push({ url: url.toString(), method: options.method, headers: options.headers, redirect: options.redirect });
     const h = new Headers({ location: '/', 'content-type': 'application/json' });
+    h.set('retry-after', '3');
     h.append('set-cookie', '__Host-yesode_mail_tx=; Path=/; Secure; HttpOnly; Max-Age=0');
     h.append('set-cookie', '__Host-yesode_mail_session=fixture; Path=/; Secure; HttpOnly');
     return new Response(JSON.stringify({ ok: true }), { status: 302, headers: h });
@@ -105,6 +106,11 @@ test('Vercel single proxy covers login, callback, session, logout, and message r
   await proxy({ method: 'GET', url: '/api/proxy?__yesode_route=/api/auth/login', headers: { host: 'mail.yesode.com' }, query: { __yesode_route: '/api/auth/login' } }, res);
   assert.equal(res.captured.get('status'), 302);
   assert.equal(seen.at(-1).url, 'https://origin.example.invalid/api/auth/login');
+
+  res = makeRes();
+  await proxy({ method: 'GET', url: '/api/proxy?__yesode_route=/api/auth/login&mode=json', headers: { host: 'mail.yesode.com' }, query: { __yesode_route: '/api/auth/login', mode: 'json' } }, res);
+  assert.equal(seen.at(-1).url, 'https://origin.example.invalid/api/auth/login?mode=json');
+  assert.equal(res.captured.get('Retry-After'), '3');
 
   // 2. Callback preserving OAuth params, cookies, stripping client authorization
   res = makeRes();
@@ -136,8 +142,8 @@ test('Vercel single proxy covers login, callback, session, logout, and message r
 
   // 5. Messages list & item read/patch & draft delete & send
   res = makeRes();
-  await proxy({ method: 'GET', url: '/api/proxy?__yesode_route=/api/mail/messages&folder=inbox&limit=20', headers: { host: 'mail.yesode.com' }, query: { __yesode_route: '/api/mail/messages', folder: 'inbox', limit: '20' } }, res);
-  assert.equal(seen.at(-1).url, 'https://origin.example.invalid/api/mail/messages?folder=inbox&limit=20');
+  await proxy({ method: 'GET', url: '/api/proxy?__yesode_route=/api/mail/messages&folder=inbox&limit=25&before=42', headers: { host: 'mail.yesode.com' }, query: { __yesode_route: '/api/mail/messages', folder: 'inbox', limit: '25', before: '42' } }, res);
+  assert.equal(seen.at(-1).url, 'https://origin.example.invalid/api/mail/messages?folder=inbox&limit=25&before=42');
 
   res = makeRes();
   await proxy({ method: 'PATCH', url: `/api/proxy?__yesode_route=/api/mail/messages/${subject}`, headers: { host: 'mail.yesode.com', 'x-csrf-token': 'csrf1', 'content-type': 'application/json' }, query: { __yesode_route: `/api/mail/messages/${subject}` }, body: { folder: 'archive', read: true } }, res);

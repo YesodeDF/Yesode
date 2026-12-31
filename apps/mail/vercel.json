@@ -5,8 +5,16 @@
   "buildCommand": "pnpm --filter @yesode/mail run build",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/api/auth/:path*", "destination": "/api/oracle/auth/:path*" },
-    { "source": "/api/mail/:path*", "destination": "/api/oracle/mail/:path*" }
+    { "source": "/api/auth/login", "destination": "/api/proxy?__yesode_route=/api/auth/login" },
+    { "source": "/api/auth/callback", "destination": "/api/proxy?__yesode_route=/api/auth/callback" },
+    { "source": "/api/auth/session", "destination": "/api/proxy?__yesode_route=/api/auth/session" },
+    { "source": "/api/auth/logout", "destination": "/api/proxy?__yesode_route=/api/auth/logout" },
+    { "source": "/api/mail/messages", "destination": "/api/proxy?__yesode_route=/api/mail/messages" },
+    { "source": "/api/mail/messages/:id", "destination": "/api/proxy?__yesode_route=/api/mail/messages/:id" },
+    { "source": "/api/mail/drafts", "destination": "/api/proxy?__yesode_route=/api/mail/drafts" },
+    { "source": "/api/mail/drafts/:id", "destination": "/api/proxy?__yesode_route=/api/mail/drafts/:id" },
+    { "source": "/api/mail/send", "destination": "/api/proxy?__yesode_route=/api/mail/send" },
+    { "source": "/api/mail/contacts", "destination": "/api/proxy?__yesode_route=/api/mail/contacts" }
   ],
   "headers": [
     {

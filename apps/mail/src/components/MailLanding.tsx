@@ -6,7 +6,11 @@ import { OverlaySkeleton } from './MailSkeletons';
 
 const RequestAccess = lazy(() => import('./AccessRequest').then(module => ({ default: module.AccessRequest })));
 
-export function MailLanding({ reason }: { reason?: 'expired' | 'forbidden' }) {
+export function MailLanding({ reason, availability, onRetry }: {
+  reason?: 'expired' | 'forbidden';
+  availability?: string;
+  onRetry: () => void;
+}) {
   const trigger = useRef<HTMLButtonElement>(null);
   const accessTrigger = useRef<HTMLButtonElement | null>(null);
   const [menu, setMenu] = useState(false);
@@ -80,6 +84,10 @@ export function MailLanding({ reason }: { reason?: 'expired' | 'forbidden' }) {
           {reason && <p className="signed-out-notice" role="status">
             {reason === 'expired' ? 'Sua sessão expirou. Entre novamente.' : 'Você não tem acesso a esta caixa.'}
           </p>}
+          {availability && <div className="signed-out-notice" role="alert">
+            <p>{availability}</p>
+            <button type="button" className="btn-link" onClick={onRetry}>Tentar novamente</button>
+          </div>}
           <h1>Entre no seu e-mail corporativo</h1>
           <p>Leia, escreva e organize as mensagens da sua equipe com o seu próprio acesso Yesode.</p>
           <div className="public-hero-actions">

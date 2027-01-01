@@ -81,9 +81,14 @@ test.describe('faults and mutations', () => {
     test.skip(!['chromium-390','chromium-1440'].includes(info.project.name));
   });
 
-  for (const failure of [429, 502, 'timeout', 'offline', 'malformed'] as const) {
-    test(`session ${failure} offers retry without prompting login`, async ({ page }) => {
+  for (const failure of [429, 502, 503, 'timeout', 'offline', 'malformed'] as const) {
+    test(`session ${failure} keeps the public page available and can retry`, async ({ page, context }) => {
       let attempts = 0;
+      const privateRequests: string[] = [];
+      page.on('request', request => {
+        if (new URL(request.url()).pathname.startsWith('/api/mail/')) privateRequests.push(request.url());
+      });
+      await context.addCookies([{ name: 'mail-test-session', value: 'retained', url: 'http://127.0.0.1:5177', httpOnly: true }]);
       await page.route('**/api/auth/session', route => {
         if (++attempts > 1) return route.fulfill({ json: { authenticated: false } });
         if (failure === 'offline') return route.abort('internetdisconnected');
@@ -94,11 +99,27 @@ test.describe('faults and mutations', () => {
       await page.goto('/');
       await expect(page.getByRole('alert')).toBeVisible();
       await expect(page.getByText('internal_details')).toHaveCount(0);
-      await expect(page.getByRole('link', { name: 'Entrar com Yesode Identity' })).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'Entre no seu e-mail corporativo' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Entrar com Yesode Identity' })).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Lista de mensagens' })).toHaveCount(0);
+      expect(privateRequests).toHaveLength(0);
+      expect((await context.cookies()).find(cookie => cookie.name === 'mail-test-session')?.value).toBe('retained');
       await page.getByRole('button', { name: 'Tentar novamente' }).click();
       await expect(page.getByRole('heading', { name: 'Entre no seu e-mail corporativo' })).toBeVisible();
+      await expect(page.getByRole('alert')).toHaveCount(0);
     });
   }
+
+  test('public landing is usable while session verification is pending', async ({ page }) => {
+    await page.route('**/api/auth/session', async route => {
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      await route.fulfill({ json: { authenticated: false } });
+    });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: 'Entre no seu e-mail corporativo' })).toBeVisible({ timeout: 1000 });
+    await expect(page.getByRole('link', { name: 'Entrar com Yesode Identity' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Lista de mensagens' })).toHaveCount(0);
+  });
 
   test('expired and forbidden sessions receive distinct messages', async ({ page }) => {
     let sessionStatus = 401;

@@ -1,47 +1,40 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { getSession, mailErrorMessage, type MailSession } from './api';
-import { ShellSkeleton } from './components/MailSkeletons';
 
-const Mailbox = lazy(() => import('./MailApp').then(module => ({ default: module.MailApp })));
-const MailLanding = lazy(() => import('./components/MailLanding').then(module => ({ default: module.MailLanding })));
+type SessionState =
+  | { status: 'loading' }
+  | { status: 'authenticated'; session: MailSession & { csrfToken: string } }
+  | { status: 'unauthenticated'; reason?: MailSession['reason'] }
+  | { status: 'unavailable'; message: string };
 
-export function SessionGate() {
-  const [session, setSession] = useState<MailSession | null>(null);
-  const [failure, setFailure] = useState('');
+export function useMailSession() {
+  const [state, setState] = useState<SessionState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    void getSession(controller.signal).then(result => {
-      if (!controller.signal.aborted) setSession(result);
+    void getSession(controller.signal).then(session => {
+      if (controller.signal.aborted) return;
+      if (session.authenticated && session.csrfToken) {
+        setState({ status: 'authenticated', session: { ...session, csrfToken: session.csrfToken } });
+      } else {
+        setState({ status: 'unauthenticated', reason: session.reason });
+      }
     }).catch(error => {
-      if (!controller.signal.aborted) setFailure(mailErrorMessage(error, 'Não foi possível abrir o e-mail.'));
+      if (!controller.signal.aborted) {
+        setState({ status: 'unavailable', message: mailErrorMessage(error, 'Não foi possível verificar sua sessão. Tente novamente.') });
+      }
     });
     return () => controller.abort();
   }, [attempt]);
 
-  const expire = useCallback(() => setSession({ authenticated: false, reason: 'expired' }), []);
-  const signOut = useCallback(() => setSession({ authenticated: false }), []);
+  const expire = useCallback(() => setState({ status: 'unauthenticated', reason: 'expired' }), []);
+  const signOut = useCallback(() => setState({ status: 'unauthenticated' }), []);
 
-  if (failure) {
-    return (
-      <main className="session-error">
-        <h1>Não foi possível abrir o e-mail</h1>
-        <p role="alert">{failure}</p>
-        <button type="button" className="btn-cta" onClick={() => {
-          setFailure('');
-          setAttempt(previous => previous + 1);
-        }}>Tentar novamente</button>
-      </main>
-    );
-  }
+  const retry = useCallback(() => {
+    setState({ status: 'loading' });
+    setAttempt(previous => previous + 1);
+  }, []);
 
-  if (!session) return <ShellSkeleton />;
-  return (
-    <Suspense fallback={<ShellSkeleton />}>
-      {session.authenticated && session.csrfToken ? (
-        <Mailbox session={session} csrf={session.csrfToken} onExpired={expire} onLogout={signOut} />
-      ) : <MailLanding reason={session.reason} />}
-    </Suspense>
-  );
+  return { state, expire, signOut, retry };
 }

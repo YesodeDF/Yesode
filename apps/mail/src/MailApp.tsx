@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   ArrowLeft,
@@ -21,38 +21,21 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { ensureAddress, type Folder } from './mailbox';
+import type { Folder } from './mailbox';
 import {
-  decideDomainPolicy,
-  deleteDraft,
-  getSession,
-  listDomainPolicies,
-  listDrafts,
-  readDraft,
-  listMessages,
-  logout,
-  readMessage,
-  saveDraft,
-  sendMail,
-  updateMessageView,
-  type DomainPoliciesOverview,
-  type MailRow,
-  type MailSession,
-  type StoredMailDetail,
-  type SavedDraft,
+  decideDomainPolicy, deleteDraft, listDomainPolicies, logout, mailErrorMessage, MailRequestError,
+  readMessage, updateMessageView, type DomainPoliciesOverview, type MailSession,
+  type StoredMailDetail, type SavedDraft,
 } from './api';
-import { MailLanding } from './components/MailLanding';
-import { DomainPoliciesModal } from './components/DomainPoliciesModal';
-import {
-  MessageDetailSkeleton,
-  MessageListSkeleton,
-  ShellSkeleton,
-} from './components/MailSkeletons';
-import {
-  GuidedTourCard,
-  MAIL_TOUR_STEPS,
-  WelcomeConsentModal,
-} from './components/WelcomeTour';
+import { MessageDetailSkeleton, MessageListSkeleton, OverlaySkeleton } from './components/MailSkeletons';
+import type { ComposeSeed } from './components/ComposeMail';
+import { useMailboxPages } from './useMailboxPages';
+import { ThemeSelect } from './theme';
+
+const Composer = lazy(() => import('./components/ComposeMail').then(module => ({ default: module.ComposeMail })));
+const DomainPolicies = lazy(() => import('./components/DomainPoliciesModal').then(module => ({ default: module.DomainPoliciesModal })));
+const Welcome = lazy(() => import('./components/WelcomeTour').then(module => ({ default: module.WelcomeConsentModal })));
+const Tour = lazy(() => import('./components/WelcomeTour').then(module => ({ default: module.GuidedTourCard })));
 
 const FOLDERS: Array<{ key: Folder; label: string; Icon: typeof Inbox }> = [
   { key: 'inbox', label: 'Entrada', Icon: Inbox },
@@ -93,93 +76,114 @@ function consentStorageKey(email: string): string {
   return `yesode_mail_onboarding_v1:${email.toLowerCase()}`;
 }
 
-export function MailApp() {
-  const [session, setSession] = useState<MailSession | null>(null);
+interface Props {
+  session: MailSession;
+  csrf: string;
+  onExpired: () => void;
+  onLogout: () => void;
+}
+
+export function MailApp({ session, csrf, onExpired, onLogout }: Props) {
   const [folder, setFolder] = useState<Folder>('inbox');
   const [showDrafts, setShowDrafts] = useState(false);
-  const [showFolders, setShowFolders] = useState(false);
-  const [drafts, setDrafts] = useState<SavedDraft[]>([]);
-  const [loadingList, setLoadingList] = useState(false);
-  const [loadingDetail, setLoadingDetail] = useState(false);
-  const [sending, setSending] = useState(false);
-  const sendInFlight = useRef(false);
-  const lastSend = useRef<{ payload: string; key: string } | null>(null);
-  const [rows, setRows] = useState<MailRow[]>([]);
+  const drawer = useRef<HTMLDialogElement>(null);
+  const request = useRef<AbortController | null>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const [readerId, setReaderId] = useState<string | null>(null);
   const [selected, setSelected] = useState<StoredMailDetail | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [readerError, setReaderError] = useState('');
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchField = useRef<HTMLInputElement>(null);
   const [onlyUnread, setOnlyUnread] = useState(false);
-  const [draftId, setDraftId] = useState<string>(() => crypto.randomUUID());
-  const [draftRev, setDraftRev] = useState(0);
-  const [to, setTo] = useState('');
-  const [subject, setSubject] = useState('');
-  const [body, setBody] = useState('');
-  const [replyTo, setReplyTo] = useState<string | undefined>(undefined);
-  const [showWelcome, setShowWelcome] = useState(false);
+  const [compose, setCompose] = useState<ComposeSeed | null>(null);
+  const [retainedDraft, setRetainedDraft] = useState<Pick<ComposeSeed, 'id' | 'revision'> | null>(null);
+  const [showWelcome, setShowWelcome] = useState(() => {
+    try { return !!session.email && !localStorage.getItem(consentStorageKey(session.email)); }
+    catch { return false; }
+  });
   const [tourStep, setTourStep] = useState<number | null>(null);
   const [domainOverview, setDomainOverview] = useState<DomainPoliciesOverview | null>(null);
   const [showDomains, setShowDomains] = useState(false);
   const [loadingDomains, setLoadingDomains] = useState(false);
+  const [domainError, setDomainError] = useState('');
   const [busyDomain, setBusyDomain] = useState<string | null>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
+  const domainRequest = useRef<AbortController | null>(null);
+  const domainBusy = useRef(false);
+  const [showSentAction, setShowSentAction] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const presentError = useCallback((cause: unknown, fallback: string) => {
+    if (cause instanceof MailRequestError && cause.status === 401) onExpired();
+    return mailErrorMessage(cause, fallback);
+  }, [onExpired]);
+
+  const listError = useCallback((cause: unknown) => setError(
+    presentError(cause, 'Não foi possível carregar as mensagens.')), [presentError]);
+  const {
+    rows, drafts, draftTotal, loading: loadingList, hasMore, load,
+    markRead, invalidateDrafts, invalidateFolder,
+  } = useMailboxPages(folder, showDrafts, listError);
 
   const loadDomainPolicies = useCallback(async () => {
+    domainRequest.current?.abort();
+    const controller = new AbortController();
+    domainRequest.current = controller;
     setLoadingDomains(true);
+    setDomainError('');
     try {
-      const overview = await listDomainPolicies();
-      setDomainOverview(overview);
-    } catch {
-      // Non-fatal on initial load; sidebar/badge falls back gracefully.
+      const overview = await listDomainPolicies(controller.signal);
+      if (!controller.signal.aborted) setDomainOverview(overview);
+    } catch (cause) {
+      if (!controller.signal.aborted) setDomainError(
+        presentError(cause, 'Não foi possível carregar os domínios.'));
     } finally {
-      setLoadingDomains(false);
+      if (!controller.signal.aborted) setLoadingDomains(false);
     }
-  }, []);
+  }, [presentError]);
 
   useEffect(() => {
-    void getSession()
-      .then(setSession)
-      .catch(() => setSession({ authenticated: false }));
-  }, []);
-
-  useEffect(() => {
-    if (!session?.authenticated) return;
+    if (!showDomains && !compose && folder !== 'requests') return;
     void loadDomainPolicies();
-  }, [session?.authenticated, loadDomainPolicies]);
+    return () => domainRequest.current?.abort();
+  }, [compose, folder, showDomains, loadDomainPolicies]);
 
-  useEffect(() => {
-    if (!session?.authenticated || !session.email) return;
-    try {
-      const done = window.localStorage.getItem(consentStorageKey(session.email));
-      if (!done) setShowWelcome(true);
-    } catch {
-      setShowWelcome(false);
-    }
-  }, [session?.authenticated, session?.email]);
-
-  const loadFolder = useCallback(async (targetFolder: Folder, isDrafts: boolean) => {
-    setLoadingList(true);
-    setError('');
-    try {
-      if (isDrafts) {
-        const ids = await listDrafts();
-        const items = await Promise.all(ids.map(readDraft));
-        setDrafts(items);
-      } else {
-        const data = await listMessages(targetFolder);
-        setRows(data);
-      }
-    } catch {
-      setError('Não foi possível carregar as mensagens.');
-    } finally {
-      setLoadingList(false);
-    }
+  const clearReader = useCallback(() => {
+    request.current?.abort();
+    setReaderId(null);
+    setSelected(null);
+    setLoadingDetail(false);
+    setReaderError('');
+    requestAnimationFrame(() => opener.current?.focus({ preventScroll: true }));
   }, []);
 
   useEffect(() => {
-    if (!session?.authenticated) return;
-    void loadFolder(folder, showDrafts);
-  }, [session?.authenticated, folder, showDrafts, loadFolder]);
+    function onBack() { clearReader(); }
+    window.addEventListener('popstate', onBack);
+    return () => {
+      window.removeEventListener('popstate', onBack);
+      request.current?.abort();
+      domainRequest.current?.abort();
+    };
+  }, [clearReader]);
+
+  function backToList() {
+    clearReader();
+    if (history.state?.mailReader) history.back();
+  }
+
+  function chooseFolder(next: Folder, isDrafts = false) {
+    drawer.current?.close();
+    backToList();
+    setShowDrafts(isDrafts);
+    setFolder(next);
+    setSearchQuery('');
+    setOnlyUnread(false);
+    setError('');
+  }
 
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -202,15 +206,6 @@ export function MailApp() {
     );
   }, [drafts, searchQuery]);
 
-  if (!session) {
-    return <ShellSkeleton />;
-  }
-
-  if (!session.authenticated || !session.csrfToken) {
-    return <MailLanding />;
-  }
-
-  const csrf = session.csrfToken;
   const userEmail = session.email || session.name || 'Membro';
   const mailboxLabel = session.mailbox || 'social@yesode.com';
 
@@ -218,98 +213,75 @@ export function MailApp() {
     try {
       window.localStorage.setItem(consentStorageKey(userEmail), new Date().toISOString());
     } catch {
-      // Ignore storage errors in restricted contexts
+      // A restricted browser may discard preferences.
     }
   }
 
-  async function openMessage(id: string) {
+  async function openMessage(id: string, button?: HTMLButtonElement) {
+    if (button) opener.current = button;
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    if (window.matchMedia('(max-width: 767px), (max-width: 1023px) and (orientation: portrait)').matches &&
+        !history.state?.mailReader) history.pushState({ mailReader: true }, '');
+    setReaderId(id);
     setLoadingDetail(true);
     setSelected(null);
-    setNotice('');
+    setReaderError('');
     try {
-      const detail = await readMessage(id);
+      const detail = await readMessage(id, controller.signal);
+      if (controller.signal.aborted) return;
       setSelected(detail);
-      if (rows.some((row) => row.id === id && !row.read)) {
+      if (rows.some(row => row.id === id && !row.read)) {
         await updateMessageView(id, folder, true, csrf);
-        setRows((items) => items.map((row) => (row.id === id ? { ...row, read: true } : row)));
+        if (!controller.signal.aborted) markRead(id, true);
       }
-      setError('');
-    } catch {
-      setError('Falha ao abrir a mensagem.');
+    } catch (cause) {
+      if (!controller.signal.aborted) setReaderError(presentError(cause, 'Não foi possível abrir a mensagem.'));
     } finally {
-      setLoadingDetail(false);
+      if (!controller.signal.aborted) setLoadingDetail(false);
     }
   }
 
   function openComposer(reply?: StoredMailDetail) {
-    setDraftId(crypto.randomUUID());
-    setDraftRev(0);
-    lastSend.current = null;
-    setTo(reply?.replyToAddress ?? '');
-    setSubject(reply ? `Re: ${reply.subject.replace(/^Re:\s*/i, '')}` : '');
-    setBody('');
-    setReplyTo(reply?.id);
-    dialog.current?.showModal();
+    drawer.current?.close();
+    setCompose({
+      id: crypto.randomUUID(), revision: 0, to: reply?.replyToAddress ?? '',
+      subject: reply ? `Re: ${reply.subject.replace(/^Re:\s*/i, '')}` : '', body: '', replyTo: reply?.id,
+    });
   }
 
   function editDraft(item: SavedDraft) {
-    setDraftId(item.id);
-    setDraftRev(item.revision);
-    setTo(item.draft.recipient);
-    setSubject(item.draft.subject);
-    setBody(item.draft.body);
-    setReplyTo(item.draft.reply_to ?? undefined);
-    lastSend.current = null;
-    dialog.current?.showModal();
+    setCompose({
+      id: item.id, revision: item.revision, to: item.draft.recipient, subject: item.draft.subject,
+      body: item.draft.body, replyTo: item.draft.reply_to ?? undefined,
+    });
   }
 
-  async function handleSaveDraft() {
-    try {
-      const res = await saveDraft(draftId, draftRev, to, subject, body, csrf, replyTo);
-      setDraftRev(res.revision);
-      setNotice('Rascunho salvo.');
-      if (showDrafts) setDrafts(await Promise.all((await listDrafts()).map(readDraft)));
-    } catch {
-      setError('Falha ao salvar rascunho.');
-    }
+  function closeComposer() {
+    setCompose(null);
+    if (showDrafts) void load();
   }
 
-  async function handleSend() {
-    const normalized = ensureAddress(to);
-    if (!normalized || !body.trim()) {
-      setError('Informe um destinatário válido e o conteúdo da mensagem.');
-      return;
-    }
-    if (sendInFlight.current) return;
-    sendInFlight.current = true;
-    setSending(true);
-    const title = subject.trim() || '(Sem assunto)';
-    const payload = JSON.stringify([normalized, title, body, replyTo]);
-    if (lastSend.current?.payload !== payload) {
-      lastSend.current = { payload, key: crypto.randomUUID() };
-    }
+  function confirmSent(retained?: Pick<ComposeSeed, 'id' | 'revision'>) {
+    invalidateFolder('sent');
+    setRetainedDraft(retained ?? null);
+    closeComposer();
+    setNotice(retained ? 'Mensagem enviada. Não foi possível remover o rascunho.' : 'Mensagem enviada.');
+    setShowSentAction(true);
+    if (folder === 'sent' && !showDrafts) void load();
+  }
+
+  async function removeRetainedDraft() {
+    if (!retainedDraft) return;
     try {
-      await sendMail(lastSend.current.key, normalized, title, body, csrf, replyTo);
-      dialog.current?.close();
-      setNotice('Mensagem enfileirada para envio.');
-      if (draftRev > 0) {
-        try {
-          await deleteDraft(draftId, draftRev, csrf);
-          setDrafts((items) => items.filter((item) => item.id !== draftId));
-        } catch {
-          setNotice('Mensagem enfileirada. O rascunho continua disponível.');
-        }
-      }
-      if (!showDrafts) await loadFolder(folder, false);
-    } catch (err) {
-      setError(
-        err instanceof Error && err.message === 'recipient_suppressed'
-          ? 'Este destinatário está bloqueado para envio.'
-          : 'Falha ao enviar mensagem.',
-      );
-    } finally {
-      sendInFlight.current = false;
-      setSending(false);
+      await deleteDraft(retainedDraft.id, retainedDraft.revision, csrf);
+      invalidateDrafts();
+      setRetainedDraft(null);
+      setNotice('Rascunho removido.');
+      if (showDrafts) void load();
+    } catch (cause) {
+      setError(presentError(cause, 'Não foi possível remover o rascunho.'));
     }
   }
 
@@ -317,11 +289,12 @@ export function MailApp() {
     if (!selected) return;
     try {
       await updateMessageView(selected.id, target, true, csrf);
-      setSelected(null);
-      setNotice(`Mensagem movida para ${FOLDERS.find((f) => f.key === target)?.label ?? target}.`);
-      await loadFolder(folder, false);
-    } catch {
-      setError('Falha ao atualizar pasta da mensagem.');
+      invalidateFolder(target);
+      backToList();
+      setNotice(`Mensagem movida para ${FOLDERS.find(item => item.key === target)?.label ?? target}.`);
+      await load();
+    } catch (cause) {
+      setReaderError(presentError(cause, 'Não foi possível mover a mensagem.'));
     }
   }
 
@@ -329,40 +302,58 @@ export function MailApp() {
     if (!selected) return;
     try {
       await updateMessageView(selected.id, folder, false, csrf);
-      setRows((items) =>
-        items.map((row) => (row.id === selected.id ? { ...row, read: false } : row)),
-      );
-      setSelected(null);
+      markRead(selected.id, false);
+      backToList();
       setNotice('Mensagem marcada como não lida.');
-    } catch {
-      setError('Falha ao atualizar mensagem.');
+    } catch (cause) {
+      setReaderError(presentError(cause, 'Não foi possível atualizar a mensagem.'));
     }
   }
 
   async function handleLogout() {
-    await logout(csrf);
-    setSession({ authenticated: false });
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await logout(csrf);
+      onLogout();
+    } catch (cause) {
+      setError(presentError(cause, 'Não foi possível confirmar a saída. Tente novamente.'));
+    } finally {
+      setLoggingOut(false);
+    }
   }
 
   async function handleDomainDecision(domain: string, decision: 'approve' | 'block') {
+    if (domainBusy.current) return;
+    domainBusy.current = true;
     setBusyDomain(domain);
-    setError('');
+    setDomainError('');
+    setReaderError('');
     try {
-      const res = await decideDomainPolicy(domain, decision, csrf);
-      setNotice(
-        decision === 'approve'
-          ? `Domínio ${res.domain} aceito (${res.movedMessages} mensagem(ns) movida(s) para a Entrada).`
-          : `Domínio ${res.domain} bloqueado (${res.movedMessages} mensagem(ns) movida(s) para a Lixeira).`,
-      );
-      if (selected?.senderDomain === res.domain && folder === 'requests') {
-        setSelected(null);
-      }
-      await Promise.all([loadDomainPolicies(), loadFolder(folder, showDrafts)]);
-    } catch {
-      setError(`Não foi possível atualizar a política do domínio ${domain}.`);
+      const result = await decideDomainPolicy(domain, decision, csrf);
+      setNotice(decision === 'approve'
+        ? `Mensagens de ${result.domain} foram permitidas.`
+        : `Mensagens de ${result.domain} foram bloqueadas.`);
+      if (selected?.senderDomain === result.domain && folder === 'requests') backToList();
+      invalidateFolder('inbox');
+      invalidateFolder('requests');
+      invalidateFolder('trash');
+      await Promise.all([loadDomainPolicies(), load()]);
+    } catch (cause) {
+      const message = presentError(cause, 'Não foi possível atualizar o domínio.');
+      setDomainError(message);
+      if (!showDomains) setReaderError(message);
     } finally {
+      domainBusy.current = false;
       setBusyDomain(null);
     }
+  }
+
+  function confirmDomain(domain: string, decision: 'approve' | 'block') {
+    const question = decision === 'approve'
+      ? `Permitir ${domain}? As mensagens aguardando aprovação serão movidas para a Entrada. Novas mensagens autorizadas deste domínio também entrarão na caixa.`
+      : `Bloquear ${domain}? As mensagens em Solicitações irão para a Lixeira e novos recebimentos serão bloqueados.`;
+    if (window.confirm(question)) void handleDomainDecision(domain, decision);
   }
 
   const activeFolderLabel = showDrafts
@@ -375,16 +366,8 @@ export function MailApp() {
   ).length;
   const isNoReply = domainOverview?.sendProfile === 'no_reply';
 
-  return (
-    <>
-      <div
-        className={
-          'shell' +
-          (showFolders ? ' navigating' : '') +
-          (selected || loadingDetail ? ' reading' : '')
-        }
-      >
-        <nav aria-label="Pastas" data-tour="folders">
+  const folderMenu = (mobile: boolean) => (
+        <nav aria-label="Pastas" >
           <div className="brand">
             <span className="brand-mark brand-mark-sm" aria-hidden="true">
               <Mail size={18} />
@@ -395,14 +378,7 @@ export function MailApp() {
               </strong>
               <small>{mailboxLabel}</small>
             </div>
-            <button
-              className="phone"
-              type="button"
-              aria-label="Fechar pastas"
-              onClick={() => setShowFolders(false)}
-            >
-              <X />
-            </button>
+            {mobile && <button type="button" aria-label="Fechar pastas" className="drawer-close" onClick={() => drawer.current?.close()}><X /></button>}
           </div>
 
           <button
@@ -420,15 +396,7 @@ export function MailApp() {
                 key={key}
                 type="button"
                 aria-current={!showDrafts && folder === key ? 'page' : undefined}
-                onClick={() => {
-                  setShowFolders(false);
-                  setRows([]);
-                  setShowDrafts(false);
-                  setError('');
-                  setFolder(key);
-                  setSelected(null);
-                  setOnlyUnread(false);
-                }}
+                onClick={() => chooseFolder(key)}
               >
                 <Icon size={16} /> {label}
                 {!showDrafts && folder === key && key === 'inbox' && unreadCount > 0 && (
@@ -442,13 +410,7 @@ export function MailApp() {
             <button
               type="button"
               aria-current={showDrafts ? 'page' : undefined}
-              onClick={() => {
-                setSelected(null);
-                setError('');
-                setShowFolders(false);
-                setShowDrafts(true);
-                setOnlyUnread(false);
-              }}
+              onClick={() => chooseFolder(folder, true)}
             >
               <FilePenLine size={16} /> Rascunhos
               {showDrafts && drafts.length > 0 && (
@@ -458,9 +420,8 @@ export function MailApp() {
             <button
               type="button"
               onClick={() => {
-                setShowFolders(false);
+                drawer.current?.close();
                 setShowDomains(true);
-                void loadDomainPolicies();
               }}
             >
               <ShieldCheck size={16} /> Domínios permitidos
@@ -468,9 +429,11 @@ export function MailApp() {
           </div>
 
           <div className="sidebar-footer">
+            <ThemeSelect />
+            {error && mobile && <p role="alert">{error}</p>}
             {isNoReply && (
-              <div className="noreply-pill" title="Envios liberados para todos com aviso no-reply; recebimento direto apenas de domínios oficiais ou aprovados.">
-                No-Reply · Somente domínios oficiais
+              <div className="noreply-pill">
+                Este endereço não recebe respostas.
               </div>
             )}
             <div className="profile-chip">
@@ -483,17 +446,29 @@ export function MailApp() {
               type="button"
               className="sidebar-secondary"
               onClick={() => {
-                setShowFolders(false);
+                drawer.current?.close();
                 setTourStep(0);
               }}
             >
               <Compass size={16} /> Iniciar tour
             </button>
-            <button type="button" data-tour="logout" onClick={handleLogout}>
+            <button type="button" data-tour="logout" disabled={loggingOut} onClick={() => void handleLogout()}>
               <LogOut size={16} /> Sair ({userEmail})
             </button>
           </div>
         </nav>
+  );
+
+  return (
+    <>
+      <div
+        className={
+          'shell' +
+          (readerId ? ' reading' : '')
+        }
+      >
+        <aside className="desktop-folders" data-tour="folders">{folderMenu(false)}</aside>
+        <dialog ref={drawer} className="mobile-folders" aria-label="Menu de pastas">{folderMenu(true)}</dialog>
 
         <section className="messages" aria-label="Lista de mensagens">
           <header className="list-header">
@@ -501,40 +476,37 @@ export function MailApp() {
               className="phone"
               type="button"
               aria-label="Abrir pastas"
-              onClick={() => setShowFolders(true)}
+              data-tour="folders" onClick={() => drawer.current?.showModal()}
             >
               <Menu />
             </button>
             <div className="list-title">
               <h1>{activeFolderLabel}</h1>
-              <span className="count-pill">{activeCount}</span>
+
             </div>
             <button
               type="button"
               className="icon-btn"
               aria-label="Atualizar"
               disabled={loadingList}
-              onClick={() => void loadFolder(folder, showDrafts)}
+              onClick={() => { setError(''); void load(); }}
             >
               <RefreshCw size={17} className={loadingList ? 'spin' : undefined} />
             </button>
-            <button
-              className="phone primary"
-              type="button"
-              aria-label="Nova mensagem"
-              onClick={() => openComposer()}
-            >
-              <PenLine />
-            </button>
+            <button type="button" className="phone icon-btn" aria-label="Buscar" aria-expanded={searchOpen}
+              onClick={() => {
+                setSearchOpen(!searchOpen);
+                if (!searchOpen) requestAnimationFrame(() => searchField.current?.focus());
+              }}><Search size={20} /></button>
           </header>
 
-          <div className="search-wrap" data-tour="search">
+          <div className={'search-wrap' + (searchOpen ? ' search-open' : '')} data-tour="search">
             <label className="search">
               <Search size={16} />
               <input
-                type="search"
-                aria-label="Buscar mensagens"
-                placeholder="Buscar por assunto ou remetente"
+                type="search" ref={searchField}
+                aria-label="Buscar nas mensagens carregadas"
+                placeholder="Buscar nas mensagens carregadas"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -559,11 +531,13 @@ export function MailApp() {
             )}
           </div>
 
-          {notice && <p role="status">{notice}</p>}
-          {error && <p role="alert">{error}</p>}
+          {error && <div className="list-feedback" role="alert">{error}
+            <button type="button" onClick={() => { setError(''); void load(); }}>Tentar novamente</button>
+          </div>}
+          <div className="inbox-scroll" aria-busy={loadingList}>
 
-          {loadingList ? (
-            <MessageListSkeleton rows={6} />
+          {loadingList && activeCount === 0 && !rows.length && !drafts.length ? (
+            <MessageListSkeleton rows={6} label={showDrafts ? 'Carregando rascunhos' : undefined} />
           ) : showDrafts ? (
             filteredDrafts.length === 0 ? (
               <div className="empty-state">
@@ -599,7 +573,7 @@ export function MailApp() {
               <MailOpen size={32} />
               <p>
                 {searchQuery || onlyUnread
-                  ? 'Nenhuma mensagem encontrada para este filtro.'
+                  ? 'Nenhuma mensagem carregada corresponde ao filtro.'
                   : 'Nenhuma mensagem nesta pasta.'}
               </p>
             </div>
@@ -611,7 +585,7 @@ export function MailApp() {
                     className={'row' + (row.read ? '' : ' unread')}
                     type="button"
                     aria-pressed={selected?.id === row.id}
-                    onClick={() => void openMessage(row.id)}
+                    onClick={event => void openMessage(row.id, event.currentTarget)}
                   >
                     <span className={`avatar ${avatarTone(row.sender)}`} aria-hidden="true">
                       {initialsFrom(row.sender)}
@@ -628,9 +602,20 @@ export function MailApp() {
               ))}
             </ul>
           )}
+          {hasMore && <div className="page-controls">
+            {loadingList ? <MessageListSkeleton rows={2} label="Carregando mais itens" /> :
+              <button type="button" className="btn-outline" onClick={() => { setError(''); void load('more'); }}>
+                Carregar mais
+              </button>}
+          </div>}
+          {showDrafts && draftTotal > 0 && <p className="loaded-label">{drafts.length} rascunhos carregados</p>}
+          </div>
+          <button className="mobile-compose btn-cta" type="button" data-tour="compose" onClick={() => openComposer()}>
+            <PenLine size={19} /> Nova mensagem
+          </button>
         </section>
 
-        <main aria-label="Leitura" data-tour="reader">
+        <main className="reader-pane" aria-label="Leitura" data-tour="reader">
           {loadingDetail ? (
             <>
               <header className="tools">
@@ -638,10 +623,7 @@ export function MailApp() {
                   className="phone"
                   aria-label="Voltar"
                   type="button"
-                  onClick={() => {
-                    setSelected(null);
-                    setLoadingDetail(false);
-                  }}
+                  onClick={backToList}
                 >
                   <ArrowLeft />
                 </button>
@@ -655,49 +637,48 @@ export function MailApp() {
                   className="phone"
                   aria-label="Voltar"
                   type="button"
-                  onClick={() => setSelected(null)}
+                  onClick={backToList}
                 >
                   <ArrowLeft />
                 </button>
                 <button
                   type="button"
-                  className="tool-btn"
+                  className="tool-btn tool-primary"
                   disabled={!selected.replyToAddress}
                   onClick={() => openComposer(selected)}
                 >
-                  <Reply size={16} /> Responder
+                  <Reply size={16} /> <span>Responder</span>
                 </button>
                 <button
                   type="button"
-                  className="tool-btn"
+                  className="tool-btn" aria-label="Marcar como não lida"
                   onClick={() => void markUnread()}
                 >
-                  <Mail size={16} /> Não lida
+                  <Mail size={16} /> <span>Não lida</span>
                 </button>
                 <button
                   type="button"
-                  className="tool-btn"
+                  className="tool-btn" aria-label="Arquivar"
                   onClick={() => void moveSelected('archive')}
                 >
-                  <Archive size={16} /> Arquivar
+                  <Archive size={16} /> <span>Arquivar</span>
                 </button>
                 <button
                   type="button"
-                  className="tool-btn tool-danger"
+                  className="tool-btn tool-danger" aria-label="Mover para lixeira"
                   onClick={() => void moveSelected('trash')}
                 >
-                  <Trash2 size={16} /> Lixeira
+                  <Trash2 size={16} /> <span>Mover para lixeira</span>
                 </button>
               </header>
               <article className="reader-card">
                 {selected.folder === 'requests' && selected.senderDomain && (
                   <div className="pending-domain-banner" role="region" aria-label="Domínio aguardando aceite">
                     <div>
-                      <strong>Domínio não oficial: {selected.senderDomain}</strong>
+                      <strong>Remetente ainda não aprovado</strong>
                       <p>
-                        Esta mensagem passou em DMARC, mas não pertence à lista oficial. Aceite para
-                        mover todas as mensagens deste domínio para a Entrada ou bloqueie futuros
-                        recebimentos.
+                        Permita mensagens de {selected.senderDomain} para movê-las para a Entrada.
+                        Bloquear impede novos recebimentos deste domínio.
                       </p>
                     </div>
                     <div className="domain-actions">
@@ -705,15 +686,15 @@ export function MailApp() {
                         type="button"
                         className="btn-domain-approve"
                         disabled={busyDomain === selected.senderDomain}
-                        onClick={() => void handleDomainDecision(selected.senderDomain!, 'approve')}
+                        onClick={() => confirmDomain(selected.senderDomain!, 'approve')}
                       >
-                        <CheckCircle2 size={15} /> Aceitar domínio
+                        <CheckCircle2 size={15} /> Permitir domínio
                       </button>
                       <button
                         type="button"
                         className="btn-domain-block"
                         disabled={busyDomain === selected.senderDomain}
-                        onClick={() => void handleDomainDecision(selected.senderDomain!, 'block')}
+                        onClick={() => confirmDomain(selected.senderDomain!, 'block')}
                       >
                         <Ban size={15} /> Bloquear
                       </button>
@@ -734,9 +715,16 @@ export function MailApp() {
                     )}
                   </div>
                 </div>
+                {readerError && <p role="alert" className="list-feedback">{readerError}</p>}
                 <pre className="mail-text">{selected.textBody}</pre>
               </article>
             </>
+          ) : readerId && readerError ? (
+            <div className="reader-failure">
+              <button type="button" onClick={backToList}><ArrowLeft size={18} /> Voltar</button>
+              <p role="alert">{readerError}</p>
+              <button type="button" onClick={() => void openMessage(readerId)}>Tentar novamente</button>
+            </div>
           ) : (
             <div className="empty-state empty-reader">
               <MailOpen size={44} />
@@ -746,75 +734,24 @@ export function MailApp() {
           )}
         </main>
 
-        <dialog ref={dialog} className="compose-dialog" aria-labelledby="compose-title">
-          <header className="dialog-header">
-            <h3 id="compose-title">
-              <FilePenLine size={18} /> {draftRev > 0 ? 'Editar rascunho' : 'Compor'}
-            </h3>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="Fechar"
-              onClick={() => dialog.current?.close()}
-            >
-              <X size={18} />
-            </button>
-          </header>
-          <div className="compose-fields">
-            {isNoReply && (
-              <p className="noreply-note">
-                Enviando como <strong>{mailboxLabel} (no-reply)</strong>: o envio é liberado para
-                qualquer destinatário e inclui automaticamente aviso de não-resposta.
-              </p>
-            )}
-            <label>
-              Para
-              <input
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-                type="email"
-                placeholder="destinatario@exemplo.com"
-              />
-            </label>
-            <label>
-              Assunto
-              <input
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                placeholder="Assunto da mensagem"
-              />
-            </label>
-            <label>
-              Mensagem
-              <textarea
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-                rows={8}
-                placeholder="Escreva sua mensagem..."
-              />
-            </label>
-          </div>
-          <div className="compose-actions">
-            <button type="button" className="btn-outline" onClick={() => void handleSaveDraft()}>
-              Salvar rascunho
-            </button>
-            <button
-              type="button"
-              className="btn-cta"
-              disabled={sending}
-              onClick={() => void handleSend()}
-            >
-              <Send size={15} /> {sending ? 'Enviando…' : 'Enviar'}
-            </button>
-            <button type="button" className="btn-link" onClick={() => dialog.current?.close()}>
-              Fechar
-            </button>
-          </div>
-        </dialog>
       </div>
 
+      {notice && <aside className="mail-notice" aria-label="Aviso">
+        <p role="status">{notice}</p>
+        {showSentAction && <button type="button" onClick={() => {
+          chooseFolder('sent'); setShowSentAction(false); setNotice('');
+        }}>Ver em Enviados</button>}
+        {retainedDraft && <button type="button" onClick={() => void removeRetainedDraft()}>Remover rascunho</button>}
+        <button type="button" aria-label="Fechar aviso" onClick={() => { setNotice(''); setShowSentAction(false); }}><X size={17} /></button>
+      </aside>}
+      {compose && (
+        <Suspense fallback={<OverlaySkeleton label="Abrindo editor" onClose={closeComposer} />}>
+          <Composer seed={compose} csrf={csrf} mailbox={mailboxLabel} noReply={isNoReply}
+            onClose={closeComposer} onSent={confirmSent} onDraftChanged={invalidateDrafts} onExpired={onExpired} />
+        </Suspense>
+      )}
       {showWelcome && (
-        <WelcomeConsentModal
+        <Suspense fallback={null}><Welcome
           mailbox={mailboxLabel}
           email={userEmail}
           onSkip={() => {
@@ -826,30 +763,32 @@ export function MailApp() {
             setShowWelcome(false);
             setTourStep(0);
           }}
-        />
+        /></Suspense>
       )}
 
       {!showWelcome && tourStep !== null && (
-        <GuidedTourCard
+        <Suspense fallback={null}><Tour
           stepIndex={tourStep}
           onPrev={() => setTourStep((s) => (s !== null && s > 0 ? s - 1 : 0))}
           onNext={() =>
             setTourStep((s) =>
-              s !== null && s < MAIL_TOUR_STEPS.length - 1 ? s + 1 : null,
+              s === null ? null : s + 1,
             )
           }
           onFinish={() => setTourStep(null)}
-        />
+        /></Suspense>
       )}
 
       {showDomains && (
-        <DomainPoliciesModal
+        <Suspense fallback={<OverlaySkeleton label="Carregando domínios" onClose={() => setShowDomains(false)} />}><DomainPolicies
           overview={domainOverview}
           loading={loadingDomains}
           busyDomain={busyDomain}
+          error={domainError}
+          onRetry={() => void loadDomainPolicies()}
           onClose={() => setShowDomains(false)}
-          onDecide={(domain, decision) => void handleDomainDecision(domain, decision)}
-        />
+          onDecide={confirmDomain}
+        /></Suspense>
       )}
     </>
   );

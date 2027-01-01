@@ -75,6 +75,8 @@ test('mobile and desktop folders, cursor pages and scoped search', async ({ page
 });
 
 test.describe('faults and mutations', () => {
+  // Playwright requires the first argument to be an object destructuring pattern.
+  // eslint-disable-next-line no-empty-pattern
   test.beforeEach(({}, info) => {
     test.skip(!['chromium-390','chromium-1440'].includes(info.project.name));
   });
